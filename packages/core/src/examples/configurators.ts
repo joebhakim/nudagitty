@@ -387,6 +387,37 @@ export function configureCopulaHiddenConfounder(document: GraphDocument): GraphD
   return setCopulaBlock(document, covariateBlock(["Provider", "Frailty"], [[simpleEdge("gaussian", 0.8)]]));
 }
 
+/**
+ * TAIL DEPENDENCE & OVERLAP — why τ, one number, is not enough, and why rung 3 of the ladder exists.
+ *
+ * Two binary-treatment risk factors, Clayton-coupled (lower-tail: they co-crash). A matched Gaussian copula
+ * — flip the family in the Joint Lab — has the SAME Kendall τ (0.70) and essentially the same Spearman
+ * (~0.88). By every one-number summary of "how correlated are they", the two are identical.
+ *
+ * But the SHAPE of the joint differs, and it differs exactly where causal inference is most fragile. Measured:
+ * the Clayton copula loads ~24% more patients into the joint-LOW corner (775 vs 626 of 6,000) — the corner
+ * where both risks are low, treatment is least likely (~2% treated there vs ~49% overall), and overlap /
+ * positivity is worst. Same τ, more mass in the danger zone. A single number cannot see it because tail
+ * dependence is a property of the tail, not the average.
+ */
+export function configureTailOverlapPositivity(document: GraphDocument): GraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Risk_A", "A baseline risk factor (z). Coupled to Risk_B by a Clayton copula — LOWER-tail dependence, so when both are low they crash together into the corner where treatment is scarce.", "z-score");
+  setContinuousVariable(document, "Risk_B", "The lower-tail partner of Risk_A. Same Kendall τ as a Gaussian copula would give — but the tail, and the overlap, are different.", "z-score");
+  setBinaryVariable(document, "Treatment", "Binary treatment, assigned far more often when the risks are high (so the joint-LOW corner is almost never treated).", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome. True treatment effect +1.0.", "score");
+  setNode(document, "Risk_A", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Risk_B", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Risk_A", "Treatment", 1.3);
+  setLinearCoefficient(document, "Risk_B", "Treatment", 1.3);
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
+  setLinearCoefficient(document, "Risk_A", "Outcome", 1.5);
+  setLinearCoefficient(document, "Risk_B", "Outcome", 1.5);
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);   // the true effect
+  return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("clayton", 0.7, 0)]]));
+}
+
 export function configureModeratedConfounding(document: GraphDocument): GraphDocument {
   setExampleSampleSize(document, 5000);
   setBinaryVariable(document, "Sex", "Biological sex (0/1). It MODERATES how Age and Smoking co-vary — the conditional copula's τ flips sign by Sex (a non-simplified vine).", "male");

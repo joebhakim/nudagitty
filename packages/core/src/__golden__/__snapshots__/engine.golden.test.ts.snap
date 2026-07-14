@@ -3151,6 +3151,48 @@ exports[`engine golden > tail-dependent-confounders — simulation + do-contrast
 }
 `;
 
+exports[`engine golden > tail-overlap-positivity — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Outcome~joint:cov": 0,
+    "Risk_A~Outcome": 0.947187,
+    "Risk_A~Risk_B": 0.871213,
+    "Risk_A~Treatment": 0.683723,
+    "Risk_A~joint:cov": 0,
+    "Risk_B~Outcome": 0.944016,
+    "Risk_B~Treatment": 0.672031,
+    "Risk_B~joint:cov": 0,
+    "Treatment~Outcome": 0.775358,
+    "Treatment~joint:cov": 0,
+  },
+  "nodes": {
+    "Outcome": {
+      "mean": 0.518023,
+      "sd": 3.25633,
+    },
+    "Risk_A": {
+      "mean": 0.00289,
+      "sd": 0.993702,
+    },
+    "Risk_B": {
+      "mean": 0.002849,
+      "sd": 0.996595,
+    },
+    "Treatment": {
+      "mean": 0.5105,
+      "sd": 0.49989,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
 exports[`engine golden > target-trial-followup — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {

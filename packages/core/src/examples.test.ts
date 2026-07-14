@@ -24,6 +24,7 @@ describe("example catalog", () => {
       "confounder-joint-copula",
       "confounder-triple-copula",
       "copula-hidden-confounder",
+      "tail-overlap-positivity",
       "tail-dependent-confounders",
       "moderated-confounding",
       "discrete-margin-confession",
