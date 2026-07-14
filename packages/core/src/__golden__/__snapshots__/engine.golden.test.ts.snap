@@ -748,6 +748,48 @@ exports[`engine golden > er-visits-count — simulation + do-contrasts are stabl
 }
 `;
 
+exports[`engine golden > fit-joint-perturb — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Age~Education": -0.095234,
+    "Age~Outcome": 0.383528,
+    "Age~Treatment": -0.066439,
+    "Age~joint:cov": 0,
+    "Education~Outcome": 0.711478,
+    "Education~Treatment": -0.045255,
+    "Education~joint:cov": 0,
+    "Outcome~joint:cov": 0,
+    "Treatment~Outcome": 0.019227,
+    "Treatment~joint:cov": 0,
+  },
+  "nodes": {
+    "Age": {
+      "mean": 34.084352,
+      "sd": 9.921139,
+    },
+    "Education": {
+      "mean": 11.998422,
+      "sd": 2.685533,
+    },
+    "Outcome": {
+      "mean": 10.667596,
+      "sd": 2.05879,
+    },
+    "Treatment": {
+      "mean": 0.035333,
+      "sd": 0.184621,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
 exports[`engine golden > flexible-adjustment — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {

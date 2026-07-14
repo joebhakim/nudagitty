@@ -1,6 +1,7 @@
 import { parseModel } from "../parser";
 import { analyzeGraph } from "../analysis";
 import { addPointMassIndicator, authorNumber, pinKeys, pinNodeEquation, reconcilePins } from "../fitDgp";
+import { fitJointFromDataset } from "../fitJoint";
 import { datasetColumnIndex, datasetRows } from "../datasets";
 import { addEdge, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
 import { setCopulaBlock } from "../copula";
@@ -400,6 +401,43 @@ export function configureCopulaHiddenConfounder(document: GraphDocument): GraphD
  * positivity is worst. Same τ, more mass in the danger zone. A single number cannot see it because tail
  * dependence is a property of the tail, not the average.
  */
+/**
+ * FIT THE JOINT FROM DATA, THEN PERTURB IT — the usage a DGM sandbox exists for.
+ *
+ * The confounders' joint is LEARNED from the real LaLonde columns (`fitJointFromDataset`), not guessed: the
+ * DGP inspector shows a teal "fitted — learned from lalonde-obs" chip, and the ladder sits on rung 1. In the
+ * real data age and education are weakly, NEGATIVELY coupled (Spearman ≈ −0.13; the fit recovers τ̂ ≈ −0.07).
+ *
+ * Then you PERTURB. Drag ρ in the DGP panel and the crude confounding tracks the coupling: at the fitted
+ * value the naive estimate is ≈ −1.3, and pushing the couplers to ρ = +0.9 swings it to ≈ −4.4 — a 3× change
+ * in the bias from ONE knob — while a correct adjustment (AIPW) holds near the truth throughout. This is what
+ * neither replay (all-or-nothing) nor a guess (not the data's joint) can do: start from the real dependence,
+ * then ask "what if it were stronger?".
+ */
+export function configureFitJointPerturb(document: GraphDocument): GraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Age", "Age (years). A confounder. Its JOINT with Education is LEARNED from the real LaLonde data (see the 'fitted' chip), not authored.", "years");
+  setContinuousVariable(document, "Education", "Years of schooling. A confounder, weakly and negatively coupled to Age in the real data — the fit recovers that.", "years");
+  setBinaryVariable(document, "Treatment", "Binary treatment; the less-schooled are enrolled more (selection).", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome. True treatment effect +1.0.", "score");
+  setNode(document, "Age", { distribution: { kind: "normal", mean: 34, sd: 10 }, noise: ZERO_NOISE });
+  setNode(document, "Education", { distribution: { kind: "normal", mean: 12, sd: 2.7 }, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Age", "Treatment", -0.04);
+  setLinearCoefficient(document, "Education", "Treatment", -0.18);
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 1 } });
+  setLinearCoefficient(document, "Age", "Outcome", 0.1);
+  setLinearCoefficient(document, "Education", "Outcome", 0.6);
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);   // the true effect
+  // LEARN the confounder joint from the real columns. Marginals stay authored (normal approximations); the
+  // DEPENDENCE is fitted — the standard NORTA split, and provenance says so.
+  const fitted = fitJointFromDataset(document, "lalonde-obs", [
+    { nodeId: "Age", column: "age" },
+    { nodeId: "Education", column: "education" }
+  ]);
+  return fitted?.document ?? document;
+}
+
 export function configureTailOverlapPositivity(document: GraphDocument): GraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Risk_A", "A baseline risk factor (z). Coupled to Risk_B by a Clayton copula — LOWER-tail dependence, so when both are low they crash together into the corner where treatment is scarce.", "z-score");

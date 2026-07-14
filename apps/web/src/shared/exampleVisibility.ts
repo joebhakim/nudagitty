@@ -18,6 +18,7 @@ export const VERIFIED_EXAMPLE_IDS: readonly string[] = [
   "confounder-joint-copula",
   "confounder-triple-copula",
   "copula-hidden-confounder",
+  "fit-joint-perturb",
   "tail-overlap-positivity",
   "tail-dependent-confounders",
   "moderated-confounding",

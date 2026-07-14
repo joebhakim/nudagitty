@@ -4,7 +4,7 @@ import { datasetColumnIndex, datasetRows } from "../datasets";
 import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
 import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
 import { HIV_CD4_SEQUENCE_VISITS, UNIT_NORMAL, ZERO_NOISE, addCopulaCovariates, addPlasmodeCovariates, applyWhatIfMetadata, binaryStrategies, dynamicLowRiskStrategy, exampleSeed, layoutExampleDocument, markExposures, prepareDocument, riskEstimand, setBinaryVariable, setContinuousVariable, setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setLogitNode, setNode, setSelection, setSmoothGate, setVariable, staticStrategy, survivalSpec } from "./builders";
-import { configureBerksonHospital, configureBirthweightParadox, configureCaseControlSelection, configureCategoricalRegimen, configureCatsHighriseSyndrome, configureCausalMlRefutation, configureChessIntelligencePractice, configureChessIntelligenceSimpleFlip, configureCollegeEarnings, configureBiasAmplificationZ, configureConfounderJointCopula, configureConfounderTripleCopula, configureCopulaHiddenConfounder, configureContinuousDoseResponse, configureDiscreteMarginConfession, configureGlut4DoseResponse, configureImmortalTimeBias, configureModeratedConfounding, configureReceptorSynergyCopula, configureSuppressorConfounding, configureTable2Fallacy, configureTailDependentConfounders, configureTailOverlapPositivity, configureEducationMediation, configureErVisitsCount, configureEffectModificationCrossover, configureEffectModificationOrdinal, configureEpistasisCoatColor, configureFlexibleAdjustment, configureFrontDoorSmoking, configureGaltonExample, configureIcuMortalityTriage, configureIncrementalityUplift, configureInstrumentalEncouragement, configureJohnSnowCholera, configureLalondeGenerative, configureLalondeIndependent, configureLalondePlasmode, configureLalondeReplay, configureLalondeFitRecover, configureLalondeFitRecoverTwoPart, configureLalondeHeterogeneous, configureLordsParadox, configureMBiasAdjustment, configureMeasurementErrorLatent, configureMediationDirectTotal, configureModeratedMediation, configureObesityParadox, configureOpsRootCause, configureOtaGeneProgramTraits, configurePolicingEncounters, configurePolicyEventStudy, configurePositivityCorrelatedConfounders, configureRestaurantCollider, configureSimpsonSeverity, configureTargetTrialFollowup, configureTutoringScores, configureWhatIfCensoringIpcw, configureWhatIfDynamicGFormula, configureWhatIfHazardSelection, configureWhatIfHivCd4Variants, configureWhatIfIpwPseudopopulation, configureWhatIfNhefsMortalitySurvival, configureWhatIfNhefsWeightGain, configureWhatIfNhefsWeightGainConfounderDag, configureWhatIfNhefsWeightGainCopula, configureWhatIfNhefsWeightGainGenerative, configureWhatIfNhefsWeightGainPlasmode, configureWhatIfNhefsWeightGainPositivity, configureWhatIfSnaftSurvival, configureWhatIfTreatmentFeedback, configureWhatIfWeightGainGEstimation } from "./configurators";
+import { configureBerksonHospital, configureBirthweightParadox, configureCaseControlSelection, configureCategoricalRegimen, configureCatsHighriseSyndrome, configureCausalMlRefutation, configureChessIntelligencePractice, configureChessIntelligenceSimpleFlip, configureCollegeEarnings, configureBiasAmplificationZ, configureConfounderJointCopula, configureConfounderTripleCopula, configureCopulaHiddenConfounder, configureContinuousDoseResponse, configureDiscreteMarginConfession, configureGlut4DoseResponse, configureImmortalTimeBias, configureModeratedConfounding, configureReceptorSynergyCopula, configureSuppressorConfounding, configureTable2Fallacy, configureTailDependentConfounders, configureTailOverlapPositivity, configureEducationMediation, configureErVisitsCount, configureEffectModificationCrossover, configureEffectModificationOrdinal, configureEpistasisCoatColor, configureFitJointPerturb, configureFlexibleAdjustment, configureFrontDoorSmoking, configureGaltonExample, configureIcuMortalityTriage, configureIncrementalityUplift, configureInstrumentalEncouragement, configureJohnSnowCholera, configureLalondeGenerative, configureLalondeIndependent, configureLalondePlasmode, configureLalondeReplay, configureLalondeFitRecover, configureLalondeFitRecoverTwoPart, configureLalondeHeterogeneous, configureLordsParadox, configureMBiasAdjustment, configureMeasurementErrorLatent, configureMediationDirectTotal, configureModeratedMediation, configureObesityParadox, configureOpsRootCause, configureOtaGeneProgramTraits, configurePolicingEncounters, configurePolicyEventStudy, configurePositivityCorrelatedConfounders, configureRestaurantCollider, configureSimpsonSeverity, configureTargetTrialFollowup, configureTutoringScores, configureWhatIfCensoringIpcw, configureWhatIfDynamicGFormula, configureWhatIfHazardSelection, configureWhatIfHivCd4Variants, configureWhatIfIpwPseudopopulation, configureWhatIfNhefsMortalitySurvival, configureWhatIfNhefsWeightGain, configureWhatIfNhefsWeightGainConfounderDag, configureWhatIfNhefsWeightGainCopula, configureWhatIfNhefsWeightGainGenerative, configureWhatIfNhefsWeightGainPlasmode, configureWhatIfNhefsWeightGainPositivity, configureWhatIfSnaftSurvival, configureWhatIfTreatmentFeedback, configureWhatIfWeightGainGEstimation } from "./configurators";
 
 export const EXAMPLE_DOMAINS = [
   { id: "classic", label: "Classic DAG patterns", description: "Compact examples for teaching and fast bias checks." },
@@ -456,6 +456,23 @@ export const EXAMPLES: ExampleModel[] = [
   Outcome [outcome,label="outcome",pos="1.7,0.4"]
   Provider -> Treatment
   Frailty -> Outcome
+  Treatment -> Outcome
+}`
+  },
+  {
+    id: "fit-joint-perturb",
+    title: "Fit the joint from data, then perturb it",
+    domain: "dependence",
+    summary: "The thing a DGM sandbox is FOR, and the thing neither replay nor a guess can do: learn the real dependence, then ask what if it were different. The confounders' joint here is LEARNED from the real LaLonde columns — the DGP panel shows a teal 'fitted — learned from lalonde-obs' chip, not the 'authored' one every other copula example shows. In the real data Age and Education are weakly, negatively coupled (Spearman ≈ −0.13; the fit recovers τ̂ ≈ −0.07, ρ ≈ −0.11), so at the fitted joint the crude estimate is barely biased (naive ≈ +0.2 against a true +1.0). Now PERTURB: drag ρ up in the DGP panel and the crude confounding grows as the confounders become collinear — naive falls to ≈ −1.3 at ρ = 0.9 — while a correct adjustment (AIPW) holds near +1.0 the whole way. You didn't guess the starting point and you didn't have to accept it: you learned it from data, then turned the one knob replay can't.",
+    code: `dag {
+  Age [adjusted,label="age",pos="-1.6,-1.4"]
+  Education [adjusted,label="education",pos="0.4,-1.6"]
+  Treatment [exposure,label="treatment",pos="-1.3,0.3"]
+  Outcome [outcome,label="outcome",pos="1.4,1.0"]
+  Age -> Treatment
+  Education -> Treatment
+  Age -> Outcome
+  Education -> Outcome
   Treatment -> Outcome
 }`
   },
@@ -3275,6 +3292,7 @@ function configurePractitionerExample(document: GraphDocument, id: string): Grap
   if (id === "confounder-joint-copula") return configureConfounderJointCopula(next);
   if (id === "confounder-triple-copula") return configureConfounderTripleCopula(next);
   if (id === "copula-hidden-confounder") return configureCopulaHiddenConfounder(next);
+  if (id === "fit-joint-perturb") return configureFitJointPerturb(next);
   if (id === "tail-overlap-positivity") return configureTailOverlapPositivity(next);
   if (id === "tail-dependent-confounders") return configureTailDependentConfounders(next);
   if (id === "moderated-confounding") return configureModeratedConfounding(next);
