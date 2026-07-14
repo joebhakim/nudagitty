@@ -30,6 +30,7 @@ export default defineConfig({
         gallery: resolve(root, "gallery.html"),
         "joint-lab": resolve(root, "joint-lab.html"),
         effects: resolve(root, "effects.html"),
+        dependence: resolve(root, "dependence.html"),
         // Prototype-only: side-by-side design variants for editor chrome (see src/uilab/).
         "ui-lab": resolve(root, "ui-lab.html")
       }

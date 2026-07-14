@@ -1,4 +1,5 @@
-import { copulaCorrelation, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, topologicalOrder } from "@nudagitty/core";
+import { copulaCorrelation, dependenceState, DEPENDENCE_LADDER, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, topologicalOrder } from "@nudagitty/core";
+import { InfoDot } from "../controls";
 import type {
   EdgeMechanism,
   GraphDocument,
@@ -103,8 +104,12 @@ function corrColor(r: number): string {
   return r >= 0 ? `rgba(200, 60, 50, ${a.toFixed(2)})` : `rgba(50, 90, 200, ${a.toFixed(2)})`;
 }
 
+const LADDER_TIP =
+  "The exogenous variables co-vary, and that co-variation — the JOINT — is a modelling choice with its own ladder, ordered by hypothesis class exactly like the outcome model. Smallest first: independent, then one Gaussian ρ, then a per-pair vine, then tail-dependent families, then regime-varying dependence, and finally REPLAY (the real data's joint — nonparametric, exact, and un-tunable). Climbing does not make you more right; it changes the kind of assumption, and a bigger class fit to thin data invents dependence that isn't there. A copula never touches the marginals — it couples the ranks — so you can turn the correlation knob and watch overlap tighten with every histogram fixed. And because a coupling is a real latent node now, the identification layer SEES it: a copula between a treatment-predictor and an outcome-predictor is confounding, and the DAG will say so. Full explainer: /dependence.html.";
+
 export function DgpInspector(props: { document: GraphDocument; simulation: SimulationResult; onCorrelationChange?: (rho: number) => void }) {
   const copulaRho = copulaCorrelation(props.document);
+  const dependence = dependenceState(props.document);
   const { document, simulation } = props;
   const graph = document.graph;
   const order = topologicalOrder(graph) ?? graph.nodes.map((node) => node.id);
@@ -184,6 +189,28 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
           ))}
         </div>
       </section>
+
+      {dependence && (
+        <section className="dgp-dependence-ladder">
+          <div className="dgp-ladder-head">
+            <span>The joint — dependence rung{<InfoDot tip={LADDER_TIP} href="/dependence.html" />}</span>
+            <span className={`dgp-prov dgp-prov-${dependence.provenance}`}>
+              {dependence.provenance === "fitted"
+                ? `fitted — learned from ${dependence.fittedFrom ?? "data"}`
+                : "authored — you set this"}
+            </span>
+          </div>
+          <div className="dgp-ladder-rungs">
+            {DEPENDENCE_LADDER.map((r) => (
+              <div key={r.rung} className={`dgp-rung${r.rung === dependence.rung ? " active" : ""}`} title={r.hypothesisClass}>
+                <span className="dgp-rung-dot">{r.rung === dependence.rung ? "●" : "○"}</span>
+                <span className="dgp-rung-label">{r.label}</span>
+                {r.rung === dependence.rung && <span className="dgp-rung-class">{r.hypothesisClass}</span>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {copulaRho !== null && props.onCorrelationChange && (
         <section className="dgp-copula-control">

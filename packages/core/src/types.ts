@@ -430,6 +430,12 @@ export interface CopulaBlock {
    * they just remain invisible to identification. `withJointSource` upgrades them.
    */
   source?: string;
+  /**
+   * WHERE THE NUMBERS CAME FROM — orthogonal to which rung the block is on. A Gaussian vine can be a GUESS
+   * (τ = 0.4, authored) or LEARNED (τ̂ from a dataset). The old cloud looked data-learned either way; this is
+   * what lets the UI say which. Absent ⇒ authored (the safe default: never claim data you did not use).
+   */
+  provenance?: { kind: "authored" } | { kind: "fitted"; dataset: string };
 }
 
 export interface SimulationSpec {

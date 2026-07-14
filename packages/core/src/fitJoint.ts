@@ -152,5 +152,7 @@ export function fitJointFromDataset(
   }
   const existing = document.simulation.copulaBlocks?.[0];
   const fit = fitGaussianJoint(existing?.id ?? "cov", mapping.map((m) => m.nodeId), columns, existing?.source);
-  return { document: setCopulaBlock(document, fit.block), fit };
+  // Stamp the provenance: this joint is LEARNED, not guessed. The cloud will say so.
+  const block: CopulaBlock = { ...fit.block, provenance: { kind: "fitted", dataset } };
+  return { document: setCopulaBlock(document, block), fit: { ...fit, block } };
 }
