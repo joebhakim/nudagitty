@@ -32,15 +32,30 @@ function tauLink(family: CopulaFamily, z: number): number {
   if (family === "clayton" || family === "gumbel") return 0.02 + 0.96 * sigmoid(z); // (0.02, 0.98) base magnitude
   return 0.95 * Math.tanh(z);                                                        // gaussian/frank: (−0.95, 0.95)
 }
-function evalTau(m: Moderation, family: CopulaFamily, resolve: (by: number) => number): number {
+/**
+ * `resolve` returns the moderator's DATA value, or NULL when that variable is not available.
+ *
+ * Not available means: it has not been drawn yet. A D-vine draws positions in order, so an edge can only
+ * condition on what precedes it — and `drawn` is a zero-FILLED array, so a moderator pointing past the draw
+ * frontier used to read a literal 0, hand it to `quantiles[by]`, and get back THE MARGINAL'S MINIMUM. Every
+ * sample. Silently. A τ moderated by "the smallest value this variable can take" is not a model of anything.
+ *
+ * Falling back to the authored constant is the honest behaviour: it is the value the user typed, and it is
+ * what the edge would be if the moderation had never been added.
+ */
+function evalTau(m: Moderation, family: CopulaFamily, resolve: (by: number) => number | null): number {
   if (m.by === null || !m.mechanism) return m.constant;
-  return tauLink(family, edgeContribution(resolve(m.by), m.mechanism));
+  const value = resolve(m.by);
+  if (value === null) return m.constant;
+  return tauLink(family, edgeContribution(value, m.mechanism));
 }
-function evalWeight(m: Moderation, resolve: (by: number) => number): number {
+function evalWeight(m: Moderation, resolve: (by: number) => number | null): number {
   if (m.by === null || !m.mechanism) return m.constant;
-  return edgeContribution(resolve(m.by), m.mechanism);
+  const value = resolve(m.by);
+  if (value === null) return m.constant;
+  return edgeContribution(value, m.mechanism);
 }
-function computeMixtureEdge(edge: MixtureEdge, resolve: (by: number) => number): { comps: PairCopula[]; weights: number[] } {
+function computeMixtureEdge(edge: MixtureEdge, resolve: (by: number) => number | null): { comps: PairCopula[]; weights: number[] } {
   const comps: PairCopula[] = edge.components.map((c) => ({ family: c.family, rotation: c.rotation, tau: evalTau(c.tau, c.family, resolve) }));
   if (comps.length === 1) return { comps, weights: [1] };
   const raw = edge.weights.map((w) => evalWeight(w, resolve));
@@ -55,7 +70,7 @@ function isModerated(edge: MixtureEdge): boolean {
 const staticEdgeCache = new WeakMap<MixtureEdge, { comps: PairCopula[]; weights: number[] }>();
 /** Evaluate a mixture edge at one sample's conditioning values. Constant (non-moderated) edges give
  * the same copula every sample, so they are cached once per edge — the hot path for a plain vine. */
-function evaluateMixtureEdge(edge: MixtureEdge, resolve: (by: number) => number): { comps: PairCopula[]; weights: number[] } {
+function evaluateMixtureEdge(edge: MixtureEdge, resolve: (by: number) => number | null): { comps: PairCopula[]; weights: number[] } {
   if (!isModerated(edge)) {
     const hit = staticEdgeCache.get(edge);
     if (hit) return hit;
@@ -262,8 +277,13 @@ export function sampleDVineModerated(
   quantiles: Array<(u: number) => number>,
   pseudo?: Record<string, [number, number]>
 ): { u: number[]; data: number[] } {
+  // Edge (t, e) links line positions e and e+t+1, and is used while drawing the LATTER. So positions 0..e+t
+  // are drawn and available to moderate it; anything at or beyond e+t+1 is not. Returning null there makes
+  // evalTau fall back to the authored constant instead of silently evaluating the moderator at the minimum of
+  // an undrawn variable's marginal.
   const evalAt = (t: number, e: number, drawn: number[]) =>
-    evaluateMixtureEdge(edges[t]?.[e] ?? INDEPENDENCE_EDGE, (by) => quantiles[by]!(drawn[by + 1]!));
+    evaluateMixtureEdge(edges[t]?.[e] ?? INDEPENDENCE_EDGE, (by) =>
+      by < 0 || by > e + t || quantiles[by] === undefined ? null : quantiles[by]!(drawn[by + 1]!));
   const u = dvineCore(w.length, w,
     (t, e, x, v, drawn) => { const { comps, weights } = evalAt(t, e, drawn); return comps.length === 1 ? pairH(comps[0]!, x, v) : mixtureH(comps, weights, x, v); },
     (t, e, tg, v, drawn) => { const { comps, weights } = evalAt(t, e, drawn); return comps.length === 1 ? pairHinv(comps[0]!, tg, v) : mixtureHinv(comps, weights, tg, v); },

@@ -1,5 +1,6 @@
 import { createSeededRandomSource, sampleDistribution } from "../distributions";
 import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
+import { activeCopulaBlocks } from "../copulaActivation";
 import type {
   EdgeMechanism,
   GraphModel,
@@ -88,7 +89,9 @@ export function simulateEmpiricalDistributions(
   const conditions = activeSelectionConditions(spec, graph);
   // Copula blocks couple root-covariate marginals via a moderated mixture vine. Only valid on roots;
   // when present, the analytic/compiled fast paths are skipped so the coupled draw runs in the loop.
-  const blocks = (spec.copulaBlocks ?? []).filter((b) => b.nodes.length >= 2 && b.nodes.every((id) => directedParents(graph, id).length === 0));
+  // The roots-only rule now lives in ONE place (copulaActivation.ts) — it used to be inline here and
+  // ABSENT from runSimulation, which is how the analytic path came to be computed from independent roots.
+  const blocks = activeCopulaBlocks(graph, spec);
   const preparedBlocks = blocks.map((b) => prepareCopulaBlock(b, (id) => normalizeNodeMechanism(spec.nodes[id]).distribution));
   const blockNodeIds = new Set(blocks.flatMap((b) => b.nodes));
   const linearGaussianImportance = blocks.length === 0 ? simulateLinearGaussianConditionedEmpirical(graph, spec, order, conditions, sampleCount, rng) : null;

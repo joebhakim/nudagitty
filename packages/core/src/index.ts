@@ -8,6 +8,7 @@ export * from "./examples";
 export * from "./longitudinal";
 export * from "./instrument";
 export * from "./copula";
+export * from "./copulaActivation";
 export * from "./datasets";
 export * from "./data/pointMass";
 export * from "./doseResponse";

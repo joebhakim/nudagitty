@@ -1,5 +1,6 @@
 import { topologicalOrder } from "../analysis";
 import { createSeededRandomSource, sampleDistribution } from "../distributions";
+import { activeCopulaBlocks, copulaInertReason, inertCopulaBlocks, labelOf } from "../copulaActivation";
 import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import { registerRuntimeDataset } from "../datasets";
 import type {
@@ -120,8 +121,19 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   }
   const selectionConditions = activeSelectionConditions(spec, activeGraph);
   const requestedInference = requestedInferenceMode(selectionConditions);
-  const joint = buildLinearGaussianJoint(activeGraph, spec, order);
+  // A COPULA BLOCK MAKES THE LINEAR-GAUSSIAN JOINT A LIE. buildLinearGaussianJoint assumes independent roots
+  // — that is what makes it closed-form — and it does not know copulaBlocks exist. For an all-Gaussian,
+  // all-linear model with a block it therefore SUCCEEDS, and produces a joint in which the coupled roots are
+  // independent. With a selection condition active, primaryConditioningMethod would then pick "analytic" and
+  // report a conditioning computed from a joint the engine is not simulating. Confidently wrong, via a path
+  // that did not know the copula was there. `simulateEmpiricalDistributions` guarded its own importance path
+  // on exactly this and runSimulation never did.
+  const coupled = activeCopulaBlocks(activeGraph, spec).length > 0;
+  const joint = coupled ? null : buildLinearGaussianJoint(activeGraph, spec, order);
   const candidateAnalyticConditioning = joint ? conditionLinearGaussianJoint(joint, selectionConditions) : null;
+  // …and a block that is authored but INERT (a member gained a parent) must say so. It used to be dropped in
+  // silence while the canvas kept drawing the cloud and the τ sliders kept moving.
+  for (const status of inertCopulaBlocks(activeGraph, spec)) diagnostics.push(copulaInertReason(status, labelOf(activeGraph)));
   const analyticConditioning = shouldApplyAnalyticInference(requestedInference) ? candidateAnalyticConditioning : null;
   const empirical = simulateEmpiricalDistributions(activeGraph, spec, order);
   if (empirical.conditioning.activeConditions.length > 0 && empirical.conditioning.acceptedSamples === 0) {

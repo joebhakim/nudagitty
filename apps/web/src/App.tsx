@@ -59,6 +59,8 @@ import {
   edgeProvenance,
   pinKeyElement,
   pinKeys,
+  copulaInertReason,
+  inertCopulaBlocks,
   replayState,
   setNodeDataMode,
   authorNumber,
@@ -1138,6 +1140,10 @@ export function App() {
     (doc: GraphDocument, ids: string[]) => ids.reduce((acc, id) => setNodeDataMode(acc, id, "fit"), doc),
     []
   );
+  // Copula blocks that are authored but INERT — a member acquired a parent, so it is no longer exogenous and
+  // the whole block stops applying. The engine's own predicate, so the banner cannot describe a state the
+  // simulator disagrees with.
+  const inertJoints = useMemo(() => inertCopulaBlocks(document.graph, document.simulation), [document]);
 
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
@@ -1201,6 +1207,19 @@ export function App() {
           freshly drawn DAG generates nothing, and if the OUTCOME is replaying then do() is exactly 0 — a
           precise, confident, structurally-guaranteed-wrong causal effect. Not dismissible: the state is not
           a notification, it is what the model currently IS. It clears when you fit. */}
+      {/* THE SHARED JOINT IS AUTHORED, DRAWN, AND DOING NOTHING.
+          A copula only applies to EXOGENOUS variables — once a member gains a parent it is no longer
+          exogenous and the block cannot run. That rule is right. The silence was not: one arrow into one
+          member dropped the WHOLE block, every coupling stopped, and the canvas kept drawing the cloud while
+          the Joint Lab kept showing the τ sliders. Same disease as replay; same cure. */}
+      {inertJoints.length > 0 && (
+        <div className="wire-prompt replay" role="status">
+          <span>{copulaInertReason(inertJoints[0]!, labelOf)}</span>
+          <div className="wire-prompt-actions">
+            <button type="button" className="wp-fit" onClick={() => openJointLab("copula")}>Open the joint editor →</button>
+          </div>
+        </div>
+      )}
       {replay.any && (
         <div className="wire-prompt replay" role="status">
           <span>
