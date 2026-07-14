@@ -376,32 +376,32 @@ exports[`engine golden > college-earnings — simulation + do-contrasts are stab
 exports[`engine golden > confounder-joint-copula — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {
-    "do(Dose↑)−do(↓) on Recovery": 4.785576,
+    "do(Dose↑)−do(↓) on Recovery": 4.765411,
   },
   "joint": {
-    "Dose~Recovery": -0.666254,
-    "Severity_A~Dose": 0.845328,
-    "Severity_A~Recovery": -0.765162,
+    "Dose~Recovery": -0.664782,
+    "Severity_A~Dose": 0.84527,
+    "Severity_A~Recovery": -0.764753,
     "Severity_A~Severity_B": 0.680117,
-    "Severity_B~Dose": 0.857122,
-    "Severity_B~Recovery": -0.754787,
+    "Severity_B~Dose": 0.856825,
+    "Severity_B~Recovery": -0.754031,
   },
   "nodes": {
     "Dose": {
-      "mean": 4.985832,
-      "sd": 2.324847,
+      "mean": 5.021247,
+      "sd": 2.317538,
     },
     "Recovery": {
-      "mean": 3.982257,
-      "sd": 2.231388,
+      "mean": 3.951565,
+      "sd": 2.225251,
     },
     "Severity_A": {
-      "mean": 0.00596,
-      "sd": 0.988953,
+      "mean": 0.020875,
+      "sd": 0.985695,
     },
     "Severity_B": {
-      "mean": -0.003283,
-      "sd": 0.979089,
+      "mean": 0.011314,
+      "sd": 0.974798,
     },
   },
 }
@@ -479,32 +479,32 @@ exports[`engine golden > continuous-dose-response — simulation + do-contrasts 
 exports[`engine golden > discrete-margin-confession — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {
-    "do(Dose↑)−do(↓) on Recovery": 2.985742,
+    "do(Dose↑)−do(↓) on Recovery": 2.999456,
   },
   "joint": {
-    "Dose~Recovery": -0.116308,
-    "Risk_A~Dose": 0.700765,
-    "Risk_A~Recovery": -0.383401,
-    "Risk_A~Risk_B": 0.418987,
-    "Risk_B~Dose": 0.700688,
-    "Risk_B~Recovery": -0.362906,
+    "Dose~Recovery": -0.123093,
+    "Risk_A~Dose": 0.702527,
+    "Risk_A~Recovery": -0.385727,
+    "Risk_A~Risk_B": 0.427493,
+    "Risk_B~Dose": 0.707244,
+    "Risk_B~Recovery": -0.370814,
   },
   "nodes": {
     "Dose": {
-      "mean": 6.546476,
-      "sd": 1.400129,
+      "mean": 6.528776,
+      "sd": 1.406841,
     },
     "Recovery": {
-      "mean": 3.174548,
-      "sd": 1.336567,
+      "mean": 3.183988,
+      "sd": 1.339947,
     },
     "Risk_A": {
-      "mean": 0.3068,
-      "sd": 0.461166,
+      "mean": 0.305,
+      "sd": 0.460407,
     },
     "Risk_B": {
-      "mean": 0.716,
-      "sd": 0.450937,
+      "mean": 0.706,
+      "sd": 0.455592,
     },
   },
 }
@@ -2147,40 +2147,40 @@ exports[`engine golden > mediation-direct-total — simulation + do-contrasts ar
 exports[`engine golden > moderated-confounding — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {
-    "do(Treatment↑)−do(↓) on Outcome": 3.399214,
+    "do(Treatment↑)−do(↓) on Outcome": 3.380483,
   },
   "joint": {
-    "Age~Outcome": -0.427799,
-    "Age~Sex": 0.014634,
-    "Age~Smoking": 0.040877,
-    "Age~Treatment": 0.555976,
-    "Sex~Outcome": -0.108471,
-    "Sex~Smoking": -0.020428,
-    "Sex~Treatment": 0.23577,
-    "Smoking~Outcome": -0.428136,
-    "Smoking~Treatment": 0.52208,
-    "Treatment~Outcome": -0.218444,
+    "Age~Outcome": -0.423905,
+    "Age~Sex": 0.015968,
+    "Age~Smoking": 0.031382,
+    "Age~Treatment": 0.551015,
+    "Sex~Outcome": -0.10926,
+    "Sex~Smoking": -0.02181,
+    "Sex~Treatment": 0.232539,
+    "Smoking~Outcome": -0.42205,
+    "Smoking~Treatment": 0.519649,
+    "Treatment~Outcome": -0.209899,
   },
   "nodes": {
     "Age": {
-      "mean": -0.035648,
-      "sd": 1.011595,
+      "mean": -0.020434,
+      "sd": 1.006819,
     },
     "Outcome": {
-      "mean": 3.84265,
-      "sd": 1.639371,
+      "mean": 3.821937,
+      "sd": 1.63231,
     },
     "Sex": {
-      "mean": 0.5068,
-      "sd": 0.499954,
+      "mean": 0.5018,
+      "sd": 0.499997,
     },
     "Smoking": {
-      "mean": 0.002411,
-      "sd": 0.999533,
+      "mean": 0.019359,
+      "sd": 0.99585,
     },
     "Treatment": {
-      "mean": 5.363336,
-      "sd": 1.751442,
+      "mean": 5.391499,
+      "sd": 1.743014,
     },
   },
 }
@@ -2869,24 +2869,24 @@ exports[`engine golden > positivity-correlated-confounders — simulation + do-c
 exports[`engine golden > receptor-synergy-copula — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {
-    "do(Drug=1)−do(0) on Response": 0.034541,
+    "do(Drug=1)−do(0) on Response": 0.053923,
   },
   "joint": {
-    "Drug~Response": 0.043041,
-    "Genotype~Drug": -0.010076,
-    "Genotype~Receptor_B": 0.001046,
-    "Genotype~Response": -0.439963,
-    "Genotype~Synergy": -0.818118,
+    "Drug~Response": 0.047778,
+    "Genotype~Drug": -0.009068,
+    "Genotype~Receptor_B": 0.002035,
+    "Genotype~Response": -0.44142,
+    "Genotype~Synergy": -0.818381,
     "Receptor_A~Drug": 0.018094,
-    "Receptor_A~Genotype": 0.004019,
-    "Receptor_A~Receptor_B": -0.022888,
-    "Receptor_A~Response": -0.016179,
-    "Receptor_A~Synergy": -0.014528,
-    "Receptor_B~Drug": -0.00396,
-    "Receptor_B~Response": 0.015823,
-    "Receptor_B~Synergy": -0.005681,
-    "Synergy~Drug": 0.003025,
-    "Synergy~Response": 0.54181,
+    "Receptor_A~Genotype": 0.005142,
+    "Receptor_A~Receptor_B": -0.011908,
+    "Receptor_A~Response": -0.01556,
+    "Receptor_A~Synergy": -0.010377,
+    "Receptor_B~Drug": -0.005928,
+    "Receptor_B~Response": 0.01495,
+    "Receptor_B~Synergy": -0.001393,
+    "Synergy~Drug": 0.000972,
+    "Synergy~Response": 0.54271,
   },
   "nodes": {
     "Drug": {
@@ -2894,24 +2894,24 @@ exports[`engine golden > receptor-synergy-copula — simulation + do-contrasts a
       "sd": 0.499964,
     },
     "Genotype": {
-      "mean": 0.514857,
-      "sd": 0.499779,
+      "mean": 0.508714,
+      "sd": 0.499924,
     },
     "Receptor_A": {
-      "mean": -0.015299,
-      "sd": 1.008355,
+      "mean": -0.000141,
+      "sd": 1.004504,
     },
     "Receptor_B": {
-      "mean": -0.020025,
-      "sd": 1.007331,
+      "mean": -0.005834,
+      "sd": 1.002845,
     },
     "Response": {
-      "mean": 0.030242,
-      "sd": 2.401218,
+      "mean": 0.035152,
+      "sd": 2.408074,
     },
     "Synergy": {
-      "mean": -0.033385,
-      "sd": 1.675051,
+      "mean": -0.023694,
+      "sd": 1.672854,
     },
   },
 }
@@ -3035,32 +3035,32 @@ exports[`engine golden > table-2-fallacy — simulation + do-contrasts are stabl
 exports[`engine golden > tail-dependent-confounders — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {
-    "do(Dose↑)−do(↓) on Recovery": 4.884938,
+    "do(Dose↑)−do(↓) on Recovery": 4.859614,
   },
   "joint": {
-    "Dose~Recovery": -0.700122,
-    "Severity_A~Dose": 0.854193,
-    "Severity_A~Recovery": -0.774527,
+    "Dose~Recovery": -0.699307,
+    "Severity_A~Dose": 0.854,
+    "Severity_A~Recovery": -0.773957,
     "Severity_A~Severity_B": 0.677273,
-    "Severity_B~Dose": 0.856326,
-    "Severity_B~Recovery": -0.77179,
+    "Severity_B~Dose": 0.856191,
+    "Severity_B~Recovery": -0.771347,
   },
   "nodes": {
     "Dose": {
-      "mean": 4.982124,
-      "sd": 2.349331,
+      "mean": 5.018196,
+      "sd": 2.336712,
     },
     "Recovery": {
-      "mean": 4.020026,
-      "sd": 2.250878,
+      "mean": 3.988764,
+      "sd": 2.240795,
     },
     "Severity_A": {
-      "mean": -0.002774,
-      "sd": 1.001541,
+      "mean": 0.01235,
+      "sd": 0.997373,
     },
     "Severity_B": {
-      "mean": -0.014163,
-      "sd": 0.995368,
+      "mean": 0.000773,
+      "sd": 0.990618,
     },
   },
 }

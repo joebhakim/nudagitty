@@ -1,6 +1,6 @@
 import { inverseStandardNormalCdf as Ninv, standardNormalCdf as Phi } from "./simulation/math";
 import { edgeContribution } from "./simulation/interpreter";
-import { buildDistributionQuantile } from "./distributions";
+import { marginalQuantile } from "./marginalQuantile";
 import type { CopulaBlock, CopulaComponent, CopulaFamily, CopulaRotation, MixtureEdge, Moderation, NodeDistribution, PairCopula } from "./types";
 export type { CopulaBlock, CopulaComponent, CopulaFamily, CopulaRotation, MixtureEdge, Moderation, PairCopula } from "./types";
 
@@ -277,10 +277,17 @@ export interface PreparedCopulaBlock {
   quantiles: Array<(u: number) => number>; // position order
   nodeIdByPosition: string[];              // position → node id
 }
-/** Build a block's marginal quantiles once (position order) from each node's distribution. */
+/**
+ * Build a block's marginal quantiles once (position order) from each node's distribution.
+ *
+ * `marginalQuantile`, not `buildDistributionQuantile`: the latter is a 4000-sample EMPIRICAL quantile that
+ * INTERPOLATES, which on this hot path meant (a) tails distorted by up to 3.6% even for a normal, where an
+ * exact probit was available all along, and (b) fractional atoms — a vine-coupled Poisson emitted a count of
+ * 0.18 on 0.33% of draws, and a categorical emitted a fractional level index. See marginalQuantile.ts.
+ */
 export function prepareCopulaBlock(block: CopulaBlock, marginalOf: (nodeId: string) => NodeDistribution): PreparedCopulaBlock {
   const nodeIdByPosition = block.order.map((varIdx) => block.nodes[varIdx]!);
-  return { block, quantiles: nodeIdByPosition.map((id) => buildDistributionQuantile(marginalOf(id))), nodeIdByPosition };
+  return { block, quantiles: nodeIdByPosition.map((id) => marginalQuantile(marginalOf(id))), nodeIdByPosition };
 }
 /** Draw one coupled sample for the block → { nodeId: value } (marginals applied). Consumes d uniforms. */
 export function drawCopulaBlockSample(prepared: PreparedCopulaBlock, rng: () => number): Record<string, number> {

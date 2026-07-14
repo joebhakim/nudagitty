@@ -1,5 +1,6 @@
 import { datasetRows } from "../datasets";
 import { sampleDistribution } from "../distributions";
+import { marginalQuantile } from "../marginalQuantile";
 import type {
   EdgeMechanism,
   NodeDistribution,
@@ -178,8 +179,12 @@ export function finalizeNodeValue(value: number, mechanism: NodeMechanism, varia
   // Gaussian copula: η (= value, built from latent-Gaussian parents + noise) is mapped through
   // Φ then the node's target marginal — deterministic given η, for both continuous and binary
   // marginals (so the cross-covariate correlation carried by the shared latent is preserved).
+  //
+  // `marginalQuantile` is now the ONE F⁻¹ in the app, shared with the vine. The local one this replaced had
+  // closed forms for 7 of 12 kinds and SILENTLY RETURNED A CONSTANT for the rest — a copula covariate with a
+  // gamma, beta, poisson or student-t marginal was a degenerate point mass, and a categorical one was 0.
   if (mechanism.combiner === "copula_marginal") {
-    return inverseMarginalCdf(mechanism.distribution, standardNormalCdf(value));
+    return marginalQuantile(mechanism.distribution)(standardNormalCdf(value));
   }
   const regularContributions = contributions.filter((contribution) => !contribution.absorbing).map((contribution) => contribution.value);
   // Count family: the combiner is the (log) link giving the mean λ = link(η); draw a Poisson.
@@ -413,37 +418,35 @@ export function safeExp(value: number): number {
   return Math.exp(Math.max(-30, Math.min(30, value)));
 }
 
+/**
+ * Force a value onto its variable's SUPPORT.
+ *
+ * A copula block draws its members directly (bypassing finalizeNodeValue), so this is the only thing standing
+ * between a coupled node and a value its own family says is impossible. It used to coerce `binary` and
+ * nothing else — so a coupled `count` could be 3.7 and a coupled `categorical` could be level 1.4.
+ *
+ * The marginal quantile now returns integers for atomic distributions, so this is belt-and-braces rather than
+ * the sole defence — but it is cheap, and it is what makes the guarantee a property of the VARIABLE (which is
+ * where a user reasons about it) rather than of whichever distribution happens to be attached to it.
+ */
 export function coerceVariableValue(value: number, variable: VariableModel): number {
-  return variable.valueType === "binary" ? coerceBinary(value) : value;
-}
-
-// Map a uniform u = Φ(η) to the node's target marginal (the copula inverse-CDF, F⁻¹). Covers
-// the marginal kinds copula covariates use; others fall back to their mean (a no-op marginal).
-function inverseMarginalCdf(distribution: NodeDistribution, u: number): number {
-  const p = Math.min(1 - 1e-12, Math.max(1e-12, u));
-  switch (distribution.kind) {
-    case "normal": return distribution.mean + distribution.sd * probit(p);
-    case "lognormal": return Math.exp(distribution.meanLog + distribution.sdLog * probit(p));
-    case "uniform": return distribution.min + (distribution.max - distribution.min) * p;
-    case "bernoulli": return p > 1 - distribution.p ? 1 : 0;
-    case "constant": return distribution.value;
-    case "exponential": return -Math.log(1 - p) / Math.max(distribution.rate, Number.EPSILON);
-    case "laplace": {
-      const m = distribution.mean, b = distribution.scale;
-      return p < 0.5 ? m + b * Math.log(2 * p) : m - b * Math.log(2 * (1 - p));
+  switch (variable.valueType) {
+    case "binary":
+      return coerceBinary(value);
+    case "count":
+      return Math.max(0, Math.round(value));
+    case "ordinal":
+    case "categorical": {
+      const levels = variable.responseFamily?.levels;
+      const top = typeof levels === "number" && levels > 0 ? levels - 1 : Number.POSITIVE_INFINITY;
+      return Math.min(top, Math.max(0, Math.round(value)));
     }
     default:
-      // poisson / beta / gamma / student_t: no closed-form quantile here; fall back to the mean.
-      return sampleDistributionMeanFallback(distribution);
+      return value;
   }
 }
 
-function sampleDistributionMeanFallback(distribution: NodeDistribution): number {
-  switch (distribution.kind) {
-    case "poisson": return distribution.lambda;
-    case "beta": return distribution.alpha / (distribution.alpha + distribution.beta);
-    case "gamma": return distribution.shape * distribution.scale;
-    case "student_t": return distribution.mean;
-    default: return 0;
-  }
-}
+// inverseMarginalCdf lived here. It is gone: see marginalQuantile.ts, which is now the single F⁻¹ shared by
+// the one-factor path and the vine. It had closed forms for 7 of 12 distribution kinds and silently returned
+// the MEAN for poisson / gamma / beta / student_t and 0 for categorical — so a copula covariate with any of
+// those marginals was a constant, with no error and no diagnostic.
