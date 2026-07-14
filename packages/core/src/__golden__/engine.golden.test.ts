@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EXAMPLES, exampleDocument } from "../examples";
 import { runSimulation } from "../simulation";
 import { normalizeVariableModel } from "../graph";
+import { jointFingerprint } from "./jointFingerprint";
 import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
 
 // ---------------------------------------------------------------------------
@@ -12,6 +13,16 @@ import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
 // are seeded (createSeededRandomSource), so these snapshots are deterministic.
 // A snapshot diff during the refactor means an UNINTENDED behavior change —
 // investigate; never `-u` it blindly.
+//
+// THREE THINGS ARE LOCKED, and it took a near-miss to learn why all three:
+//   nodes         the MARGINALS
+//   doContrasts   the CAUSAL EFFECTS
+//   joint         the DEPENDENCE  ← added 2026-07; see jointFingerprint.ts
+//
+// The first two are both INVARIANT to the dependence layer — NORTA preserves a marginal through any copula,
+// and g-computation is invariant to the joint of the confounders. So for as long as this net had only those
+// two, you could have set every τ in the app to zero and it would have moved only in Monte-Carlo noise.
+// `goldenSeesJoint.test.ts` is the mutation test that proves the third column actually catches that.
 // ---------------------------------------------------------------------------
 
 const r6 = (x: number | null | undefined): number | null =>
@@ -75,7 +86,12 @@ function snapshotExample(id: string) {
     }
   }
 
-  return { nodes, doContrasts };
+  // The DEPENDENCE. Rank correlation for every pair — a functional of the copula alone, so it cannot be
+  // confused by a marginal that moved, and it is mechanism-agnostic so it survives the redesign that turns
+  // the copula block into a latent node.
+  const joint = jointFingerprint(graph, base);
+
+  return { nodes, doContrasts, joint };
 }
 
 describe("engine golden", () => {
