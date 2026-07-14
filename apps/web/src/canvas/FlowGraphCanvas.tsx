@@ -208,11 +208,14 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     return live;
   }, [nodes, nodesById, props.graph.nodes]);
 
-  // Plasmode joint sources hide their REAL latent node + its table_lookup edges — the cloud stands in
-  // for them (so copula and plasmode read as the same object). Copula sources have no node to hide.
+  // A joint source hides its REAL latent node and the edges out of it — the CLOUD stands in for them. Both
+  // kinds now have one: plasmode's row-index source, and (since the copula gained a latent so identification
+  // could see it) the copula's joint source. That is the point of the redesign — all three dependence
+  // mechanisms are now the same object, so they hide the same way and the cloud finally depicts a node that
+  // EXISTS. It used to be painted over nothing.
   const hiddenNodeIds = useMemo(() => {
     const hidden = new Set<string>();
-    for (const cloud of props.jointSources) if (cloud.kind === "plasmode" && cloud.sourceId) hidden.add(cloud.sourceId);
+    for (const cloud of props.jointSources) if (cloud.sourceId) hidden.add(cloud.sourceId);
     return hidden;
   }, [props.jointSources]);
 

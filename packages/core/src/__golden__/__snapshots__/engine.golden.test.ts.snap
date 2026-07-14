@@ -380,11 +380,15 @@ exports[`engine golden > confounder-joint-copula — simulation + do-contrasts a
   },
   "joint": {
     "Dose~Recovery": -0.664782,
+    "Dose~joint:cov": 0,
+    "Recovery~joint:cov": 0,
     "Severity_A~Dose": 0.84527,
     "Severity_A~Recovery": -0.764753,
     "Severity_A~Severity_B": 0.680117,
+    "Severity_A~joint:cov": 0,
     "Severity_B~Dose": 0.856825,
     "Severity_B~Recovery": -0.754031,
+    "Severity_B~joint:cov": 0,
   },
   "nodes": {
     "Dose": {
@@ -402,6 +406,10 @@ exports[`engine golden > confounder-joint-copula — simulation + do-contrasts a
     "Severity_B": {
       "mean": 0.011314,
       "sd": 0.974798,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
     },
   },
 }
@@ -483,11 +491,15 @@ exports[`engine golden > discrete-margin-confession — simulation + do-contrast
   },
   "joint": {
     "Dose~Recovery": -0.123093,
+    "Dose~joint:cov": 0,
+    "Recovery~joint:cov": 0,
     "Risk_A~Dose": 0.702527,
     "Risk_A~Recovery": -0.385727,
     "Risk_A~Risk_B": 0.427493,
+    "Risk_A~joint:cov": 0,
     "Risk_B~Dose": 0.707244,
     "Risk_B~Recovery": -0.370814,
+    "Risk_B~joint:cov": 0,
   },
   "nodes": {
     "Dose": {
@@ -505,6 +517,10 @@ exports[`engine golden > discrete-margin-confession — simulation + do-contrast
     "Risk_B": {
       "mean": 0.706,
       "sd": 0.455592,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
     },
   },
 }
@@ -2154,12 +2170,17 @@ exports[`engine golden > moderated-confounding — simulation + do-contrasts are
     "Age~Sex": 0.015968,
     "Age~Smoking": 0.031382,
     "Age~Treatment": 0.551015,
+    "Age~joint:cov": 0,
+    "Outcome~joint:cov": 0,
     "Sex~Outcome": -0.10926,
     "Sex~Smoking": -0.02181,
     "Sex~Treatment": 0.232539,
+    "Sex~joint:cov": 0,
     "Smoking~Outcome": -0.42205,
     "Smoking~Treatment": 0.519649,
+    "Smoking~joint:cov": 0,
     "Treatment~Outcome": -0.209899,
+    "Treatment~joint:cov": 0,
   },
   "nodes": {
     "Age": {
@@ -2181,6 +2202,10 @@ exports[`engine golden > moderated-confounding — simulation + do-contrasts are
     "Treatment": {
       "mean": 5.391499,
       "sd": 1.743014,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
     },
   },
 }
@@ -2873,20 +2898,26 @@ exports[`engine golden > receptor-synergy-copula — simulation + do-contrasts a
   },
   "joint": {
     "Drug~Response": 0.047778,
+    "Drug~joint:cov": 0,
     "Genotype~Drug": -0.009068,
     "Genotype~Receptor_B": 0.002035,
     "Genotype~Response": -0.44142,
     "Genotype~Synergy": -0.818381,
+    "Genotype~joint:cov": 0,
     "Receptor_A~Drug": 0.018094,
     "Receptor_A~Genotype": 0.005142,
     "Receptor_A~Receptor_B": -0.011908,
     "Receptor_A~Response": -0.01556,
     "Receptor_A~Synergy": -0.010377,
+    "Receptor_A~joint:cov": 0,
     "Receptor_B~Drug": -0.005928,
     "Receptor_B~Response": 0.01495,
     "Receptor_B~Synergy": -0.001393,
+    "Receptor_B~joint:cov": 0,
+    "Response~joint:cov": 0,
     "Synergy~Drug": 0.000972,
     "Synergy~Response": 0.54271,
+    "Synergy~joint:cov": 0,
   },
   "nodes": {
     "Drug": {
@@ -2912,6 +2943,10 @@ exports[`engine golden > receptor-synergy-copula — simulation + do-contrasts a
     "Synergy": {
       "mean": -0.023694,
       "sd": 1.672854,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
     },
   },
 }
@@ -3039,11 +3074,15 @@ exports[`engine golden > tail-dependent-confounders — simulation + do-contrast
   },
   "joint": {
     "Dose~Recovery": -0.699307,
+    "Dose~joint:cov": 0,
+    "Recovery~joint:cov": 0,
     "Severity_A~Dose": 0.854,
     "Severity_A~Recovery": -0.773957,
     "Severity_A~Severity_B": 0.677273,
+    "Severity_A~joint:cov": 0,
     "Severity_B~Dose": 0.856191,
     "Severity_B~Recovery": -0.771347,
+    "Severity_B~joint:cov": 0,
   },
   "nodes": {
     "Dose": {
@@ -3061,6 +3100,10 @@ exports[`engine golden > tail-dependent-confounders — simulation + do-contrast
     "Severity_B": {
       "mean": 0.000773,
       "sd": 0.990618,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
     },
   },
 }

@@ -364,7 +364,17 @@ export type EdgeMechanismKind =
   // Plasmode: the parent is a shared row-index source; this edge returns the embedded dataset's
   // value at dataTable[floor(parent)][dataColumn]. All covariates reading the same row reproduce
   // the real joint dependence exactly. See `dataset` / `dataColumn` below.
-  | "table_lookup";
+  | "table_lookup"
+  // COPULA: the parent is the block's JOINT SOURCE — the latent common cause the coupled variables share.
+  // Structurally it is an ordinary directed edge, which is the whole point: the IDENTIFICATION layer can see
+  // it, so a copula finally opens the backdoor paths it has always actually opened. Generatively it
+  // contributes NOTHING — the vine draws the whole block as a unit, exactly as a table_lookup node IS its
+  // data cell. The edge is the STRUCTURE; the vine in `simulation.copulaBlocks` is the PARAMETER.
+  //
+  // Without this, a copula was form without structure: it created real confounding that analysis.ts could
+  // not see. Measured on X1→T, X2→Y, T→Y with a coupling on (X1,X2): the DAG reported an EMPTY adjustment
+  // set and AIPW returned +3.35 against a truth of +1.00.
+  | "copula_draw";
 
 export interface PiecewisePoint {
   x: number;
@@ -409,6 +419,17 @@ export interface CopulaBlock {
   order: number[];          // D-vine order: line position → index into `nodes`
   edges: MixtureEdge[][];   // [tree][edge], truncatable
   depth: number;
+  /**
+   * The JOINT SOURCE: a real, latent DAG node that is the parent of every member via a `copula_draw` edge.
+   *
+   * It exists so the graph TELLS THE TRUTH. A copula coupling IS a latent common cause — the engine has
+   * always known that (a do() on a coupled node severs its coupling, "because the copula is a latent common
+   * cause"), but the graph did not contain one, so `analysis.ts` could not see the backdoor paths it opened.
+   *
+   * Absent ⇒ a LEGACY block from a share link written before this existed. Those still simulate correctly;
+   * they just remain invisible to identification. `withJointSource` upgrades them.
+   */
+  source?: string;
 }
 
 export interface SimulationSpec {

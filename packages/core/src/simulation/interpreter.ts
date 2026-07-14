@@ -54,6 +54,11 @@ export function edgeContribution(parentValue: number, mechanism: EdgeMechanism):
       return interpolateMonotoneCubic(parentValue, mechanism.points);
     case "table_lookup":
       return tableLookup(parentValue, mechanism);
+    // The joint source → coupled member edge. STRUCTURE, not generation: it exists so d-separation sees the
+    // latent common cause a copula actually is. The vine draws the whole block as a unit, so this edge must
+    // contribute exactly nothing to the member's value — like a table_lookup node, which IS its data cell.
+    case "copula_draw":
+      return 0;
     case "linear":
       return mechanism.coefficient * parentValue;
   }

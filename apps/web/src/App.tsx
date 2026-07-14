@@ -61,6 +61,7 @@ import {
   pinKeys,
   copulaInertReason,
   inertCopulaBlocks,
+  isExogenous,
   replayState,
   setNodeDataMode,
   authorNumber,
@@ -442,7 +443,9 @@ export function App() {
           if (c0.tau.by !== null) { const mid = block.nodes[block.order[c0.tau.by]!]; if (mid) moderators.add(mid); }
         }
       }
-      if (coupled.size > 0) clouds.push({ id: block.id, kind: "copula", nodeIds: [...coupled], moderatorIds: [...moderators].filter((m) => !coupled.has(m)), label: "shared hidden causes", sublabel: "copula" });
+      // sourceId: the block's REAL latent node — the canvas hides it and draws this cloud in its place,
+      // exactly as it does for a plasmode row-index source. The cloud now depicts a node that exists.
+      if (coupled.size > 0) clouds.push({ id: block.id, kind: "copula", nodeIds: [...coupled], moderatorIds: [...moderators].filter((m) => !coupled.has(m)), label: "shared hidden causes", sublabel: "copula", ...(block.source ? { sourceId: block.source } : {}) });
     }
     for (const source of plasmodeSources(document)) {
       // A cloud represents a SHARED joint — needs ≥2 coupled covariates. A single-target source (e.g. the
@@ -480,9 +483,12 @@ export function App() {
 
   // Root covariates (confounders) — the nodes a copula block may couple: roots that aren't the
   // exposure/outcome/latent. Mirrors CopulaBlockEditor.rootCovariates so canvas + Joint Lab agree.
+  // EXOGENOUS, not "parentless": a coupled variable now has a parent — its own joint source — and is still
+  // exogenous. Using the naive test here would drop every coupled variable out of the Couple tool and the
+  // joint editor the moment its block gained a latent. See isExogenous.
   const rootCovariateIds = useMemo(() => document.graph.nodes
-    .filter((node) => directedParents(document.graph, node.id).length === 0 && !node.roles.exposure && !node.roles.outcome && !node.roles.latent)
-    .map((node) => node.id), [document.graph]);
+    .filter((node) => isExogenous(document.graph, document.simulation, node.id) && !node.roles.exposure && !node.roles.outcome && !node.roles.latent)
+    .map((node) => node.id), [document]);
 
   const createOrSelectCoupling = useCallback((target: string) => {
     if (!rootCovariateIds.includes(target)) {

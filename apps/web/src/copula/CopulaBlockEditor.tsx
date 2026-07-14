@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { normalizeNodeMechanism, setCopulaBlock, simpleEdge } from "@nudagitty/core";
+import { isExogenous, normalizeNodeMechanism, setCopulaBlock, simpleEdge } from "@nudagitty/core";
 import type { CopulaBlock, GraphDocument } from "@nudagitty/core";
 import { CopulaAuthor, type CopulaVariable, type VineSpec } from "./CopulaAuthor";
 
 // In-app mount of CopulaAuthor: authors the joint dependence of the root covariates (confounders)
 // and commits it as a copula block, so the simulation — and the effect stack / overlap card — react.
 // Marginals are read from the nodes; only the dependence is authored here.
+// EXOGENOUS, not "parentless". A coupled variable has a parent now — its joint source — and is still
+// exogenous. With the naive test, a block's own members would vanish from this list the moment it gained a
+// latent; blockToVine would then return null, the editor would seed a default vine (every τ = 0), and the
+// first slider touch would WIPE the couplings.
 function rootCovariates(document: GraphDocument): CopulaVariable[] {
   const graph = document.graph;
-  const hasParent = (id: string) => graph.edges.some((e) => e.kind === "directed" && e.target === id);
   return graph.nodes
-    .filter((n) => !hasParent(n.id) && !n.roles.exposure && !n.roles.outcome && !n.roles.latent)
+    .filter((n) => isExogenous(graph, document.simulation, n.id) && !n.roles.exposure && !n.roles.outcome && !n.roles.latent)
     .map((n) => ({ id: n.id, name: n.label || n.id, marginal: normalizeNodeMechanism(document.simulation.nodes[n.id]).distribution }));
 }
 function defaultVine(d: number): VineSpec {

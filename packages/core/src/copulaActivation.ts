@@ -39,10 +39,40 @@ export interface CopulaBlockStatus {
 
 export function copulaBlockStatuses(graph: GraphModel, spec: SimulationSpec): CopulaBlockStatus[] {
   return (spec.copulaBlocks ?? []).map((block) => {
-    const parented = block.nodes.filter((id) => directedParents(graph, id).length > 0);
+    // "Exogenous" now means: no parents EXCEPT the block's own joint source. That source is the latent common
+    // cause the copula has always been — it is in the graph so identification can see it, and it does not
+    // make its children endogenous, any more than a plasmode row-index source does. Any OTHER parent still
+    // disqualifies a member, for the reason the rule exists: the variable is no longer exogenous, and its
+    // dependence should come through the DAG rather than through a joint authored on the assumption it had
+    // none.
+    const parented = block.nodes.filter((id) =>
+      directedParents(graph, id).some((parent) => parent !== block.source));
     const degenerate = block.nodes.length < 2;
     return { block, parented, degenerate, active: !degenerate && parented.length === 0 };
   });
+}
+
+/** The joint-source node of every block that has one — the latent common causes, as real graph nodes. */
+export function jointSourceIds(spec: SimulationSpec): Set<string> {
+  return new Set((spec.copulaBlocks ?? []).map((b) => b.source).filter((id): id is string => Boolean(id)));
+}
+
+/**
+ * IS THIS VARIABLE EXOGENOUS? — the predicate every "can it be coupled?" check must use.
+ *
+ * "No parents" was the right test until a coupling started putting a latent node in the graph. Now a coupled
+ * variable HAS a parent — its own joint source — and it is still exogenous: that latent is the copula's own
+ * structure, not a cause arriving from the DAG.
+ *
+ * Getting this wrong is not cosmetic. `rootCovariateIds` (the Couple tool) and `rootCovariates` (the joint
+ * editor) both used the naive test, so the moment a block gained its source, every one of its members would
+ * have vanished from the editor's variable list — and `blockToVine` returns null when the ids do not match,
+ * so the editor would have silently seeded a DEFAULT vine (every τ = 0) and the first slider touch would have
+ * WIPED the couplings.
+ */
+export function isExogenous(graph: GraphModel, spec: SimulationSpec, nodeId: string): boolean {
+  const sources = jointSourceIds(spec);
+  return directedParents(graph, nodeId).every((parent) => sources.has(parent));
 }
 
 /** The blocks the engine will actually draw from. The ONLY definition — do not re-derive it inline. */

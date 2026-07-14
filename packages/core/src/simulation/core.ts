@@ -1,6 +1,7 @@
 import { topologicalOrder } from "../analysis";
 import { createSeededRandomSource, sampleDistribution } from "../distributions";
 import { activeCopulaBlocks, copulaInertReason, inertCopulaBlocks, labelOf } from "../copulaActivation";
+import { drawCopulaBlockSample, prepareCopulaBlock } from "../copulaVine";
 import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import { registerRuntimeDataset } from "../datasets";
 import type {
@@ -70,6 +71,20 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   const values: Record<string, number> = {};
   const analyticByNode = new Map<string, SimulatedAnalyticDistribution | null>();
   const contributions: Record<string, number> = {};
+
+  // THE SINGLE DRAW IS NOW COUPLED. It never was: runSimulation contained no reference to copulaBlocks, so
+  // the scalar on each node chip was drawn INDEPENDENTLY from its marginal while the histogram beside it —
+  // from simulateEmpiricalDistributions — was coupled. The chip and its own plot disagreed about the joint.
+  // (This costs no golden churn: the empirical distributions run on their own rng stream.)
+  const liveBlocks = activeCopulaBlocks(activeGraph, spec);
+  const blockDraw: Record<string, number> = {};
+  if (liveBlocks.length > 0) {
+    for (const block of liveBlocks) {
+      const prepared = prepareCopulaBlock(block, (id) => normalizeNodeMechanism(spec.nodes[id]).distribution);
+      Object.assign(blockDraw, drawCopulaBlockSample(prepared, rng));
+    }
+  }
+
   for (const id of order) {
     const mechanism = normalizeNodeMechanism(spec.nodes[id]);
     const variable = normalizeVariableModel(nodesById.get(id)?.variable);
@@ -77,6 +92,15 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
       const value = coerceVariableValue(spec.overrides[id] ?? 0, variable);
       values[id] = value;
       analyticByNode.set(id, analyticConstant(value, "hard do intervention"));
+      continue;
+    }
+    // A COUPLED MEMBER takes its value from the block, not from its parents. Its only parent is the joint
+    // source, and that edge is STRUCTURE (so d-separation sees the latent common cause) — it generates
+    // nothing. Exactly the shape of a plasmode node, which IS its data cell.
+    if (Object.hasOwn(blockDraw, id)) {
+      const value = coerceVariableValue(blockDraw[id] ?? 0, variable);
+      values[id] = value;
+      analyticByNode.set(id, null);   // NORTA through a vine is not a linear-Gaussian marginal
       continue;
     }
     const parents = directedParents(activeGraph, id);
