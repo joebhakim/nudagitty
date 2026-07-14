@@ -1,6 +1,8 @@
 import { parseModel } from "../parser";
 import { analyzeGraph } from "../analysis";
 import { datasetColumnIndex, datasetRows } from "../datasets";
+import { setCopulaBlock } from "../copula";
+import { gaussianVineFromCorrelation, oneFactorCorrelation } from "../gaussianVine";
 import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
 import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
 
@@ -486,23 +488,44 @@ export function setLinearCoefficient(document: GraphDocument, source: string, ta
 // covariate's exact marginal as F⁻¹(Φ(η)). Pairwise correlation ≈ loading_i · loading_j, so
 // same-sign loadings on the shared factor make the covariates co-vary while each marginal is hit
 // exactly. The `source` node and one edge source→covariate must exist in the DAG code.
+/**
+ * ONE-FACTOR COVARIATES — now a PRESET OF THE VINE, not a second engine.
+ *
+ * The signature is unchanged (`loading` per covariate), because the one-factor model is a perfectly good way
+ * to AUTHOR a joint: "these all load on one shared health factor" is how a person thinks. What changed is
+ * what it COMPILES TO. It used to be its own engine — combiner `copula_marginal`, λ on the edge, residual
+ * sd = √(1−λ²) on the node — and that engine:
+ *
+ *   • had a hidden invariant, λ² + sd² = 1, SPLIT ACROSS TWO OBJECTS. Edit the coefficient in the edge editor
+ *     and the marginal breaks: silently by 3% (invisible) or by 38% (a cliff), depending where you started.
+ *     The code said so out loud — "editing the edge coefficient alone would silently break the marginal" —
+ *     and nothing stopped you.
+ *   • could express only a Gaussian, rank-1 correlation. No tail dependence, no rotation, no mixture, no
+ *     moderation. A strict subset of the vine.
+ *   • had its own broken F⁻¹ (five distributions silently degenerated to a constant — see marginalQuantile).
+ *
+ * A one-factor model is a Gaussian copula with correlation R_ij = λ_i·λ_j, and A REGULAR VINE IS A COMPLETE
+ * PARAMETERISATION OF A CORRELATION MATRIX — so the translation is EXACT, not an approximation. Verified on
+ * both shipped blocks, including the 6-covariate one with unequal loadings and a negative one: all 15 pairs
+ * land on λ_i·λ_j (gaussianVine.test.ts).
+ *
+ * The `sourceId` node — already in the DAG, already latent — becomes the block's JOINT SOURCE. So the graph
+ * shape is untouched; only the mechanism under it changes. There is no λ any more, so there is no invariant
+ * to break.
+ */
 export function addCopulaCovariates(
   document: GraphDocument,
   sourceId: string,
   covariates: Array<{ id: string; marginal: NodeDistribution; loading: number }>
 ) {
-  setNode(document, sourceId, { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
-  for (const { id, marginal, loading } of covariates) {
-    const lambda = Math.max(-0.985, Math.min(0.985, loading));
-    const residualSd = Math.sqrt(Math.max(0, 1 - lambda * lambda));
-    setNode(document, id, {
-      combiner: "copula_marginal",
-      distribution: marginal,
-      intercept: 0,
-      noise: { kind: "normal", mean: 0, sd: residualSd }
-    });
-    setLinearCoefficient(document, sourceId, id, lambda);
+  for (const { id, marginal } of covariates) {
+    setNode(document, id, { combiner: "additive", distribution: marginal, intercept: 0, noise: ZERO_NOISE });
   }
+  const ids = covariates.map((c) => c.id);
+  const R = oneFactorCorrelation(covariates.map((c) => c.loading));
+  const next = setCopulaBlock(document, gaussianVineFromCorrelation("cov", ids, R, sourceId));
+  document.graph = next.graph;
+  document.simulation = next.simulation;
 }
 
 // Plasmode: generate covariates by resampling whole rows from an embedded real dataset. A shared

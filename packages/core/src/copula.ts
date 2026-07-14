@@ -1,4 +1,5 @@
 import { addEdge, addNode, createNode, defaultEdgeMechanism, reconcileSimulationSpec, updateNode } from "./graph";
+import { gaussianVineFromCorrelation } from "./gaussianVine";
 import type { CopulaBlock, GraphDocument, GraphModel, Point } from "./types";
 
 /**
@@ -109,51 +110,53 @@ export function withJointSource(document: GraphDocument, block: CopulaBlock): Gr
   return { ...document, graph, simulation };
 }
 
-// Gaussian-copula covariates are nodes whose value is drawn from a marginal mapped through a shared
-// latent Gaussian source (combiner "copula_marginal"). Their pairwise correlation ≈ loading², where the
-// loading is the source→covariate edge coefficient; the residual sd = √(1−loading²) keeps each marginal
-// calibrated. These helpers let the UI tune that correlation while moving BOTH together (editing the
-// edge coefficient alone would silently break the marginal).
-
+/**
+ * THE ρ SLIDER — rung 1 of the dependence ladder: "Gaussian, one number for every pair".
+ *
+ * It used to drive the ONE-FACTOR engine, writing a loading λ = √ρ onto each edge and a residual
+ * sd = √(1−ρ) onto each node — two objects that had to move together or the marginal broke. That engine is
+ * gone (see addCopulaCovariates): the same joint is now an equicorrelated GAUSSIAN VINE, so there is no λ,
+ * no residual sd, and no invariant to break. The slider writes a copula, like everything else.
+ */
 export function copulaCovariateIds(document: GraphDocument): string[] {
-  return document.graph.nodes
-    .filter((node) => document.simulation.nodes[node.id]?.combiner === "copula_marginal")
-    .map((node) => node.id);
+  return document.simulation.copulaBlocks?.[0]?.nodes ?? [];
 }
 
-function loadingEdgeId(document: GraphDocument, covariateId: string): string | null {
-  const edge = document.graph.edges.find((candidate) => candidate.target === covariateId && candidate.kind === "directed");
-  return edge?.id ?? null;
-}
-
-/** Current uniform copula correlation (≈ loading² of the first covariate), or null if no copula. */
-export function copulaCorrelation(document: GraphDocument): number | null {
-  const ids = copulaCovariateIds(document);
-  if (ids.length === 0) return null;
-  const edgeId = loadingEdgeId(document, ids[0]!);
-  if (!edgeId) return null;
-  const lambda = document.simulation.edges[edgeId]?.coefficient ?? 0;
-  return Math.min(1, Math.max(0, lambda * lambda));
+/** Is this block a plain Gaussian vine — i.e. is it ON rung 1/2, where a single ρ knob is meaningful? */
+function isPlainGaussian(block: CopulaBlock): boolean {
+  return block.edges.every((tree) =>
+    tree.every((edge) =>
+      edge.components.length === 1 &&
+      (edge.components[0]!.family === "gaussian" || edge.components[0]!.family === "independence") &&
+      edge.components[0]!.tau.by === null));
 }
 
 /**
- * Set a uniform pairwise correlation across the copula covariates: every loading → √ρ and every residual
- * sd → √(1−ρ). Exact for symmetric copulas (equal loadings); for a copula with intentionally unequal
- * loadings this flattens them to one shared value (the price of a single slider).
+ * The block's Tree-1 correlation, or null when a single number cannot describe it.
+ *
+ * Returns null for a Clayton / rotated / mixture / MODERATED block — dragging one knob there would silently
+ * overwrite a tail-dependent or regime-switching copula with a Gaussian, which is not a "correlation change",
+ * it is a different model. The slider must not be offered where it would destroy something.
+ */
+export function copulaCorrelation(document: GraphDocument): number | null {
+  const block = document.simulation.copulaBlocks?.[0];
+  if (!block || block.nodes.length < 2 || !isPlainGaussian(block)) return null;
+  const tau = block.edges[0]?.[0]?.components[0]?.tau.constant ?? 0;
+  return Math.sin((Math.PI * tau) / 2);   // Gaussian: ρ = sin(πτ/2)
+}
+
+/**
+ * Set ONE pairwise correlation across every member — an equicorrelated Gaussian vine.
+ *
+ * The honest caveat, unchanged from the old implementation: on a block with intentionally UNEQUAL dependence
+ * (the rank-1 health-factor blocks, say) this FLATTENS it to a single shared value. That is the price of a
+ * single slider, and it is why the ladder has rungs above this one.
  */
 export function setCopulaCorrelation(document: GraphDocument, rho: number): GraphDocument {
-  const ids = copulaCovariateIds(document);
-  if (ids.length === 0) return document;
-  const clamped = Math.min(0.97, Math.max(0, rho));
-  const lambda = Math.sqrt(clamped);
-  const residualSd = Math.sqrt(Math.max(0, 1 - clamped));
-  const edges = { ...document.simulation.edges };
-  const nodes = { ...document.simulation.nodes };
-  for (const id of ids) {
-    const edgeId = loadingEdgeId(document, id);
-    if (edgeId && edges[edgeId]) edges[edgeId] = { ...edges[edgeId], coefficient: lambda };
-    const node = nodes[id];
-    if (node) nodes[id] = { ...node, noise: { kind: "normal", mean: 0, sd: residualSd } };
-  }
-  return { ...document, simulation: { ...document.simulation, edges, nodes } };
+  const block = document.simulation.copulaBlocks?.[0];
+  if (!block || block.nodes.length < 2) return document;
+  const clamped = Math.min(0.97, Math.max(-0.97, rho));
+  const d = block.nodes.length;
+  const R = Array.from({ length: d }, (_, i) => Array.from({ length: d }, (_, j) => (i === j ? 1 : clamped)));
+  return setCopulaBlock(document, gaussianVineFromCorrelation(block.id, block.nodes, R, block.source));
 }

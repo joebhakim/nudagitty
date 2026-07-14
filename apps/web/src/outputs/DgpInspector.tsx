@@ -188,7 +188,7 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
       {copulaRho !== null && props.onCorrelationChange && (
         <section className="dgp-copula-control">
           <h4>Copula correlation — tune it</h4>
-          <p>Each confounder loads on a shared latent factor; the slider sets the pairwise correlation (loading = √ρ, with the residual sd kept at √(1−ρ) so the marginals stay fixed). Watch overlap/positivity tighten as it climbs.</p>
+          <p>The confounders share a hidden common cause; the slider sets one Gaussian correlation across every pair (an equicorrelated copula — rung 1 of the dependence ladder). The marginals never move — a copula couples the ranks, not the shapes. Watch overlap/positivity tighten as it climbs.</p>
           <label>
             <span>ρ = {formatValue(copulaRho)}</span>
             <input
