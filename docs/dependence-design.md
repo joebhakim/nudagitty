@@ -1,7 +1,19 @@
 # The dependence layer — a redesign
 
-**Status:** design, not yet built. Written 2026-07 after the copula layer's third silent-wrongness bug in a
-week. Every number in here is measured, not asserted; the probes are named where they exist.
+**Status: BUILT (Phases 0–4, 2026-07).** Commits `8374108`→`47ae249`, 483 tests, golden intact. Written
+after the copula layer's third silent-wrongness bug in a week; every number is measured, not asserted.
+
+| phase | commit | what shipped |
+|---|---|---|
+| 0 | `8374108` | golden net sees the JOINT (jointFingerprint + mutation test) |
+| 1 | `3f67216` | one marginal substrate (marginalQuantile) — exact atoms, no degenerate constants |
+| 2 | `48ccd1b` | 3 correctness bugs (analytic-joint guard, loud inert block, moderator floor) |
+| 3 | `c7e1b18` | **the copula's latent is a real node** — identification sees it; the 235% bias dies |
+| 3b | `ed4808c` | one-factor engine retired → Gaussian-vine preset; `λ²+sd²=1` trap gone |
+| 4 | `12ec7d9`, `47ae249` | fit-from-data + provenance + the dependence ladder + /dependence.html |
+
+The one thing NOT done: exact Markov structure (§6.1) — the single-latent approximation was accepted
+deliberately (conservative, never anti-conservative). Everything below is the original design writeup.
 
 ---
 
