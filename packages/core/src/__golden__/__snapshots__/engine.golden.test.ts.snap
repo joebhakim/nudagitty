@@ -484,6 +484,48 @@ exports[`engine golden > continuous-dose-response — simulation + do-contrasts 
 }
 `;
 
+exports[`engine golden > copula-hidden-confounder — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Frailty~Outcome": 0.956453,
+    "Frailty~Treatment": 0.578186,
+    "Frailty~joint:cov": 0,
+    "Outcome~joint:cov": 0,
+    "Provider~Frailty": 0.945653,
+    "Provider~Outcome": 0.920336,
+    "Provider~Treatment": 0.61212,
+    "Provider~joint:cov": 0,
+    "Treatment~Outcome": 0.711031,
+    "Treatment~joint:cov": 0,
+  },
+  "nodes": {
+    "Frailty": {
+      "mean": 0.009687,
+      "sd": 0.995063,
+    },
+    "Outcome": {
+      "mean": 0.5181,
+      "sd": 2.365243,
+    },
+    "Provider": {
+      "mean": 0.012564,
+      "sd": 0.994122,
+    },
+    "Treatment": {
+      "mean": 0.5035,
+      "sd": 0.499988,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
 exports[`engine golden > discrete-margin-confession — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {

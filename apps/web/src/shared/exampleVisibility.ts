@@ -17,6 +17,7 @@ export const VERIFIED_EXAMPLE_IDS: readonly string[] = [
   "continuous-dose-response",
   "confounder-joint-copula",
   "confounder-triple-copula",
+  "copula-hidden-confounder",
   "tail-dependent-confounders",
   "moderated-confounding",
   "discrete-margin-confession",

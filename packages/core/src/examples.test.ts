@@ -23,6 +23,7 @@ describe("example catalog", () => {
       "er-visits-count",
       "confounder-joint-copula",
       "confounder-triple-copula",
+      "copula-hidden-confounder",
       "tail-dependent-confounders",
       "moderated-confounding",
       "discrete-margin-confession",

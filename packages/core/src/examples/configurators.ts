@@ -354,6 +354,39 @@ export function configureTailDependentConfounders(document: GraphDocument): Grap
   return setCopulaBlock(document, covariateBlock(["Severity_A", "Severity_B"], [[simpleEdge("clayton", 0.5, 0)]]));
 }
 
+/**
+ * THE INVISIBLE CONFOUNDER — the copula that creates confounding the DAG could not see.
+ *
+ * `Provider` predicts who gets TREATED (some providers treat more). `Frailty` predicts the OUTCOME. Neither
+ * is individually a confounder: Provider has no arrow to the outcome, Frailty has no arrow to treatment. A
+ * careful analyst looks at the DAG and says "adjust for nothing" — and is right, for the graph as drawn.
+ *
+ * But Provider and Frailty are COUPLED (a shared neighbourhood / socioeconomic cause). A copula coupling is a
+ * latent common cause U, so the true graph is Treatment ← Provider ← U → Frailty → Outcome — a wide-open
+ * backdoor. Before the joint source became a real node, the app painted the cloud but the identification
+ * layer never saw it: it reported no confounding and every estimator returned the biased association.
+ *
+ * Now the coupling IS a latent node, so the backdoor is a path the DAG can see. Adjust for Provider or
+ * Frailty and the truth comes back. This is the teaching version of the +3.35-vs-+1.00 measurement in
+ * copulaIdentification.test.ts.
+ */
+export function configureCopulaHiddenConfounder(document: GraphDocument): GraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Provider", "Which provider a patient sees (z-scored tendency). Predicts TREATMENT — some providers treat far more often — but has no direct path to the outcome. Coupled to Frailty through a shared neighbourhood cause.", "z-score");
+  setContinuousVariable(document, "Frailty", "Baseline frailty (z). Predicts the OUTCOME, but does not affect who gets treated. Its coupling with Provider is what opens the backdoor.", "z-score");
+  setBinaryVariable(document, "Treatment", "Binary treatment, assigned far more often by high-treating providers.", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome. The true treatment effect is +1.0.", "score");
+  setNode(document, "Provider", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Frailty", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Provider", "Treatment", 2.0);   // provider drives treatment, nothing else
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
+  setLinearCoefficient(document, "Frailty", "Outcome", 2.0);      // frailty drives the outcome, nothing else
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);    // THE TRUTH: +1.0
+  // The coupling: a strong Gaussian copula (τ = 0.8 ⇒ ρ ≈ 0.95). This is the latent common cause.
+  return setCopulaBlock(document, covariateBlock(["Provider", "Frailty"], [[simpleEdge("gaussian", 0.8)]]));
+}
+
 export function configureModeratedConfounding(document: GraphDocument): GraphDocument {
   setExampleSampleSize(document, 5000);
   setBinaryVariable(document, "Sex", "Biological sex (0/1). It MODERATES how Age and Smoking co-vary — the conditional copula's τ flips sign by Sex (a non-simplified vine).", "male");
