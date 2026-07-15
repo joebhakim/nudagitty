@@ -1,4 +1,4 @@
-import { copulaCorrelation, dependenceState, DEPENDENCE_LADDER, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, topologicalOrder } from "@nudagitty/core";
+import { dependenceState, DEPENDENCE_LADDER, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, topologicalOrder } from "@nudagitty/core";
 import { InfoDot } from "../controls";
 import type {
   EdgeMechanism,
@@ -10,7 +10,6 @@ import type {
   SimulationResult
 } from "@nudagitty/core";
 import { formatValue } from "../shared/formatting";
-import { DependenceControl } from "../copula/DependenceControl";
 
 // A holistic, read-only view of the EXACT data-generating process behind the current graph:
 // the structural equations, the marginals, the joint-dependence (correlation matrix + the
@@ -98,24 +97,6 @@ function pearson(a: number[], b: number[]): number | null {
   return cov / Math.sqrt(va * vb);
 }
 
-// Tie-corrected Kendall τ_b on a capped subsample — the ACHIEVED rank association of the generated pair,
-// which point-mass marginals compress below the authored latent τ. O(n²), so cap keeps a live slider snappy.
-function kendallTauB(a: number[], b: number[], cap = 700): number | null {
-  const n = Math.min(a.length, b.length, cap);
-  if (n < 3) return null;
-  let concordant = 0, discordant = 0, tiedA = 0, tiedB = 0;
-  for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) {
-    const da = a[i]! - a[j]!, db = b[i]! - b[j]!;
-    if (da === 0 && db === 0) continue;
-    if (da === 0) { tiedA += 1; continue; }
-    if (db === 0) { tiedB += 1; continue; }
-    if (da * db > 0) concordant += 1; else discordant += 1;
-  }
-  const base = concordant + discordant;
-  const denom = Math.sqrt((base + tiedA) * (base + tiedB)) || 1;
-  return (concordant - discordant) / denom;
-}
-
 function corrColor(r: number): string {
   // diverging red(+)/blue(-) by magnitude
   const m = Math.min(1, Math.abs(r));
@@ -126,13 +107,12 @@ function corrColor(r: number): string {
 const LADDER_TIP =
   "The exogenous variables co-vary, and that co-variation — the JOINT — is a modelling choice with its own ladder, ordered by hypothesis class exactly like the outcome model. Smallest first: independent, then one Gaussian ρ, then a per-pair vine, then tail-dependent families, then regime-varying dependence, and finally REPLAY (the real data's joint — nonparametric, exact, and un-tunable). Climbing does not make you more right; it changes the kind of assumption, and a bigger class fit to thin data invents dependence that isn't there. A copula never touches the marginals — it couples the ranks — so you can turn the correlation knob and watch overlap tighten with every histogram fixed. And because a coupling is a real latent node now, the identification layer SEES it: a copula between a treatment-predictor and an outcome-predictor is confounding, and the DAG will say so. Full explainer: /dependence.html.";
 
-export function DgpInspector(props: { document: GraphDocument; simulation: SimulationResult; onCorrelationChange?: (rho: number) => void; sections?: "all" | "structural" | "dependence" }) {
+export function DgpInspector(props: { document: GraphDocument; simulation: SimulationResult; sections?: "all" | "structural" | "dependence" }) {
   // The DGP module hosts this across tabs: "structural" = mechanism/equations/marginals/link/truth,
   // "dependence" = the rung ladder + τ control + empirical joint correlation. "all" = the legacy single view.
   const sections = props.sections ?? "all";
   const showStructural = sections !== "dependence";
   const showDependence = sections !== "structural";
-  const copulaRho = copulaCorrelation(props.document);
   const dependence = dependenceState(props.document);
   const { document, simulation } = props;
   const graph = document.graph;
@@ -236,15 +216,6 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
             ))}
           </div>
         </section>
-      )}
-
-      {showDependence && copulaRho !== null && props.onCorrelationChange && (
-        <DependenceControl
-          rho={copulaRho}
-          onRho={props.onCorrelationChange}
-          achievedTauB={corrNodes.length >= 2 ? kendallTauB(samplesOf(corrNodes[0]!), samplesOf(corrNodes[1]!)) : null}
-          pairLabel={corrNodes.length >= 2 ? `${corrNodes[0]}, ${corrNodes[1]}` : undefined}
-        />
       )}
 
       {showDependence && corrNodes.length >= 2 && (

@@ -46,7 +46,6 @@ import {
   EXAMPLES,
   addEdge,
   addNode,
-  setCopulaCorrelation,
   setCopulaBlock,
   orphanDataColumns,
   plasmodeSources,
@@ -1517,7 +1516,7 @@ export function App() {
             {dgpTab === "structural" && <DgpInspector document={document} simulation={simulation} sections="structural" />}
             {dgpTab === "joint" && (
               <>
-                <DgpInspector document={document} simulation={simulation} sections="dependence" onCorrelationChange={(rho) => commit(setCopulaCorrelation(document, rho))} />
+                <DgpInspector document={document} simulation={simulation} sections="dependence" />
                 <CopulaBlockEditor key={activeExample?.id ?? "custom"} document={document} onCommit={commit} />
               </>
             )}
