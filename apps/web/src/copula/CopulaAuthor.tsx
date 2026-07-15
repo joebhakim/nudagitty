@@ -163,7 +163,13 @@ function EdgeDials(props: { edge: MixtureEdge; achievedTau: number; moderatorNam
     return <div className="ca-dials"><span className="ca-dials-lead">independent</span><span className="ca-dials-note">τ ≡ 0 — no coupling on this edge</span></div>;
   }
   const tau = c0.tau.constant;
-  const native = copulaParam({ family, tau, rotation: c0.rotation });
+  const pc: PairCopula = { family, tau, rotation: c0.rotation };
+  const native = copulaParam(pc);
+  const isArch = ARCHIMEDEAN_FAMILIES.includes(family);
+  const [lamL, lamU] = isArch ? tailDependence(pc) : [0, 0];
+  const tailStr = lamL > 0.005 || lamU > 0.005
+    ? [lamL > 0.005 ? `↓${lamL.toFixed(2)}` : "", lamU > 0.005 ? `↑${lamU.toFixed(2)}` : ""].filter(Boolean).join(" ")
+    : "none";
   return (
     <div className="ca-dials">
       <span className="ca-dials-lead">one knob, several dials</span>
@@ -171,6 +177,8 @@ function EdgeDials(props: { edge: MixtureEdge; achievedTau: number; moderatorNam
         <div><dt>τ</dt><dd>{fmt(tau)}</dd></div>
         <div><dt>{NATIVE_LABEL[family]}</dt><dd>{fmt(native)}</dd></div>
         {family === "gaussian" && <div><dt>Spearman ρ<sub>s</sub></dt><dd>{fmt((6 / Math.PI) * Math.asin(native / 2))}</dd></div>}
+        {isArch && (c0.rotation ?? 0) !== 0 && <div><dt>rotation</dt><dd>{c0.rotation}°</dd></div>}
+        {isArch && <div><dt>tail λ <span className="ca-dials-hint">↓lo ↑hi</span></dt><dd>{tailStr}</dd></div>}
         <div><dt>achieved τ<sub>b</sub></dt><dd>{fmt(props.achievedTau)}</dd></div>
       </dl>
     </div>
