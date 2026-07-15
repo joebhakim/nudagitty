@@ -33,6 +33,7 @@ import {
   Table,
   FileUp,
   GraduationCap,
+  Lightbulb,
   Palette,
   Blend,
   BookOpen,
@@ -150,6 +151,8 @@ import type { BasicOutputPunchline, BasicOutputPunchlineMetric, ComputedComplete
 import { DisambiguationMap } from "./outputs/DisambiguationMap";
 import { DgpInspector } from "./outputs/DgpInspector";
 import { CopulaBlockEditor } from "./copula/CopulaBlockEditor";
+import { ExampleInsightModal } from "./insights/ExampleInsightModal";
+import { exampleInsight } from "./insights/exampleInsights";
 import { OverlapInspector } from "./outputs/OverlapInspector";
 import type { OutputContext } from "./outputs/types";
 import { DenouementPanel } from "./outputs/DenouementPanel";
@@ -319,6 +322,7 @@ export function App() {
   const [paperNetworkOpen, setPaperNetworkOpen] = useState(() => hashMatchesPaperNetwork(window.location.hash));
   const [showExplanation, setShowExplanation] = useState(false);
   const [showDgp, setShowDgp] = useState(false);
+  const [showInsight, setShowInsight] = useState(false);
   const [showJointLab, setShowJointLab] = useState(false);
   const [jointLabTab, setJointLabTab] = useState<"copula" | "plasmode">("copula");
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
@@ -363,6 +367,9 @@ export function App() {
   const selectedEdge = selection?.kind === "edge" ? findEdge(document.graph, selection.id) : undefined;
   const activeExample = EXAMPLES.find((example) => example.id === activeExampleId) ?? null;
   const activeDenouement = activeExample ? exampleDenouement(activeExample.id) : null;
+  // TEMP per-example "surprising finding" card (see insights/exampleInsights.ts) — its own top-bar button,
+  // shown only when the current example has one. The seed of an example-specific tutorial.
+  const activeInsight = exampleInsight(activeExampleId);
   const isBasicMode = workbenchMode === "basic";
   const presentationActive = presentationMode && !paperNetworkOpen && !isBasicMode;
   const compactWorkspace = useMediaQuery("(max-width: 1120px)");
@@ -1432,6 +1439,7 @@ export function App() {
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
             <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
+            {activeInsight && <IconButton label="What's surprising here" pressed={showInsight} onClick={() => setShowInsight((open) => !open)}><Lightbulb size={18} /></IconButton>}
             <IconButton label="Data-generating process" pressed={showDgp} onClick={() => setShowDgp((open) => !open)}><Sigma size={18} /></IconButton>
             <IconButton label="Glossary" pressed={showGlossary} onClick={() => setShowGlossary((open) => !open)}><BookOpen size={18} /></IconButton>
             <IconButton label="Overlap / positivity" pressed={showOverlap} badge={positivity === "ok" ? null : positivity} onClick={() => setShowOverlap((open) => !open)}><Blend size={18} /></IconButton>
@@ -1473,6 +1481,9 @@ export function App() {
             />
           </div>
         </div>
+      )}
+      {showInsight && activeInsight && (
+        <ExampleInsightModal insight={activeInsight} onClose={() => setShowInsight(false)} />
       )}
       {showGlossary && (
         <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Glossary" onClick={() => setShowGlossary(false)}>
