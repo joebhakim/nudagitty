@@ -43,6 +43,18 @@ export const EXAMPLE_INSIGHTS: Record<string, ExampleInsight> = {
       "**The uncomfortable part:** before the copula became a real latent node in the graph, the app drew the 'shared hidden causes' cloud but the structural diagnosis reported **no confounding at all** — and every estimator returned the biased number with nothing to explain it. The fix was to stop hiding the latent; now the backdoor is a path the DAG lists, and adjusting for either coupled variable recovers the truth.",
     ],
   },
+
+  "fit-joint-perturb": {
+    title: "A correct, doubly-robust estimate that still reads +0.93 — and it isn't wrong",
+    surprise:
+      "You fit the RIGHT linear model to a linear truth, the estimator is doubly robust, and adjustment still lands at +0.93 instead of +1.0 — and piling on data barely moves it. It looks like a bias. It is pure variance: AIPW here is exactly unbiased (mean +0.99 across seeds), and the number you see is just one unlucky draw.",
+    body: [
+      "The tell that this is variance and not bias: **`g_formula` reads exactly +1.00, but that estimator is the oracle** — it re-runs the true structural equations under do() and never touches the sampled data, so of course it is exact. The estimators that actually fit the sample — outcome regression **+0.95**, AIPW **+0.93** — carry the sampling noise the oracle is immune to. Reading the oracle's +1.0 as proof that AIPW *should* also hit +1.0 is the trap: the oracle isn't estimating anything.",
+      "**Why the noise is so large on 6,000 rows.** Only **3.5% of units are treated** (212 of 6,000), because treatment's logit index (`−0.04·Age − 0.18·Education`, with Age centered at 34 and Education at 12) averages ≈ −3.5, so σ(−3.5) ≈ 3%. Worse, treatment is *assigned by the very Age and Education that drive the outcome*, so it is nearly collinear with them — the independent variation in Treatment that identifies its effect is tiny. Across 40 seeds the treatment coefficient scatters with **SD ≈ 0.07** around a mean of **+0.99**; the shipped seed simply drew ≈0.7 SD low. This is the LaLonde signature: a rare, confounder-selected treatment carries very little information about its own effect.",
+      "**Why cranking n barely helps the number — even as it clears the positivity warning.** The standard error falls only as 1/√(treated units), and treated units grow slowly, so going 6,000 → 50,000 rows moves the estimate **0.95 → 1.04**: it *bounces around* +1.0 rather than homing in on it, because every n is still one seeded draw from a band already centered on the truth. And the positivity warning going away is a **different** fact — more rows populate the thin low-overlap region so the overlap diagnostic passes, but overlap passing is not the same as the point estimate becoming precise.",
+      "The lesson worth keeping: **a correctly specified, doubly-robust estimator can be visibly off on a single realistic dataset without being wrong.** Identification is not the only obstacle — *precision* is a first-class one. When treatment is both rare and assigned by the confounders, the effect is barely identified *in the data* even though it is perfectly identified *in principle*, and no amount of estimator sophistication manufactures information the design never collected. The honest move is to read the +0.93 as a draw with a standard error, not as a bias to be tuned away.",
+    ],
+  },
 };
 
 export function exampleInsight(exampleId: string | null | undefined): ExampleInsight | null {
