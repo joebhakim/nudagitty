@@ -23,19 +23,19 @@ deferred until these two refactors are complete.
 
 ### A0. Freeze the contract before moving code
 
-- [ ] Write a small internal semantics note covering the intended value-source precedence:
+- [x] Write `docs/simulation-execution-contract.md` covering the intended value-source precedence:
   `dynamic intervention > hard do() > joint/root provider > replay/root/structural equation`.
-- [ ] Keep dynamic interventions and joint-root draws as separate executor inputs. A joint draw must stand
+- [x] Keep dynamic interventions and joint-root draws as separate executor inputs. A joint draw must stand
   below a hard `do()` without relying on a callback convention.
-- [ ] Replace the conceptual `forceDraw` boolean with two named policies:
+- [x] Define the replacement for the conceptual `forceDraw` boolean as two named policies:
   - `representative`: respect the node's expected-value/sample display setting;
   - `stochastic`: draw every stochastic response for population simulation.
-- [ ] Document that the representative pass is a plug-in structural trajectory, not generally `E[Y]`.
-- [ ] State that replay means the data cell bypasses the node equation, other structural parents, noise,
+- [x] Document that the representative pass is a plug-in structural trajectory, not generally `E[Y]`.
+- [x] State that replay means the data cell bypasses the node equation, other structural parents, noise,
   and response-family realization.
-- [ ] State that conditioning is a sampling/inference policy around the DGP, not another DGP evaluator.
-- [ ] Document the current seed domains for representative, empirical, and intervened runs.
-- [ ] Decide and document the internal meaning of `SimulationResult.values`, `nodeStates.value`, and
+- [x] State that conditioning is a sampling/inference policy around the DGP, not another DGP evaluator.
+- [x] Document the current seed domains for representative, empirical, and intervened runs.
+- [x] Decide and document the internal meaning of `SimulationResult.values`, `nodeStates.value`, and
   `nodeStates.empirical.mean`; defer any public rename until the later public-types pass.
 
 ### A1. Add automated characterization and parity coverage
@@ -75,9 +75,15 @@ deferred until these two refactors are complete.
   - normalized nodes, variables, mechanisms, and incoming edges;
   - replay/source classification; and
   - analytic/optimized capability flags.
-- [ ] Introduce `PreparedDgp` and `PreparedNode` internal types.
+- [ ] Introduce backend-neutral `PreparedDgp`, `PreparedNode`, `PreparedEdge`, capability, and scenario types.
+- [ ] Keep structural preparation reusable when only overrides, selections, seed, realization policy, or a
+  dynamic strategy changes.
 - [ ] Pre-resolve regular, absorbing, and lookup parents instead of scanning graph edges inside sample loops.
-- [ ] Precompile edge-basis, edge-contribution, interaction, gate, and response-family functions.
+- [ ] Encode canonical edge, interaction, gate, sampler, and response-family operators in the semantic plan;
+  leave JavaScript closures, typed layouts, and future opcode/WASM lowering to execution backends.
+- [ ] Return analytic/optimized capability decisions with decline reasons rather than unexplained `null`.
+- [ ] Add a shadow-preparation test that compares prepared facts to every legacy derivation before consumers
+  migrate.
 - [ ] Move no execution behavior in the first preparation commit.
 
 ### A3. Establish one canonical node evaluator
