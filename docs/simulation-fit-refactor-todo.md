@@ -40,23 +40,30 @@ deferred until these two refactors are complete.
 
 ### A1. Add automated characterization and parity coverage
 
-- [ ] Add a direct parity harness that can run the same prepared model through interpreted and optimized
-  execution with the same seed.
-- [ ] Compare full per-node sample arrays, not only means/variances.
-- [ ] Add an RNG sentinel assertion: after execution, the next RNG value must also match.
-- [ ] Cover roots, structural nodes, interactions, absorbing edges, disabled edges, and all edge forms.
-- [ ] Cover every realized response family: continuous, binary, count, ordinal, categorical, positive,
+- [x] Add a direct parity harness that runs the same graph/spec/order through interpreted and optimized
+  execution with the same seed (it will move to `PreparedDgp` when A2 introduces that type).
+- [x] Compare full per-node sample arrays by canonical binary SHA-256, not only means/variances; locate the
+  first raw value on a hash mismatch.
+- [x] Add an RNG sentinel assertion: call count and the hash of the next eight draws must also match.
+- [x] Cover roots, structural nodes, both interactions, absorbing edges, disabled edges, and all edge forms.
+- [x] Cover every realized response family: continuous, binary, count, ordinal, categorical, positive,
   proportion, and semicontinuous.
-- [ ] Cover representative versus stochastic realization explicitly.
-- [ ] Cover dynamic intervention, hard override, and root-provider precedence.
-- [ ] Verify a dynamic-intervention callback sees only the current partial row, never downstream values from
+- [x] Cover representative versus stochastic realization explicitly.
+- [x] Cover dynamic-intervention versus hard-override precedence.
+- [x] Verify hard overrides and dynamic interventions canonicalize count, ordinal, and categorical values
+  identically in interpreted and optimized execution before descendants consume them.
+- [ ] Cover hard override versus root-provider precedence once A2/A3 replaces the copula callback convention
+  with an explicit root-provider seam.
+- [x] Verify a dynamic-intervention callback sees only the current partial row, never downstream values from
   the preceding sample.
-- [ ] Verify runtime datasets work when `runIntervenedEmpiricalSimulation` is called without first calling
+- [x] Verify runtime datasets work when `runIntervenedEmpiricalSimulation` is called without first calling
   `runSimulation`.
-- [ ] Add replay parity tests for continuous, binary, count, ordinal, categorical, and semicontinuous data.
-- [ ] Specifically lock the intended fix: replayed count/ordinal/categorical cells are not re-drawn by the
+- [x] Add optimized/interpreted replay parity for continuous, binary, count, ordinal, and categorical data,
+  plus conditioned interpreted contracts for positive, proportion, and semicontinuous replay.
+- [x] Specifically lock the intended fix: replayed count/ordinal/categorical cells are not re-drawn by the
   interpreted path when conditioning disables the optimized path.
-- [ ] Retain the joint golden fingerprint coverage added by the dependence redesign.
+- [x] Retain the joint golden fingerprint coverage added by the dependence redesign; the full golden suite
+  passes without rebaselining.
 
 ### A2. Prepare the model once
 
@@ -238,4 +245,3 @@ direction checks, not substitutes for numerical tests.
 - [ ] Audit public types that advertise unimplemented behavior.
 - [ ] Make dense-graph path/search caps explicit and report truncation.
 - [ ] Replace literal NUL source separators with escaped source text.
-

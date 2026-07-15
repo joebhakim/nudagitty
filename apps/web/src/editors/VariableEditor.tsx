@@ -44,7 +44,12 @@ export function HardDoEditor(props: {
   onOverride: (id: string, value: number | null) => void;
 }) {
   const value = props.simulation.values[props.node.id] ?? 0;
-  const binary = normalizeVariableModel(props.node.variable).valueType === "binary";
+  const variable = normalizeVariableModel(props.node.variable);
+  const binary = variable.valueType === "binary";
+  const integerValued = binary || variable.valueType === "count" || variable.valueType === "ordinal" || variable.valueType === "categorical";
+  const boundedLevels = variable.valueType === "ordinal" || variable.valueType === "categorical"
+    ? Math.max(0, variable.responseFamily.levels - 1)
+    : null;
   const hardDoActive = Object.hasOwn(props.document.simulation.overrides, props.node.id);
   const hardDoValue = props.document.simulation.overrides[props.node.id] ?? value;
   return (
@@ -59,9 +64,9 @@ export function HardDoEditor(props: {
           aria-label="hard do value"
           type="number"
           value={formatInputNumber(hardDoValue)}
-          min={binary ? 0 : undefined}
-          max={binary ? 1 : undefined}
-          step={binary ? 1 : 0.1}
+          min={integerValued ? 0 : undefined}
+          max={binary ? 1 : boundedLevels ?? undefined}
+          step={integerValued ? 1 : 0.1}
           onChange={(event) => props.onOverride(props.node.id, binary ? coerceBinary(Number(event.target.value)) : Number(event.target.value))}
         />
       </label>

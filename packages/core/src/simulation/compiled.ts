@@ -8,7 +8,7 @@ import type {
   SimulationSpec,
   VariableModel
 } from "../types";
-import { clamp01, coerceBinary, edgeContribution, ordinalThresholds, safeExp, sigmoid, softplus } from "./interpreter";
+import { clamp01, coerceBinary, coerceVariableValue, edgeContribution, ordinalThresholds, safeExp, sigmoid, softplus } from "./interpreter";
 
 // === Compiled forward-sampling fast path =====================================
 // A monomorphic, allocation-free reimplementation of the per-sample forward loop.
@@ -159,17 +159,20 @@ export function runCompiledForward(compiled: CompiledModel, spec: SimulationSpec
   const overrideVal = new Float64Array(numNodes).fill(Number.NaN);
   for (let i = 0; i < numNodes; i += 1) {
     const node = plan[i]!;
-    if (Object.hasOwn(spec.overrides, node.id)) overrideVal[i] = node.variable.valueType === "binary" ? coerceBinary(spec.overrides[node.id] ?? 0) : (spec.overrides[node.id] ?? 0);
+    if (Object.hasOwn(spec.overrides, node.id)) overrideVal[i] = coerceVariableValue(spec.overrides[node.id] ?? 0, node.variable);
   }
   const valuesRecord: Record<string, number> = {};
   for (let s = 0; s < sampleCount; s += 1) {
+    // Intervention callbacks receive the current topological prefix, not a full row left over from the
+    // previous sample. Reuse the object (important for the copula injection hot path) but clear its keys.
+    if (intervention && s > 0) for (let i = 0; i < numNodes; i += 1) delete valuesRecord[plan[i]!.id];
     for (let i = 0; i < numNodes; i += 1) {
       const n = plan[i]!;
       let v: number;
       if (intervention) {
         const intervened = intervention({ nodeId: n.id, sampleIndex: s, values: valuesRecord, variable: n.variable });
         if (intervened !== null && intervened !== undefined) {
-          v = n.variable.valueType === "binary" ? coerceBinary(intervened) : intervened;
+          v = coerceVariableValue(intervened, n.variable);
           vals[i] = v; out[i]![s] = v; valuesRecord[n.id] = v; continue;
         }
       }
@@ -197,10 +200,7 @@ export function runCompiledForward(compiled: CompiledModel, spec: SimulationSpec
           // the value IS the looked-up cell — pass it through instead of re-sampling from the response
           // family (binary already passes through via its own path, and keeping it there preserves the
           // rng stream / golden for existing plasmode examples).
-          if (n.categorical) v = Math.min(n.catLevels - 1, Math.max(0, Math.round(eta)));
-          else if (n.ordinal) v = Math.min(n.ordinalThr.length, Math.max(0, Math.round(eta)));
-          else if (n.count) v = Math.max(0, Math.round(eta));
-          else v = eta;
+          v = coerceVariableValue(eta, n.variable);
         } else if (n.binary) {
           const laterRisk = n.riskFn(eta);
           let pNoEvent = 1;

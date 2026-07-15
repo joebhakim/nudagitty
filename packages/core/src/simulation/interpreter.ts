@@ -191,6 +191,11 @@ export function finalizeNodeValue(value: number, mechanism: NodeMechanism, varia
   if (mechanism.combiner === "copula_marginal") {
     return marginalQuantile(mechanism.distribution)(standardNormalCdf(value));
   }
+  // A replayed data cell already IS the realized response. In particular, an integer count cell must not
+  // become the mean of a fresh Poisson draw, and ordinal/categorical cells must not be sampled again from a
+  // link model. Binary replay deliberately stays on the historical branch below: p is exactly 0 or 1, so
+  // the value is unchanged, while consuming its existing uniform keeps seeded downstream rows compatible.
+  if (passthrough && variable.valueType !== "binary") return coerceVariableValue(value, variable);
   const regularContributions = contributions.filter((contribution) => !contribution.absorbing).map((contribution) => contribution.value);
   // Count family: the combiner is the (log) link giving the mean λ = link(η); draw a Poisson.
   // expected_value mode returns λ, matching how binary returns its probability.

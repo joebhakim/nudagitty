@@ -78,6 +78,7 @@ import {
   directedParents,
   analyzeGraph,
   classifyConditioned,
+  coerceVariableValue,
   createNewNodeId,
   createNode,
   defaultNodeDistribution,
@@ -120,9 +121,6 @@ import type {
   VariableModel,
   ViewMode
 } from "@nudagitty/core";
-import {
-  coerceBinary
-} from "./shared/formatting";
 import {
   CategoryOutcomePlot,
   RiskCurvePlot,
@@ -876,7 +874,7 @@ export function App() {
       : document.graph;
     const overrides = { ...document.simulation.overrides };
     const nextVariable = normalizeVariableModel(findNode(graph, nodeId)?.variable);
-    if (nextVariable.valueType === "binary" && Object.hasOwn(overrides, nodeId)) overrides[nodeId] = coerceBinary(overrides[nodeId] ?? 0);
+    if (Object.hasOwn(overrides, nodeId)) overrides[nodeId] = coerceVariableValue(overrides[nodeId] ?? 0, nextVariable);
     let nextDoc: GraphDocument = {
       ...withGraph(document, graph),
       simulation: {
@@ -901,11 +899,14 @@ export function App() {
     const nextVariable = normalizeVariableModel(variable);
     const graph = updateNode(document.graph, nodeId, { variable: nextVariable });
     const nextDocument = withGraph(document, graph);
-    const currentMechanism = normalizeNodeMechanism(nextDocument.simulation.nodes[nodeId]);
+    const overrides = { ...nextDocument.simulation.overrides };
+    if (Object.hasOwn(overrides, nodeId)) overrides[nodeId] = coerceVariableValue(overrides[nodeId] ?? 0, nextVariable);
+    const canonicalDocument = { ...nextDocument, simulation: { ...nextDocument.simulation, overrides } };
+    const currentMechanism = normalizeNodeMechanism(canonicalDocument.simulation.nodes[nodeId]);
     const becameBinary = previous.valueType !== "binary" && nextVariable.valueType === "binary";
     const becameDistributional = previous.valueType !== "distributional" && nextVariable.valueType === "distributional";
     if (!becameBinary && !becameDistributional) {
-      commit(nextDocument);
+      commit(canonicalDocument);
       return;
     }
     const isRoot = graph.edges.every((edge) => edge.kind !== "directed" || edge.target !== nodeId);
@@ -916,12 +917,10 @@ export function App() {
         : isRoot && currentMechanism.distribution.kind === "constant"
           ? { ...currentMechanism, distribution: defaultNodeDistribution("normal") }
           : currentMechanism;
-    const overrides = { ...nextDocument.simulation.overrides };
-    if (becameBinary && Object.hasOwn(overrides, nodeId)) overrides[nodeId] = coerceBinary(overrides[nodeId] ?? 0);
     commit({
-      ...nextDocument,
+      ...canonicalDocument,
       simulation: {
-        ...nextDocument.simulation,
+        ...canonicalDocument.simulation,
         nodes: {
           ...nextDocument.simulation.nodes,
           [nodeId]: nextMechanism
@@ -964,7 +963,7 @@ export function App() {
     if (value === null) delete overrides[nodeId];
     else {
       const variable = normalizeVariableModel(findNode(document.graph, nodeId)?.variable);
-      overrides[nodeId] = variable.valueType === "binary" ? coerceBinary(value) : value;
+      overrides[nodeId] = coerceVariableValue(value, variable);
     }
     commit({ ...document, simulation: { ...document.simulation, overrides } });
   }, [commit, document]);

@@ -27,6 +27,7 @@ import {
   shouldApplyAnalyticInference
 } from "./conditioning";
 import { empiricalDistribution, emptyEmpiricalDistribution, simulateEmpiricalDistributions } from "./empirical";
+import { runInterpretedForward } from "./forward";
 import type { StructuralContribution } from "./interpreter";
 import { coerceVariableValue, edgeContribution, finalizeNodeValue, gateProbability, interactionContribution, plasmodePassthroughMechanism, sampleRootValue } from "./interpreter";
 import { empiricalSampleSize } from "./math";
@@ -196,6 +197,7 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
 }
 
 export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: SimulationSpec, intervention: SimulationIntervention): SimulationResult {
+  if (spec.datasets) for (const [name, dataset] of Object.entries(spec.datasets)) registerRuntimeDataset(name, dataset);
   const diagnostics: string[] = [];
   if (graph.kind !== "dag" && graph.kind !== "digraph") diagnostics.push("Simulation is only enabled for DAG-like graphs.");
   if (graph.edges.some((edge) => edge.kind !== "directed")) diagnostics.push("Simulation ignores non-directed edges.");
@@ -231,55 +233,9 @@ export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: Simula
     samples = result.samples;
     lastValues = result.lastValues;
   } else {
-    samples = Object.fromEntries(order.map((id) => [id, []]));
-    lastValues = {};
-    for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
-      const values: Record<string, number> = {};
-      for (const id of order) {
-        const mechanism = normalizeNodeMechanism(spec.nodes[id]);
-        const variable = normalizeVariableModel(nodesById.get(id)?.variable);
-        const intervened = intervention({ nodeId: id, sampleIndex, values, variable });
-        if (intervened !== null && intervened !== undefined) {
-          values[id] = coerceVariableValue(intervened, variable);
-          continue;
-        }
-        if (Object.hasOwn(spec.overrides, id)) {
-          values[id] = coerceVariableValue(spec.overrides[id] ?? 0, variable);
-          continue;
-        }
-        const parents = directedParents(activeGraph, id);
-        if (parents.length === 0) {
-          values[id] = sampleRootValue(mechanism.distribution, variable, rng, true);
-          continue;
-        }
-        const nodeContributions: StructuralContribution[] = [];
-        let value = mechanism.intercept;
-        let lookupContribution: number | null = null;
-        const parentMechanisms: Record<string, EdgeMechanism> = {};
-        for (const parent of parents) {
-          const edge = activeGraph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === id);
-          if (!edge) continue;
-          const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-          if (!edgeMechanism.enabled) continue;
-          parentMechanisms[parent] = edgeMechanism;   // the gate needs each parent's basis
-          const contribution = edgeContribution(values[parent] ?? 0, edgeMechanism);
-          const absorbing = edgeMechanism.kind === "absorbing";
-          nodeContributions.push({ value: contribution, absorbing });
-          if (edgeMechanism.kind === "table_lookup") lookupContribution = contribution;
-          if (!absorbing) value += contribution;
-        }
-        const rawLookup = lookupContribution !== null && mechanism.interactions.length === 0;
-        const mech = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
-        if (rawLookup) value = lookupContribution!;
-        const interaction = interactionContribution(values, mech);
-        const noise = sampleDistribution(mech.noise, rng);
-        value += interaction + noise;
-        const gateProb = variable.valueType === "semicontinuous" ? gateProbability(mech, values, parentMechanisms) : 1;
-        values[id] = finalizeNodeValue(value, mech, variable, nodeContributions, mech.intercept + interaction + noise, rng, true, gateProb, noise, rawLookup);
-      }
-      lastValues = values;
-      for (const id of order) samples[id]?.push(values[id] ?? 0);
-    }
+    const result = runInterpretedForward(activeGraph, spec, order, rng, sampleCount, intervention);
+    samples = result.samples;
+    lastValues = result.lastValues;
   }
 
   const weights = Array.from({ length: sampleCount }, () => 1);
