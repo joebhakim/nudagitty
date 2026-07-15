@@ -5,7 +5,14 @@ Keep lightweight follow-ups here when a branch is reviewable but still needs pro
 > Consolidated 2026-07-10: the old lowercase `ROLLING_TODOs.md` (a case-collision hazard on
 > case-insensitive checkouts) was merged into this file as the "Active thread" section below.
 
-## Active thread: family-aware fit + provenance — branch `refactor/decompose` (2026-07-10)
+## Active engineering refactor: simulation semantics + `fitDgp` split (2026-07-15)
+
+- [ ] Run the staged implementation and parallel manual distribution checks in
+  **`docs/simulation-fit-refactor-todo.md`**.
+- [ ] Finish the simulation and fit refactors before starting the deferred public-type, dense-analysis-cap,
+  and source-separator cleanups.
+
+## Active thread: family-aware fit + provenance — branch `canary` (2026-07-10)
 
 Working backlog for the canary branch. Grouped by theme, most-active first. Deeper context lives in
 the auto-memory: `provenance-pins`, `data-table-rework`, `joint-source-cloud`, `tutorial-scaffold`,

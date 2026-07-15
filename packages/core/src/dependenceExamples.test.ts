@@ -20,18 +20,25 @@ describe("the dependence examples teach what they claim", () => {
     expect(aipw).toBeGreaterThan(2.5);   // ≈ +3.23 vs truth +1.0
   }, 60000);
 
-  it("TAIL & OVERLAP: matched τ, but Clayton loads more mass into the joint-low corner", () => {
+  it("TAIL & OVERLAP: a positivity PIT — a dead corner with zero treated, and IPW detonates", () => {
     const doc = exampleDocument("tail-overlap-positivity")!;
     const r = runSimulation(doc.graph, doc.simulation);
-    const A = r.nodeStates["Risk_A"]!.empirical.samples ?? [], B = r.nodeStates["Risk_B"]!.empirical.samples ?? [];
-    // It is genuinely coupled…
+    const A = r.nodeStates["Risk_A"]!.empirical.samples ?? [], B = r.nodeStates["Risk_B"]!.empirical.samples ?? [], T = r.nodeStates["Treatment"]!.empirical.samples ?? [];
+    // Genuinely coupled, lower-tail…
     expect(Math.abs(spearmanCorrelation(A, B))).toBeGreaterThan(0.8);
-    // …and lower-tail: the joint-low corner is denser than a product of the marginals would give (15%×15% =
-    // 2.25% ⇒ ~135 of 6000; Clayton concentrates far more there).
-    const qa = [...A].sort((x, y) => x - y)[Math.floor(A.length * 0.15)]!;
-    const qb = [...B].sort((x, y) => x - y)[Math.floor(B.length * 0.15)]!;
-    const corner = A.filter((a, i) => a < qa && (B[i] ?? 0) < qb).length;
-    expect(corner).toBeGreaterThan(2.25 / 100 * A.length * 1.5);   // ≥50% over independence
+    // …and the joint-low corner is a HARD hole: a big chunk of the sample, zero treated.
+    const qa = [...A].sort((x, y) => x - y)[Math.floor(A.length * 0.2)]!;
+    const qb = [...B].sort((x, y) => x - y)[Math.floor(B.length * 0.2)]!;
+    const corner = A.map((a, i) => ({ a, b: B[i] ?? 0, t: T[i] ?? 0 })).filter((p) => p.a < qa && p.b < qb);
+    expect(corner.length).toBeGreaterThan(0.1 * A.length);          // ≥10% of the sample sits in the corner
+    expect(corner.filter((c) => c.t > 0).length).toBe(0);           // …with ZERO treated: a true positivity hole
+
+    // The design-based methods fall in; the model-based ones extrapolate out. Truth is +1.0.
+    const spec = deriveAdjustmentSpec(doc)!;
+    const est = (id: string) => analyzeAdjustment(doc, spec)!.estimates.find((e) => e.id === id)!.estimate!;
+    expect(est("ipw")).toBeGreaterThan(3);          // DETONATES (≈ +4.1)
+    expect(est("g_formula")).toBeCloseTo(1.0, 1);   // survives by extrapolation
+    expect(est("aipw")).toBeCloseTo(1.0, 1);
   }, 60000);
 
   it("FIT-THEN-PERTURB: the joint is FITTED, and the ρ knob is live", () => {

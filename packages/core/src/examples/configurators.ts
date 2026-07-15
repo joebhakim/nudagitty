@@ -438,22 +438,43 @@ export function configureFitJointPerturb(document: GraphDocument): GraphDocument
   return fitted?.document ?? document;
 }
 
+/**
+ * A POSITIVITY PIT dug by tail dependence — design-based methods fall in, model-based ones extrapolate out.
+ *
+ * Two strongly Clayton-coupled risk factors (lower-tail: they co-crash) drive a STEEP binary treatment, so
+ * the joint-low corner is a hard hole. Measured: ~1,100 of 6,000 units (≈19%) sit in the bottom-fifth corner
+ * of BOTH risks with EXACTLY ZERO treated among them. There is no data there to compare treated vs untreated.
+ *
+ * The ledger, truth +1.0:
+ *   observed +5.7   confounded, as expected
+ *   IPW      +4.1   DETONATES — a treated unit that strays into the near-zero-propensity region gets an
+ *                   astronomical weight and hijacks the estimate
+ *   matching +1.9   degrades — a treated unit's nearest control is nowhere near it
+ *   g-formula +1.0  survives — but ONLY by extrapolating the (correctly specified, linear) outcome model
+ *   AIPW     +1.0   into the hole. That is a modelling PROMISE, unfalsifiable in a region with no data.
+ *
+ * The tail is why the pit is a concentrated PIT and not a diffuse thinning: Clayton piles the dead mass into
+ * one corner. Flip the copula to Gaussian in the Joint Lab — τ and Spearman do not move (0.85 / 0.96) — and
+ * the dead zone redistributes and shrinks (~1,050 vs ~1,120). It does not RESCUE the design-based methods
+ * (at this coupling strength any tail shape kills overlap), but it shows the honest point: τ tells you the
+ * risks are correlated, not that the correlation dumps them exactly where treatment never goes.
+ */
 export function configureTailOverlapPositivity(document: GraphDocument): GraphDocument {
   setExampleSampleSize(document, 6000);
-  setContinuousVariable(document, "Risk_A", "A baseline risk factor (z). Coupled to Risk_B by a Clayton copula — LOWER-tail dependence, so when both are low they crash together into the corner where treatment is scarce.", "z-score");
-  setContinuousVariable(document, "Risk_B", "The lower-tail partner of Risk_A. Same Kendall τ as a Gaussian copula would give — but the tail, and the overlap, are different.", "z-score");
-  setBinaryVariable(document, "Treatment", "Binary treatment, assigned far more often when the risks are high (so the joint-LOW corner is almost never treated).", "treated");
-  setContinuousVariable(document, "Outcome", "Continuous outcome. True treatment effect +1.0.", "score");
+  setContinuousVariable(document, "Risk_A", "A baseline risk factor (z). Clayton-coupled to Risk_B — LOWER-tail, so when both are low they crash together into the corner where treatment never goes.", "z-score");
+  setContinuousVariable(document, "Risk_B", "The lower-tail partner of Risk_A. Same Kendall τ as a Gaussian copula would give — but the tail, and the positivity pit it digs, are different.", "z-score");
+  setBinaryVariable(document, "Treatment", "Binary treatment, assigned STEEPLY by the risks — so the joint-low corner (≈19% of the sample) has exactly zero treated units.", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome. True treatment effect +1.0 — which no design-based method can recover in the hole.", "score");
   setNode(document, "Risk_A", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
   setNode(document, "Risk_B", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
   setLogitNode(document, "Treatment", 0);
-  setLinearCoefficient(document, "Risk_A", "Treatment", 1.3);
-  setLinearCoefficient(document, "Risk_B", "Treatment", 1.3);
+  setLinearCoefficient(document, "Risk_A", "Treatment", 4.5);   // STEEP — digs the pit
+  setLinearCoefficient(document, "Risk_B", "Treatment", 4.5);
   setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
   setLinearCoefficient(document, "Risk_A", "Outcome", 1.5);
   setLinearCoefficient(document, "Risk_B", "Outcome", 1.5);
   setLinearCoefficient(document, "Treatment", "Outcome", 1.0);   // the true effect
-  return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("clayton", 0.7, 0)]]));
+  return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("clayton", 0.85, 0)]]));
 }
 
 /**
