@@ -10,6 +10,7 @@ import type {
   SimulationResult
 } from "@nudagitty/core";
 import { formatValue } from "../shared/formatting";
+import { DependenceControl } from "../copula/DependenceControl";
 
 // A holistic, read-only view of the EXACT data-generating process behind the current graph:
 // the structural equations, the marginals, the joint-dependence (correlation matrix + the
@@ -95,6 +96,24 @@ function pearson(a: number[], b: number[]): number | null {
   }
   if (va <= 0 || vb <= 0) return null;
   return cov / Math.sqrt(va * vb);
+}
+
+// Tie-corrected Kendall τ_b on a capped subsample — the ACHIEVED rank association of the generated pair,
+// which point-mass marginals compress below the authored latent τ. O(n²), so cap keeps a live slider snappy.
+function kendallTauB(a: number[], b: number[], cap = 700): number | null {
+  const n = Math.min(a.length, b.length, cap);
+  if (n < 3) return null;
+  let concordant = 0, discordant = 0, tiedA = 0, tiedB = 0;
+  for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) {
+    const da = a[i]! - a[j]!, db = b[i]! - b[j]!;
+    if (da === 0 && db === 0) continue;
+    if (da === 0) { tiedA += 1; continue; }
+    if (db === 0) { tiedB += 1; continue; }
+    if (da * db > 0) concordant += 1; else discordant += 1;
+  }
+  const base = concordant + discordant;
+  const denom = Math.sqrt((base + tiedA) * (base + tiedB)) || 1;
+  return (concordant - discordant) / denom;
 }
 
 function corrColor(r: number): string {
@@ -213,24 +232,12 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
       )}
 
       {copulaRho !== null && props.onCorrelationChange && (
-        <section className="dgp-copula-control">
-          <h4>Copula correlation — tune it</h4>
-          <p>The confounders share a hidden common cause; the slider sets one Gaussian correlation across every pair (an equicorrelated copula — rung 1 of the dependence ladder). The marginals never move — a copula couples the ranks, not the shapes. Drag it either way and watch overlap / positivity and the crude estimate move while the oracle holds.</p>
-          <label>
-            {/* Range is −0.95…0.95: a fitted joint can be NEGATIVELY coupled (Age × Education in LaLonde is),
-                and the engine supports it — a min of 0 clamped the slider off the true fitted value. */}
-            <span>ρ = {formatValue(copulaRho)}</span>
-            <input
-              type="range"
-              min="-0.95"
-              max="0.95"
-              step="0.01"
-              value={copulaRho}
-              aria-label="Copula correlation"
-              onChange={(event) => props.onCorrelationChange!(parseFloat(event.target.value))}
-            />
-          </label>
-        </section>
+        <DependenceControl
+          rho={copulaRho}
+          onRho={props.onCorrelationChange}
+          achievedTauB={corrNodes.length >= 2 ? kendallTauB(samplesOf(corrNodes[0]!), samplesOf(corrNodes[1]!)) : null}
+          pairLabel={corrNodes.length >= 2 ? `${corrNodes[0]}, ${corrNodes[1]}` : undefined}
+        />
       )}
 
       {corrNodes.length >= 2 && (

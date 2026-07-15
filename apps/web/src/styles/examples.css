@@ -387,6 +387,17 @@
 .dgp-copula-control label span { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: #2b3640; min-width: 64px; }
 .dgp-copula-control input[type="range"] { flex: 1; max-width: 320px; accent-color: var(--moderator, #7c4dd6); cursor: pointer; }
 
+/* One knob (τ), several dials — τ is the family-invariant master; ρ / Spearman / achieved-τ_b are readouts. */
+.dependence-tau { margin-bottom: 8px; }
+.dependence-dials { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 8px 10px; border: 1px solid var(--border, #e2e6ea);
+  border-radius: 8px; background: color-mix(in srgb, var(--moderator, #7c4dd6) 5%, transparent); }
+.dependence-dials > div { display: flex; flex-direction: column; gap: 1px; }
+/* No text-transform: uppercasing mangles the math symbols (ρ→Ρ reads as Latin P, τ→Τ as T). */
+.dependence-dials dt { font-size: 11px; color: var(--muted); font-weight: 600; }
+.dependence-dials dt .muted { font-weight: 400; }
+.dependence-dials dd { margin: 0; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: #2b3640; }
+.dependence-dials dd code { font-weight: 400; font-size: 11px; color: var(--muted); margin-right: 3px; }
+
 /* Joint Lab: a wide, attention-consuming modal for authoring the confounder joint. */
 .explanation-modal.wide { max-width: 1150px; }
 .dgp-jointlab-open {
