@@ -1,5 +1,4 @@
 import { sampleDistribution } from "../distributions";
-import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import type { EdgeMechanism, GraphModel, SimulationSpec, VariableModel } from "../types";
 import type { StructuralContribution } from "./interpreter";
 import {
@@ -11,6 +10,8 @@ import {
   plasmodePassthroughMechanism,
   sampleRootValue
 } from "./interpreter";
+import { prepareDgp } from "./prepare";
+import type { PreparedDgp } from "./prepare";
 
 export interface ForwardInterventionContext {
   nodeId: string;
@@ -41,15 +42,29 @@ export function runInterpretedForward(
   sampleCount: number,
   intervention?: ForwardIntervention
 ): ForwardSamples {
-  const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const samples: Record<string, number[]> = Object.fromEntries(order.map((id) => [id, []]));
+  return runPreparedInterpretedForward(
+    prepareDgp(graph, spec, order, { retainDisabledParentShape: true }),
+    rng,
+    sampleCount,
+    intervention
+  );
+}
+
+/** Internal prepared-plan entry point; `forward.ts` is not part of the package barrel. */
+export function runPreparedInterpretedForward(
+  prepared: PreparedDgp,
+  rng: () => number,
+  sampleCount: number,
+  intervention?: ForwardIntervention
+): ForwardSamples {
+  const spec = prepared.spec;
+  const samples: Record<string, number[]> = Object.fromEntries(prepared.order.map((id) => [id, []]));
   let lastValues: Record<string, number> = {};
 
   for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
     const values: Record<string, number> = {};
-    for (const id of order) {
-      const mechanism = normalizeNodeMechanism(spec.nodes[id]);
-      const variable = normalizeVariableModel(nodesById.get(id)?.variable);
+    for (const preparedNode of prepared.nodes) {
+      const { id, mechanism, variable } = preparedNode;
       const intervened = intervention?.({ nodeId: id, sampleIndex, values, variable });
       if (intervened !== null && intervened !== undefined) {
         values[id] = coerceVariableValue(intervened, variable);
@@ -59,8 +74,7 @@ export function runInterpretedForward(
         values[id] = coerceVariableValue(spec.overrides[id] ?? 0, variable);
         continue;
       }
-      const parents = directedParents(graph, id);
-      if (parents.length === 0) {
+      if (preparedNode.source === "root") {
         values[id] = sampleRootValue(mechanism.distribution, variable, rng, true);
         continue;
       }
@@ -68,11 +82,9 @@ export function runInterpretedForward(
       let value = mechanism.intercept;
       let lookupContribution: number | null = null;
       const parentMechanisms: Record<string, EdgeMechanism> = {};
-      for (const parent of parents) {
-        const edge = graph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === id);
-        if (!edge) continue;
-        const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-        if (!edgeMechanism.enabled) continue;
+      for (const preparedEdge of preparedNode.activeIncoming) {
+        const parent = preparedEdge.edge.source;
+        const edgeMechanism = preparedEdge.mechanism;
         parentMechanisms[parent] = edgeMechanism;
         const contribution = edgeContribution(values[parent] ?? 0, edgeMechanism);
         const absorbing = edgeMechanism.kind === "absorbing";
@@ -80,7 +92,7 @@ export function runInterpretedForward(
         if (edgeMechanism.kind === "table_lookup") lookupContribution = contribution;
         if (!absorbing) value += contribution;
       }
-      const rawLookup = lookupContribution !== null && mechanism.interactions.length === 0;
+      const rawLookup = preparedNode.rawLookup;
       const effectiveMechanism = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
       if (rawLookup) value = lookupContribution!;
       const interaction = interactionContribution(values, effectiveMechanism);
@@ -103,7 +115,7 @@ export function runInterpretedForward(
       );
     }
     lastValues = values;
-    for (const id of order) samples[id]?.push(values[id] ?? 0);
+    for (const id of prepared.order) samples[id]?.push(values[id] ?? 0);
   }
 
   return { samples, lastValues };

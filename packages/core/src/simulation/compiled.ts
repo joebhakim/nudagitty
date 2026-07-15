@@ -1,5 +1,4 @@
 import { sampleDistribution } from "../distributions";
-import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import type {
   EdgeMechanism,
   GraphModel,
@@ -9,6 +8,8 @@ import type {
   VariableModel
 } from "../types";
 import { clamp01, coerceBinary, coerceVariableValue, edgeContribution, ordinalThresholds, safeExp, sigmoid, softplus } from "./interpreter";
+import { prepareDgp } from "./prepare";
+import type { PreparedDgp } from "./prepare";
 
 // === Compiled forward-sampling fast path =====================================
 // A monomorphic, allocation-free reimplementation of the per-sample forward loop.
@@ -84,16 +85,19 @@ export interface CompiledNodePlan {
 export interface CompiledModel { plan: CompiledNodePlan[]; index: Map<string, number> }
 
 export function compileModel(graph: GraphModel, spec: SimulationSpec, order: string[]): CompiledModel | null {
-  const index = new Map(order.map((id, i) => [id, i]));
-  const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  return compilePreparedModel(prepareDgp(graph, spec, order, { retainDisabledParentShape: true }));
+}
+
+/** Internal lowering entry point; deliberately omitted from the package barrel. */
+export function compilePreparedModel(prepared: PreparedDgp): CompiledModel | null {
+  const index = prepared.indexById;
   const identity: FastSampler = () => 0;
   const plan: CompiledNodePlan[] = [];
-  for (const id of order) {
-    const variable = normalizeVariableModel(nodesById.get(id)?.variable);
+  for (const preparedNode of prepared.nodes) {
+    const { id, variable, mechanism } = preparedNode;
     if (variable.valueType === "distributional") return null;
     // Two-part gate needs the participation draw + raw parent values; run the interpreted path.
     if (variable.valueType === "semicontinuous") return null;
-    const mechanism = normalizeNodeMechanism(spec.nodes[id]);
     if (mechanism.combiner === "noisy_or") return null;
     // Copula marginal needs the inverse-CDF transform; run the interpreted path for it.
     if (mechanism.combiner === "copula_marginal") return null;
@@ -104,14 +108,13 @@ export function compileModel(graph: GraphModel, spec: SimulationSpec, order: str
     const ordinalThr = ordinal ? ordinalThresholds(variable.responseFamily.levels, variable.responseFamily.thresholds) : [];
     const categorical = variable.valueType === "categorical";
     const catLevels = categorical ? Math.max(2, Math.floor(variable.responseFamily.levels) || 2) : 0;
-    const parents = directedParents(graph, id);
     const combiner = mechanism.combiner;
     const link: (eta: number) => number = combiner === "bounded_logistic" || combiner === "bernoulli_logit"
       ? sigmoid
       : combiner === "positive_softplus" ? softplus
         : combiner === "poisson_log" || combiner === "gamma_log" ? safeExp : (eta) => eta;
     const riskFn: (eta: number) => number = (combiner === "bernoulli_logit" || combiner === "bounded_logistic") ? sigmoid : (eta) => clamp01(link(eta));
-    if (parents.length === 0) {
+    if (preparedNode.source === "root") {
       const binaryNonBernoulliRoot = binary && mechanism.distribution.kind !== "bernoulli";
       plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, rawLookup: false, lookupParent: -1, lookupFn: (x) => x, isRoot: true, rootSampler: compileDistributionSampler(mechanism.distribution), binaryNonBernoulliRoot, intercept: 0, edgeParents: [], edgeFns: [], absorbParents: [], absorbFns: [], interactions: [], noiseSampler: identity, riskFn, combineFn: link, variable });
       continue;
@@ -120,13 +123,10 @@ export function compileModel(graph: GraphModel, spec: SimulationSpec, order: str
     const absorbParents: number[] = []; const absorbFns: Array<(x: number) => number> = [];
     let lookupParent = -1;
     let lookupFn: (x: number) => number = (x) => x;
-    for (const parent of parents) {
-      const edge = graph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === id);
-      if (!edge) continue;
-      const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-      if (!edgeMechanism.enabled) continue;
+    for (const preparedEdge of preparedNode.activeIncoming) {
+      const edgeMechanism = preparedEdge.mechanism;
       const fn = compileEdgeFn(edgeMechanism);
-      const pIdx = index.get(parent) ?? 0;
+      const pIdx = preparedEdge.sourceIndex;
       if (edgeMechanism.kind === "table_lookup") { lookupParent = pIdx; lookupFn = fn; }
       if (edgeMechanism.kind === "absorbing") { absorbParents.push(pIdx); absorbFns.push(fn); }
       else { edgeParents.push(pIdx); edgeFns.push(fn); }
@@ -135,7 +135,7 @@ export function compileModel(graph: GraphModel, spec: SimulationSpec, order: str
     // cell value — pass it through raw, using ONLY the lookup and IGNORING other incoming edges. Those
     // other edges are STRUCTURAL (the causal DAG you draw for adjustment), not a regenerating model — so
     // wiring confounders into a plasmode treatment must not blow up its linear predictor.
-    const rawLookup = lookupParent >= 0 && mechanism.interactions.length === 0;
+    const rawLookup = preparedNode.rawLookup;
     // A data-backed node IS its cell: drop its intercept / noise / combiner so a stale fitted marginal
     // can't be added on top (see plasmodePassthroughMechanism). No-op for curated plasmode nodes, which
     // already carry intercept 0 + constant-0 noise + additive — so the values AND rng stream are unchanged.

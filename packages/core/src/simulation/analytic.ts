@@ -1,4 +1,3 @@
-import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import type {
   GraphModel,
   NodeDistribution,
@@ -12,6 +11,8 @@ import { LOGIT_LATENT_VARIANCE, VARIANCE_EPSILON } from "./constants";
 import { formatSelectionCondition, selectionBounds, selectionConditionUsesRef } from "./conditioning";
 import { coerceVariableValue } from "./interpreter";
 import { bivariateRectangleMoments, clampProbability, inverseStandardNormalCdf, standardNormalCdf, standardNormalPdf } from "./math";
+import { prepareDgp } from "./prepare";
+import type { PreparedDgp } from "./prepare";
 
 export interface LinearGaussianJoint {
   ids: string[];
@@ -37,9 +38,14 @@ export interface LinearGaussianConditioning {
 }
 
 export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec, order: string[]): LinearGaussianJoint | null {
-  const ids = [...order];
-  const indexById = new Map(ids.map((id, index) => [id, index]));
-  const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  return buildPreparedLinearGaussianJoint(prepareDgp(graph, spec, order, { retainDisabledParentShape: true }));
+}
+
+/** Internal analytic entry point; deliberately omitted from the package barrel. */
+export function buildPreparedLinearGaussianJoint(prepared: PreparedDgp): LinearGaussianJoint | null {
+  const spec = prepared.spec;
+  const ids = [...prepared.order];
+  const indexById = prepared.indexById;
   const mean = Array.from({ length: ids.length }, () => 0);
   const covariance = Array.from({ length: ids.length }, () => Array.from({ length: ids.length }, () => 0));
   const binaryLatents = new Map<string, BinaryLatentInfo>();
@@ -48,15 +54,15 @@ export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec
   for (let index = 0; index < ids.length; index += 1) {
     const id = ids[index];
     if (!id) return null;
-    const node = nodesById.get(id);
-    const variable = normalizeVariableModel(node?.variable);
-    const mechanism = normalizeNodeMechanism(spec.nodes[id]);
+    const preparedNode = prepared.nodeById.get(id);
+    if (!preparedNode) return null;
+    const { variable, mechanism } = preparedNode;
     // The copula marginal transform is non-linear/non-Gaussian — no analytic joint.
     if (mechanism.combiner === "copula_marginal") return null;
     const row = covariance[index];
     if (!row) return null;
-    const parents = directedParents(graph, id);
-    const isRoot = parents.length === 0;
+    const parents = preparedNode.incoming.map((preparedEdge) => preparedEdge.edge.source);
+    const isRoot = preparedNode.source === "root";
     const continuous = isLinearGaussianValueType(variable);
     const binaryLatent = continuous ? null : binaryLatentNoise(variable, mechanism, isRoot);
     if (!continuous && !binaryLatent) return null;
@@ -90,13 +96,10 @@ export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec
     if (!noiseMoments) return null;
 
     const parentTerms: Array<{ index: number; coefficient: number }> = [];
-    for (const parent of parents) {
-      const parentIndex = indexById.get(parent);
+    for (const preparedEdge of preparedNode.activeIncoming) {
+      const parentIndex = indexById.get(preparedEdge.edge.source);
       if (parentIndex === undefined || parentIndex >= index) return null;
-      const edge = graph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === id);
-      if (!edge) return null;
-      const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-      if (!edgeMechanism.enabled) continue;
+      const edgeMechanism = preparedEdge.mechanism;
       if (edgeMechanism.kind !== "linear") return null;
       parentTerms.push({ index: parentIndex, coefficient: edgeMechanism.coefficient });
     }

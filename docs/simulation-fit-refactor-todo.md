@@ -1,6 +1,6 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: planned on `canary` after the dependence/copula redesign through `60b1cfa`.
+Status: active on `canary`; A1 and the behavior-neutral A2′ consolidation are complete.
 
 This is the working checklist for two related cleanups:
 
@@ -66,6 +66,26 @@ deferred until these two refactors are complete.
   passes without rebaselining.
 
 ### A2. Prepare the model once
+
+#### A2′ completed scope: organizational consolidation only
+
+- [x] Add internal `prepareDgp(graph, spec)` plus `PreparedDgp`, `PreparedNode`, and `PreparedEdge`.
+- [x] Make preparation the single owner of runtime dataset registration, active-edge filtering, graph and
+  disabled-edge diagnostics, topological ordering/cycle status, normalized node/variable/mechanism facts,
+  selection normalization, empirical sample count, and copula activation/preparation.
+- [x] Pre-resolve stable node/edge indices and incoming regular, absorbing, and lookup groups while retaining
+  the legacy parallel-edge first-match and last-lookup classification exactly.
+- [x] Route representative, interpreted, conditioned empirical, optimized-plan, and analytic-joint paths
+  through the same prepared facts; no executor normalizes models or scans the graph while drawing a row.
+- [x] Add independent shadow-preparation characterization plus raw-row/RNG parity coverage; retain all
+  existing result and golden tests without rebaselining.
+- [x] Keep `PreparedDgp` and prepared-plan entry points out of the package barrel while preserving all existing
+  public function signatures exactly.
+
+A2′ deliberately does **not** add caching, scenario batching, output projection, worker changes, packed
+operators, benchmarks, or kernel/RNG tuning. Those are performance work to revisit separately. It also does
+not adopt the target replay contract, root-provider seam, canonical node evaluator, capability/decline-result
+types, or the intervened-result cleanup; those remain explicit semantic follow-ons below.
 
 - [ ] Add `prepareDgp(graph, spec)` as the single owner of:
   - runtime dataset registration;

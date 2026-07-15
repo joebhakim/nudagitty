@@ -1,8 +1,8 @@
 # Simulation execution contract and prepared-DGP runway
 
-Status: internal contract for Track A. This freezes the intended semantics before `prepareDgp` starts moving
-model interpretation out of the existing execution loops. Public names remain unchanged until the later
-public-types pass.
+Status: internal contract for Track A. A2′ now moves current model interpretation into an internal
+`prepareDgp` without changing execution semantics. Public names remain unchanged until the later public-types
+pass.
 
 ## One semantics, several backends
 
@@ -123,7 +123,23 @@ structural facts from scenario facts.
 Preparation does not own RNG instances, sampled values, contribution traces, accepted/rejected rows, weights,
 dynamic callbacks, root-provider draws, or `SimulationResult` assembly.
 
-## A2 commit sequence
+## A2′ consolidation delivered
+
+A2′ is the behavior-neutral organizational subset of the original sequence:
+
+1. Internal `PreparedDgp`, `PreparedNode`, and `PreparedEdge` record normalized current facts.
+2. One preparation path owns datasets, active graph/diagnostics/order, indices, selections, sample count, and
+   copula status/preparation.
+3. Representative, interpreted, conditioned empirical, optimized-plan, and analytic paths consume the same
+   prepared node and incoming-edge facts.
+4. A shadow test independently recomputes the legacy derivations, including the known replay and parallel-edge
+   traps; raw-row/RNG parity and the full golden suite guard execution.
+
+This pass intentionally contains no caching, batching, worker/RNG redesign, packed lowering, benchmarking, or
+other performance work. Capability/decline-result types, scenario separation, the explicit root-provider seam,
+and a single canonical evaluator remain later semantic consolidation.
+
+## Original A2 follow-on sequence
 
 1. Add internal `PreparedDgp`, `PreparedNode`, `PreparedEdge`, capability, and scenario types plus a shadow
    `prepareDgp`. Compare every prepared fact against the legacy derivation; no executor consumes it yet.
