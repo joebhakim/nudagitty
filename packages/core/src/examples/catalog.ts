@@ -4,7 +4,7 @@ import { datasetColumnIndex, datasetRows } from "../datasets";
 import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
 import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
 import { HIV_CD4_SEQUENCE_VISITS, UNIT_NORMAL, ZERO_NOISE, addCopulaCovariates, addPlasmodeCovariates, applyWhatIfMetadata, binaryStrategies, dynamicLowRiskStrategy, exampleSeed, layoutExampleDocument, markExposures, prepareDocument, riskEstimand, setBinaryVariable, setContinuousVariable, setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setLogitNode, setNode, setSelection, setSmoothGate, setVariable, staticStrategy, survivalSpec } from "./builders";
-import { configureBerksonHospital, configureBirthweightParadox, configureCaseControlSelection, configureCategoricalRegimen, configureCatsHighriseSyndrome, configureCausalMlRefutation, configureChessIntelligencePractice, configureChessIntelligenceSimpleFlip, configureCollegeEarnings, configureBiasAmplificationZ, configureConfounderJointCopula, configureConfounderTripleCopula, configureCopulaHiddenConfounder, configureContinuousDoseResponse, configureDiscreteMarginConfession, configureGlut4DoseResponse, configureImmortalTimeBias, configureModeratedConfounding, configureReceptorSynergyCopula, configureSuppressorConfounding, configureTable2Fallacy, configureTailDependentConfounders, configureTailOverlapPositivity, configureEducationMediation, configureErVisitsCount, configureEffectModificationCrossover, configureEffectModificationOrdinal, configureEpistasisCoatColor, configureFitJointPerturb, configureFlexibleAdjustment, configureFrontDoorSmoking, configureGaltonExample, configureIcuMortalityTriage, configureIncrementalityUplift, configureInstrumentalEncouragement, configureJohnSnowCholera, configureLalondeGenerative, configureLalondeIndependent, configureLalondePlasmode, configureLalondeReplay, configureLalondeFitRecover, configureLalondeFitRecoverTwoPart, configureLalondeHeterogeneous, configureLordsParadox, configureMBiasAdjustment, configureMeasurementErrorLatent, configureMediationDirectTotal, configureModeratedMediation, configureObesityParadox, configureOpsRootCause, configureOtaGeneProgramTraits, configurePolicingEncounters, configurePolicyEventStudy, configurePositivityCorrelatedConfounders, configureRestaurantCollider, configureSimpsonSeverity, configureTargetTrialFollowup, configureTutoringScores, configureWhatIfCensoringIpcw, configureWhatIfDynamicGFormula, configureWhatIfHazardSelection, configureWhatIfHivCd4Variants, configureWhatIfIpwPseudopopulation, configureWhatIfNhefsMortalitySurvival, configureWhatIfNhefsWeightGain, configureWhatIfNhefsWeightGainConfounderDag, configureWhatIfNhefsWeightGainCopula, configureWhatIfNhefsWeightGainGenerative, configureWhatIfNhefsWeightGainPlasmode, configureWhatIfNhefsWeightGainPositivity, configureWhatIfSnaftSurvival, configureWhatIfTreatmentFeedback, configureWhatIfWeightGainGEstimation } from "./configurators";
+import { configureBerksonHospital, configureBirthweightParadox, configureCaseControlSelection, configureCategoricalRegimen, configureCatsHighriseSyndrome, configureCausalMlRefutation, configureChessIntelligencePractice, configureChessIntelligenceSimpleFlip, configureCollegeEarnings, configureBiasAmplificationZ, configureConfounderJointCopula, configureConfounderTripleCopula, configureCopulaHiddenConfounder, configureContinuousDoseResponse, configureDiscreteMarginConfession, configureGlut4DoseResponse, configureImmortalTimeBias, configureModeratedConfounding, configureRegimeHiddenDependence, configureReceptorSynergyCopula, configureSuppressorConfounding, configureTable2Fallacy, configureTailDependentConfounders, configureTailOverlapPositivity, configureEducationMediation, configureErVisitsCount, configureEffectModificationCrossover, configureEffectModificationOrdinal, configureEpistasisCoatColor, configureFitJointPerturb, configureFlexibleAdjustment, configureFrontDoorSmoking, configureGaltonExample, configureIcuMortalityTriage, configureIncrementalityUplift, configureInstrumentalEncouragement, configureJohnSnowCholera, configureLalondeGenerative, configureLalondeIndependent, configureLalondePlasmode, configureLalondeReplay, configureLalondeFitRecover, configureLalondeFitRecoverTwoPart, configureLalondeHeterogeneous, configureLordsParadox, configureMBiasAdjustment, configureMeasurementErrorLatent, configureMediationDirectTotal, configureModeratedMediation, configureObesityParadox, configureOpsRootCause, configureOtaGeneProgramTraits, configurePolicingEncounters, configurePolicyEventStudy, configurePositivityCorrelatedConfounders, configureRestaurantCollider, configureSimpsonSeverity, configureTargetTrialFollowup, configureTutoringScores, configureWhatIfCensoringIpcw, configureWhatIfDynamicGFormula, configureWhatIfHazardSelection, configureWhatIfHivCd4Variants, configureWhatIfIpwPseudopopulation, configureWhatIfNhefsMortalitySurvival, configureWhatIfNhefsWeightGain, configureWhatIfNhefsWeightGainConfounderDag, configureWhatIfNhefsWeightGainCopula, configureWhatIfNhefsWeightGainGenerative, configureWhatIfNhefsWeightGainPlasmode, configureWhatIfNhefsWeightGainPositivity, configureWhatIfSnaftSurvival, configureWhatIfTreatmentFeedback, configureWhatIfWeightGainGEstimation } from "./configurators";
 
 export const EXAMPLE_DOMAINS = [
   { id: "classic", label: "Classic DAG patterns", description: "Compact examples for teaching and fast bias checks." },
@@ -508,6 +508,24 @@ export const EXAMPLES: ExampleModel[] = [
   Severity_A -> Recovery
   Severity_B -> Recovery
   Dose -> Recovery
+}`
+  },
+  {
+    id: "regime-hidden-dependence",
+    title: "Hidden dependence: a Simpson's paradox of the joint",
+    domain: "dependence",
+    summary: "The sharpest case for the top authored rung of the ladder (rung 4, moderated τ). Two confounders are coupled by a copula whose sign FLIPS by a 50/50 regime: τ ≈ +0.8 in one regime, ≈ −0.8 in the other. The flip is symmetric, so the halves cancel and the POOLED correlation is ≈ 0 (measured Spearman −0.02). Every one-number check — a single Kendall τ, a rung-≤2 fit, a scatter of the raw data — says the two are independent. They are not: WITHIN each regime they are ±0.94 Spearman coupled (measured −0.95 and +0.94). The dependence is strong, real, and completely invisible in the margin — a Simpson's paradox of the joint. This is why a single number cannot be the whole story: dependence can live entirely in the interaction with another variable, exactly as a treatment effect can live entirely in effect modification. Open Σ → the Joint Lab, focus the Conf_A–Conf_B | Regime conditional edge, and watch the copula flip from strong-negative to strong-positive across the regime while the pooled scatter stays a round, uncorrelated blob.",
+    code: `dag {
+  Regime [adjusted,label="regime",pos="0.0,-2.0"]
+  Conf_A [adjusted,label="conf A",pos="-1.8,-1.3"]
+  Conf_B [adjusted,label="conf B",pos="1.8,-1.3"]
+  Treatment [exposure,label="treatment",pos="-1.3,0.3"]
+  Outcome [outcome,label="outcome",pos="1.4,1.0"]
+  Conf_A -> Treatment
+  Conf_B -> Treatment
+  Conf_A -> Outcome
+  Conf_B -> Outcome
+  Treatment -> Outcome
 }`
   },
   {
@@ -3295,6 +3313,7 @@ function configurePractitionerExample(document: GraphDocument, id: string): Grap
   if (id === "fit-joint-perturb") return configureFitJointPerturb(next);
   if (id === "tail-overlap-positivity") return configureTailOverlapPositivity(next);
   if (id === "tail-dependent-confounders") return configureTailDependentConfounders(next);
+  if (id === "regime-hidden-dependence") return configureRegimeHiddenDependence(next);
   if (id === "moderated-confounding") return configureModeratedConfounding(next);
   if (id === "discrete-margin-confession") return configureDiscreteMarginConfession(next);
   if (id === "receptor-synergy-copula") return configureReceptorSynergyCopula(next);

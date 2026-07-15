@@ -456,6 +456,51 @@ export function configureTailOverlapPositivity(document: GraphDocument): GraphDo
   return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("clayton", 0.7, 0)]]));
 }
 
+/**
+ * HIDDEN DEPENDENCE — a Simpson's paradox of the JOINT, and the sharpest case for rung 4 of the ladder.
+ *
+ * Two confounders, coupled by a copula whose sign FLIPS by a regime: τ = +0.8 when Regime = 1, τ = −0.8 when
+ * Regime = 0, 50/50. The flip is SYMMETRIC, so the two halves cancel and the POOLED correlation is ≈ 0. A
+ * naive "are these two correlated?" — a single Kendall τ, a rung-≤2 fit, a scatter of the raw data — says NO,
+ * they look independent. They are not: WITHIN every regime they are ±0.8 coupled. The dependence is real,
+ * strong, and completely invisible in the margin.
+ *
+ * This is why the ladder has rung 4 (moderated τ): dependence can live entirely in the interaction with
+ * another variable, where no single number can reach it — exactly as a treatment effect can live entirely in
+ * effect modification. Model these confounders as independent because the pooled correlation is zero and you
+ * have mis-specified the joint while every correlation check told you it was fine.
+ */
+export function configureRegimeHiddenDependence(document: GraphDocument): GraphDocument {
+  setExampleSampleSize(document, 6000);
+  setBinaryVariable(document, "Regime", "A binary regime (0/1, 50/50). It MODERATES how the two confounders co-vary — the copula's τ flips sign with it — but has no structural edge of its own. It is the reason a pooled correlation lies.", "regime");
+  setContinuousVariable(document, "Conf_A", "A confounder (z). Coupled to Conf_B — POSITIVELY in one regime, NEGATIVELY in the other, so pooled they look independent.", "z-score");
+  setContinuousVariable(document, "Conf_B", "The regime-flipped partner of Conf_A. Marginal correlation ≈ 0; within-regime correlation ≈ ±0.8.", "z-score");
+  setContinuousVariable(document, "Treatment", "Continuous treatment intensity.", "dose");
+  setContinuousVariable(document, "Outcome", "Outcome score. True treatment effect +0.8.", "score");
+  setNode(document, "Regime", { distribution: { kind: "bernoulli", p: 0.5 }, noise: ZERO_NOISE });
+  setNode(document, "Conf_A", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Conf_B", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Treatment", { intercept: 5, noise: { kind: "normal", mean: 0, sd: 0.9 } });
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 1 } });
+  setLinearCoefficient(document, "Conf_A", "Treatment", 1.0);
+  setLinearCoefficient(document, "Conf_B", "Treatment", 1.0);
+  setLinearCoefficient(document, "Conf_A", "Outcome", -1.5);
+  setLinearCoefficient(document, "Conf_B", "Outcome", -1.5);
+  setLinearCoefficient(document, "Treatment", "Outcome", 0.8);   // the true effect
+  // Vine order [Conf_A, Regime, Conf_B]: the Conf_A–Conf_B | Regime Tree-2 edge is moderated by Regime
+  // (position 1). SYMMETRIC threshold: z = −1.23 at Regime=0 ⇒ τ = 0.95·tanh(−1.23) ≈ −0.80; z = +1.23 at
+  // Regime=1 ⇒ τ ≈ +0.80. The two cancel ⇒ pooled τ ≈ 0.
+  const moderated: MixtureEdge = {
+    components: [{ family: "gaussian", rotation: 0, tau: { by: 1, constant: 0, mechanism: normalizeEdgeMechanism({ kind: "threshold", threshold: 0.5, low: -1.23, high: 1.23 }) } }],
+    weights: [{ by: null, constant: 0 }]
+  };
+  const block: CopulaBlock = {
+    id: "cov", nodes: ["Conf_A", "Regime", "Conf_B"], order: [0, 1, 2], depth: 2,
+    edges: [[simpleEdge("independence", 0), simpleEdge("independence", 0)], [moderated]]
+  };
+  return setCopulaBlock(document, block);
+}
+
 export function configureModeratedConfounding(document: GraphDocument): GraphDocument {
   setExampleSampleSize(document, 5000);
   setBinaryVariable(document, "Sex", "Biological sex (0/1). It MODERATES how Age and Smoking co-vary — the conditional copula's τ flips sign by Sex (a non-simplified vine).", "male");

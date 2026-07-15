@@ -3036,6 +3036,57 @@ exports[`engine golden > receptor-synergy-copula — simulation + do-contrasts a
 }
 `;
 
+exports[`engine golden > regime-hidden-dependence — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment↑)−do(↓) on Outcome": 3.142893,
+  },
+  "joint": {
+    "Conf_A~Conf_B": -0.018703,
+    "Conf_A~Outcome": -0.412637,
+    "Conf_A~Treatment": 0.530683,
+    "Conf_A~joint:cov": 0,
+    "Conf_B~Outcome": -0.392291,
+    "Conf_B~Treatment": 0.533604,
+    "Conf_B~joint:cov": 0,
+    "Outcome~joint:cov": 0,
+    "Regime~Conf_A": -0.001119,
+    "Regime~Conf_B": 0.00927,
+    "Regime~Outcome": 0.005267,
+    "Regime~Treatment": -0.001354,
+    "Regime~joint:cov": 0,
+    "Treatment~Outcome": -0.154764,
+    "Treatment~joint:cov": 0,
+  },
+  "nodes": {
+    "Conf_A": {
+      "mean": 0.026876,
+      "sd": 1.007329,
+    },
+    "Conf_B": {
+      "mean": -0.005966,
+      "sd": 1.001689,
+    },
+    "Outcome": {
+      "mean": 3.954023,
+      "sd": 1.571862,
+    },
+    "Regime": {
+      "mean": 0.498333,
+      "sd": 0.499997,
+    },
+    "Treatment": {
+      "mean": 4.997784,
+      "sd": 1.659684,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
 exports[`engine golden > restaurant-collider — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {

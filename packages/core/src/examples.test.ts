@@ -27,6 +27,7 @@ describe("example catalog", () => {
       "fit-joint-perturb",
       "tail-overlap-positivity",
       "tail-dependent-confounders",
+      "regime-hidden-dependence",
       "moderated-confounding",
       "discrete-margin-confession",
       "bias-amplification-z",

@@ -21,6 +21,7 @@ export const VERIFIED_EXAMPLE_IDS: readonly string[] = [
   "fit-joint-perturb",
   "tail-overlap-positivity",
   "tail-dependent-confounders",
+  "regime-hidden-dependence",
   "moderated-confounding",
   "discrete-margin-confession",
   "bias-amplification-z",
