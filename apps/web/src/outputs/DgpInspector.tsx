@@ -126,7 +126,12 @@ function corrColor(r: number): string {
 const LADDER_TIP =
   "The exogenous variables co-vary, and that co-variation — the JOINT — is a modelling choice with its own ladder, ordered by hypothesis class exactly like the outcome model. Smallest first: independent, then one Gaussian ρ, then a per-pair vine, then tail-dependent families, then regime-varying dependence, and finally REPLAY (the real data's joint — nonparametric, exact, and un-tunable). Climbing does not make you more right; it changes the kind of assumption, and a bigger class fit to thin data invents dependence that isn't there. A copula never touches the marginals — it couples the ranks — so you can turn the correlation knob and watch overlap tighten with every histogram fixed. And because a coupling is a real latent node now, the identification layer SEES it: a copula between a treatment-predictor and an outcome-predictor is confounding, and the DAG will say so. Full explainer: /dependence.html.";
 
-export function DgpInspector(props: { document: GraphDocument; simulation: SimulationResult; onCorrelationChange?: (rho: number) => void }) {
+export function DgpInspector(props: { document: GraphDocument; simulation: SimulationResult; onCorrelationChange?: (rho: number) => void; sections?: "all" | "structural" | "dependence" }) {
+  // The DGP module hosts this across tabs: "structural" = mechanism/equations/marginals/link/truth,
+  // "dependence" = the rung ladder + τ control + empirical joint correlation. "all" = the legacy single view.
+  const sections = props.sections ?? "all";
+  const showStructural = sections !== "dependence";
+  const showDependence = sections !== "structural";
   const copulaRho = copulaCorrelation(props.document);
   const dependence = dependenceState(props.document);
   const { document, simulation } = props;
@@ -193,6 +198,7 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
 
   return (
     <div className="dgp-inspector">
+      {showStructural && (<>
       <section>
         <h4>Data-generating mechanism</h4>
         <p><strong>{dgmName}</strong></p>
@@ -208,8 +214,9 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
           ))}
         </div>
       </section>
+      </>)}
 
-      {dependence && (
+      {showDependence && dependence && (
         <section className="dgp-dependence-ladder">
           <div className="dgp-ladder-head">
             <span>The joint — dependence rung{<InfoDot tip={LADDER_TIP} href="/dependence.html" />}</span>
@@ -231,7 +238,7 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
         </section>
       )}
 
-      {copulaRho !== null && props.onCorrelationChange && (
+      {showDependence && copulaRho !== null && props.onCorrelationChange && (
         <DependenceControl
           rho={copulaRho}
           onRho={props.onCorrelationChange}
@@ -240,7 +247,7 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
         />
       )}
 
-      {corrNodes.length >= 2 && (
+      {showDependence && corrNodes.length >= 2 && (
         <section>
           <h4>Covariate joint — empirical correlation</h4>
           <table className="dgp-corr">
@@ -267,6 +274,7 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
         </section>
       )}
 
+      {showStructural && (<>
       <section>
         <h4>Marginals</h4>
         <table className="dgp-table">
@@ -312,6 +320,7 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
           <p className="muted">No direct exposure → outcome edge; the true effect is the simulated do-contrast.</p>
         )}
       </section>
+      </>)}
     </div>
   );
 }

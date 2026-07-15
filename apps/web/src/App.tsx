@@ -28,7 +28,6 @@ import {
   Redo2,
   Share2,
   Sigma,
-  Spline,
   Waypoints,
   Table,
   FileUp,
@@ -323,8 +322,9 @@ export function App() {
   const [showExplanation, setShowExplanation] = useState(false);
   const [showDgp, setShowDgp] = useState(false);
   const [showInsight, setShowInsight] = useState(false);
-  const [showJointLab, setShowJointLab] = useState(false);
-  const [jointLabTab, setJointLabTab] = useState<"copula" | "plasmode">("copula");
+  // The DGP module is now tabbed: structural equations · the confounder joint (copula) · replay (plasmode).
+  // This merges the former separate "Joint / DGM" modal — same object, so they belong under one roof.
+  const [dgpTab, setDgpTab] = useState<"structural" | "joint" | "replay">("structural");
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
   const [couplingHint, setCouplingHint] = useState<string | null>(null);
   // When you wire an edge INTO a data variable, its dependence lands "not learned" — offer to fit it.
@@ -466,11 +466,12 @@ export function App() {
   // Any plasmode wiring — true even when the joint is BROKEN (independent per-covariate sources, no cloud),
   // so the Plasmode tab stays reachable to restore the shared joint.
   const hasPlasmodeSource = useMemo(() => plasmodeSources(document).length > 0, [document]);
-  // Open the Joint / DGM editor. A clicked cloud routes to its mechanism tab; otherwise default to the
-  // mechanism actually present (so a plasmode-only model doesn't land on an empty Copula tab).
+  // Open the DGP module on its joint editor. A clicked cloud routes to its mechanism tab; otherwise default
+  // to the mechanism actually present (so a plasmode-only model doesn't land on an empty Copula tab).
   const openJointLab = useCallback((mechanism?: "copula" | "plasmode") => {
-    setJointLabTab(mechanism ?? (hasCopulaSource ? "copula" : hasPlasmodeSource ? "plasmode" : "copula"));
-    setShowJointLab(true);
+    setDgpTab(mechanism === "plasmode" ? "replay" : mechanism === "copula" ? "joint"
+      : hasPlasmodeSource && !hasCopulaSource ? "replay" : "joint");
+    setShowDgp(true);
   }, [hasCopulaSource, hasPlasmodeSource]);
 
   // Tutorial per-step helper: the "wire the confounders" one-click (16 edges by hand is the tour's
@@ -1444,7 +1445,6 @@ export function App() {
             <IconButton label="Glossary" pressed={showGlossary} onClick={() => setShowGlossary((open) => !open)}><BookOpen size={18} /></IconButton>
             <IconButton label="Overlap / positivity" pressed={showOverlap} badge={positivity === "ok" ? null : positivity} onClick={() => setShowOverlap((open) => !open)}><Blend size={18} /></IconButton>
             <IconButton label="Data — the current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => setShowData((open) => !open)}><Table size={18} /></IconButton>
-            <IconButton label="Joint / DGM — the confounder joint" pressed={showJointLab} onClick={() => showJointLab ? setShowJointLab(false) : openJointLab()}><Spline size={18} /></IconButton>
             <IconButton label="Provenance — colour each number by origin (authored / data / fitted)" pressed={showProvenance} onClick={toggleProvenance}><Palette size={18} /></IconButton>
             <input
               ref={snapshotInputRef}
@@ -1498,34 +1498,30 @@ export function App() {
       )}
       {showDgp && (
         <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Data-generating process" onClick={() => setShowDgp(false)}>
-          <div className="explanation-modal" onClick={(event) => event.stopPropagation()}>
+          <div className="explanation-modal wide" onClick={(event) => event.stopPropagation()}>
             <div className="explanation-modal-header">
               <strong>Data-generating process — {activeExample?.title ?? document.title}</strong>
               <button type="button" aria-label="Close data-generating process" onClick={() => setShowDgp(false)}><X size={16} /></button>
             </div>
-            <DgpInspector document={document} simulation={simulation} onCorrelationChange={(rho) => commit(setCopulaCorrelation(document, rho))} />
-            <button className="dgp-jointlab-open" onClick={() => { setShowDgp(false); openJointLab(); }}>⚭ Open the Joint / DGM editor — author the confounder joint →</button>
-          </div>
-        </div>
-      )}
-      {showJointLab && (
-        <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Joint / DGM editor" onClick={() => setShowJointLab(false)}>
-          <div className="explanation-modal wide" onClick={(event) => event.stopPropagation()}>
-            <div className="explanation-modal-header">
-              <strong>Joint / DGM — the confounder joint · {activeExample?.title ?? document.title}</strong>
-              <button type="button" aria-label="Close Joint / DGM editor" onClick={() => setShowJointLab(false)}><X size={16} /></button>
-            </div>
-            <div className="jointdgm-tabs" role="tablist" aria-label="Joint mechanism">
-              <button type="button" role="tab" aria-selected={jointLabTab === "copula"} className={`jointdgm-tab${jointLabTab === "copula" ? " active" : ""}`} onClick={() => setJointLabTab("copula")}>
-                Copula{hasCopulaSource ? <span className="jointdgm-dot" aria-hidden="true" /> : null}
+            <div className="jointdgm-tabs" role="tablist" aria-label="Data-generating process">
+              <button type="button" role="tab" aria-selected={dgpTab === "structural"} className={`jointdgm-tab${dgpTab === "structural" ? " active" : ""}`} onClick={() => setDgpTab("structural")}>
+                Structural equations
               </button>
-              <button type="button" role="tab" aria-selected={jointLabTab === "plasmode"} className={`jointdgm-tab${jointLabTab === "plasmode" ? " active" : ""}`} onClick={() => setJointLabTab("plasmode")}>
-                Plasmode{hasPlasmodeSource ? <span className="jointdgm-dot jointdgm-dot--plasmode" aria-hidden="true" /> : null}
+              <button type="button" role="tab" aria-selected={dgpTab === "joint"} className={`jointdgm-tab${dgpTab === "joint" ? " active" : ""}`} onClick={() => setDgpTab("joint")}>
+                Joint / dependence{hasCopulaSource ? <span className="jointdgm-dot" aria-hidden="true" /> : null}
+              </button>
+              <button type="button" role="tab" aria-selected={dgpTab === "replay"} className={`jointdgm-tab${dgpTab === "replay" ? " active" : ""}`} onClick={() => setDgpTab("replay")}>
+                Replay{hasPlasmodeSource ? <span className="jointdgm-dot jointdgm-dot--plasmode" aria-hidden="true" /> : null}
               </button>
             </div>
-            {jointLabTab === "copula"
-              ? <CopulaBlockEditor key={activeExample?.id ?? "custom"} document={document} onCommit={commit} />
-              : <PlasmodeSourcePanel document={document} onSetJointMode={(dataset, mode) => commit(setPlasmodeJointMode(document, dataset, mode))} fittable={fittableDgp(document)} onFitDgp={() => commit(fitDgpFromData(document))} />}
+            {dgpTab === "structural" && <DgpInspector document={document} simulation={simulation} sections="structural" />}
+            {dgpTab === "joint" && (
+              <>
+                <DgpInspector document={document} simulation={simulation} sections="dependence" onCorrelationChange={(rho) => commit(setCopulaCorrelation(document, rho))} />
+                <CopulaBlockEditor key={activeExample?.id ?? "custom"} document={document} onCommit={commit} />
+              </>
+            )}
+            {dgpTab === "replay" && <PlasmodeSourcePanel document={document} onSetJointMode={(dataset, mode) => commit(setPlasmodeJointMode(document, dataset, mode))} fittable={fittableDgp(document)} onFitDgp={() => commit(fitDgpFromData(document))} />}
           </div>
         </div>
       )}
@@ -1533,7 +1529,7 @@ export function App() {
         <TutorialController
           steps={LALONDE_TUTORIAL}
           step={tutorialStep}
-          ctx={{ document, showJointLab, jointSources }}
+          ctx={{ document, showJointLab: showDgp && dgpTab !== "structural", jointSources }}
           onGoto={(index) => setTutorialStep(index)}
           onExit={() => setTutorialStep(null)}
           onAction={runTutorialAction}
