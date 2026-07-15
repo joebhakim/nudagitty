@@ -533,8 +533,8 @@ export const EXAMPLES: ExampleModel[] = [
     domain: "dependence",
     summary: "The sharpest case for the top authored rung of the ladder (rung 4, moderated τ). Two confounders are coupled by a copula whose sign FLIPS by a 50/50 regime: τ ≈ +0.8 in one regime, ≈ −0.8 in the other. The flip is symmetric, so the halves cancel and the POOLED correlation is ≈ 0 (measured Spearman −0.02). Every one-number check — a single Kendall τ, a rung-≤2 fit, a scatter of the raw data — says the two are independent. They are not: WITHIN each regime they are ±0.94 Spearman coupled (measured −0.95 and +0.94). The dependence is strong, real, and completely invisible in the margin — a Simpson's paradox of the joint. This is why a single number cannot be the whole story: dependence can live entirely in the interaction with another variable, exactly as a treatment effect can live entirely in effect modification. Open Σ → the Joint Lab, focus the Conf_A–Conf_B | Regime conditional edge, and watch the copula flip from strong-negative to strong-positive across the regime while the pooled scatter stays a round, uncorrelated blob.",
     code: `dag {
-  Regime [adjusted,label="regime",pos="0.0,-2.0"]
   Conf_A [adjusted,label="conf A",pos="-1.8,-1.3"]
+  Regime [adjusted,label="regime",pos="0.0,-2.0"]
   Conf_B [adjusted,label="conf B",pos="1.8,-1.3"]
   Treatment [exposure,label="treatment",pos="-1.3,0.3"]
   Outcome [outcome,label="outcome",pos="1.4,1.0"]
