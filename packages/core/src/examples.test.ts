@@ -25,6 +25,7 @@ describe("example catalog", () => {
       "confounder-triple-copula",
       "copula-hidden-confounder",
       "fit-joint-perturb",
+      "two-ladder-tail",
       "tail-overlap-positivity",
       "tail-dependent-confounders",
       "regime-hidden-dependence",

@@ -3374,6 +3374,48 @@ exports[`engine golden > tutoring-scores — simulation + do-contrasts are stabl
 }
 `;
 
+exports[`engine golden > two-ladder-tail — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Outcome~joint:cov": 0,
+    "Risk_A~Outcome": 0.454601,
+    "Risk_A~Risk_B": 0.96656,
+    "Risk_A~Treatment": 0.829443,
+    "Risk_A~joint:cov": 0,
+    "Risk_B~Outcome": 0.453065,
+    "Risk_B~Treatment": 0.829384,
+    "Risk_B~joint:cov": 0,
+    "Treatment~Outcome": 0.537971,
+    "Treatment~joint:cov": 0,
+  },
+  "nodes": {
+    "Outcome": {
+      "mean": 5.747025,
+      "sd": 7.607853,
+    },
+    "Risk_A": {
+      "mean": 0.019428,
+      "sd": 1.026313,
+    },
+    "Risk_B": {
+      "mean": 0.008586,
+      "sd": 1.01331,
+    },
+    "Treatment": {
+      "mean": 0.505167,
+      "sd": 0.499973,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
 exports[`engine golden > wg-dgm-confounder-dag — simulation + do-contrasts are stable 1`] = `
 {
   "doContrasts": {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { exampleDocument } from "./examples";
-import { runSimulation, analyzeGraph, deriveAdjustmentSpec, analyzeAdjustment, spearmanCorrelation, dependenceState, copulaCorrelation } from "./index";
+import { runSimulation, analyzeGraph, deriveAdjustmentSpec, analyzeAdjustment, spearmanCorrelation, dependenceState, copulaCorrelation, setCopulaBlock, simpleEdge } from "./index";
 
 /**
  * The four greenfield dependence examples — one per capability the redesign unlocked. These lock the LOAD-
@@ -50,6 +50,31 @@ describe("the dependence examples teach what they claim", () => {
     // coupling, not a guess.
     expect(state.rung).toBe(1);
     expect(copulaCorrelation(doc)!).toBeLessThan(0);   // LaLonde age~education is negatively coupled
+  }, 60000);
+
+  it("TWO LADDERS: the copula flip moves the answer under a small model; the model ladder immunizes", () => {
+    const base = exampleDocument("two-ladder-tail")!;
+    const flip = (fam: "clayton" | "gaussian") => {
+      const b = base.simulation.copulaBlocks![0]!;
+      return setCopulaBlock(base, { ...b, edges: [[simpleEdge(fam, 0.85, 0)]] });
+    };
+    const aipw = (doc: typeof base, basis: "linear" | "quadratic") =>
+      analyzeAdjustment(doc, { ...deriveAdjustmentSpec(doc)!, covariateBasis: basis })!.estimates.find((e) => e.id === "aipw")!.estimate!;
+
+    // LINEAR (small) model: the family flip MOVES the answer — both wrong, and far apart.
+    const clayLin = aipw(base, "linear"), gaussLin = aipw(flip("gaussian"), "linear");
+    expect(Math.abs(clayLin - gaussLin)).toBeGreaterThan(0.5);   // the copula's tail is a causal quantity
+    expect(Math.abs(clayLin - 1)).toBeGreaterThan(0.3);          // and the shipped state is visibly wrong
+
+    // QUADRATIC (right-sized) model: both families snap to the truth — immunized.
+    expect(aipw(base, "quadratic")).toBeCloseTo(1.0, 1);
+    expect(aipw(flip("gaussian"), "quadratic")).toBeCloseTo(1.0, 1);
+
+    // …but climbing the OUTCOME-model ladder does NOT rescue the DESIGN-based methods: the pit is positivity.
+    const ipw = (basis: "linear" | "quadratic") =>
+      analyzeAdjustment(base, { ...deriveAdjustmentSpec(base)!, covariateBasis: basis })!.estimates.find((e) => e.id === "ipw")!.estimate!;
+    expect(ipw("linear")).toBeGreaterThan(2.5);
+    expect(ipw("quadratic")).toBeGreaterThan(2.5);   // still broken — model flexibility can't fill an empty corner
   }, 60000);
 
   it("HIDDEN DEPENDENCE: pooled ≈ 0, within-regime ≈ ±0.8 — a single number can't see it", () => {

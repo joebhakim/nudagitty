@@ -478,6 +478,56 @@ export function configureTailOverlapPositivity(document: GraphDocument): GraphDo
 }
 
 /**
+ * TWO LADDERS — the copula's tail bites only a model too small to see it, and climbing the outcome ladder
+ * immunizes you. The "second act" of the positivity pit.
+ *
+ * Same pit as tail-overlap-positivity (Clayton-coupled risks, a treated-free joint-low corner) — but now the
+ * true outcome is NONLINEAR in the confounders (a +2.5·(Risk_A² + Risk_B²) term). The default estimator is
+ * LINEAR in the covariates, so it must extrapolate a straight surface into the corner where the truth curves
+ * up, and there is no data to catch it. Measured on the shipped seed, truth +1.0 (the linear-basis numbers
+ * are high-variance — they extrapolate into an empty corner — but the example is seeded, so they are exact):
+ *
+ *                          outcome regression     AIPW
+ *   Clayton, linear basis        +1.90            +1.68     ← badly high
+ *   Gaussian, linear basis       +0.42            +0.66     ← less than half the truth, from the SAME τ
+ *   either family, QUADRATIC     +1.02            +1.02     ← immunized: the model can now see the curve
+ *
+ * So the copula's tail is a CAUSAL quantity — it changes the answer from +1.90 to +0.42 at matched Kendall τ
+ * (0.85), matched Spearman (0.96), identical marginals — but ONLY while the outcome model is too small to
+ * represent the confounder surface. Two ladders, and they interact: a misspecified model makes you vulnerable
+ * to the joint's tail; climbing the model ladder (linear → quadratic basis, the outcome-panel selector)
+ * removes the vulnerability.
+ *
+ * And the honest limit: climbing the model ladder rescues the MODEL-based estimators (g-formula, AIPW), but
+ * NOT the design-based ones — IPW ≈ 3.8 and matching ≈ 2.3 stay broken at every basis, because their problem
+ * is positivity (no data in the corner), which no amount of model flexibility can conjure away.
+ */
+export function configureTwoLadderTail(document: GraphDocument): GraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Risk_A", "A baseline risk factor (z). Clayton-coupled to Risk_B (lower-tail), and its effect on the outcome is NONLINEAR (a curve), which the default straight-line model cannot see.", "z-score");
+  setContinuousVariable(document, "Risk_B", "The lower-tail partner of Risk_A — same story.", "z-score");
+  setBinaryVariable(document, "Treatment", "Binary treatment, assigned STEEPLY by the risks — so the joint-low corner has zero treated units and the outcome model must extrapolate a curve it can't see.", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome, NONLINEAR in the risks (a +2.5·(A²+B²) term). True treatment effect +1.0 — recovered only once the model is flexible enough.", "score");
+  setNode(document, "Risk_A", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Risk_B", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Risk_A", "Treatment", 3.5);   // steep — the pit that forces extrapolation
+  setLinearCoefficient(document, "Risk_B", "Treatment", 3.5);
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
+  setLinearCoefficient(document, "Risk_A", "Outcome", 1.5);
+  setLinearCoefficient(document, "Risk_B", "Outcome", 1.5);
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);   // the true effect
+  // The nonlinearity: a quadratic confounder surface the LINEAR estimator cannot represent. Risk_A² + Risk_B²
+  // via self-products. This is what makes the copula's tail matter — the corner is where the curve lives.
+  const outcome = normalizeNodeMechanism(document.simulation.nodes["Outcome"]);
+  setNode(document, "Outcome", { ...outcome, interactions: [
+    { id: "quad-a", kind: "product", left: "Risk_A", right: "Risk_A", coefficient: 2.5 },
+    { id: "quad-b", kind: "product", left: "Risk_B", right: "Risk_B", coefficient: 2.5 }
+  ] });
+  return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("clayton", 0.85, 0)]]));
+}
+
+/**
  * HIDDEN DEPENDENCE — a Simpson's paradox of the JOINT, and the sharpest case for rung 4 of the ladder.
  *
  * Two confounders, coupled by a copula whose sign FLIPS by a regime: τ = +0.8 when Regime = 1, τ = −0.8 when
