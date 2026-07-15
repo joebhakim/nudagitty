@@ -215,12 +215,14 @@ export function DgpInspector(props: { document: GraphDocument; simulation: Simul
       {copulaRho !== null && props.onCorrelationChange && (
         <section className="dgp-copula-control">
           <h4>Copula correlation — tune it</h4>
-          <p>The confounders share a hidden common cause; the slider sets one Gaussian correlation across every pair (an equicorrelated copula — rung 1 of the dependence ladder). The marginals never move — a copula couples the ranks, not the shapes. Watch overlap/positivity tighten as it climbs.</p>
+          <p>The confounders share a hidden common cause; the slider sets one Gaussian correlation across every pair (an equicorrelated copula — rung 1 of the dependence ladder). The marginals never move — a copula couples the ranks, not the shapes. Drag it either way and watch overlap / positivity and the crude estimate move while the oracle holds.</p>
           <label>
+            {/* Range is −0.95…0.95: a fitted joint can be NEGATIVELY coupled (Age × Education in LaLonde is),
+                and the engine supports it — a min of 0 clamped the slider off the true fitted value. */}
             <span>ρ = {formatValue(copulaRho)}</span>
             <input
               type="range"
-              min="0"
+              min="-0.95"
               max="0.95"
               step="0.01"
               value={copulaRho}
