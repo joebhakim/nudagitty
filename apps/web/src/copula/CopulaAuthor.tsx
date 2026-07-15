@@ -154,7 +154,22 @@ function EdgeDials(props: { edge: MixtureEdge; achievedTau: number; moderatorNam
   const moderated = modKindOf(c0.tau) !== "constant";
 
   if (moderated) {
-    return <div className="ca-dials"><span className="ca-dials-lead">τ varies by {props.moderatorName ?? "the conditioning variable"}</span><span className="ca-dials-note">a function, not a scalar — see the conditional-function editor below · pooled achieved τ<sub>b</sub> {fmt(props.achievedTau)}</span></div>;
+    const sorted = [...(props.moderatorData ?? [])].sort((a, b) => a - b);
+    const taus = sorted.length ? moderatorFrames(c0.tau, family, sorted).map((f) => f.tau) : [0];
+    const tauLo = Math.min(...taus), tauHi = Math.max(...taus);
+    const rhoLo = copulaParam({ family, tau: tauLo, rotation: c0.rotation });
+    const rhoHi = copulaParam({ family, tau: tauHi, rotation: c0.rotation });
+    return (
+      <div className="ca-dials">
+        <span className="ca-dials-lead">τ varies by {props.moderatorName ?? "the conditioning variable"} — a function, not a scalar</span>
+        <dl>
+          <div><dt>τ range</dt><dd className="range">{fmt(tauLo)} … {fmt(tauHi)}</dd></div>
+          <div><dt>{NATIVE_LABEL[family]} range</dt><dd className="range">{fmt(rhoLo)} … {fmt(rhoHi)}</dd></div>
+          <div><dt>pooled achieved τ<sub>b</sub></dt><dd>{fmt(props.achievedTau)}</dd></div>
+        </dl>
+        <span className="ca-dials-note">The gap between the authored range and the pooled achieved τ<sub>b</sub> is the non-simplified vine: each level of the moderator is coupled, but the pooled copula can look far weaker — even independent. Edit the curve below.</span>
+      </div>
+    );
   }
   if (mixture) {
     return <div className="ca-dials"><span className="ca-dials-lead">mixture of {props.edge.components.length} families</span><span className="ca-dials-note">no single τ — achieved τ<sub>b</sub> {fmt(props.achievedTau)}</span></div>;
@@ -499,6 +514,14 @@ function domain(vals: number[]): [number, number] {
 function quantileAt(sorted: number[], p: number): number {
   return sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor(p * (sorted.length - 1))))] ?? 0;
 }
+// The p10/p50/p90 moderator frames + the exact engine τ at each — shared so the compact dial and the
+// ModerationPanel filmstrip read the SAME numbers. `sorted` is the moderator's data, ascending.
+function moderatorFrames(moderation: Moderation, family: CopulaFamily, sorted: number[]): Array<{ p: number; mv: number; tau: number }> {
+  return [0.1, 0.5, 0.9].map((p) => {
+    const mv = quantileAt(sorted, p);
+    return { p, mv, tau: moderationTau(moderation, family, mv) };
+  });
+}
 function domainMid(vals: number[]): { lo: number; mid: number; hi: number } {
   const [lo, hi] = domain(vals);
   const s = [...vals].sort((a, b) => a - b);
@@ -624,10 +647,7 @@ function ModerationPanel(props: {
   };
   const prim = mech ? primaryParam(mech) : null;
   const cen = mech ? centerParam(mech, dom) : null;
-  const frames = [0.1, 0.5, 0.9].map((p) => {
-    const mv = quantileAt(sorted, p);
-    return { p, mv, tau: moderationTau(moderation, family, mv) };
-  });
+  const frames = moderatorFrames(moderation, family, sorted);
   return (
     <div className="ca-modpanel">
       <div className="ca-cap">conditional function — <b>τ({props.moderatorName})</b> for {props.pairName} · the copula morphs with the moderator (a non-simplified vine)</div>
