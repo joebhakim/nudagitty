@@ -105,3 +105,7 @@
 .ca-dials dd { margin: 0; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ca-ink); }
 .ca-dials dd.range { font-size: 11.5px; }
 .ca-dials-hint { font-size: 9px; opacity: 0.7; }
+.ca-dials-components { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.ca-dials-comp { display: flex; gap: 12px; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--ca-ink); }
+.ca-dials-fam { min-width: 64px; font-weight: 600; color: var(--ca-accent); }
+.ca-dials-note { margin-top: 5px; }

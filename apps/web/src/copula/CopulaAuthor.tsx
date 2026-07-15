@@ -172,7 +172,24 @@ function EdgeDials(props: { edge: MixtureEdge; achievedTau: number; moderatorNam
     );
   }
   if (mixture) {
-    return <div className="ca-dials"><span className="ca-dials-lead">mixture of {props.edge.components.length} families</span><span className="ca-dials-note">no single τ — achieved τ<sub>b</sub> {fmt(props.achievedTau)}</span></div>;
+    return (
+      <div className="ca-dials">
+        <span className="ca-dials-lead">mixture of {props.edge.components.length} families — no single τ</span>
+        <dl>
+          <div><dt>achieved τ<sub>b</sub></dt><dd>{fmt(props.achievedTau)}</dd></div>
+        </dl>
+        <div className="ca-dials-components">
+          {props.edge.components.map((c, i) => (
+            <div className="ca-dials-comp" key={i}>
+              <span className="ca-dials-fam">{FAMILY_LABEL[c.family]}</span>
+              <span>τ {modKindOf(c.tau) === "constant" ? fmt(c.tau.constant) : "∿"}</span>
+              <span>w {fmt(props.edge.weights[i]?.constant ?? 0)}</span>
+            </div>
+          ))}
+        </div>
+        <span className="ca-dials-note">A mixture has no single τ — the achieved τ<sub>b</sub> above is the one number that integrates the components. The weights are softmax logits.</span>
+      </div>
+    );
   }
   if (family === "independence") {
     return <div className="ca-dials"><span className="ca-dials-lead">independent</span><span className="ca-dials-note">τ ≡ 0 — no coupling on this edge</span></div>;
