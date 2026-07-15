@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { buildDistributionQuantile, sampleDVineModerated, simpleEdge, normalizeEdgeMechanism, moderationTau, samplePair, ARCHIMEDEAN_FAMILIES } from "@nudagitty/core";
+import { buildDistributionQuantile, sampleDVineModerated, simpleEdge, normalizeEdgeMechanism, moderationTau, samplePair, copulaParam, tailDependence, ARCHIMEDEAN_FAMILIES } from "@nudagitty/core";
 import type { CopulaFamily, CopulaRotation, EdgeMechanism, EdgeMechanismKind, MixtureEdge, Moderation, NodeDistribution, PairCopula, PiecewisePoint } from "@nudagitty/core";
 import { defaultDistribution } from "../compute/distributionPlot";
 import "./copula-component.css";
@@ -136,6 +136,47 @@ function hiFraction(xs: number[]): number {
   return c / (xs.length || 1);
 }
 
+const NATIVE_LABEL: Record<CopulaFamily, string> = { independence: "—", gaussian: "ρ", frank: "θ", clayton: "θ", gumbel: "θ" };
+
+/**
+ * The focused edge's "one knob, several dials" readout. τ is the family-invariant knob; the native
+ * parameter (ρ for Gaussian, θ for the Archimedeans), Spearman, tail dependence, and the ACHIEVED τ_b
+ * are all DERIVED readouts of that one number — which is why a single equicorrelated ρ-slider was a lie
+ * for 3+ variables (each pair has its own τ). This lives on the FOCUSED edge, so a 2-variable block —
+ * one always-focused edge — reads as one knob with its dials, the old friendly experience made honest.
+ * A moderated edge's τ is a function of a conditioning variable, so it reads as a RANGE; a mixture has
+ * no single τ, so the achieved value leads.
+ */
+function EdgeDials(props: { edge: MixtureEdge; achievedTau: number; moderatorName?: string; moderatorData?: number[] }) {
+  const c0 = props.edge.components[0]!;
+  const family = c0.family;
+  const mixture = props.edge.components.length > 1;
+  const moderated = modKindOf(c0.tau) !== "constant";
+
+  if (moderated) {
+    return <div className="ca-dials"><span className="ca-dials-lead">τ varies by {props.moderatorName ?? "the conditioning variable"}</span><span className="ca-dials-note">a function, not a scalar — see the conditional-function editor below · pooled achieved τ<sub>b</sub> {fmt(props.achievedTau)}</span></div>;
+  }
+  if (mixture) {
+    return <div className="ca-dials"><span className="ca-dials-lead">mixture of {props.edge.components.length} families</span><span className="ca-dials-note">no single τ — achieved τ<sub>b</sub> {fmt(props.achievedTau)}</span></div>;
+  }
+  if (family === "independence") {
+    return <div className="ca-dials"><span className="ca-dials-lead">independent</span><span className="ca-dials-note">τ ≡ 0 — no coupling on this edge</span></div>;
+  }
+  const tau = c0.tau.constant;
+  const native = copulaParam({ family, tau, rotation: c0.rotation });
+  return (
+    <div className="ca-dials">
+      <span className="ca-dials-lead">one knob, several dials</span>
+      <dl>
+        <div><dt>τ</dt><dd>{fmt(tau)}</dd></div>
+        <div><dt>{NATIVE_LABEL[family]}</dt><dd>{fmt(native)}</dd></div>
+        {family === "gaussian" && <div><dt>Spearman ρ<sub>s</sub></dt><dd>{fmt((6 / Math.PI) * Math.asin(native / 2))}</dd></div>}
+        <div><dt>achieved τ<sub>b</sub></dt><dd>{fmt(props.achievedTau)}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
 export function CopulaAuthor(props: {
   variables: CopulaVariable[];
   spec: VineSpec;
@@ -157,7 +198,7 @@ export function CopulaAuthor(props: {
 
   // sample the joint: vine → position-order uniforms → reorder to variables → apply marginals.
   // Also collect each edge's conditional-rank pseudo-observations (the copula's own arguments).
-  const { uCols, dataCols, pseudoByEdge } = useMemo(() => {
+  const { uCols, dataCols, pseudoByEdge, tauByEdge } = useMemo(() => {
     const uCols: number[][] = Array.from({ length: d }, () => []);
     const dataCols: number[][] = Array.from({ length: d }, () => []);
     const pseudoByEdge: Record<string, { u: number[]; v: number[] }> = {};
@@ -176,7 +217,11 @@ export function CopulaAuthor(props: {
         pseudoByEdge[key]!.v.push(pseudo[key]![1]);
       }
     }
-    return { uCols, dataCols, pseudoByEdge };
+    // The ACHIEVED τ per edge, in rank space (the copula's own arguments) — a uniform "did the sampler
+    // realize the τ I asked for" across all trees. For a moderated edge this is the moderator-POOLED τ.
+    const tauByEdge: Record<string, number> = {};
+    for (const key in pseudoByEdge) tauByEdge[key] = kendallB(pseudoByEdge[key]!.u, pseudoByEdge[key]!.v);
+    return { uCols, dataCols, pseudoByEdge, tauByEdge };
   }, [base, spec, quantiles, d]);
 
   const edgeAt = (tree: number, edge: number): MixtureEdge => spec.trees[tree]?.[edge] ?? simpleEdge("independence", 0);
@@ -341,6 +386,12 @@ export function CopulaAuthor(props: {
             ? `copula being edited — ${variables[fa]!.name} × ${variables[fb]!.name} (rank space)`
             : `conditional copula being edited — ${variables[fa]!.name} × ${variables[fb]!.name} | ${between} (conditional-rank space)`}</div>
           <RankDensity xs={focusPseudo.u} ys={focusPseudo.v} />
+          <EdgeDials
+            edge={edgeAt(safeTree, safeEdge)}
+            achievedTau={tauByEdge[`${safeTree}:${safeEdge}`] ?? 0}
+            moderatorName={variables[spec.order[safeEdge + 1] ?? -1]?.name}
+            moderatorData={dataCols[spec.order[safeEdge + 1] ?? -1]}
+          />
         </div>
       </div>
 
