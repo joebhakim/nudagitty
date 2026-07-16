@@ -12,8 +12,12 @@ import type {
   SimulationSpec,
   VariableModel
 } from "../types";
-import { buildPreparedLinearGaussianJoint, conditionLinearGaussianJoint } from "./analytic";
-import { compilePreparedModel, runCompiledForward } from "./compiled";
+import {
+  buildPreparedLinearGaussianJointResult,
+  conditionPreparedLinearGaussianJointResult
+} from "./analytic";
+import { firstCapabilityReason } from "./capabilities";
+import { compilePreparedModelResult, runCompiledForward } from "./compiled";
 import {
   computeEffectiveSampleSize,
   emptyConditioningSummary,
@@ -93,16 +97,11 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   }
   const selectionConditions = prepared.selectionConditions;
   const requestedInference = requestedInferenceMode(selectionConditions);
-  // A COPULA BLOCK MAKES THE LINEAR-GAUSSIAN JOINT A LIE. buildLinearGaussianJoint assumes independent roots
-  // — that is what makes it closed-form — and it does not know copulaBlocks exist. For an all-Gaussian,
-  // all-linear model with a block it therefore SUCCEEDS, and produces a joint in which the coupled roots are
-  // independent. With a selection condition active, primaryConditioningMethod would then pick "analytic" and
-  // report a conditioning computed from a joint the engine is not simulating. Confidently wrong, via a path
-  // that did not know the copula was there. `simulateEmpiricalDistributions` guarded its own importance path
-  // on exactly this and runSimulation never did.
-  const coupled = prepared.activeCopulaBlocks.length > 0;
-  const joint = coupled ? null : buildPreparedLinearGaussianJoint(prepared);
-  const candidateAnalyticConditioning = joint ? conditionLinearGaussianJoint(joint, selectionConditions) : null;
+  const jointResult = buildPreparedLinearGaussianJointResult(prepared);
+  const analyticResult = jointResult.ok
+    ? conditionPreparedLinearGaussianJointResult(prepared, jointResult.value)
+    : jointResult;
+  const candidateAnalyticConditioning = analyticResult.ok ? analyticResult.value : null;
   // …and a block that is authored but INERT (a member gained a parent) must say so. It used to be dropped in
   // silence while the canvas kept drawing the cloud and the τ sliders kept moving.
   for (const status of prepared.inertCopulaBlocks) diagnostics.push(copulaInertReason(status, labelOf(activeGraph)));
@@ -112,10 +111,12 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
     diagnostics.push("No empirical samples matched the active conditioning filters.");
   }
   if (selectionConditions.some(([, condition]) => condition.sampling === "importance") && empirical.conditioning.empiricalMethod === "rejection") {
-    diagnostics.push("Importance sampling is not available for the active conditioning filters; using rejection sampling.");
+    const reason = firstCapabilityReason(prepared.capabilities.linearGaussianImportance);
+    diagnostics.push(`Importance sampling is not available for the active conditioning filters${reason ? `: ${reason.replace(/\.$/, "")}` : ""}; using rejection sampling.`);
   }
   if (selectionConditions.some(([, condition]) => condition.sampling === "analytic") && !candidateAnalyticConditioning) {
-    diagnostics.push("Analytic inference is not available for the active conditioning filters; using empirical inference.");
+    const reason = analyticResult.ok ? null : analyticResult.reasons[0]?.message ?? null;
+    diagnostics.push(`Analytic inference is not available for the active conditioning filters${reason ? `: ${reason.replace(/\.$/, "")}` : ""}; using empirical inference.`);
   }
   const primaryMethod = primaryConditioningMethod(requestedInference, candidateAnalyticConditioning, empirical.conditioning.empiricalMethod, selectionConditions.length > 0);
   const conditioning: SimulationConditioningSummary = {
@@ -164,9 +165,9 @@ export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: Simula
   let samples: Record<string, number[]>;
   let lastValues: Record<string, number>;
 
-  const compiled = compilePreparedModel(prepared);
-  if (compiled) {
-    const result = runCompiledForward(compiled, spec, rng, sampleCount, intervention);
+  const compiled = compilePreparedModelResult(prepared);
+  if (compiled.ok) {
+    const result = runCompiledForward(compiled.value, spec, rng, sampleCount, intervention);
     samples = result.samples;
     lastValues = result.lastValues;
   } else {

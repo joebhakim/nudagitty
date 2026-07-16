@@ -1,16 +1,16 @@
 import { sampleDistribution } from "../distributions";
 import type { EdgeMechanism, NodeDistribution, NodeMechanism, VariableModel } from "../types";
-import type { StructuralContribution } from "./interpreter";
 import {
+  clamp01,
   coerceVariableValue,
   edgeContribution,
-  finalizeNodeValue,
   gateProbability,
   interactionContribution,
-  plasmodePassthroughMechanism,
   sampleRootValue
 } from "./interpreter";
 import type { PreparedNode } from "./prepare";
+import { realizePreparedResponse } from "./response";
+import type { StructuralContribution } from "./response";
 
 export type RealizationPolicy = "representative" | "stochastic";
 
@@ -163,7 +163,8 @@ export function evaluatePreparedNode(
     };
   }
 
-  const nodeContributions: StructuralContribution[] = [];
+  const regularContributions: number[] = [];
+  let probabilityOfNoPriorEvent = 1;
   const tracedContributions = options.traceContributions ? [] as EvaluatedEdgeContribution[] : undefined;
   const parentMechanisms = Object.create(null) as Record<string, EdgeMechanism>;
   let predictor = node.mechanism.intercept;
@@ -173,13 +174,16 @@ export function evaluatePreparedNode(
     const contribution = edgeContribution(values[sourceId] ?? 0, preparedEdge.mechanism);
     const absorbing = preparedEdge.mechanism.kind === "absorbing";
     parentMechanisms[sourceId] = preparedEdge.mechanism;
-    nodeContributions.push({ value: contribution, absorbing });
     tracedContributions?.push({ edgeId: preparedEdge.edge.id, sourceId, value: contribution, absorbing });
     if (preparedEdge.mechanism.kind === "table_lookup") lookupContribution = contribution;
-    if (!absorbing) predictor += contribution;
+    if (absorbing) probabilityOfNoPriorEvent *= 1 - clamp01(contribution);
+    else {
+      regularContributions.push(contribution);
+      predictor += contribution;
+    }
   }
 
-  const effectiveMechanism = node.rawLookup ? plasmodePassthroughMechanism(node.mechanism) : node.mechanism;
+  const effectiveMechanism = node.effectiveMechanism;
   if (node.rawLookup) predictor = lookupContribution ?? 0;
   const interaction = interactionContribution(values as Record<string, number>, effectiveMechanism);
   const shift = predictor + interaction;
@@ -200,18 +204,20 @@ export function evaluatePreparedNode(
   const gateProb = node.variable.valueType === "semicontinuous"
     ? gateProbability(effectiveMechanism, values as Record<string, number>, parentMechanisms)
     : 1;
-  const value = finalizeNodeValue(
+  const realized = realizePreparedResponse(
+    node.response,
     predictor,
-    effectiveMechanism,
-    node.variable,
-    nodeContributions,
+    regularContributions,
+    probabilityOfNoPriorEvent,
     effectiveMechanism.intercept + interaction + noise,
     options.rng,
     forceDraw,
     gateProb,
-    noise,
-    node.rawLookup
+    noise
   );
+  const value = node.rawLookup && node.variable.valueType !== "binary"
+    ? coerceVariableValue(realized, node.variable)
+    : realized;
   return {
     value,
     source: node.rawLookup ? "replay" : "structural",

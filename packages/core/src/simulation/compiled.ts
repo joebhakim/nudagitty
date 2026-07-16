@@ -7,11 +7,15 @@ import type {
   SimulationSpec,
   VariableModel
 } from "../types";
-import { clamp01, coerceBinary, coerceVariableValue, edgeContribution, ordinalThresholds, safeExp, sigmoid, softplus } from "./interpreter";
+import { capabilityFailure, capabilitySuccess } from "./capabilities";
+import type { CapabilityResult } from "./capabilities";
+import { clamp01, coerceBinary, coerceVariableValue, edgeContribution, sigmoid } from "./interpreter";
 import { resolveExternalNodeValue } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { prepareDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
+import { applyResponseCombiner, realizePreparedResponse } from "./response";
+import type { PreparedResponseOperator } from "./response";
 
 // === Compiled forward-sampling fast path =====================================
 // A monomorphic, allocation-free reimplementation of the per-sample forward loop.
@@ -39,12 +43,7 @@ function compileDistributionSampler(dist: NodeDistribution): FastSampler {
 }
 
 function compileEdgeFn(mechanism: EdgeMechanism): (parentValue: number) => number {
-  switch (mechanism.kind) {
-    case "linear": { const c = mechanism.coefficient; return (x) => c * x; }
-    case "quadratic": { const b1 = mechanism.beta1; const b2 = mechanism.beta2; return (x) => b1 * x + b2 * x * x; }
-    case "absorbing": return (x) => clamp01(x);
-    default: return (x) => edgeContribution(x, mechanism);
-  }
+  return (parentValue) => edgeContribution(parentValue, mechanism);
 }
 
 function compileInteractionFn(interaction: NodeInteraction, index: Map<string, number>): (vals: Float64Array) => number {
@@ -86,39 +85,48 @@ export interface CompiledNodePlan {
 
 export interface CompiledModel { plan: CompiledNodePlan[]; index: Map<string, number> }
 
+interface LoweredCompiledNodePlan extends CompiledNodePlan {
+  response: PreparedResponseOperator;
+}
+
+interface LoweredCompiledModel extends CompiledModel {
+  plan: LoweredCompiledNodePlan[];
+}
+
+const NO_REGULAR_CONTRIBUTIONS: readonly number[] = [];
+
 export function compileModel(graph: GraphModel, spec: SimulationSpec, order: string[]): CompiledModel | null {
   return compilePreparedModel(prepareDgp(graph, spec, order, { retainDisabledParentShape: true }));
 }
 
 /** Internal lowering entry point; deliberately omitted from the package barrel. */
 export function compilePreparedModel(prepared: PreparedDgp): CompiledModel | null {
+  const result = compilePreparedModelResult(prepared);
+  return result.ok ? result.value : null;
+}
+
+/** Internal capability-bearing lowering entry point; deliberately omitted from the package barrel. */
+export function compilePreparedModelResult(prepared: PreparedDgp): CapabilityResult<CompiledModel> {
+  if (!prepared.capabilities.optimizedForward.available) {
+    return capabilityFailure(prepared.capabilities.optimizedForward.reasons);
+  }
   const index = prepared.indexById;
   const identity: FastSampler = () => 0;
-  const plan: CompiledNodePlan[] = [];
+  const plan: LoweredCompiledNodePlan[] = [];
   for (const preparedNode of prepared.nodes) {
     const { id, variable, mechanism } = preparedNode;
-    if (variable.valueType === "distributional") return null;
-    // Two-part gate needs the participation draw + raw parent values; run the interpreted path.
-    if (variable.valueType === "semicontinuous") return null;
-    if (mechanism.combiner === "noisy_or") return null;
-    // Copula marginal needs the inverse-CDF transform; run the interpreted path for it.
-    if (mechanism.combiner === "copula_marginal") return null;
     const out = index.get(id) ?? 0;
     const binary = variable.valueType === "binary";
     const count = variable.valueType === "count";
     const ordinal = variable.valueType === "ordinal";
-    const ordinalThr = ordinal ? ordinalThresholds(variable.responseFamily.levels, variable.responseFamily.thresholds) : [];
+    const ordinalThr = preparedNode.response.thresholds;
     const categorical = variable.valueType === "categorical";
-    const catLevels = categorical ? Math.max(2, Math.floor(variable.responseFamily.levels) || 2) : 0;
-    const combiner = mechanism.combiner;
-    const link: (eta: number) => number = combiner === "bounded_logistic" || combiner === "bernoulli_logit"
-      ? sigmoid
-      : combiner === "positive_softplus" ? softplus
-        : combiner === "poisson_log" || combiner === "gamma_log" ? safeExp : (eta) => eta;
-    const riskFn: (eta: number) => number = (combiner === "bernoulli_logit" || combiner === "bounded_logistic") ? sigmoid : (eta) => clamp01(link(eta));
+    const catLevels = preparedNode.response.levels;
+    const link = (eta: number) => applyResponseCombiner(eta, preparedNode.response.combiner);
+    const riskFn = (eta: number) => clamp01(link(eta));
     if (preparedNode.source === "root") {
       const binaryNonBernoulliRoot = binary && mechanism.distribution.kind !== "bernoulli";
-      plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, rawLookup: false, lookupParent: -1, lookupFn: (x) => x, isRoot: true, rootSampler: compileDistributionSampler(mechanism.distribution), binaryNonBernoulliRoot, intercept: 0, edgeParents: [], edgeFns: [], absorbParents: [], absorbFns: [], interactions: [], noiseSampler: identity, riskFn, combineFn: link, variable });
+      plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, rawLookup: false, lookupParent: -1, lookupFn: (x) => x, isRoot: true, rootSampler: compileDistributionSampler(mechanism.distribution), binaryNonBernoulliRoot, intercept: 0, edgeParents: [], edgeFns: [], absorbParents: [], absorbFns: [], interactions: [], noiseSampler: identity, riskFn, combineFn: link, variable, response: preparedNode.response });
       continue;
     }
     const edgeParents: number[] = []; const edgeFns: Array<(x: number) => number> = [];
@@ -145,9 +153,9 @@ export function compilePreparedModel(prepared: PreparedDgp): CompiledModel | nul
     const passNoise: FastSampler = rawLookup ? identity : compileDistributionSampler(mechanism.noise);
     const passLink: (eta: number) => number = rawLookup ? ((eta) => eta) : link;
     const passRisk: (eta: number) => number = rawLookup ? ((eta) => clamp01(eta)) : riskFn;
-    plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, rawLookup, lookupParent, lookupFn, isRoot: false, rootSampler: identity, binaryNonBernoulliRoot: false, intercept: passIntercept, edgeParents, edgeFns, absorbParents, absorbFns, interactions: mechanism.interactions.map((interaction) => compileInteractionFn(interaction, index)), noiseSampler: passNoise, riskFn: passRisk, combineFn: passLink, variable });
+    plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, rawLookup, lookupParent, lookupFn, isRoot: false, rootSampler: identity, binaryNonBernoulliRoot: false, intercept: passIntercept, edgeParents, edgeFns, absorbParents, absorbFns, interactions: mechanism.interactions.map((interaction) => compileInteractionFn(interaction, index)), noiseSampler: passNoise, riskFn: passRisk, combineFn: passLink, variable, response: preparedNode.response });
   }
-  return { plan, index };
+  return capabilitySuccess({ plan, index });
 }
 
 type CompiledIntervention = (ctx: { nodeId: string; sampleIndex: number; values: Record<string, number>; variable: VariableModel }) => number | null | undefined;
@@ -170,7 +178,7 @@ export function runPreparedCompiledForward(
   sampleCount: number,
   options: PreparedCompiledForwardOptions = {}
 ): { samples: Record<string, number[]>; lastValues: Record<string, number> } {
-  const plan = compiled.plan;
+  const plan = (compiled as LoweredCompiledModel).plan;
   const numNodes = plan.length;
   const vals = new Float64Array(numNodes);
   const out: number[][] = plan.map(() => new Array<number>(sampleCount));
@@ -196,55 +204,38 @@ export function runPreparedCompiledForward(
         if (n.binaryNonBernoulliRoot) v = coerceBinary(v);
       } else {
         let eta = n.intercept;
+        let interactionSum = 0;
+        let noise = 0;
         if (n.rawLookup) {
           // Value comes from the data cell only; structural edges + interactions are ignored (see compile).
           eta += n.lookupFn(vals[n.lookupParent]!);
-          eta += n.noiseSampler(rng); // keep the rng stream in step (plasmode noise is zero)
+          noise = n.noiseSampler(rng); // keep the rng stream in step (plasmode noise is zero)
+          eta += noise;
         } else {
           const ep = n.edgeParents; const ef = n.edgeFns;
           for (let k = 0; k < ep.length; k += 1) eta += ef[k]!(vals[ep[k]!]!);
-          let interactionSum = 0;
           const ix = n.interactions;
           for (let j = 0; j < ix.length; j += 1) interactionSum += ix[j]!(vals);
-          const noise = n.noiseSampler(rng);
+          noise = n.noiseSampler(rng);
           eta = eta + (interactionSum + noise);
         }
-        if (n.rawLookup && !n.binary) {
-          // the value IS the looked-up cell — pass it through instead of re-sampling from the response
-          // family (binary already passes through via its own path, and keeping it there preserves the
-          // rng stream / golden for existing plasmode examples).
-          v = coerceVariableValue(eta, n.variable);
-        } else if (n.binary) {
-          const laterRisk = n.riskFn(eta);
-          let pNoEvent = 1;
-          const ap = n.absorbParents; const af = n.absorbFns;
-          for (let a = 0; a < ap.length; a += 1) pNoEvent *= 1 - clamp01(af[a]!(vals[ap[a]!]!));
-          const p = (1 - pNoEvent) + pNoEvent * laterRisk;
-          v = Math.floor(rng() + p);
-        } else if (n.count) {
-          v = sampleDistribution({ kind: "poisson", lambda: Math.max(0, n.combineFn(eta)) }, rng);
-        } else if (n.ordinal) {
-          const u = rng();
-          let level = n.ordinalThr.length;
-          for (let k = 0; k < n.ordinalThr.length; k += 1) { if (u <= sigmoid((n.ordinalThr[k] ?? 0) - eta)) { level = k; break; } }
-          v = level;
-        } else if (n.categorical) {
-          const K = n.catLevels;
-          const center = (K - 1) / 2;
-          const scale = Math.max(1, center);
-          const exps: number[] = [];
-          let maxU = -Infinity;
-          for (let k = 0; k < K; k += 1) { const u = eta * ((k - center) / scale); if (u > maxU) maxU = u; exps.push(u); }
-          let total = 0;
-          for (let k = 0; k < K; k += 1) { exps[k] = Math.exp(exps[k]! - maxU); total += exps[k]!; }
-          const uu = rng();
-          let cum = 0;
-          let level = K - 1;
-          for (let k = 0; k < K; k += 1) { cum += exps[k]! / total; if (uu <= cum) { level = k; break; } }
-          v = level;
-        } else {
-          v = n.combineFn(eta);
+        let probabilityOfNoPriorEvent = 1;
+        const ap = n.absorbParents; const af = n.absorbFns;
+        for (let a = 0; a < ap.length; a += 1) {
+          probabilityOfNoPriorEvent *= 1 - clamp01(af[a]!(vals[ap[a]!]!));
         }
+        const realized = realizePreparedResponse(
+          n.response,
+          eta,
+          NO_REGULAR_CONTRIBUTIONS,
+          probabilityOfNoPriorEvent,
+          n.intercept + interactionSum + noise,
+          rng,
+          true,
+          1,
+          noise
+        );
+        v = n.rawLookup && !n.binary ? coerceVariableValue(realized, n.variable) : realized;
       }
       vals[i] = v; out[i]![s] = v; valuesRecord[n.id] = v;
     }

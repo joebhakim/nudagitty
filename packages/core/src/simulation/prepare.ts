@@ -17,7 +17,12 @@ import type {
   VariableModel
 } from "../types";
 import { activeSelectionConditions } from "./conditioning";
+import { derivePreparedDgpCapabilities } from "./capabilities";
+import type { PreparedDgpCapabilities } from "./capabilities";
+import { plasmodePassthroughMechanism } from "./interpreter";
 import { empiricalSampleSize } from "./math";
+import { prepareResponseOperator } from "./response";
+import type { PreparedResponseOperator } from "./response";
 
 export type PreparedNodeSource = "root" | "replay" | "structural";
 
@@ -42,6 +47,8 @@ export interface PreparedNode {
   node: GraphNode;
   variable: VariableModel;
   mechanism: NodeMechanism;
+  effectiveMechanism: NodeMechanism;
+  response: PreparedResponseOperator;
   /** Structural parent shape, including disabled parents only in the legacy low-level wrapper mode. */
   incoming: PreparedEdge[];
   /** Enabled incoming edges that participate in generation. */
@@ -80,6 +87,7 @@ export interface PreparedDgp {
   inertCopulaBlocks: CopulaBlockStatus[];
   preparedCopulaBlocks: PreparedCopulaBlock[];
   copulaNodeIds: Set<string>;
+  capabilities: PreparedDgpCapabilities;
 }
 
 interface PrepareDgpOptions {
@@ -167,12 +175,16 @@ export function prepareDgp(
     const activeIncoming = incoming.filter((preparedEdge) => preparedEdge.mechanism.enabled);
     const lookupIncoming = activeIncoming.filter((preparedEdge) => preparedEdge.mechanism.kind === "table_lookup");
     const rawLookup = lookupIncoming.length > 0 && mechanism.interactions.length === 0;
+    const variable = normalizeVariableModel(node.variable);
+    const effectiveMechanism = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
     const preparedNode: PreparedNode = {
       id,
       index,
       node,
-      variable: normalizeVariableModel(node.variable),
+      variable,
       mechanism,
+      effectiveMechanism,
+      response: prepareResponseOperator(variable, effectiveMechanism, rawLookup),
       incoming,
       activeIncoming,
       regularIncoming: activeIncoming.filter((preparedEdge) => preparedEdge.mechanism.kind !== "absorbing"),
@@ -192,7 +204,7 @@ export function prepareDgp(
     prepareCopulaBlock(block, (id) => nodeById.get(id)?.mechanism.distribution ?? normalizeNodeMechanism(spec.nodes[id]).distribution)
   );
 
-  return {
+  const preparedWithoutCapabilities = {
     graph,
     activeGraph,
     spec,
@@ -211,5 +223,15 @@ export function prepareDgp(
     inertCopulaBlocks: inertBlocks,
     preparedCopulaBlocks,
     copulaNodeIds
+  };
+  return {
+    ...preparedWithoutCapabilities,
+    capabilities: derivePreparedDgpCapabilities({
+      nodes,
+      order,
+      activeCopulaBlockCount: activeBlocks.length,
+      conditions: selectionConditions,
+      overrides: spec.overrides
+    })
   };
 }

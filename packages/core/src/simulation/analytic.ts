@@ -8,6 +8,12 @@ import type {
   VariableModel
 } from "../types";
 import { LOGIT_LATENT_VARIANCE, VARIANCE_EPSILON } from "./constants";
+import {
+  capabilityFailure,
+  capabilityReason,
+  capabilitySuccess
+} from "./capabilities";
+import type { CapabilityResult } from "./capabilities";
 import { formatSelectionCondition, selectionBounds, selectionConditionUsesRef } from "./conditioning";
 import { coerceVariableValue } from "./interpreter";
 import { bivariateRectangleMoments, clampProbability, inverseStandardNormalCdf, standardNormalCdf, standardNormalPdf } from "./math";
@@ -43,6 +49,28 @@ export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec
 
 /** Internal analytic entry point; deliberately omitted from the package barrel. */
 export function buildPreparedLinearGaussianJoint(prepared: PreparedDgp): LinearGaussianJoint | null {
+  const result = buildPreparedLinearGaussianJointResult(prepared);
+  return result.ok ? result.value : null;
+}
+
+/** Internal capability-bearing analytic entry point; deliberately omitted from the package barrel. */
+export function buildPreparedLinearGaussianJointResult(prepared: PreparedDgp): CapabilityResult<LinearGaussianJoint> {
+  if (!prepared.capabilities.linearGaussianJoint.available) {
+    return capabilityFailure(prepared.capabilities.linearGaussianJoint.reasons);
+  }
+  const joint = buildPreparedLinearGaussianJointValue(prepared);
+  return joint
+    ? capabilitySuccess(joint)
+    : capabilityFailure([
+      capabilityReason(
+        "linear_gaussian_joint",
+        "construction_failed",
+        "Linear-Gaussian moment construction failed after static capability checks."
+      )
+    ]);
+}
+
+function buildPreparedLinearGaussianJointValue(prepared: PreparedDgp): LinearGaussianJoint | null {
   const spec = prepared.spec;
   const ids = [...prepared.order];
   const indexById = prepared.indexById;
@@ -123,6 +151,29 @@ export function buildPreparedLinearGaussianJoint(prepared: PreparedDgp): LinearG
   }
 
   return { ids, mean, covariance, binaryLatents, binaryOverridden };
+}
+
+/**
+ * Apply the prepared analytic capability decision before entering the specialized
+ * moment backend, retaining a concrete reason if numerical conditioning declines.
+ */
+export function conditionPreparedLinearGaussianJointResult(
+  prepared: PreparedDgp,
+  joint: LinearGaussianJoint
+): CapabilityResult<LinearGaussianConditioning> {
+  if (!prepared.capabilities.analyticConditioning.available) {
+    return capabilityFailure(prepared.capabilities.analyticConditioning.reasons);
+  }
+  const conditioned = conditionLinearGaussianJoint(joint, prepared.selectionConditions);
+  return conditioned
+    ? capabilitySuccess(conditioned)
+    : capabilityFailure([
+      capabilityReason(
+        "analytic_conditioning",
+        "numerical_conditioning_failed",
+        "The analytic conditioning moment calculation was singular or numerically degenerate."
+      )
+    ]);
 }
 
 function binaryLatentNoise(variable: VariableModel, mechanism: NodeMechanism, isRoot: boolean): BinaryLatentNoise | null {

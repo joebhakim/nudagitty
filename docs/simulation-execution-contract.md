@@ -136,8 +136,8 @@ A2′ is the behavior-neutral organizational subset of the original sequence:
    traps; raw-row/RNG parity and the full golden suite guard execution.
 
 This pass intentionally contained no caching, batching, worker/RNG redesign, packed lowering, benchmarking,
-or other performance work. Capability/decline-result types and scenario separation remain later work; A3 has
-since delivered the explicit root-provider seam and canonical scalar evaluator.
+or other performance work. A4′/A5 have since added capability/decline results; scenario separation remains
+later work. A3 delivered the explicit root-provider seam and canonical scalar evaluator.
 
 ## A3 canonical evaluator delivered
 
@@ -157,9 +157,34 @@ therefore wins by construction rather than because a callback knows when to retu
 source-backed copulas under conditioned scalar execution: their members have structural joint-source arrows,
 but still receive their coupled values from the provider.
 
-The optimized runner remains a numeric lowering with its own response-family switch. It consumes the same
-prepared source classification and the same external-source resolver, and raw-row/RNG parity remains the
-guardrail. Consolidating or replacing that lowering is A4, not A3.
+The optimized runner at the A3 boundary remained a numeric lowering with its own response-family switch.
+A4′ removed that duplicate switch while retaining the lowered typed-array execution loop.
+
+## A4′ optimized backend boundary delivered
+
+Preparation now records a backend-neutral response operator for every node. Both the scalar evaluator and
+the optimized lowering call the same response-family realization function, including links, count draws,
+ordinal thresholds, categorical softmax, absorbing-event composition, replay, and support coercion. The
+optimized backend continues to own storage, parent indices, sampler closures, and typed-array access; those
+are lowering choices, not competing semantics.
+
+Compiled edge closures now delegate to the canonical edge contribution function instead of reimplementing
+selected edge formulas. The old public `compileModel(...): CompiledModel | null` contract remains, while the
+internal capability-bearing entry point returns either a compiled model or concrete decline reasons. Full
+raw-array hashes and RNG-tail parity remain the compatibility gate. No benchmark, packed layout, batching,
+cache, worker, RNG, or WASM work belongs to A4′.
+
+## A5 conditioning/backend boundary delivered
+
+`PreparedDgp.capabilities` records separate decisions for optimized forward execution, linear-Gaussian joint
+construction, analytic conditioning, and linear-Gaussian importance sampling. Declines identify the node or
+condition and the unsupported feature; numerical singularities return a distinct runtime decline after
+static capability succeeds. Existing public `T | null` helpers remain compatibility wrappers.
+
+Rejection still matches completed canonical rows. Guided scalar proposals still adapt only root/noise draws.
+The linear-Gaussian joint, analytic conditioning, and linear-Gaussian importance proposal are explicit
+specialized backends selected from the prepared capability decisions. Active copula dependence now declines
+the joint centrally, rather than relying on separate caller-specific guards.
 
 ## Original A2 follow-on sequence
 

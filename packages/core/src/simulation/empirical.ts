@@ -9,7 +9,13 @@ import type {
   VariableModel
 } from "../types";
 import type { LinearGaussianJoint } from "./analytic";
-import { buildPreparedLinearGaussianJoint } from "./analytic";
+import { buildPreparedLinearGaussianJointResult } from "./analytic";
+import {
+  capabilityFailure,
+  capabilityReason,
+  capabilitySuccess
+} from "./capabilities";
+import type { CapabilityResult } from "./capabilities";
 import {
   computeEffectiveSampleSize,
   formatSelectionCondition,
@@ -20,7 +26,7 @@ import {
   selectionConditionUsesRef,
   shouldUseImportanceSampling
 } from "./conditioning";
-import { compilePreparedModel, runPreparedCompiledForward } from "./compiled";
+import { compilePreparedModelResult, runPreparedCompiledForward } from "./compiled";
 import { drawCopulaBlockSample } from "../copulaVine";
 import type { PreparedCopulaBlock } from "../copulaVine";
 import { VARIANCE_EPSILON } from "./constants";
@@ -91,16 +97,14 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
   // ABSENT from runSimulation, which is how the analytic path came to be computed from independent roots.
   const blocks = prepared.activeCopulaBlocks;
   const preparedBlocks = prepared.preparedCopulaBlocks;
-  const linearGaussianImportance = blocks.length === 0
-    ? simulateLinearGaussianConditionedEmpirical(prepared, conditions, sampleCount, rng)
-    : null;
-  if (linearGaussianImportance) return linearGaussianImportance;
+  const linearGaussianImportance = simulatePreparedLinearGaussianImportanceResult(prepared, sampleCount, rng);
+  if (linearGaussianImportance.ok) return linearGaussianImportance.value;
   // Fast path: unconditioned forward sampling (no rejection/importance) via the compiled loop.
   // Copula blocks ride the same fast path — draw the coupled values up front and supply them independently
   // of dynamic interventions, instead of forcing the provider through an intervention callback.
   if (conditions.length === 0) {
-    const compiled = compilePreparedModel(prepared);
-    if (compiled) {
+    const compiled = compilePreparedModelResult(prepared);
+    if (compiled.ok) {
       let rootProvider: ((context: { nodeId: string; sampleIndex: number }) => number | undefined) | undefined;
       if (blocks.length > 0) {
         const blockSamples = drawBlockSamplesCached(preparedBlocks, sampleCount, spec, prepared, rng);
@@ -108,7 +112,7 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
           ? (blockSamples[nodeId]?.[sampleIndex] ?? 0)
           : undefined;
       }
-      const { samples } = runPreparedCompiledForward(compiled, spec, rng, sampleCount, { rootProvider });
+      const { samples } = runPreparedCompiledForward(compiled.value, spec, rng, sampleCount, { rootProvider });
       const logWeights = new Array<number>(sampleCount).fill(0);
       const weights = normalizedWeights(logWeights);
       return {
@@ -188,7 +192,33 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
   };
 }
 
-function simulateLinearGaussianConditionedEmpirical(
+/** Internal specialized-backend result with an explicit decline reason. */
+export function simulatePreparedLinearGaussianImportanceResult(
+  prepared: PreparedDgp,
+  sampleCount: number,
+  rng: () => number
+): CapabilityResult<EmpiricalSimulation> {
+  if (!prepared.capabilities.linearGaussianImportance.available) {
+    return capabilityFailure(prepared.capabilities.linearGaussianImportance.reasons);
+  }
+  const simulation = simulateLinearGaussianConditionedEmpiricalValue(
+    prepared,
+    prepared.selectionConditions,
+    sampleCount,
+    rng
+  );
+  return simulation
+    ? capabilitySuccess(simulation)
+    : capabilityFailure([
+      capabilityReason(
+        "linear_gaussian_importance",
+        "numerical_proposal_failed",
+        "The linear-Gaussian importance proposal was singular or had negligible conditioning mass."
+      )
+    ]);
+}
+
+function simulateLinearGaussianConditionedEmpiricalValue(
   prepared: PreparedDgp,
   conditions: Array<[string, SimulationSelectionCondition]>,
   sampleCount: number,
@@ -201,8 +231,9 @@ function simulateLinearGaussianConditionedEmpirical(
   // Variable-bound conditions cannot use linear-Gaussian importance sampling;
   // the bound is not a fixed scalar so the truncation density is undefined.
   if (selectionConditionUsesRef(condition)) return null;
-  const joint = buildPreparedLinearGaussianJoint(prepared);
-  if (!joint) return null;
+  const jointResult = buildPreparedLinearGaussianJointResult(prepared);
+  if (!jointResult.ok) return null;
+  const joint = jointResult.value;
   const conditionIndex = joint.ids.indexOf(conditionId);
   if (conditionIndex < 0) return null;
   const conditionMean = joint.mean[conditionIndex] ?? 0;

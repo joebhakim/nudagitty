@@ -1,6 +1,7 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: active on `canary`; A1, the behavior-neutral A2′ consolidation, and A3 are complete.
+Status: active on `canary`; A1 through the organizational A4′ pass and A5 are complete. Performance work
+remains deliberately separate from A4′.
 
 This is the working checklist for two related cleanups:
 
@@ -88,7 +89,7 @@ not adopt the target replay contract, capability/decline-result types, or the in
 remain explicit semantic follow-ons below. A3 subsequently delivered the root-provider seam and canonical
 scalar evaluator.
 
-- [ ] Add `prepareDgp(graph, spec)` as the single owner of:
+- [x] Add `prepareDgp(graph, spec)` as the single owner of:
   - runtime dataset registration;
   - active directed-edge filtering;
   - disabled-edge and graph-kind diagnostics;
@@ -99,13 +100,13 @@ scalar evaluator.
 - [ ] Introduce backend-neutral `PreparedDgp`, `PreparedNode`, `PreparedEdge`, capability, and scenario types.
 - [ ] Keep structural preparation reusable when only overrides, selections, seed, realization policy, or a
   dynamic strategy changes.
-- [ ] Pre-resolve regular, absorbing, and lookup parents instead of scanning graph edges inside sample loops.
+- [x] Pre-resolve regular, absorbing, and lookup parents instead of scanning graph edges inside sample loops.
 - [ ] Encode canonical edge, interaction, gate, sampler, and response-family operators in the semantic plan;
   leave JavaScript closures, typed layouts, and future opcode/WASM lowering to execution backends.
-- [ ] Return analytic/optimized capability decisions with decline reasons rather than unexplained `null`.
-- [ ] Add a shadow-preparation test that compares prepared facts to every legacy derivation before consumers
+- [x] Return analytic/optimized capability decisions with decline reasons rather than unexplained `null`.
+- [x] Add a shadow-preparation test that compares prepared facts to every legacy derivation before consumers
   migrate.
-- [ ] Move no execution behavior in the first preparation commit.
+- [x] Move no execution behavior in the first preparation commit.
 
 ### A3. Establish one canonical node evaluator
 
@@ -123,22 +124,24 @@ scalar evaluator.
 ### A4. Make optimized execution a backend, not a second semantics
 
 - [x] Make the optimized batch runner consume `PreparedDgp`.
-- [ ] Reuse the same prepared response-family and edge functions; remove its duplicate family switch where
+- [x] Reuse the same prepared response-family and edge functions; remove its duplicate family switch where
   practical.
-- [ ] Keep typed-array storage and allocation-free hot loops where they measurably help.
+- [x] Retain the existing typed-array row storage and lowered parent/interaction access in the backend.
 - [x] Ensure the optimized backend cannot silently acquire a different replay or intervention contract.
-- [ ] Benchmark representative examples before and after; investigate material regressions rather than
-  sacrificing semantic unification preemptively.
-- [ ] Delete the old duplicated loops only after parity coverage passes.
+- [x] Delete the duplicated response-family and special-cased edge formulas only after raw-array/RNG parity
+  passes.
+
+The separate A4 performance pass remains deferred: benchmark representative examples, then consider packed
+layouts, batching, caching, workers, RNG/kernel changes, or WASM only with measured evidence.
 
 ### A5. Put conditioning around the canonical executor
 
 - [x] Keep rejection sampling as post-row matching around canonical forward draws.
 - [x] Express guided root/noise draws as proposal adapters that return a draw and log weight.
 - [x] Keep response-family finalization in the canonical evaluator after a proposed noise/root draw.
-- [ ] Derive analytic and linear-Gaussian-importance eligibility from `PreparedDgp` capabilities.
+- [x] Derive analytic and linear-Gaussian-importance eligibility from `PreparedDgp` capabilities.
 - [x] Verify conditioning changes the target population, not the structural meaning of any replayed node.
-- [ ] Keep analytic sampling as an explicit specialized backend, with a reason when it declines.
+- [x] Keep analytic sampling as an explicit specialized backend, with a reason when it declines.
 
 ### A6. Manual distribution oracle — parallel browser pass
 
