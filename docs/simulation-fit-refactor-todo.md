@@ -230,21 +230,39 @@ Recorded app observations at `4d0f67b`:
   - `fit/links.ts` — family/link selection and transformations;
   - `fit/regression.ts` — linear algebra, OLS, and logistic IRLS;
   - `fit/dataBinding.ts` — node-column and drawn-data-parent discovery.
-- [ ] Extract `fit/diagnostics.ts` — residual, distance-correlation, heteroskedasticity, normality, and gate
-  diagnostics with its own cache.
-- [ ] Extract point-mass and categorical-node construction to `data/derivedNodes.ts`.
-- [ ] Split imposed-effect code into:
-  - `imposedEffect/query.ts` — cheap metadata/edge/family lookup;
-  - `imposedEffect/solver.ts` — pure context, contour, feasibility, and decomposition math;
-  - `imposedEffect/authoring.ts` — impose/clear/set/suggest commands.
-- [ ] Extract provenance queries and commands to `fit/provenance.ts`.
-- [ ] Extract reconciliation last, after its dependencies no longer live in the facade.
+- [x] Remove the inverted dependency on `examples/builders`: move generic mechanism-editing helpers
+  (`ZERO_NOISE`, `setNode`, and `setLinearCoefficient`) to a neutral module, then re-export them from the
+  examples layer so the public surface does not move.
+- [ ] Extract point-mass and categorical-node document authoring to `data/derivedNodes.ts`; keep
+  `data/pointMass.ts` as the lower-level dataset transformation layer.
+- [ ] Extract read-only provenance to `fit/provenance.ts`: `nodeProvenance`, `edgeProvenance`,
+  `nodeGenerates`, `nodeDataMode`, and their public types. Do not mix commands into this module.
+- [ ] Extract `fit/diagnostics.ts` after provenance — residual, distance-correlation, heteroskedasticity,
+  normality, and gate diagnostics with its own cache.
+- [ ] Split imposed-effect code into four dependency layers:
+  - `imposedEffect/query.ts` — cheap metadata, edge, family-eligibility, and gate-ownership lookup;
+  - `imposedEffect/solver.ts` — read-only context, contour, feasibility, and decomposition math;
+  - `imposedEffect/estimation.ts` — the two-regression data-implied effect and share suggestion;
+  - `imposedEffect/authoring.ts` — set, impose, and clear commands.
+- [ ] Extract non-reconciling ownership changes to `fit/stateTransitions.ts`: author, unlearn, unpin,
+  generative-state synchronization, and whole-equation pin preparation.
+- [ ] Extract reconciliation to `fit/reconcile.ts` only after its query, solver, regression, link, binding,
+  and key dependencies no longer live in the facade. Preserve the recursive implementation exactly in B0.
+- [ ] Extract reconcile-backed orchestration last:
+  - `fit/commands.ts` — data-mode changes, single-number pinning, and whole-DGP fitting;
+  - `imposedEffect/authoring.ts` — imposed-effect creation may depend on reconciliation and state transitions,
+    while reconciliation must depend only on the imposed solver.
+- [ ] Make internal core callers import their leaf modules directly; retain `fitDgp.ts` only as a public
+  compatibility facade. In particular, remove facade imports from `familyGuardrail.ts`, `setupScript.ts`,
+  and `examples/configurators.ts` once their destinations exist.
 - [x] Run the full suite after this leaf-extraction commit; repeat after every later extraction and expect no
   golden changes. Leaf pass: 69 files / 527 tests plus `npx tsc -b`, with no snapshot changes.
 
 ### B1. Remove the reconciliation knot
 
 - [ ] Extract a pure `fitPinnedNode(document, nodeId, policy) -> FitPatch | null`.
+- [ ] Give pure fit/solve functions explicit resolved dataset access; do not let correctness depend on the
+  process-global runtime dataset registry having been populated by an earlier simulation.
 - [ ] Represent fitted edge coefficients, intercept, noise, gate, signatures, and changed keys explicitly in
   the patch rather than mutating during design construction.
 - [ ] Add `applyFitPatches` as the only fit-patch mutation point.
@@ -254,13 +272,22 @@ Recorded app observations at `4d0f67b`:
 - [ ] Preserve no-op object identity and stable `changed` key reporting.
 - [ ] Preserve authored-offset, mechanism-form, gate/intensive, and fit-versus-author precedence.
 - [ ] Keep cache hits as performance only; correctness must follow from signatures and patches.
+- [ ] Make fit, gate, and residual cache invalidation depend on a real dataset identity/version or complete
+  fingerprint, not only dataset name, row count, selected cells, and column indices.
 - [ ] Return or internally retain convergence metadata so hitting the iteration guard is observable.
+- [ ] Apply imposed-effect coefficient patches by the resolved `edgeId`; do not re-find an edge from only its
+  source/target pair when parallel or mixed-kind edges may exist.
 - [ ] Keep `reconcilePins` as the public compatibility name until the later public-API pass.
 
 ### B2. Make the document lifecycle explicit
 
 - [ ] Define one internal generative-document normalization pipeline for `syncGenerativeState` plus fitting
   and imposed-effect reconciliation.
+- [ ] Make `read`, `fit`, and `author` transitions update lookup enablement and pin/authored ownership as one
+  atomic state change. In particular, reading must not retain authored keys that immediately re-disable the
+  lookup, and authoring must establish ownership rather than immediately falling back to replay.
+- [ ] Reconcile the currently different state predicates in `nodeDataMode`, `nodeGenerates`, lookup
+  enablement, and `nodeReplaysData`, including the interaction/replay case.
 - [ ] Decide whether initial hydration runs that pipeline or serialized documents are required to be fixed
   points already.
 - [ ] Correct the share/hydration comments and tests to match the decision.
@@ -275,6 +302,8 @@ Recorded app observations at `4d0f67b`:
 - [ ] Fitted coefficients preserve the authored edge mechanism form.
 - [ ] Read/fit/author transitions keep provenance and lookup enablement synchronized.
 - [ ] The imposed-effect target remains exact across share changes and after refitting.
+- [ ] `setImposedEffect` either supports every field admitted by `Partial<ImposedEffect>` or narrows its
+  accepted patch type; exposure/outcome-only changes must not be silently discarded by the no-op check.
 - [ ] Pinning the effect edge continues to disable derivation rather than silently claiming both states.
 - [ ] Gate and intensive fits retain their distinct ownership and cache dependencies.
 - [ ] Residual diagnostic outputs and verdicts remain stable on canonical examples.

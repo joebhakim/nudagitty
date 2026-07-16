@@ -4,7 +4,10 @@ import { datasetColumnIndex, datasetRows } from "../datasets";
 import { setCopulaBlock } from "../copula";
 import { gaussianVineFromCorrelation, oneFactorCorrelation } from "../gaussianVine";
 import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
-import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
+import { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
+import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, Point, SimulationSelectionCondition, VariableModel } from "../types";
+
+export { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
 
 type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "intervention" | "adjustment">> & {
   measurement?: Partial<VariableModel["measurement"]>;
@@ -13,7 +16,6 @@ type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | 
   adjustment?: Partial<VariableModel["adjustment"]>;
 };
 
-export const ZERO_NOISE: NodeDistribution = { kind: "constant", value: 0 };
 export const UNIT_NORMAL: NodeDistribution = { kind: "normal", mean: 0, sd: 1 };
 
 export const HIV_CD4_SEQUENCE_VISITS = 3;
@@ -457,10 +459,6 @@ export function setExampleSampleSize(document: GraphDocument, sampleSize: number
   });
 }
 
-export function setNode(document: GraphDocument, id: string, mechanism: Partial<NodeMechanism>) {
-  document.simulation.nodes[id] = normalizeNodeMechanism(mechanism);
-}
-
 export function setLogitNode(document: GraphDocument, id: string, intercept: number) {
   setNode(document, id, { intercept, noise: ZERO_NOISE, combiner: "bernoulli_logit" });
 }
@@ -474,12 +472,6 @@ export function setSmoothGate(document: GraphDocument, target: string, source: s
   const current = normalizeNodeMechanism(document.simulation.nodes[target] ?? {});
   const interaction: NodeInteraction = { id: `gate-${source}-${gate}-${target}`, kind: "smooth_gated", source, gate, coefficient, threshold, steepness };
   document.simulation.nodes[target] = { ...current, interactions: [...current.interactions.filter((existing) => existing.id !== interaction.id), interaction] };
-}
-
-export function setLinearCoefficient(document: GraphDocument, source: string, target: string, coefficient: number) {
-  const edge = document.graph.edges.find((candidate) => candidate.source === source && candidate.target === target);
-  if (!edge) return;
-  document.simulation.edges[edge.id] = { ...defaultEdgeMechanism("linear"), coefficient };
 }
 
 // Generate a block of CORRELATED covariates via a one-factor Gaussian copula (NORTA): a shared

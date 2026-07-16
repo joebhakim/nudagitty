@@ -1,6 +1,6 @@
 import type { EdgeMechanism, GraphDocument, ImposedEffect, NodeDistribution, NodeGate, NodeMechanism } from "./types";
 import { addEdge, addNode, cloneDocument, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, reconcileSimulationSpec, withGraph } from "./graph";
-import { setLinearCoefficient, setNode, ZERO_NOISE } from "./examples/builders";
+import { setLinearCoefficient, setNode, ZERO_NOISE } from "./simulation/specEditing";
 import { datasetRows, lookupDataset, registerRuntimeDataset } from "./datasets";
 import { categoryCandidate, findPointMassColumn, pointMassColumnName, pointMassShare, withCategoryDummies, withPointMassIndicator } from "./data/pointMass";
 import { edgeBaseline, edgeBasis, edgeContribution, interactionContribution, softplusMean } from "./simulation/interpreter";
