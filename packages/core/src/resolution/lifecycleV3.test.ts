@@ -33,7 +33,8 @@ describe("schema-v3 lifecycle", () => {
     if (!hydrated.resolution.execution.ok) {
       expect(hydrated.resolution.execution.diagnostics.some((item) => item.code === "unresolved_parameter")).toBe(true);
     }
-    expect(runResolvedSimulation(hydrated.resolution.execution, hydrated.document.scenario).diagnostics.length).toBeGreaterThan(0);
+    expect(runResolvedSimulation(hydrated.resolution.execution, hydrated.document.scenario).diagnostics[0])
+      .toBe("Simulation disabled because the DGP is unresolved.");
   });
 
   it("validation is idempotent and never changes the persisted timestamp", () => {

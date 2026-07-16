@@ -200,6 +200,130 @@ test("replayed outcome preserves its observed marginal", async ({ page }) => {
   });
 });
 
+test("ordinal, positive, and proportion response families render on their constrained supports", async ({ page }) => {
+  test.setTimeout(180_000);
+  const cases = [
+    { kind: "ordinal", label: "ordinal — ordered levels", file: "ordinal-support.png", check: "mass only on the three ordered levels" },
+    { kind: "positive", label: "positive — strictly > 0", file: "positive-support.png", check: "strictly positive, right-skewed mass" },
+    { kind: "proportion", label: "proportion — between 0 and 1", file: "proportion-support.png", check: "all mass inside [0,1], with visible boundary saturation if present" }
+  ] as const;
+
+  for (const item of cases) {
+    await loadExample(page, "Count outcome: a care program and ER visits");
+    await selectNode(page, "ER visits (count)");
+    const editor = page.getByLabel("Variable Visits");
+    const family = editor.locator(".generation-block label.field select").first();
+    await expect(family).toBeVisible();
+    await family.selectOption(item.kind);
+    await expect(family).toHaveValue(item.kind);
+    await expect(editor).toContainText(item.label);
+    await openMarginal(editor);
+    await editor.locator("details.marginal-dist").screenshot({ path: shot(item.file), animations: "disabled" });
+    observations.push({
+      case: `${item.kind} response support`,
+      example: `Count outcome example; Visits changed through the canonical family picker to ${item.kind}`,
+      result: "pass",
+      manualCheck: `${item.file} should show ${item.check}`
+    });
+  }
+});
+
+test("nonlinear edge gallery exposes every authored transfer shape", async ({ page }) => {
+  test.setTimeout(120_000);
+  await loadExample(page, "Continuous treatment: a confounded dose–response");
+  await selectNode(page, "recovery score");
+  await page.getByLabel("Variable Recovery").getByRole("button", { name: "drug dose (mg)", exact: true }).click();
+  const editor = page.getByLabel("Connection Dose to Recovery");
+  const picker = editor.getByLabel("function Dose to Recovery");
+  const shapes = [
+    ["threshold", "nonlinear-threshold.png"],
+    ["smooth threshold", "nonlinear-smooth-threshold.png"],
+    ["saturating", "nonlinear-saturating.png"],
+    ["piecewise", "nonlinear-piecewise.png"],
+    ["Hill / Emax", "nonlinear-hill-emax.png"],
+    ["log-linear", "nonlinear-log-linear.png"],
+    ["power law", "nonlinear-power-law.png"],
+    ["monotone spline", "nonlinear-monotone-spline.png"]
+  ] as const;
+
+  for (const [label, file] of shapes) {
+    await picker.click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+    await expect(picker).toContainText(label);
+    // The edge editor is a draft surface; verify the chosen form survives the next render before recording
+    // its shape, rather than capturing a transient option-menu state.
+    await page.waitForTimeout(250);
+    await expect(picker).toContainText(label);
+    await editor.locator(".edge-transfer-plot").screenshot({ path: shot(file), animations: "disabled" });
+  }
+  observations.push({
+    case: "nonlinear edge forms",
+    example: "Continuous treatment: Dose → Recovery draft preview",
+    result: "pass",
+    forms: shapes.map(([label]) => label),
+    manualCheck: "the nonlinear-*.png previews should match their named threshold, sigmoid, plateau, knot, Emax, logarithmic, power, and monotone-spline shapes"
+  });
+});
+
+test("collider selection is visibly distinct from intervention", async ({ page }) => {
+  test.setTimeout(120_000);
+  await loadExample(page, "Collider: great food, bad service");
+  await expect(page.getByLabel("Analysis sample")).toBeVisible();
+  await expect(page.getByLabel("Analysis sample")).toContainText("worth visiting");
+  await page.screenshot({ path: shot("collider-selected-sample.png"), fullPage: true, animations: "disabled" });
+
+  await selectNode(page, "worth visiting");
+  const editor = page.getByLabel("Variable Worth_visiting");
+  await editor.locator(".operation-selector").getByRole("button", { name: "Intervene" }).click();
+  await editor.getByLabel("hard do value").fill("1");
+  await expect(page.getByLabel("Analysis sample")).toHaveCount(0);
+  await expect.poll(async () => plotTitle(page, "worth visiting")).toContain("binary P(1)=100%");
+  await page.screenshot({ path: shot("collider-intervened.png"), fullPage: true, animations: "disabled" });
+
+  observations.push({
+    case: "selection versus intervention",
+    example: "Collider: great food, bad service",
+    result: "pass",
+    details: "The selected-population banner disappears under do(Worth_visiting=1), which becomes a point mass rather than a sample filter.",
+    manualCheck: "collider-selected-sample.png should show the selected tradeoff; collider-intervened.png should retain the population relationship while fixing only the collider"
+  });
+});
+
+test("dependence, absorbing survival, and dynamic strategy smoke views remain legible", async ({ page }) => {
+  test.setTimeout(180_000);
+  await loadExample(page, "The confounder joint: couple the covariates");
+  await page.getByRole("button", { name: "Data-generating process" }).click();
+  const dgp = page.getByRole("dialog", { name: "Data-generating process" });
+  await dgp.getByRole("tab", { name: /Joint \/ dependence/ }).click();
+  await expect(dgp).toContainText("Gaussian");
+  await dgp.screenshot({ path: shot("copula-joint.png"), animations: "disabled" });
+
+  await loadExample(page, "What If: hazard ratios and survivor selection");
+  await expect(page.locator("text.node-label").filter({ hasText: "early death" })).toBeVisible();
+  await expect(page.locator("text.node-label").filter({ hasText: "later death" })).toBeVisible();
+  await waitForAdjustedOutput(page);
+  const survivalCard = page.locator(".adjusted-output-column .what-if-survival-card");
+  await expect(survivalCard).toBeVisible();
+  await survivalCard.screenshot({ path: shot("absorbing-survival.png"), animations: "disabled" });
+
+  await loadExample(page, "What If: dynamic strategies and the g-formula");
+  await waitForAdjustedOutput(page);
+  const strategyGrid = page.locator(".what-if-strategy-grid");
+  await expect(strategyGrid).toBeVisible();
+  await strategyGrid.screenshot({ path: shot("dynamic-strategies.png"), animations: "disabled" });
+
+  observations.push({
+    case: "dependence + absorbing + dynamic smoke",
+    result: "pass",
+    examples: [
+      "The confounder joint: couple the covariates",
+      "What If: hazard ratios and survivor selection",
+      "What If: dynamic strategies and the g-formula"
+    ],
+    manualCheck: "copula-joint.png should retain coupled marginals and the visible joint source; absorbing-survival.png should show the cumulative death chain; dynamic-strategies.png should show ordered strategy outputs"
+  });
+});
+
 function shot(name: string): string {
   return path.join(OUTPUT, name);
 }
@@ -209,6 +333,10 @@ async function loadExample(page: Page, title: string): Promise<void> {
   await page.getByLabel("Examples").click();
   const domain = title.startsWith("Effect modification:")
     ? "Term disambiguation"
+    : title.startsWith("The confounder joint:")
+      ? "Dependence & copulas"
+      : title.startsWith("What If:")
+        ? "Epidemiology / public health"
     : title.startsWith("Job training")
       ? "Simulation design / DGMs"
       : "Classic DAG patterns";
@@ -285,4 +413,10 @@ async function waitForMean(page: Page, label: string, predicate: (value: number)
     return predicate(value);
   }).toBe(true);
   return value;
+}
+
+async function waitForAdjustedOutput(page: Page): Promise<void> {
+  const output = page.locator(".adjusted-output-column");
+  await expect(output).toBeVisible();
+  await expect.poll(async () => (await output.textContent()) ?? "", { timeout: 90_000 }).not.toMatch(/updating|recalculating/i);
 }

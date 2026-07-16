@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { lookupDataset, registerRuntimeDataset } from "../datasets";
 import { exampleDocument } from "../examples";
 import { imposedEffectContext, imposedEffectContextWithDatasets } from "../imposedEffect/solver";
+import { exampleDocumentV3 } from "../resolution/examplesV3";
 import { datasetFingerprint, documentDatasetAccess } from "./datasetAccess";
 import { residualDiagnostics } from "./diagnostics";
 
@@ -42,5 +43,14 @@ describe("explicit fit dataset access", () => {
     row[outcomeColumn] = (row[outcomeColumn] ?? 0) + 1;
     const second = residualDiagnostics(document, "Earnings_78", 40, 1, 7);
     expect(second).not.toBe(first);
+  });
+
+  it("keeps canonical residual diagnostics stable on native schema-v3 examples", () => {
+    for (const id of ["lalonde-fit-recover", "lalonde-fit-recover-2part"]) {
+      const legacy = residualDiagnostics(exampleDocument(id)!, "Earnings_78", 40, 19, 7);
+      const native = residualDiagnostics(exampleDocumentV3(id)!, "Earnings_78", 40, 19, 7);
+      expect(native.available, id).toBe(true);
+      expect(native, id).toEqual(legacy);
+    }
   });
 });

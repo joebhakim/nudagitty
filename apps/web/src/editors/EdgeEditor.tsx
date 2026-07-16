@@ -34,6 +34,10 @@ export function EdgeEditor(props: {
   const [draft, setDraft] = useState<EdgeMechanism>(committed);
   useEffect(() => { setDraft(committed); }, [props.edge.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(committed), [draft, committed]);
+  const commitPatch = useMemo(() => Object.fromEntries(
+    Object.entries(draft).filter(([key, value]) =>
+      JSON.stringify(value) !== JSON.stringify((committed as unknown as Record<string, unknown>)[key]))
+  ) as Partial<EdgeMechanism>, [committed, draft]);
   const contribution = props.simulation.contributions[props.edge.id] ?? 0;
   const sourceState = props.simulation.nodeStates[props.edge.source];
   const sourceNode = props.document.graph.nodes.find((node) => node.id === props.edge.source);
@@ -99,7 +103,7 @@ export function EdgeEditor(props: {
         </div>
         <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft} />
         <div className="edge-commit-row">
-          <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, draft)}>
+          <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, commitPatch)}>
             {dirty ? "Commit & simulate" : "Up to date"}
           </button>
           <button type="button" disabled={!dirty} onClick={() => setDraft(committed)}>Reset</button>
@@ -127,7 +131,13 @@ export function EdgePanel(props: {
           label={`function ${props.edge.source} to ${props.edge.target}`}
           value={mechanism.kind}
           onOpen={() => undefined}
-          onChange={(kind) => props.onDraft(defaultEdgeMechanism(kind))}
+          onChange={(kind) => props.onDraft({
+            ...defaultEdgeMechanism(kind),
+            // Form is authored independently from scale. A fitted linear scale therefore remains fitted
+            // when its basis is changed to another fittable form (log-linear or power law); the fit becomes
+            // stale and the explicit refit command estimates that same slot against the new basis.
+            coefficient: mechanism.coefficient
+          })}
         />
       </div>
       <EdgeMechanismFields edge={props.edge} mechanism={mechanism} onMechanism={(_edge, patch) => props.onDraft({ ...mechanism, ...patch })} />

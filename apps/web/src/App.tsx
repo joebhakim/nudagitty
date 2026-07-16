@@ -639,11 +639,11 @@ export function App() {
   const residualDiagnosticsMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof residualDiagnostics>>();
     for (const node of document.graph.nodes) {
-      const d = residualDiagnostics(document, node.id, undefined, undefined, diagnosticsRunNonce);
+      const d = residualDiagnostics(authoringDocument, node.id, undefined, undefined, diagnosticsRunNonce);
       if (d.available) map.set(node.id, d);
     }
     return map;
-  }, [document, diagnosticsRunNonce]);
+  }, [authoringDocument, diagnosticsRunNonce, document.graph.nodes]);
   const residualVerdicts = useMemo(() => {
     const map = new Map<string, "ok" | "weak" | "violated">();
     for (const [id, d] of residualDiagnosticsMap) map.set(id, d.severity);
@@ -986,7 +986,9 @@ export function App() {
       kind: "set_edge_equation",
       edgeId: edge.id,
       template: nextMechanism,
-      authorCoefficient: true
+      // The function/basis is authored separately from the scale parameter. Only a direct scale edit takes
+      // ownership away from a fit; changing a basis leaves the fitted slot fitted and explicitly stale.
+      authorCoefficient: Object.hasOwn(patch, "coefficient")
     }]);
   }, [commitCommands, document]);
 

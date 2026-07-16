@@ -20,7 +20,10 @@ try {
     document.id = `example:${example.id}`;
     document.updatedAt = "1970-01-01T00:00:00.000Z";
     if (example.id === "fit-joint-perturb") upgradeFitJointExample(document, DATASETS, describeDatasetAsset);
-    const resolution = resolveDgp(document, undefined, document.materialization, { mode: "recompute" });
+    // Migration already characterized the current materialization. Only a generator upgrade that explicitly
+    // detaches it (currently fit-joint-perturb) needs a scientific recompute; validation preserves v2 parity.
+    const mode = document.materialization.status === "unresolved" ? "recompute" : "validate";
+    const resolution = resolveDgp(document, undefined, document.materialization, { mode });
     document.materialization = resolution.materialization;
     if (!resolution.execution.ok) throw new Error(`Example ${example.id} did not resolve.`);
     fixtures[example.id] = document;

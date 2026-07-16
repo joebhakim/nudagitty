@@ -637,7 +637,7 @@ export function VariableEditor(props: {
   const isRoot = parentIds.length === 0;
   // The instrument role is contextual: offerable only on a structural candidate (or to un-assign one).
   const isInstrumentCandidate = useMemo(() => candidateInstruments(props.document.graph).includes(node.id), [props.document.graph, node.id]);
-  const residual = useMemo(() => residualDiagnostics(props.document, node.id), [props.document, node.id]);
+  const residual = useMemo(() => residualDiagnostics(props.intent, node.id), [props.intent, node.id]);
   // Clicking a node's ε satellite requests a jump to its residual-test panel (nonce re-fires on re-click).
   const residualRef = useRef<HTMLDivElement | null>(null);
   const focusResidual = useWorkbenchStore((state) => state.focusResidual);
@@ -719,7 +719,8 @@ export function VariableEditor(props: {
         />
         {(() => {
           const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
-          const generates = props.intent.dgp.nodeSources[node.id]?.kind !== "empirical";
+          const usesObservedRows = props.intent.dgp.nodeSources[node.id]?.kind === "empirical";
+          const generates = !usesObservedRows;
           const parentEdges = props.intent.graph.edges
             .filter((edge) => edge.target === node.id && edge.kind === "directed" &&
               props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
@@ -742,6 +743,9 @@ export function VariableEditor(props: {
             ...parentEdges.map((p) => p.ref)
           ];
           const allFitted = learnedRefs.every((ref) => dep(ref) === "fitted");
+          const equationFit = props.intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === node.id);
+          const fitStatus = equationFit ? props.intent.materialization.fits[equationFit.id]?.status ?? "unresolved" : null;
+          const needsRefit = fitStatus === "stale" || fitStatus === "unresolved" || fitStatus === "failed";
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
@@ -760,6 +764,31 @@ export function VariableEditor(props: {
                   </div>
                 );
               })()}
+              {isData && (
+                <div className="generation-source">
+                  <span>generation source</span>
+                  <div className="source-choice" role="group" aria-label={`${node.id} generation source`}>
+                    <button
+                      type="button"
+                      className={usesObservedRows ? "selected" : ""}
+                      aria-pressed={usesObservedRows}
+                      onClick={() => props.onSetDataMode(node.id, "read")}
+                    >
+                      <b>Observed rows</b>
+                      <span>replay the attached empirical cell</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={generates ? "selected" : ""}
+                      aria-pressed={generates}
+                      onClick={() => props.onSetDataMode(node.id, "author")}
+                    >
+                      <b>Equation</b>
+                      <span>generate from the displayed mechanism</span>
+                    </button>
+                  </div>
+                </div>
+              )}
               {(() => {
                 const samples = props.simulation.nodeStates[node.id]?.empirical.samples ?? [];
                 if (samples.length < 2) return null;
@@ -835,7 +864,11 @@ export function VariableEditor(props: {
                     onUnpinKey={props.onUnpinKey}
                     onUnlearnNumber={props.onUnlearnNumber}
                   />
-                  {isData && parentEdges.length > 0 && !allFitted && <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>Fit all from data →</button>}
+                  {isData && generates && parentEdges.length > 0 && (!allFitted || needsRefit) && (
+                    <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>
+                      {needsRefit ? "Refit with current graph →" : "Fit all from data →"}
+                    </button>
+                  )}
                   {generates && <div ref={residualRef}><ResidualCheck d={residual} /></div>}
                 </div>
               )}

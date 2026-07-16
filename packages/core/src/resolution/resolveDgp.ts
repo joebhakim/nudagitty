@@ -60,6 +60,8 @@ export function resolveDgp(
   options: ResolveDgpOptions = {}
 ): ResolutionResult {
   const mode = options.mode ?? "validate";
+  // Recompute is a scientific rebuild, not a warm-start hint. Previous values must not affect its result.
+  const reusablePrevious = mode === "validate" ? previous : undefined;
   const maxIterations = Math.max(1, Math.floor(options.maxIterations ?? DEFAULT_MAX_ITERATIONS));
   const diagnostics: ResolutionDiagnostic[] = [];
   const invalidUnits = new Set<string>();
@@ -133,13 +135,13 @@ export function resolveDgp(
       validParameterKeys.add(key);
     }
   }
-  const previousParameterByKey = new Map((previous?.parameters ?? []).map((parameter) => [parameterRefKey(parameter.ref), parameter]));
-  for (const parameter of previous?.parameters ?? []) {
+  const previousParameterByKey = new Map((reusablePrevious?.parameters ?? []).map((parameter) => [parameterRefKey(parameter.ref), parameter]));
+  for (const parameter of reusablePrevious?.parameters ?? []) {
     if (Number.isFinite(parameter.value)) working.set(parameterRefKey(parameter.ref), parameter.value);
   }
   const workingArtifacts = new Map<string, CopulaBlock>();
-  const previousArtifactByKey = new Map((previous?.artifacts ?? []).map((artifact) => [artifactRefKey(artifact.ref), artifact]));
-  for (const artifact of previous?.artifacts ?? []) workingArtifacts.set(artifactRefKey(artifact.ref), deepClone(artifact.value));
+  const previousArtifactByKey = new Map((reusablePrevious?.artifacts ?? []).map((artifact) => [artifactRefKey(artifact.ref), artifact]));
+  for (const artifact of reusablePrevious?.artifacts ?? []) workingArtifacts.set(artifactRefKey(artifact.ref), deepClone(artifact.value));
 
   const unitStates = new Map<string, UnitState>();
   const dependencies = new Map<string, Set<string>>();
@@ -165,7 +167,7 @@ export function resolveDgp(
     const reusable = componentUnits.map((unit) => reusableUnit(
       unit,
       signatures.get(unit.id)!,
-      previous,
+      reusablePrevious,
       previousParameterByKey,
       previousArtifactByKey,
       assetStateForUnit(unit, assetStates)
@@ -271,7 +273,7 @@ export function resolveDgp(
   const equations = materializeEquations(document.dgp, working);
   const resolvedSources = resolveSources(document, assetStates, workingArtifacts, unitStates, diagnostics);
   validateExecutableObservedTerms(document, assetStates, diagnostics);
-  const materialization = buildMaterialization(document, previous, working, workingArtifacts, unitStates);
+  const materialization = buildMaterialization(document, reusablePrevious, working, workingArtifacts, unitStates);
   const blocking = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
   if (blocking.length > 0 || !resolvedSources.ok) {
     return { execution: { ok: false, diagnostics: blocking }, materialization, diagnostics };

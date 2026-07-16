@@ -18,10 +18,11 @@ export function fitDependencySignature(
     : [];
   const parents = fit.kind === "equation"
     ? document.graph.edges.filter((edge) => edge.kind === "directed" && edge.target === fit.nodeId)
-      .map((edge) => [edge.id, edge.source, document.dgp.edgeRealizations[edge.id]?.kind ?? "missing"])
+      .map((edge) => [edge.id, edge.source, document.dgp.edgeRealizations[edge.id] ?? null])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
     : [];
-  return dependencySignature({ kind: "fit", fit, columns, inputs, parents });
+  const nodeEquation = fit.kind === "equation" ? document.dgp.nodeEquations[fit.nodeId]?.template ?? null : null;
+  return dependencySignature({ kind: "fit", fit, columns, inputs, parents, nodeEquation });
 }
 
 export function constraintDependencySignature(
@@ -36,11 +37,16 @@ export function constraintDependencySignature(
     : [];
   const inputs = unitInputParameterRefs(document, constraint.outcome, constraint.outputs)
     .map((ref) => [parameterRefKey(ref), values.get(parameterRefKey(ref)) ?? null]);
+  const parents = document.graph.edges.filter((edge) => edge.kind === "directed" && edge.target === constraint.outcome)
+    .map((edge) => [edge.id, edge.source, document.dgp.edgeRealizations[edge.id] ?? null])
+    .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
   return dependencySignature({
     kind: "constraint",
     constraint,
     columns: selectedColumnIdentities(document, attachmentIds),
-    inputs
+    inputs,
+    parents,
+    nodeEquation: document.dgp.nodeEquations[constraint.outcome]?.template ?? null
   });
 }
 

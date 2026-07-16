@@ -76,6 +76,15 @@ export function applyDgpCommand(
   const conflict = editIntent(document, command);
   if (conflict) return { ok: false, document: input, conflict };
   if (sameDocument(input, document)) {
+    // "Fit" is also an explicit rebuild verb. A stale recipe may already own exactly these outputs, so its
+    // intent can be byte-identical even though the user is asking to replace stale materialization.
+    if (command.kind === "fit_parameters") {
+      const resolution = resolveDgp(document, assets ?? documentDatasetAssets(document), input.materialization, { mode: "recompute" });
+      document.materialization = resolution.materialization;
+      const changed = JSON.stringify(document.materialization) !== JSON.stringify(input.materialization);
+      if (changed) document.updatedAt = new Date().toISOString();
+      return { ok: true, document: changed ? document : input, resolution, changed };
+    }
     return { ok: true, document: input, resolution: resolveDgp(input, assets ?? documentDatasetAssets(input)), changed: false };
   }
 

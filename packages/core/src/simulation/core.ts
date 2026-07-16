@@ -54,7 +54,10 @@ export function runResolvedSimulation(
   previous?: SimulationResult
 ): SimulationResult {
   if (!resolution.ok) {
-    return unavailableSimulationResult(scenario.seed, resolution.diagnostics.map((item) => item.message), previous);
+    return unavailableSimulationResult(scenario.seed, [
+      "Simulation disabled because the DGP is unresolved.",
+      ...resolution.diagnostics.map((item) => item.message)
+    ], previous);
   }
   const prepared = bindExecutionScenario(prepareDgp(resolution.dgp), scenario);
   return runPreparedSimulation(prepared, prepared.spec, previous);

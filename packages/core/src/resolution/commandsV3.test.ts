@@ -38,6 +38,33 @@ describe("schema-v3 authoring commands", () => {
     }
   });
 
+  it("marks a changed fitted mechanism stale and preserves that form when refitted", () => {
+    const document = exampleDocumentV3("lalonde-fit-recover")!;
+    const fit = document.dgp.fits.find((candidate) => candidate.kind === "equation" && candidate.nodeId === "Earnings_78");
+    if (!fit || fit.kind !== "equation") throw new Error("fixture has no outcome fit");
+    const edgeId = fit.predictors.flatMap((predictor) => predictor.edgeIds)
+      .find((id) => document.graph.edges.find((edge) => edge.id === id)?.source === "Age")!;
+    const realization = document.dgp.edgeRealizations[edgeId];
+    if (!realization || realization.kind !== "equation") throw new Error("fixture predictor is not an equation");
+
+    const changed = applyDgpCommand(document, {
+      kind: "set_edge_equation",
+      edgeId,
+      template: { ...normalizeEdgeMechanism(realization.template), kind: "log_linear", offset: 1 }
+    });
+    expect(changed.ok).toBe(true);
+    if (!changed.ok) return;
+    expect(changed.document.materialization.fits[fit.id]?.status).toBe("stale");
+
+    const refitted = applyDgpCommand(changed.document, { kind: "fit_parameters", fit });
+    expect(refitted.ok).toBe(true);
+    if (!refitted.ok) return;
+    expect(refitted.resolution.execution.ok).toBe(true);
+    const after = refitted.document.dgp.edgeRealizations[edgeId];
+    expect(after?.kind === "equation" ? after.template.kind : null).toBe("log_linear");
+    expect(authority(refitted.document, { kind: "edge_coefficient", edgeId })).toEqual({ kind: "fitted", fitId: fit.id });
+  }, 60000);
+
   it("rejects fitting a derived slot without changing the document", () => {
     const document = migrated("lalonde-fit-recover");
     const constraint = document.dgp.constraints[0];
