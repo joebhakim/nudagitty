@@ -235,7 +235,7 @@ Recorded app observations at `4d0f67b`:
   examples layer so the public surface does not move.
 - [x] Extract point-mass and categorical-node document authoring to `data/derivedNodes.ts`; keep
   `data/pointMass.ts` as the lower-level dataset transformation layer.
-- [ ] Extract read-only provenance to `fit/provenance.ts`: `nodeProvenance`, `edgeProvenance`,
+- [x] Extract read-only provenance to `fit/provenance.ts`: `nodeProvenance`, `edgeProvenance`,
   `nodeGenerates`, `nodeDataMode`, and their public types. Do not mix commands into this module.
 - [ ] Extract `fit/diagnostics.ts` after provenance — residual, distance-correlation, heteroskedasticity,
   normality, and gate diagnostics with its own cache.

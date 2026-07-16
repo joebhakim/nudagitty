@@ -3,7 +3,7 @@ import { normalizeVariableModel } from "./graph";
 import { datasetRows } from "./datasets";
 import { categoryIndicatorCandidate, pointMassCandidate } from "./data/derivedNodes";
 import { nodeColumn } from "./fit/dataBinding";
-import { nodeGenerates } from "./fitDgp";
+import { nodeGenerates } from "./fit/provenance";
 
 /**
  * Guardrails: does the declared response FAMILY match the variable it claims to model?

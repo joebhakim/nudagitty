@@ -7,12 +7,16 @@ import { drawnDataParents, fittableDgp, nodeColumn } from "./fit/dataBinding";
 import { edgeKey, interceptKey, noiseKey, pinKeyElement, pinKeys } from "./fit/keys";
 import { applyLink, linkForValueType } from "./fit/links";
 import type { FitLink } from "./fit/links";
+import { nodeGenerates } from "./fit/provenance";
+import type { NodeDataMode } from "./fit/provenance";
 import { fitLinearModel } from "./fit/regression";
 
 // Compatibility facade: existing callers keep importing these leaves from fitDgp/index.
 export { fittableDgp, nodeColumn, pinKeyElement, pinKeys, applyLink, linkForValueType };
 export { addCategoryDummies, addPointMassIndicator, categoryIndicatorCandidate, pointMassCandidate } from "./data/derivedNodes";
-export type { FitLink };
+export { edgeProvenance, nodeDataMode, nodeGenerates, nodeProvenance } from "./fit/provenance";
+export type { FitLink, NodeDataMode };
+export type { Provenance } from "./fit/provenance";
 
 // Fit cache: a node's last-fit input signature (`${docId}:${nodeId}` → sig). reconcile re-fits only when
 // the signature changes — an unrelated edit (or the second reconcile of the same commit) skips the costly
@@ -940,37 +944,6 @@ export function reconcilePins(input: GraphDocument, depth = 0): { document: Grap
   return { document, changed };
 }
 
-// ---------- provenance queries ----------
-export type Provenance = "data" | "not-learned" | "fitted" | "authored";
-
-/** A node's MARGINAL provenance — a data column's marginal is always empirical; a from-scratch node's is authored. */
-export function nodeProvenance(document: GraphDocument, nodeId: string): Provenance {
-  return nodeColumn(document, nodeId) ? "data" : "authored";
-}
-
-/** An edge's DEPENDENCE provenance: fitted (in pins), authored (explicitly set), data (a lookup read),
- *  or "not-learned" — drawn into a data node but neither fitted nor authored (structural only, no number). */
-export function edgeProvenance(document: GraphDocument, edgeId: string): Provenance {
-  if (document.metadata.pins.includes(edgeKey(edgeId))) return "fitted";
-  if (document.metadata.authored.includes(edgeKey(edgeId))) return "authored";
-  if (normalizeEdgeMechanism(document.simulation.edges[edgeId]).kind === "table_lookup") return "data";
-  const edge = document.graph.edges.find((e) => e.id === edgeId);
-  if (edge && nodeColumn(document, edge.target)) return "not-learned";
-  return "authored";
-}
-
-/** True once a data node has ANY fitted/authored equation number (⇒ it GENERATES rather than reads its column). */
-export function nodeGenerates(document: GraphDocument, nodeId: string): boolean {
-  if (!nodeColumn(document, nodeId)) return true; // a from-scratch node always generates
-  const learned = [...document.metadata.pins, ...document.metadata.authored];
-  return learned.some((key) => {
-    const el = pinKeyElement(key);
-    if (!el) return false;
-    if (el.kind === "node") return el.id === nodeId;
-    return document.graph.edges.find((e) => e.id === el.id)?.target === nodeId;
-  });
-}
-
 /** Keep each data node's table_lookup ENABLED (reads) while all its numbers are not-learned, DISABLED (generates)
  *  once any is fitted/authored. Runs on every commit so the read/generate state can't drift from the provenance. */
 export function syncGenerativeState(input: GraphDocument): GraphDocument {
@@ -1003,23 +976,6 @@ export function unlearnNumber(input: GraphDocument, key: string): GraphDocument 
   document.metadata.pins = document.metadata.pins.filter((k) => k !== key);
   document.metadata.authored = document.metadata.authored.filter((k) => k !== key);
   return document;
-}
-
-export type NodeDataMode = "read" | "fit" | "author";
-
-/** A data node's mode: reads its column (replay), fitted (pinned), or authored (generates, you set it).
- *  null if the node isn't a data column at all. */
-export function nodeDataMode(document: GraphDocument, nodeId: string): NodeDataMode | null {
-  const col = nodeColumn(document, nodeId);
-  if (!col) return null;
-  if (col.enabled) return "read";
-  const pinnedHere = document.metadata.pins.some((key) => {
-    const el = pinKeyElement(key);
-    if (el?.kind === "node") return el.id === nodeId;
-    if (el?.kind === "edge") return document.graph.edges.find((e) => e.id === el.id)?.target === nodeId;
-    return false;
-  });
-  return pinnedHere ? "fit" : "author";
 }
 
 /** Drop every pin belonging to a node (its intercept/noise + its incoming edge coefficients). */
