@@ -239,7 +239,7 @@ Recorded app observations at `4d0f67b`:
   `nodeGenerates`, `nodeDataMode`, and their public types. Do not mix commands into this module.
 - [x] Extract `fit/diagnostics.ts` after provenance — residual, distance-correlation, heteroskedasticity,
   normality, and gate diagnostics with its own cache.
-- [ ] Split imposed-effect code into four dependency layers:
+- [x] Split imposed-effect code into four dependency layers:
   - `imposedEffect/query.ts` — cheap metadata, edge, family-eligibility, and gate-ownership lookup;
   - `imposedEffect/solver.ts` — read-only context, contour, feasibility, and decomposition math;
   - `imposedEffect/estimation.ts` — the two-regression data-implied effect and share suggestion;
@@ -248,15 +248,16 @@ Recorded app observations at `4d0f67b`:
   generative-state synchronization, and whole-equation pin preparation.
 - [x] Extract reconciliation to `fit/reconcile.ts` only after its query, solver, regression, link, binding,
   and key dependencies no longer live in the facade. Preserve the recursive implementation exactly in B0.
-- [ ] Extract reconcile-backed orchestration last:
+- [x] Extract reconcile-backed orchestration last:
   - `fit/commands.ts` — data-mode changes, single-number pinning, and whole-DGP fitting;
   - `imposedEffect/authoring.ts` — imposed-effect creation may depend on reconciliation and state transitions,
     while reconciliation must depend only on the imposed solver.
-- [ ] Make internal core callers import their leaf modules directly; retain `fitDgp.ts` only as a public
+- [x] Make internal core callers import their leaf modules directly; retain `fitDgp.ts` only as a public
   compatibility facade. In particular, remove facade imports from `familyGuardrail.ts`, `setupScript.ts`,
   and `examples/configurators.ts` once their destinations exist.
 - [x] Run the full suite after this leaf-extraction commit; repeat after every later extraction and expect no
-  golden changes. Leaf pass: 69 files / 527 tests plus `npx tsc -b`, with no snapshot changes.
+  golden changes. Leaf pass and completed B0 pass: 69 files / 527 tests plus `npx tsc -b`, with no snapshot
+  changes.
 
 ### B1. Remove the reconciliation knot
 
