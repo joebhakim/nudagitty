@@ -309,7 +309,7 @@ resolution status are separate axes. Hydration migrates and validates but does n
   lookup bindings, missing assets, and legacy materializations without reconstructable fingerprints.
 - [x] Move no simulation or UI behavior in the schema/shadow-migration commit.
 
-B2a landed as `5bb36c1` and `97541a6`. The target schema and migration remain internal under
+B2a landed as `5bb36c1`, `97541a6`, and `9e57fdb`. The target schema and migration remain internal under
 `packages/core/src/resolution`; no barrel export or runtime consumer changed. The migration records every
 lookup as an attachment, reconstructs the v2 simulator's last-enabled replay source separately, groups row
 sources, externalizes solver-owned parameter authority, seeds fitted/derived materializations, and emits
