@@ -201,12 +201,31 @@ Recorded app observations at `4d0f67b`:
   crossover subgroup effects are +0.95/−0.96; categorical ids are 0/1/2; generated two-part earnings has
   an 11% zero spike; replayed observed earnings has a 12% zero spike and its recognizable long tail.
 
+### A6 follow-up — UI semantics debt
+
+- [ ] Restore an explicit non-root noise-family control where the response family actually has a separate
+  noise law. The equation editor currently exposes only Normal `ε` scale, and hides the noise row entirely
+  for Gamma/two-part noise; Bernoulli and Poisson should continue to explain that the response draw itself
+  supplies the stochasticity rather than implying that a separate `ε` picker is missing.
+- [ ] Collapse the redundant response-family/link surface. Today the visible `type` picker chooses the
+  canonical family/link, while the equation's tiny `▾` reveals a second combiner dropdown; one coherent
+  control should expose family, link/combiner, and any legitimate advanced override without a dropdown that
+  merely reveals another dropdown.
+- [ ] Keep “Estimator setting — outcome model” on the analysis/output side—it changes the estimator, not the
+  DGP—but scope and label it to the active analysis pair/outcome. A single global `outcomeModel` is ambiguous
+  when the graph has multiple outcome variables; consider per-analysis-pair state or at least “Outcome model
+  for Y in X → Y.”
+- [ ] Make split provenance legible in the labels: a node's badge means its *marginal column* comes from data,
+  while edge/number badges own the fitted or authored equation. In fitted-DGP examples, “data-derived” nodes
+  plus mostly fitted edges and one authored imposed-effect edge are simultaneously correct, but the current
+  node wording makes that look contradictory.
+
 ## Track B — split `fitDgp`
 
 ### B0. Mechanical module extraction, no behavior change
 
-- [ ] Keep `fitDgp.ts` as a compatibility facade re-exported by `packages/core/src/index.ts`.
-- [ ] Extract leaf modules first:
+- [x] Keep `fitDgp.ts` as a compatibility facade re-exported by `packages/core/src/index.ts`.
+- [x] Extract leaf modules first:
   - `fit/keys.ts` — pin-key encoding/decoding;
   - `fit/links.ts` — family/link selection and transformations;
   - `fit/regression.ts` — linear algebra, OLS, and logistic IRLS;
@@ -220,7 +239,8 @@ Recorded app observations at `4d0f67b`:
   - `imposedEffect/authoring.ts` — impose/clear/set/suggest commands.
 - [ ] Extract provenance queries and commands to `fit/provenance.ts`.
 - [ ] Extract reconciliation last, after its dependencies no longer live in the facade.
-- [ ] Run the full suite after every extraction commit; expect no golden changes.
+- [x] Run the full suite after this leaf-extraction commit; repeat after every later extraction and expect no
+  golden changes. Leaf pass: 69 files / 527 tests plus `npx tsc -b`, with no snapshot changes.
 
 ### B1. Remove the reconciliation knot
 

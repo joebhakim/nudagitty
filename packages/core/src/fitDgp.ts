@@ -1,43 +1,18 @@
-import type { EdgeMechanism, GraphDocument, ImposedEffect, NodeCombinerKind, NodeDistribution, NodeGate, NodeMechanism } from "./types";
+import type { EdgeMechanism, GraphDocument, ImposedEffect, NodeDistribution, NodeGate, NodeMechanism } from "./types";
 import { addEdge, addNode, cloneDocument, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, reconcileSimulationSpec, withGraph } from "./graph";
 import { setLinearCoefficient, setNode, ZERO_NOISE } from "./examples/builders";
 import { datasetRows, lookupDataset, registerRuntimeDataset } from "./datasets";
 import { categoryCandidate, findPointMassColumn, pointMassColumnName, pointMassShare, withCategoryDummies, withPointMassIndicator } from "./data/pointMass";
 import { edgeBaseline, edgeBasis, edgeContribution, interactionContribution, softplusMean } from "./simulation/interpreter";
+import { drawnDataParents, fittableDgp, nodeColumn } from "./fit/dataBinding";
+import { edgeKey, interceptKey, noiseKey, pinKeyElement, pinKeys } from "./fit/keys";
+import { applyLink, linkForValueType } from "./fit/links";
+import type { FitLink } from "./fit/links";
+import { fitLinearModel } from "./fit/regression";
 
-// ---------- provenance keys ----------
-const edgeKey = (id: string) => `e:${id}`;
-const interceptKey = (id: string) => `ni:${id}`;
-const noiseKey = (id: string) => `nn:${id}`;
-
-// ---------- family-aware fit: fit on the LINK scale the node's family implies ----------
-// Generation does Y = g⁻¹(η + ε) (additive→identity, gamma_log/poisson_log→exp, bounded_logistic→sigmoid),
-// so fitting a continuous node = fit OLS on g(Y) ~ X with normal noise on the link scale. That gives a
-// realistic (e.g. lognormal) marginal that stays testable — no marginal-forcing copula. `Y = f(X)+ε` stays.
-export type FitLink = "identity" | "log" | "logit";
-export function linkForValueType(valueType: string, currentCombiner?: NodeCombinerKind): { link: FitLink; combiner: NodeCombinerKind } {
-  if (valueType === "positive") return { link: "log", combiner: "gamma_log" };
-  // TWO-PART: the intensive margin (amount | Y>0) has a CHOICE of link, and it is the node's own combiner
-  // that carries it. `gamma_log` ⇒ log-OLS on log(Y), lognormal draws. `additive` ⇒ OLS on Y itself, gamma
-  // draws around a linear mean — which is what the LaLonde literature actually fits (levels; no paper logs
-  // earnings) and what the data demands: log(re78)|re78>0 is LEFT-skewed with excess kurtosis 5.34, so it is
-  // not lognormal, and a log link on dollar regressors is exponential IN DOLLARS. See
-  // docs/lalonde-specification.md. The extensive margin (the gate) is fit separately either way.
-  // `positive_softplus` is the OPT-IN, and it must be explicit: `additive` is the DEFAULT combiner on every
-  // fresh node, so treating it as the signal would silently flip every two-part node to the identity link.
-  if (valueType === "semicontinuous") {
-    return currentCombiner === "positive_softplus"
-      ? { link: "identity", combiner: "positive_softplus" }
-      : { link: "log", combiner: "gamma_log" };
-  }
-  if (valueType === "proportion") return { link: "logit", combiner: "bounded_logistic" };
-  return { link: "identity", combiner: "additive" };
-}
-export function applyLink(y: number, link: FitLink): number {
-  if (link === "log") return y > 0 ? Math.log(y) : NaN;          // exp(·) is the inverse in generation
-  if (link === "logit") return y > 0 && y < 1 ? Math.log(y / (1 - y)) : NaN; // sigmoid(·) is the inverse
-  return y;
-}
+// Compatibility facade: existing callers keep importing these leaves from fitDgp/index.
+export { fittableDgp, nodeColumn, pinKeyElement, pinKeys, applyLink, linkForValueType };
+export type { FitLink };
 
 // Fit cache: a node's last-fit input signature (`${docId}:${nodeId}` → sig). reconcile re-fits only when
 // the signature changes — an unrelated edit (or the second reconcile of the same commit) skips the costly
@@ -50,93 +25,6 @@ const fitSigCache = new Map<string, string>();
 // expensive logistic IRLS. That made the two-part example's solve→reconcile fixed-point loop ~5x slower than
 // it needs to be, and slowed opening the example in the app.
 const gateSigCache = new Map<string, string>();
-
-// ---------- linear algebra ----------
-function solveLinear(a: number[][], b: number[]): number[] | null {
-  const n = b.length;
-  const m = a.map((row, i) => [...row, b[i]!]);
-  for (let col = 0; col < n; col += 1) {
-    let pivot = col;
-    for (let r = col + 1; r < n; r += 1) if (Math.abs(m[r]![col]!) > Math.abs(m[pivot]![col]!)) pivot = r;
-    if (Math.abs(m[pivot]![col]!) < 1e-12) return null;
-    [m[col], m[pivot]] = [m[pivot]!, m[col]!];
-    for (let r = 0; r < n; r += 1) {
-      if (r === col) continue;
-      const f = m[r]![col]! / m[col]![col]!;
-      for (let c = col; c <= n; c += 1) m[r]![c]! -= f * m[col]![c]!;
-    }
-  }
-  return m.map((row, i) => row[n]! / row[i]!);
-}
-
-const sig = (x: number) => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, x))));
-
-// Fit y on the PINNED predictors X (raw scale, z-scored internally for conditioning), with a fixed
-// per-row `offset` (the authored terms) and an optional estimated intercept. OLS for continuous y,
-// logistic-IRLS for binary. Returns raw-scale coefficients (+ intercept if requested, + residual sd).
-function fitLinearModel(y: number[], X: number[][], offset: number[], fitIntercept: boolean, isBinary: boolean):
-  { intercept: number; coefs: number[]; residualSd: number } | null {
-  const n = y.length; const p = X[0]?.length ?? 0;
-  if (n < p + 2) return null;
-  // z-score predictors
-  const mean = new Array(p).fill(0); const sd = new Array(p).fill(1);
-  for (let j = 0; j < p; j += 1) {
-    let s = 0; for (let i = 0; i < n; i += 1) s += X[i]![j]!;
-    mean[j] = s / n;
-    let v = 0; for (let i = 0; i < n; i += 1) { const d = X[i]![j]! - mean[j]; v += d * d; }
-    sd[j] = Math.sqrt(v / Math.max(1, n)) || 1;
-  }
-  const z = X.map((row) => row.map((x, j) => (x - mean[j]!) / sd[j]!));
-  const cols = (fitIntercept ? 1 : 0) + p;
-  const design = z.map((row) => (fitIntercept ? [1, ...row] : [...row]));
-
-  let beta: number[];
-  if (!isBinary) {
-    const xtx = Array.from({ length: cols }, () => new Array(cols).fill(0));
-    const xty = new Array(cols).fill(0);
-    for (let i = 0; i < n; i += 1) {
-      const row = design[i]!; const yi = y[i]! - offset[i]!;
-      for (let a = 0; a < cols; a += 1) { xty[a]! += row[a]! * yi; for (let b = 0; b < cols; b += 1) xtx[a]![b]! += row[a]! * row[b]!; }
-    }
-    const sol = solveLinear(xtx, xty);
-    if (!sol) return null;
-    beta = sol;
-  } else {
-    beta = new Array(cols).fill(0);
-    for (let iter = 0; iter < 30; iter += 1) {
-      const xtwx = Array.from({ length: cols }, () => new Array(cols).fill(0));
-      const xtwz = new Array(cols).fill(0);
-      for (let i = 0; i < n; i += 1) {
-        const row = design[i]!;
-        let eta = offset[i]!; for (let a = 0; a < cols; a += 1) eta += row[a]! * beta[a]!;
-        const mu = sig(eta); const w = Math.max(1e-6, mu * (1 - mu));
-        const working = eta - offset[i]! + (y[i]! - mu) / w;
-        for (let a = 0; a < cols; a += 1) { xtwz[a]! += row[a]! * w * working; for (let b = 0; b < cols; b += 1) xtwx[a]![b]! += row[a]! * w * row[b]!; }
-      }
-      for (let a = 0; a < cols; a += 1) xtwx[a]![a]! += 1e-6;
-      const next = solveLinear(xtwx, xtwz);
-      if (!next) return null;
-      let delta = 0; for (let a = 0; a < cols; a += 1) delta += Math.abs(next[a]! - beta[a]!);
-      beta = next;
-      if (delta < 1e-8) break;
-    }
-  }
-  // un-standardise
-  const interceptZ = fitIntercept ? beta[0]! : 0;
-  const coefZ = fitIntercept ? beta.slice(1) : beta;
-  const coefs = coefZ.map((b, j) => b / sd[j]!);
-  let intercept = interceptZ;
-  for (let j = 0; j < p; j += 1) intercept -= coefZ[j]! * mean[j]! / sd[j]!;
-  // residual sd (continuous): on y − (offset + intercept + Σ coef·x_raw)
-  let ss = 0;
-  for (let i = 0; i < n; i += 1) {
-    let pred = offset[i]! + (fitIntercept ? intercept : 0);
-    for (let j = 0; j < p; j += 1) pred += coefs[j]! * X[i]![j]!;
-    const r = y[i]! - pred; ss += r * r;
-  }
-  const residualSd = Math.sqrt(ss / Math.max(1, n - cols));
-  return { intercept, coefs, residualSd };
-}
 
 // ---------- fittable edge mechanisms: the user authors the FORM, the fit learns the SCALE ----------
 //
@@ -172,33 +60,6 @@ function writeFittedCoefficient(document: GraphDocument, edgeId: string, coeffic
   if (em.kind === "linear" || em.kind === "log_linear" || em.kind === "power_law") {
     document.simulation.edges[edgeId] = { ...em, coefficient };
   }
-}
-
-// ---------- graph provenance helpers ----------
-// A node's data column, from its table_lookup edge (enabled OR disabled — a fitted node keeps a DISABLED
-// lookup so we can still re-fit against its column and re-enabling restores replay).
-export function nodeColumn(document: GraphDocument, nodeId: string): { dataset: string; dataColumn: number; lookupEdgeId: string; enabled: boolean } | null {
-  for (const edge of document.graph.edges) {
-    if (edge.target !== nodeId) continue;
-    const mech = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    if (mech.kind === "table_lookup" && mech.dataset) return { dataset: mech.dataset, dataColumn: mech.dataColumn ?? 0, lookupEdgeId: edge.id, enabled: mech.enabled };
-  }
-  return null;
-}
-
-// The drawn causal parents of a node that are themselves data columns (the fittable predictors).
-function drawnDataParents(document: GraphDocument, nodeId: string) {
-  return document.graph.edges.filter((edge) =>
-    edge.kind === "directed" && edge.target === nodeId && nodeColumn(document, edge.source) &&
-    normalizeEdgeMechanism(document.simulation.edges[edge.id]).kind !== "table_lookup");
-}
-
-// Is there a node still READING from data with drawn data-parents (something left to fit)?
-export function fittableDgp(document: GraphDocument): boolean {
-  return document.graph.nodes.some((node) => {
-    const col = nodeColumn(document, node.id);
-    return Boolean(col?.enabled) && drawnDataParents(document, node.id).length > 0;
-  });
 }
 
 // Mark a node's whole equation (its drawn-parent coefficients + intercept + noise) as PINNED, and switch
@@ -1144,13 +1005,6 @@ export function unlearnNumber(input: GraphDocument, key: string): GraphDocument 
   return document;
 }
 
-/** Resolve a pin key to the canvas element it marks (for the change-flash). */
-export function pinKeyElement(key: string): { kind: "edge" | "node"; id: string } | null {
-  if (key.startsWith("e:")) return { kind: "edge", id: key.slice(2) };
-  if (key.startsWith("ni:") || key.startsWith("nn:")) return { kind: "node", id: key.slice(3) };
-  return null;
-}
-
 export type NodeDataMode = "read" | "fit" | "author";
 
 /** A data node's mode: reads its column (replay), fitted (pinned), or authored (generates, you set it).
@@ -1210,13 +1064,6 @@ export function unpinKey(input: GraphDocument, key: string): GraphDocument {
   if (!input.metadata.pins.includes(key)) return input;
   return authorNumber(input, key);
 }
-
-/** Pin-key builders so the UI doesn't hardcode the format. */
-export const pinKeys = {
-  edge: (edgeId: string) => `e:${edgeId}`,
-  intercept: (nodeId: string) => `ni:${nodeId}`,
-  noise: (nodeId: string) => `nn:${nodeId}`
-};
 
 /** Editing a pinned number detaches it (→ authored, your override). Used by the editors' change handlers. */
 export function unpinForNode(input: GraphDocument, nodeId: string): GraphDocument {
