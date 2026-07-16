@@ -11,6 +11,7 @@ import type {
   DatasetDescriptor,
   EmpiricalSourceBlock
 } from "./schemaV3";
+import { datasetColumnFingerprint, datasetRowOrderFingerprint } from "./datasetAssets";
 
 export type LegacyDataWarningCode =
   | "ambiguous_lookup_bindings"
@@ -132,36 +133,17 @@ function describeDataset(
   const builtin = Object.hasOwn(DATASETS, name);
   return {
     id: legacyDatasetId(name),
+    name,
     legacyName: name,
     storage: carried ? "carried" : builtin ? "builtin" : "session",
     fingerprint,
-    rowOrderFingerprint: dataset ? rowOrderFingerprint(dataset) : null,
+    rowOrderFingerprint: dataset ? datasetRowOrderFingerprint(dataset) : null,
     columnFingerprints: dataset ? Object.fromEntries(dataset.columns.map((column, index) => [
       column,
-      columnFingerprint(dataset, column, index)
+      datasetColumnFingerprint(dataset, column, index)
     ])) : {},
     ...(carried && dataset ? { data: deepClone(dataset) } : {})
   };
-}
-
-function rowOrderFingerprint(dataset: CovariateDataset): string {
-  return datasetFingerprint({
-    name: "__row_order__",
-    source: "schema-v3 identity",
-    columns: dataset.columns,
-    rows: dataset.rows,
-    covariates: []
-  });
-}
-
-function columnFingerprint(dataset: CovariateDataset, column: string, index: number): string {
-  return datasetFingerprint({
-    name: "__column__",
-    source: "schema-v3 identity",
-    columns: [column],
-    rows: dataset.rows.map((row) => [row[index] ?? Number.NaN]),
-    covariates: []
-  });
 }
 
 function collectLookupBindings(

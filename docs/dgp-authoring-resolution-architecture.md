@@ -1,9 +1,10 @@
 # DGP authoring, data, and resolution architecture
 
 Status: accepted design for the replacement Track B2 on 2026-07-16. B2a's internal schema and pure shadow
-migration landed as `5bb36c1`, `97541a6`, and `9e57fdb`. B2b now projects schema-v2 data plumbing once at
-the compatibility boundary; fitting/data queries consume attachments and simulation executes empirical
-blocks. Persisted documents and authoring commands remain schema v2 until the later cutover steps.
+migration landed as `5bb36c1`, `97541a6`, and `9e57fdb`; B2b projects schema-v2 data plumbing once at the
+compatibility boundary. B2c now implements the internal typed recipes, resolution/materialization build, and
+concrete `ResolvedDgp`, with a parity-only lowering through the existing engine. `prepareDgp`, persisted
+documents, and authoring commands remain schema v2 until B2d and the later cutover steps.
 
 This decision replaces the prototype model in which `table_lookup.enabled`, `metadata.pins`, and
 `metadata.authored` jointly and indirectly decide whether a node reads data, generates an equation, is
@@ -78,12 +79,17 @@ stable dataset identity plus column name, not by a process-global name and a fra
 ```ts
 interface DatasetDescriptor {
   id: string;
-  fingerprint: string;
+  name: string;
+  legacyName?: string;
+  fingerprint: string | null;
+  rowOrderFingerprint: string | null;
+  columnFingerprints: Record<string, string>;
   storage: "builtin" | "carried" | "session";
   data?: CovariateDataset;
 }
 
 interface ColumnAttachment {
+  id: string;
   nodeId: string;
   datasetId: string;
   column: string;
@@ -121,7 +127,8 @@ type NodeSource =
 interface EmpiricalSourceBlock {
   id: string;
   datasetId: string;
-  members: Array<{ nodeId: string; column: string }>;
+  sourceFingerprint: string | null;
+  members: Array<{ nodeId: string; column: string; attachmentId: string }>;
   sampling: "joint_rows" | "independent_rows";
   sourceNodeId?: string;
 }
@@ -136,6 +143,11 @@ A copula source likewise enters through the external-source seam, but its block 
 member's authored marginal specification. It owns the joint realization while preserving those marginals.
 Copula membership is therefore an explicit node source rather than a hidden special case layered on an
 “equation” source.
+
+Edges independently state how their structural relation is realized: a native equation form, a relation
+owned by an empirical/copula source block, or one of two migration-only compatibility intents for the old
+lookup-plus-interaction and disabled-edge cases. Native v3 authoring never infers this from an `enabled`
+toggle and never treats `table_lookup` or `copula_draw` as equation forms.
 
 An endogenous observed outcome may deliberately use an empirical source for descriptive replay. In that
 case interventions cannot propagate through its dormant equation and the causal oracle continues to refuse
@@ -190,19 +202,18 @@ an authored command, not graph normalization.
 A fit operation creates a `FitSpec` that names its data and output slots:
 
 ```ts
-interface FitSpec {
+interface EquationFitSpec {
+  kind: "equation";
   id: string;
+  nodeId: string;
   datasetId: string;
-  outcome: string;
-  predictors: string[];
-  parameters: ParameterRef[];
-  family: string;
-  policy: {
-    intercept: boolean;
-    noise: boolean;
-    gate: boolean;
-  };
+  outcome: { nodeId: string; attachmentId: string };
+  predictors: Array<{ nodeId: string; attachmentId: string; edgeIds: string[] }>;
+  outputs: ParameterRef[];
+  family: EquationFitFamily;
 }
+
+type FitSpec = EquationFitSpec | CopulaFitSpec | LegacyFrozenFitSpec;
 ```
 
 Mechanism forms, authored offsets, and derived constraints remain inputs to the fit. A fitted authority owns
@@ -246,9 +257,15 @@ Fits and constraints form a dependency graph. Acyclic units resolve topologicall
 imposed-effect dependency is an explicit strongly connected component handled by B1's bounded patch loop.
 Unknown cyclic components are rejected with their members; they do not receive a generic recursive retry.
 
-B1's dataset access, full-content fingerprints, pure fit/effect patches, edge-ID application, and convergence
-metadata remain useful resolver internals. `reconcilePins` is only a migration facade and is deleted after all
-callers consume resolution results.
+B1's dataset access, edge-ID application, and convergence rules feed pure explicit-input equation and
+imposed-effect kernels. Copula recipes similarly name exact member attachments and their bounded pairwise
+algorithm. The resolver performs no registry-name inference and never mutates the document. `reconcilePins`
+remains only in the schema-v2 application path and is deleted after all callers consume resolution results.
+
+Validation and recomputation are intentionally separate modes. Hydration calls validation, which may reuse a
+matching current/detached materialization but never estimates. An authoring transaction may explicitly request
+recomputation; acyclic units run topologically, the one known outcome-fit/imposed-effect SCC uses a bounded
+fixed point, and every other cycle returns structured member diagnostics.
 
 ## D8. Materialization is persisted for reproducibility and detached execution
 
@@ -256,6 +273,9 @@ Fitted and derived assignments persist their concrete values plus the signature 
 produced them. This permits an equation-generated compact share to execute the saved parameterization even
 when the rows used only for fitting were deliberately omitted. It does not manufacture rows for an empirical
 source block; a model that still generates any node from those rows cannot simulate until the asset returns.
+Materialized copula fits persist the same way as typed artifacts. A fitted schema-v2 copula becomes an
+explicit detached frozen artifact because v2 retained its value and dataset label but not a reproducible
+member-to-column recipe; migration does not invent one.
 
 Resolution status distinguishes:
 
@@ -271,6 +291,10 @@ do not silently execute old parameters as the current model. The UI may later of
 stale snapshot” action, but that is not the default contract.
 
 ## D9. Simulation consumes only `ResolvedDgp`
+
+The B2c internal compatibility lowering has already shown that migrated `ResolvedDgp` mechanisms and seeded
+large sample arrays match the current engine. It exists only as a proof seam and does not make v2 encodings
+authoritative again. B2d now makes the following target statement true at the application boundary:
 
 `prepareDgp` no longer registers datasets, discovers fit bindings, inspects provenance, interprets lookup
 enablement, or owns run-specific overrides/selections. It receives concrete node sources, mechanisms, edge
@@ -357,8 +381,9 @@ Legacy migration rules:
 9. Shared row-source lookup families become empirical blocks. Joint families retain or create the explicit
    latent source relation already present in the legacy graph; independent families become independent-row
    blocks.
-10. Existing copula blocks become copula node sources without changing their marginal specifications or
-    visible latent source relations.
+10. Existing authored copula blocks become copula node sources without changing their marginal specifications
+    or visible latent source relations. Existing fitted copulas become executable detached frozen artifacts;
+    migration does not guess their missing member-column recipe.
 11. Existing fitted/derived values seed a legacy materialization. When a reliable dataset fingerprint can be
     reconstructed it is recorded; otherwise the materialization is `detached` rather than silently refitted.
 

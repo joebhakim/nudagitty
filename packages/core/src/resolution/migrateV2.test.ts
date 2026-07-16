@@ -7,6 +7,7 @@ import { EXAMPLES, exampleDocument } from "../examples";
 import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
 import type { GraphDocument } from "../types";
 import { migrateGraphDocumentV2 } from "./migrateV2";
+import { resolveDgp } from "./resolveDgp";
 import { parameterRefKey } from "./schemaV3";
 
 describe("schema-v2 to schema-v3 shadow migration", () => {
@@ -60,13 +61,14 @@ describe("schema-v2 to schema-v3 shadow migration", () => {
         }
       }
       for (const fit of document.dgp.fits) {
-        for (const ref of fit.parameters) {
+        if (fit.kind !== "equation") continue;
+        for (const ref of fit.outputs) {
           expect(document.dgp.parameters.some((parameter) => parameterRefKey(parameter.ref) === parameterRefKey(ref)),
             `${example.id}:${fit.id}:${parameterRefKey(ref)}`).toBe(true);
         }
       }
       for (const constraint of document.dgp.constraints) {
-        for (const ref of constraint.parameters) {
+        for (const ref of constraint.outputs) {
           expect(document.dgp.parameters.some((parameter) => parameterRefKey(parameter.ref) === parameterRefKey(ref)),
             `${example.id}:${constraint.id}:${parameterRefKey(ref)}`).toBe(true);
         }
@@ -84,11 +86,11 @@ describe("schema-v2 to schema-v3 shadow migration", () => {
     const fitted = migrateGraphDocumentV2(exampleDocument("lalonde-fit-recover")!).document;
     expect(fitted.data.attachments.some((attachment) => attachment.nodeId === "Earnings_78")).toBe(true);
     expect(fitted.dgp.nodeSources.Earnings_78).toEqual({ kind: "equation" });
-    expect(fitted.dgp.fits.some((fit) => fit.nodeId === "Earnings_78")).toBe(true);
+    expect(fitted.dgp.fits.some((fit) => fit.kind === "equation" && fit.nodeId === "Earnings_78")).toBe(true);
     expect(fitted.dgp.constraints).toHaveLength(1);
     const effect = fitted.dgp.constraints[0]!;
     expect(effect.kind).toBe("imposed_effect");
-    for (const ref of effect.parameters) {
+    for (const ref of effect.outputs) {
       expect(fitted.dgp.parameters.find((parameter) => parameterRefKey(parameter.ref) === parameterRefKey(ref))?.authority.kind)
         .toBe("derived");
     }
@@ -99,11 +101,31 @@ describe("schema-v2 to schema-v3 shadow migration", () => {
     const migrated = migrateGraphDocumentV2(input).document;
     const legacyBlock = input.simulation.copulaBlocks?.[0];
     expect(legacyBlock).toBeDefined();
-    expect(migrated.dgp.copulaBlocks[0]).toEqual(legacyBlock);
-    expect(migrated.dgp.copulaBlocks[0]).not.toBe(legacyBlock);
+    expect(migrated.dgp.copulaBlocks[0]?.authority).toEqual({ kind: "authored", value: legacyBlock });
+    expect(migrated.dgp.copulaBlocks[0]?.authority.kind === "authored" && migrated.dgp.copulaBlocks[0].authority.value)
+      .not.toBe(legacyBlock);
     for (const nodeId of legacyBlock!.nodes) {
       expect(migrated.dgp.nodeSources[nodeId]).toEqual({ kind: "copula", blockId: legacyBlock!.id });
     }
+  });
+
+  it("retains a legacy fitted copula as an explicit detached artifact instead of inventing a recipe", () => {
+    const { document, warnings } = migrateGraphDocumentV2(exampleDocument("fit-joint-perturb")!);
+    const block = document.dgp.copulaBlocks[0]!;
+    expect(block.authority.kind).toBe("fitted");
+    const authority = block.authority;
+    if (authority.kind !== "fitted") throw new Error("expected fitted copula authority");
+    const fit = document.dgp.fits.find((candidate) => candidate.id === authority.fitId)!;
+    expect(fit).toMatchObject({ kind: "legacy_frozen", artifact: { kind: "copula_block", blockId: block.id } });
+    expect(document.materialization.fits[fit.id]?.status).toBe("detached");
+    expect(document.materialization.artifacts).toContainEqual(expect.objectContaining({
+      ref: { kind: "copula_block", blockId: block.id }
+    }));
+    expect(warnings).toContainEqual(expect.objectContaining({ code: "legacy_fitted_copula_frozen", blockId: block.id }));
+
+    const resolution = resolveDgp(document);
+    expect(resolution.execution.ok, resolution.diagnostics.map((diagnostic) => diagnostic.message).join("\n")).toBe(true);
+    expect(resolution.materialization.fits[fit.id]?.status).toBe("detached");
   });
 
   it("reconstructs carried imports as joint or independent empirical row blocks", () => {
@@ -168,8 +190,8 @@ describe("schema-v2 to schema-v3 shadow migration", () => {
     const changed = migrateGraphDocumentV2(extended).document;
     const baselineDescriptor = Object.values(baseline.data.datasets).find((dataset) => dataset.legacyName === "lalonde-obs")!;
     const changedDescriptor = Object.values(changed.data.datasets).find((dataset) => dataset.legacyName === "lalonde-obs")!;
-    const baselineFit = baseline.dgp.fits.find((fit) => fit.nodeId === "Earnings_78")!;
-    const changedFit = changed.dgp.fits.find((fit) => fit.nodeId === "Earnings_78")!;
+    const baselineFit = baseline.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === "Earnings_78")!;
+    const changedFit = changed.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === "Earnings_78")!;
     const baselineSource = Object.values(baseline.dgp.empiricalBlocks).find((block) => block.datasetId === baselineDescriptor.id)!;
     const changedSource = Object.values(changed.dgp.empiricalBlocks).find((block) => block.datasetId === changedDescriptor.id)!;
 

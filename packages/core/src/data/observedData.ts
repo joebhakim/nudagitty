@@ -45,12 +45,13 @@ export function documentObservedData(
       bindingByNode.set(nodeId, null);
       return null;
     }
-    const resolved = datasets.resolve(descriptor.legacyName);
+    const datasetName = descriptor.legacyName ?? descriptor.name;
+    const resolved = datasets.resolve(datasetName);
     const binding: ObservedColumnBinding = {
       attachmentId: attachment.id,
       nodeId,
       datasetId: attachment.datasetId,
-      dataset: descriptor.legacyName,
+      dataset: datasetName,
       column: attachment.column,
       dataColumn: resolved?.dataset.columns.indexOf(attachment.column) ?? -1,
       datasetFingerprint: descriptor.fingerprint,

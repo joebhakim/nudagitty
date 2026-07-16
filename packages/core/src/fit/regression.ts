@@ -4,6 +4,11 @@ export interface LinearModelFit {
   residualSd: number;
 }
 
+export interface LinearModelOptions {
+  /** Keep false when an authored offset fixes the origin and no intercept is estimated. */
+  centerPredictors?: boolean;
+}
+
 function solveLinear(a: number[][], b: number[]): number[] | null {
   const n = b.length;
   const m = a.map((row, i) => [...row, b[i]!]);
@@ -30,14 +35,17 @@ export function fitLinearModel(
   X: number[][],
   offset: number[],
   fitIntercept: boolean,
-  isBinary: boolean
+  isBinary: boolean,
+  options: LinearModelOptions = {}
 ): LinearModelFit | null {
   const n = y.length; const p = X[0]?.length ?? 0;
   if (n < p + 2) return null;
   const mean = new Array(p).fill(0); const sd = new Array(p).fill(1);
   for (let j = 0; j < p; j += 1) {
-    let s = 0; for (let i = 0; i < n; i += 1) s += X[i]![j]!;
-    mean[j] = s / n;
+    if (options.centerPredictors !== false) {
+      let s = 0; for (let i = 0; i < n; i += 1) s += X[i]![j]!;
+      mean[j] = s / n;
+    }
     let v = 0; for (let i = 0; i < n; i += 1) { const d = X[i]![j]! - mean[j]; v += d * d; }
     sd[j] = Math.sqrt(v / Math.max(1, n)) || 1;
   }

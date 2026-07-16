@@ -20,8 +20,12 @@ import type {
 import type {
   DatasetDescriptor,
   DgpConstraint,
+  EdgeRealizationIntent,
+  EquationFitFamily,
+  EquationFitSpec,
   FitSpec,
   GraphDocumentV3,
+  MaterializedArtifact,
   MaterializedParameter,
   ParameterAuthority,
   ParameterIntent,
@@ -31,12 +35,14 @@ import type {
 } from "./schemaV3";
 import { parameterRefKey } from "./schemaV3";
 import { projectLegacyData, type LegacyLookupBinding } from "./legacyData";
+import { constraintDependencySignature, fitDependencySignature } from "./dependencies";
 
 export type V2MigrationWarningCode =
   | "active_unowned_parameter"
   | "ambiguous_lookup_bindings"
   | "inert_or_conflicting_copula_source"
   | "legacy_materialization_without_fingerprint"
+  | "legacy_fitted_copula_frozen"
   | "lookup_interaction_equation"
   | "missing_dataset_asset"
   | "missing_dataset_column"
@@ -100,15 +106,12 @@ export function migrateGraphDocumentV2(
 
   const nodeEquations = Object.fromEntries(input.graph.nodes.map((node) => [node.id, {
     nodeId: node.id,
-    migrationTemplate: nodeMechanisms[node.id]!
+    template: nodeMechanisms[node.id]!
   }]));
-  const edgeEquations = Object.fromEntries(input.graph.edges.flatMap((edge) => {
-    const mechanism = normalizeEdgeMechanism(input.simulation.edges[edge.id]);
-    if (mechanism.kind === "table_lookup" || mechanism.kind === "copula_draw") return [];
-    return [[edge.id, { edgeId: edge.id, migrationTemplate: mechanism }]];
-  }));
+  const copulaConstruction = reconstructCopulaIntents(input, datasets, warnings);
+  const edgeRealizations = reconstructEdgeRealizations(input, bindings, nodeSources, empiricalBlocks);
 
-  const parameterCandidates = collectParameterCandidates(input, nodeMechanisms);
+  const parameterCandidates = collectParameterCandidates(input, nodeMechanisms, edgeRealizations);
   const pins = new Set(input.metadata.pins ?? []);
   const authored = new Set(input.metadata.authored ?? []);
   const fitConstruction = reconstructFits(input, bindings, parameterCandidates, pins, warnings);
@@ -123,20 +126,7 @@ export function migrateGraphDocumentV2(
     constraintConstruction.constraintIdByParameter,
     warnings
   );
-  const materialization = materializeLegacyResolution(
-    parameters,
-    parameterCandidates,
-    fitConstruction.fits,
-    constraintConstruction.constraints,
-    constraintConstruction.conflictedConstraintIds,
-    datasets,
-    warnings
-  );
-
-  const copulaBlocks = deepClone(input.simulation.copulaBlocks ?? []);
-
-  return {
-    document: {
+  const document: GraphDocumentV3 = {
       schemaVersion: 3,
       id: input.id,
       title: input.title,
@@ -145,11 +135,11 @@ export function migrateGraphDocumentV2(
       dgp: {
         nodeSources,
         nodeEquations,
-        edgeEquations,
+        edgeRealizations,
         empiricalBlocks,
-        copulaBlocks,
+        copulaBlocks: copulaConstruction.blocks,
         parameters,
-        fits: fitConstruction.fits,
+        fits: [...fitConstruction.fits, ...copulaConstruction.fits],
         constraints: constraintConstruction.constraints
       },
       scenario: {
@@ -163,15 +153,21 @@ export function migrateGraphDocumentV2(
           { ...normalizeVariableModel(node.variable).simulation }
         ]))
       },
-      materialization,
+      materialization: { status: "current", parameters: [], artifacts: [], fits: {}, constraints: {} },
       metadata: {
         longitudinal: deepClone(input.metadata.longitudinal),
         sources: deepClone(input.metadata.sources)
       },
       updatedAt: input.updatedAt
-    },
-    warnings
   };
+  document.materialization = materializeLegacyResolution(
+    document,
+    parameterCandidates,
+    constraintConstruction.conflictedConstraintIds,
+    copulaConstruction.artifacts,
+    warnings
+  );
+  return { document, warnings };
 }
 
 /** The deterministic persisted-data boundary; callers may explicitly supply session assets when desired. */
@@ -187,6 +183,110 @@ function persistedDatasetAccess(document: GraphDocument): DatasetAccess {
       return resolved;
     }
   };
+}
+
+interface LegacyCopulaArtifact {
+  fitId: string;
+  block: import("../types").CopulaBlock;
+}
+
+function reconstructCopulaIntents(
+  document: GraphDocument,
+  datasets: Record<string, DatasetDescriptor>,
+  warnings: V2MigrationWarning[]
+): {
+  blocks: GraphDocumentV3["dgp"]["copulaBlocks"];
+  fits: FitSpec[];
+  artifacts: LegacyCopulaArtifact[];
+} {
+  const fits: FitSpec[] = [];
+  const artifacts: LegacyCopulaArtifact[] = [];
+  const blocks = (document.simulation.copulaBlocks ?? []).map((source) => {
+    const block = deepClone(source);
+    if (block.provenance?.kind !== "fitted") {
+      return { id: block.id, nodes: [...block.nodes], ...(block.source ? { source: block.source } : {}), authority: { kind: "authored" as const, value: block } };
+    }
+    const fittedDataset = block.provenance.dataset;
+    const fitId = `legacy-fit:copula:${encodeURIComponent(block.id)}`;
+    const datasetId = Object.values(datasets).find((descriptor) =>
+      (descriptor.legacyName ?? descriptor.name) === fittedDataset)?.id;
+    fits.push({
+      kind: "legacy_frozen",
+      id: fitId,
+      artifact: { kind: "copula_block", blockId: block.id },
+      ...(datasetId ? { datasetId } : {}),
+      reason: "Schema v2 retained the fitted copula and dataset name, but not its member-to-column recipe."
+    });
+    artifacts.push({ fitId, block });
+    warnings.push({
+      code: "legacy_fitted_copula_frozen",
+      blockId: block.id,
+      dataset: fittedDataset,
+      message: `Fitted copula ${block.id} was retained as an executable detached snapshot because v2 did not persist its column mapping.`
+    });
+    return {
+      id: block.id,
+      nodes: [...block.nodes],
+      ...(block.source ? { source: block.source } : {}),
+      authority: { kind: "fitted" as const, fitId }
+    };
+  });
+  return { blocks, fits, artifacts };
+}
+
+function reconstructEdgeRealizations(
+  document: GraphDocument,
+  bindings: LegacyLookupBinding[],
+  nodeSources: GraphDocumentV3["dgp"]["nodeSources"],
+  empiricalBlocks: GraphDocumentV3["dgp"]["empiricalBlocks"]
+): Record<string, EdgeRealizationIntent> {
+  const bindingByEdge = new Map(bindings.map((binding) => [binding.edge.id, binding]));
+  const copulaBlocks = document.simulation.copulaBlocks ?? [];
+  return Object.fromEntries(document.graph.edges.map((edge): [string, EdgeRealizationIntent] => {
+    const mechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
+    if (edge.kind !== "directed") {
+      return [edge.id, { kind: "legacy_noop", edgeId: edge.id, reason: "non_directed" }];
+    }
+    const empiricalSource = nodeSources[edge.target];
+    const empiricalBlock = empiricalSource?.kind === "empirical"
+      ? empiricalBlocks[empiricalSource.blockId]
+      : undefined;
+    if (empiricalBlock?.sourceNodeId === edge.source &&
+      empiricalBlock.members.some((member) => member.nodeId === edge.target)) {
+      return [edge.id, {
+        kind: "source_relation",
+        edgeId: edge.id,
+        blockKind: "empirical",
+        blockId: empiricalBlock.id
+      }];
+    }
+    const copula = copulaBlocks.find((block) =>
+      block.source === edge.source && block.nodes.includes(edge.target));
+    if (copula) {
+      return [edge.id, { kind: "source_relation", edgeId: edge.id, blockKind: "copula", blockId: copula.id }];
+    }
+    if (mechanism.kind === "table_lookup") {
+      const binding = bindingByEdge.get(edge.id);
+      const interactions = normalizeNodeMechanism(document.simulation.nodes[edge.target]).interactions;
+      if (mechanism.enabled && binding && interactions.length > 0) {
+        return [edge.id, {
+          kind: "legacy_observed_term",
+          edgeId: edge.id,
+          attachmentId: binding.attachment.id
+        }];
+      }
+      return [edge.id, {
+        kind: "legacy_noop",
+        edgeId: edge.id,
+        reason: mechanism.enabled ? "attachment_only" : "disabled"
+      }];
+    }
+    if (mechanism.kind === "copula_draw") {
+      return [edge.id, { kind: "legacy_noop", edgeId: edge.id, reason: "attachment_only" }];
+    }
+    if (!mechanism.enabled) return [edge.id, { kind: "legacy_noop", edgeId: edge.id, reason: "disabled" }];
+    return [edge.id, { kind: "equation", edgeId: edge.id, template: { ...mechanism, enabled: true } }];
+  }));
 }
 
 function applyCopulaSources(
@@ -236,7 +336,8 @@ function applyCopulaSources(
 
 function collectParameterCandidates(
   document: GraphDocument,
-  nodeMechanisms: Record<string, NodeMechanism>
+  nodeMechanisms: Record<string, NodeMechanism>,
+  edgeRealizations: Record<string, EdgeRealizationIntent>
 ): ParameterCandidate[] {
   const out: ParameterCandidate[] = [];
   for (const node of document.graph.nodes) {
@@ -277,6 +378,7 @@ function collectParameterCandidates(
     }
   }
   for (const edge of document.graph.edges) {
+    if (edgeRealizations[edge.id]?.kind !== "equation") continue;
     const mechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
     if (!FITTABLE_EDGE_KINDS.has(mechanism.kind)) continue;
     out.push({
@@ -301,7 +403,7 @@ function reconstructFits(
   candidates: ParameterCandidate[],
   pins: Set<string>,
   warnings: V2MigrationWarning[]
-): { fits: FitSpec[]; fitIdByParameter: Map<string, string> } {
+): { fits: EquationFitSpec[]; fitIdByParameter: Map<string, string> } {
   const byLegacyKey = new Map<string, ParameterCandidate[]>();
   for (const candidate of candidates) {
     if (!candidate.legacyKey) continue;
@@ -329,7 +431,7 @@ function reconstructFits(
 
   const bindingByNode = firstBy(bindings, (binding) => binding.edge.target);
   const fitIdByParameter = new Map<string, string>();
-  const fits: FitSpec[] = [];
+  const fits: EquationFitSpec[] = [];
   for (const [nodeId, nodeCandidates] of candidatePinsByNode) {
     const binding = bindingByNode.get(nodeId);
     if (!binding) {
@@ -356,7 +458,11 @@ function reconstructFits(
     }
     const predictors = [...predictorNodeIds].flatMap((sourceId) => {
       const parentBinding = bindingByNode.get(sourceId);
-      return parentBinding ? [parentBinding.column] : [];
+      return parentBinding ? [{
+        nodeId: sourceId,
+        attachmentId: parentBinding.attachment.id,
+        edgeIds: drawn.filter((edge) => edge.source === sourceId).map((edge) => edge.id)
+      }] : [];
     });
 
     // A semicontinuous legacy fit also solves its extensive-margin intercept and pinned parent slopes.
@@ -371,21 +477,27 @@ function reconstructFits(
     const uniqueRefs = dedupeRefs(refs);
     for (const ref of uniqueRefs) fitIdByParameter.set(parameterRefKey(ref), fitId);
     fits.push({
+      kind: "equation",
       id: fitId,
       nodeId,
       datasetId: binding?.datasetId ?? "",
-      outcome: binding?.column ?? "",
-      predictors: [...new Set(predictors)],
-      parameters: uniqueRefs,
-      family: `${node ? normalizeVariableModel(node.variable).valueType : "unknown"}:${mechanism.combiner}`,
-      policy: {
-        intercept: pins.has(interceptKey(nodeId)),
-        noise: pins.has(noiseKey(nodeId)),
-        gate: Boolean(node && normalizeVariableModel(node.variable).valueType === "semicontinuous" && uniqueRefs.length)
-      }
+      outcome: { nodeId, attachmentId: binding?.attachment.id ?? "" },
+      predictors,
+      outputs: uniqueRefs,
+      family: legacyEquationFitFamily(node ? normalizeVariableModel(node.variable).valueType : "continuous", mechanism)
     });
   }
   return { fits, fitIdByParameter };
+}
+
+function legacyEquationFitFamily(valueType: string, mechanism: NodeMechanism): EquationFitFamily {
+  if (valueType === "binary") return "binary_logit";
+  if (valueType === "positive") return "positive_log";
+  if (valueType === "proportion") return "proportion_logit";
+  if (valueType === "semicontinuous") {
+    return mechanism.combiner === "positive_softplus" ? "two_part_identity" : "two_part_log";
+  }
+  return "continuous_identity";
 }
 
 function reconstructConstraints(
@@ -416,7 +528,7 @@ function reconstructConstraints(
         outcome: imposed.outcome ?? "",
         target: imposed.target,
         ...(imposed.extensiveShare !== undefined ? { extensiveShare: imposed.extensiveShare } : {}),
-        parameters: []
+        outputs: []
       }],
       constraintIdByParameter: new Map(),
       conflictedConstraintIds: new Set()
@@ -473,7 +585,7 @@ function reconstructConstraints(
       target: imposed.target,
       ...(imposed.extensiveShare !== undefined ? { extensiveShare: imposed.extensiveShare } : {}),
       ...(requiresData ? { datasetId: dependencyBinding?.datasetId ?? "" } : {}),
-      parameters
+      outputs: parameters
     }],
     constraintIdByParameter,
     conflictedConstraintIds: new Set(conflict ? [id] : [])
@@ -521,69 +633,73 @@ function assignAuthorities(
 }
 
 function materializeLegacyResolution(
-  parameters: ParameterIntent[],
+  document: GraphDocumentV3,
   candidates: ParameterCandidate[],
-  fits: FitSpec[],
-  constraints: DgpConstraint[],
   conflictedConstraintIds: Set<string>,
-  datasets: Record<string, DatasetDescriptor>,
+  legacyCopulaArtifacts: LegacyCopulaArtifact[],
   warnings: V2MigrationWarning[]
 ): GraphDocumentV3["materialization"] {
   const valueByKey = new Map(candidates.map((candidate) => [parameterRefKey(candidate.ref), candidate.value]));
-  const intentByKey = new Map(parameters.map((parameter) => [parameterRefKey(parameter.ref), parameter]));
   const fitUnits: Record<string, ResolutionUnitMaterialization> = {};
   const constraintUnits: Record<string, ResolutionUnitMaterialization> = {};
   const signatureByFit = new Map<string, string>();
   const signatureByConstraint = new Map<string, string>();
   let overall: ResolutionStatus = "current";
 
-  for (const fit of fits) {
-    const descriptor = datasets[fit.datasetId];
-    const fingerprint = descriptor?.fingerprint ?? null;
-    const selectedColumns = [...new Set([fit.outcome, ...fit.predictors].filter(Boolean))];
-    const selectedIdentities = selectedColumns.map((column) => [column, descriptor?.columnFingerprints[column] ?? null] as const);
-    const authoredInputs = candidates
-      .filter((candidate) => candidate.nodeId === fit.nodeId && intentByKey.get(parameterRefKey(candidate.ref))?.authority.kind === "authored")
-      .map((candidate) => [parameterRefKey(candidate.ref), candidate.value] as const);
-    const missingSelectedIdentity = selectedIdentities.some(([, identity]) => !identity);
-    const signature = fingerprint
-      ? `legacy-fit|${JSON.stringify(fit)}|inputs:${JSON.stringify(authoredInputs)}|columns:${JSON.stringify(selectedIdentities)}`
-      : `legacy-fit|${JSON.stringify(fit)}|unfingerprinted`;
-    const status: ResolutionStatus = !fingerprint ? "detached" : missingSelectedIdentity ? "unresolved" : "current";
+  for (const fit of document.dgp.fits) {
+    const descriptor = fit.kind === "equation" || fit.kind === "copula"
+      ? document.data.datasets[fit.datasetId]
+      : fit.datasetId ? document.data.datasets[fit.datasetId] : undefined;
+    const attachmentIds = fit.kind === "equation"
+      ? [fit.outcome.attachmentId, ...fit.predictors.map((predictor) => predictor.attachmentId)]
+      : fit.kind === "copula" ? fit.members.map((member) => member.attachmentId) : [];
+    const missingSelectedIdentity = attachmentIds.some((id) => {
+      const attachment = document.data.attachments.find((candidate) => candidate.id === id);
+      return !attachment || !document.data.datasets[attachment.datasetId]?.columnFingerprints[attachment.column];
+    });
+    const signature = fitDependencySignature(document, fit, valueByKey);
+    const status: ResolutionStatus = fit.kind === "legacy_frozen"
+      ? "detached"
+      : !descriptor?.fingerprint
+        ? "detached"
+        : missingSelectedIdentity ? "unresolved" : "current";
     fitUnits[fit.id] = {
       status,
       dependencySignature: signature,
-      ...(!fingerprint ? { diagnostic: "The v2 source dataset was unavailable, so this saved fit cannot be verified or recomputed." } : {}),
-      ...(fingerprint && missingSelectedIdentity ? { diagnostic: "At least one fitted outcome or predictor column is absent from the recovered dataset." } : {})
+      ...(status !== "current" ? { diagnostics: [{
+        code: status === "unresolved" ? "missing_column" : "missing_asset",
+        severity: "warning",
+        unitId: fit.id,
+        ...(descriptor ? { datasetId: descriptor.id } : {}),
+        message: fit.kind === "legacy_frozen"
+          ? fit.reason
+          : status === "unresolved"
+            ? "At least one fitted outcome or predictor column is absent from the recovered dataset."
+            : "The v2 source dataset was unavailable, so this saved fit cannot be verified or recomputed."
+      } as const] } : {})
     };
     signatureByFit.set(fit.id, signature);
     overall = worseStatus(overall, status);
-    if (!fingerprint) {
+    if (status === "detached" && fit.kind !== "legacy_frozen") {
       warnings.push({
         code: "legacy_materialization_without_fingerprint",
-        nodeId: fit.nodeId,
+        nodeId: fit.kind === "equation" ? fit.nodeId : undefined,
         dataset: descriptor?.legacyName,
         message: `Saved fit ${fit.id} has concrete v2 values but no recoverable dataset fingerprint; it was marked detached.`
       });
     }
   }
 
-  for (const constraint of constraints) {
+  for (const constraint of document.dgp.constraints) {
     const conflicted = conflictedConstraintIds.has(constraint.id);
-    const ownedKeys = new Set(constraint.parameters.map(parameterRefKey));
-    const inputValues = constraint.kind === "imposed_effect"
-      ? candidates
-        .filter((candidate) => candidate.nodeId === constraint.outcome && !ownedKeys.has(parameterRefKey(candidate.ref)))
-        .map((candidate) => [parameterRefKey(candidate.ref), candidate.value] as const)
-      : [];
     const descriptor = constraint.kind === "imposed_effect" && constraint.datasetId !== undefined
-      ? datasets[constraint.datasetId]
+      ? document.data.datasets[constraint.datasetId]
       : undefined;
     const missingDependency = constraint.kind === "imposed_effect" && constraint.datasetId !== undefined && !descriptor?.fingerprint;
-    const signature = `legacy-constraint|${JSON.stringify(constraint)}|inputs:${JSON.stringify(inputValues)}|dataset:${descriptor?.fingerprint ?? (constraint.kind === "imposed_effect" && constraint.datasetId !== undefined ? "unfingerprinted" : "none")}`;
+    const signature = constraintDependencySignature(document, constraint, valueByKey);
     const status: ResolutionStatus = conflicted
       ? "failed"
-      : !constraint.parameters.length
+      : !constraint.outputs.length
         ? "unresolved"
         : missingDependency
           ? "detached"
@@ -591,11 +707,16 @@ function materializeLegacyResolution(
     constraintUnits[constraint.id] = {
       status,
       dependencySignature: signature,
-      ...(conflicted ? { diagnostic: "The legacy fit and imposed effect both own the same parameter." } : {}),
-      ...(!conflicted && !constraint.parameters.length ? { diagnostic: "The imposed effect has no resolvable structural edge." } : {}),
-      ...(!conflicted && constraint.parameters.length && missingDependency
-        ? { diagnostic: "The observed distribution required by this saved constraint is unavailable." }
-        : {})
+      ...(status !== "current" ? { diagnostics: [{
+        code: conflicted ? "ownership_conflict" : !constraint.outputs.length ? "unresolved_parameter" : "missing_asset",
+        severity: conflicted ? "error" : "warning",
+        unitId: constraint.id,
+        message: conflicted
+          ? "The legacy fit and imposed effect both own the same parameter."
+          : !constraint.outputs.length
+            ? "The imposed effect has no resolvable structural edge."
+            : "The observed distribution required by this saved constraint is unavailable."
+      } as const] } : {})
     };
     signatureByConstraint.set(constraint.id, signature);
     overall = worseStatus(overall, status);
@@ -610,7 +731,7 @@ function materializeLegacyResolution(
   }
 
   const materialized: MaterializedParameter[] = [];
-  for (const parameter of parameters) {
+  for (const parameter of document.dgp.parameters) {
     if (parameter.authority.kind !== "fitted" && parameter.authority.kind !== "derived") continue;
     const value = valueByKey.get(parameterRefKey(parameter.ref));
     if (value === undefined || !Number.isFinite(value)) {
@@ -621,11 +742,16 @@ function materializeLegacyResolution(
       ref: parameter.ref,
       value,
       dependencySignature: parameter.authority.kind === "fitted"
-        ? signatureByFit.get(parameter.authority.fitId) ?? `legacy-fit|${parameter.authority.fitId}|unresolved`
-        : signatureByConstraint.get(parameter.authority.constraintId) ?? `legacy-constraint|${parameter.authority.constraintId}|unresolved`
+        ? signatureByFit.get(parameter.authority.fitId) ?? "missing-fit-signature"
+        : signatureByConstraint.get(parameter.authority.constraintId) ?? "missing-constraint-signature"
     });
   }
-  return { status: overall, parameters: materialized, fits: fitUnits, constraints: constraintUnits };
+  const artifacts: MaterializedArtifact[] = legacyCopulaArtifacts.map(({ fitId, block }) => ({
+    ref: { kind: "copula_block", blockId: block.id },
+    value: deepClone(block),
+    dependencySignature: signatureByFit.get(fitId) ?? "missing-fit-signature"
+  }));
+  return { status: overall, parameters: materialized, artifacts, fits: fitUnits, constraints: constraintUnits };
 }
 
 function dedupeRefs(refs: ParameterRef[]): ParameterRef[] {

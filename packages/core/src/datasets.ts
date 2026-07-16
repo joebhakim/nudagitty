@@ -77,7 +77,7 @@ export function documentDatasets(document: GraphDocument): Array<{ dataset: stri
   for (const [datasetId, columns] of wired) {
     const descriptor = observed.projection.data.datasets[datasetId];
     if (!descriptor) continue;
-    const dataset = descriptor.legacyName;
+    const dataset = descriptor.legacyName ?? descriptor.name;
     const allColumns = (document.simulation.datasets?.[dataset] ?? lookupDataset(dataset))?.columns ?? [];
     out.push({
       dataset,

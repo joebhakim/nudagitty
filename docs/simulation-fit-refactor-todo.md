@@ -1,8 +1,8 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: active on `canary`; Track A, B0, and B1 are complete. The prototype lifecycle originally planned as
-B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. Performance work remains
-deliberately separate from this refactor.
+Status: active on `canary`; Track A, B0, B1, and B2a–B2c are complete. The prototype lifecycle originally
+planned as B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. B2d is the
+next implementation boundary. Performance work remains deliberately separate from this refactor.
 
 This is the working checklist for two related cleanups:
 
@@ -352,18 +352,32 @@ under `npm run typecheck` and 74 Vitest files / 547 tests with unchanged engine 
 
 #### B2c. Resolve intent into a concrete DGP
 
-- [ ] Implement pure `resolveDgp(intent, datasets, previousMaterialization)` with explicit current, detached,
+- [x] Implement pure `resolveDgp(intent, datasets, previousMaterialization)` with explicit current, detached,
   stale, unresolved, and failed statuses.
-- [ ] Validate that each ownable parameter slot has exactly one authority and that every structural equation
+- [x] Validate that each ownable parameter slot has exactly one authority and that every structural equation
   needed for execution has a concrete non-stale value.
-- [ ] Resolve fit recipes and constraints as a dependency graph. Handle only the known fit/imposed-effect SCC
+- [x] Resolve fit recipes and constraints as a dependency graph. Handle only the known fit/imposed-effect SCC
   with B1's bounded patch loop; reject unknown cycles with their members.
-- [ ] Persist materialized fitted/derived values and dependency signatures so a data-less compact share can
+- [x] Persist materialized fitted/derived values and dependency signatures so a data-less compact share can
   execute a valid detached model without pretending it can refit.
-- [ ] Treat graph-parent changes as fit-recipe staleness, not permission to silently rewrite the statistical
+- [x] Treat graph-parent changes as fit-recipe staleness, not permission to silently rewrite the statistical
   model. Updating predictors is an explicit fit command.
-- [ ] Return a concrete immutable `ResolvedDgp` or structured diagnostics—never an unexplained null or a model
+- [x] Return a concrete immutable `ResolvedDgp` or structured diagnostics—never an unexplained null or a model
   filled with active default `+1` coefficients.
+
+B2c0–B2c3 now provide typed equation/copula/frozen-fit recipes, explicit edge realizations, stable dataset
+assets, pure equation and imposed-effect kernels, dependency signatures, SCC scheduling, persisted scalar and
+copula artifacts, and a scenario-independent `ResolvedDgp`. Validation mode never estimates; recomputation is
+an explicit authoring operation. A temporary internal lowering proves migrated mechanism and seeded sample
+hash parity through the existing v2 engine without moving the application boundary early. The gate solver now
+correctly treats non-owned gate coefficients as fixed offsets; hydration remains byte-identical, while an
+explicit recompute no longer reproduces the prototype fitter's ignored-fixed-slot bug.
+
+Characterization covers all five statuses, exclusive ownership, unset structural slots, parent-recipe
+staleness, wrong/missing assets, detached equation execution versus missing empirical rows, migration-only
+observed terms, native and frozen copula artifacts, the known fit/constraint fixed point, bounded failure,
+unknown-cycle rejection, current/detached concrete-model identity, and large-array SHA-256 parity. The
+completed pass is green under `npm run typecheck` and 77 Vitest files / 566 tests.
 
 #### B2d. Put the resolved boundary in front of simulation
 
@@ -417,28 +431,28 @@ under `npm run typecheck` and 74 Vitest files / 547 tests with unchanged engine 
 
 ### B3. Automated architecture and resolution gates
 
-- [ ] V2 migration is deterministic, leaves its input untouched, and produces the expected intent for every
+- [x] V2 migration is deterministic, leaves its input untouched, and produces the expected intent for every
   curated example and canonical imported-data workflow.
-- [ ] Migrated current examples produce byte-equivalent resolved mechanisms and unchanged simulation/RNG
+- [x] Migrated current examples produce byte-equivalent resolved mechanisms and unchanged simulation/RNG
   goldens; every intentional empirical-source semantic change has its own characterization.
-- [ ] Data attachment alone never changes a node's generative source.
-- [ ] Empirical source always returns the realized cell and bypasses every equation component, including an
+- [x] Data attachment alone never changes a node's generative source.
+- [x] Empirical source always returns the realized cell and bypasses every equation component, including an
   authored interaction.
-- [ ] Joint-row blocks preserve rowwise dependence and expose a latent source; independent-row blocks preserve
+- [x] Joint-row blocks preserve rowwise dependence and expose a latent source; independent-row blocks preserve
   marginals while breaking the joint.
-- [ ] A structural edge with an unset parameter remains available to graph analysis but prevents resolution
+- [x] A structural edge with an unset parameter remains available to graph analysis but prevents resolution
   when its equation source needs that edge.
-- [ ] A parameter slot cannot have fitted and derived owners simultaneously.
+- [x] A parameter slot cannot have fitted and derived owners simultaneously.
 - [ ] Editing one fitted slot authors only that slot and preserves sibling authorities and mechanism form.
-- [ ] Parent-set edits mark a fit recipe stale without silently changing its predictors.
+- [x] Parent-set edits mark a fit recipe stale without silently changing its predictors.
 - [ ] Fit/gate/intensive caches invalidate from complete dependency signatures; cache state cannot change a
   resolution result.
-- [ ] The imposed-effect target remains exact across share changes and refits, and guard exhaustion is a
+- [x] The imposed-effect target remains exact across share changes and refits, and guard exhaustion is a
   structured failed status.
-- [ ] Current and detached parameter materializations execute identically when generative sources are
+- [x] Current and detached parameter materializations execute identically when generative sources are
   available; detached fits/diagnostics clearly decline, as does a missing empirical source.
-- [ ] Stale, unresolved, and failed materializations do not silently execute as the current DGP.
-- [ ] Missing or replaced data never erases attachments, recipes, authorities, constraints, or stored values.
+- [x] Stale, unresolved, and failed materializations do not silently execute as the current DGP.
+- [x] Missing or replaced data never erases attachments, recipes, authorities, constraints, or stored values.
 - [ ] Hydration, share decode, localStorage restore, example load, and undo/redo do not refit or change a valid
   materialization.
 - [ ] Residual diagnostic outputs and verdicts remain stable on canonical resolved examples.

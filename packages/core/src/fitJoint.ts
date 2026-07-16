@@ -115,13 +115,19 @@ export interface JointFit {
  * Fit a Gaussian vine to `columns` (one aligned array per node id). Pure — returns the block; the caller
  * decides where to put it. `nodeIds` gives the vine's line order.
  */
-export function fitGaussianJoint(blockId: string, nodeIds: string[], columns: Record<string, number[]>, source?: string): JointFit {
+export function fitGaussianJoint(
+  blockId: string,
+  nodeIds: string[],
+  columns: Record<string, number[]>,
+  source?: string,
+  pairwiseCap = 1500
+): JointFit {
   const d = nodeIds.length;
   const tau: Record<string, number> = {};
   const R: number[][] = Array.from({ length: d }, (_, i) => Array.from({ length: d }, (_, j): number => (i === j ? 1 : 0)));
   for (let i = 0; i < d; i += 1) {
     for (let j = i + 1; j < d; j += 1) {
-      const t = fitPairwiseTau(columns[nodeIds[i]!] ?? [], columns[nodeIds[j]!] ?? []);
+      const t = fitPairwiseTau(columns[nodeIds[i]!] ?? [], columns[nodeIds[j]!] ?? [], pairwiseCap);
       tau[`${nodeIds[i]}~${nodeIds[j]}`] = t;
       const rho = Math.sin((Math.PI * t) / 2);
       R[i]![j] = rho;
