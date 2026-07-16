@@ -9,9 +9,11 @@ import type {
 } from "../types";
 import { capabilityFailure, capabilitySuccess } from "./capabilities";
 import type { CapabilityResult } from "./capabilities";
-import { clamp01, coerceBinary, coerceVariableValue, edgeContribution, sigmoid } from "./interpreter";
+import { clamp01, coerceBinary, edgeContribution, sigmoid } from "./interpreter";
 import { resolveExternalNodeValue } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
+import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
+import type { PreparedEmpiricalBlock } from "./empiricalSources";
 import { prepareDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 import { applyResponseCombiner, realizePreparedResponse } from "./response";
@@ -65,9 +67,7 @@ export interface CompiledNodePlan {
   ordinalThr: number[];
   categorical: boolean;
   catLevels: number;
-  rawLookup: boolean;
-  lookupParent: number;
-  lookupFn: (x: number) => number;
+  empirical: boolean;
   isRoot: boolean;
   rootSampler: FastSampler;
   binaryNonBernoulliRoot: boolean;
@@ -83,7 +83,11 @@ export interface CompiledNodePlan {
   variable: VariableModel;
 }
 
-export interface CompiledModel { plan: CompiledNodePlan[]; index: Map<string, number> }
+export interface CompiledModel {
+  plan: CompiledNodePlan[];
+  index: Map<string, number>;
+  empiricalBlocks: PreparedEmpiricalBlock[];
+}
 
 interface LoweredCompiledNodePlan extends CompiledNodePlan {
   response: PreparedResponseOperator;
@@ -126,36 +130,21 @@ export function compilePreparedModelResult(prepared: PreparedDgp): CapabilityRes
     const riskFn = (eta: number) => clamp01(link(eta));
     if (preparedNode.source === "root") {
       const binaryNonBernoulliRoot = binary && mechanism.distribution.kind !== "bernoulli";
-      plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, rawLookup: false, lookupParent: -1, lookupFn: (x) => x, isRoot: true, rootSampler: compileDistributionSampler(mechanism.distribution), binaryNonBernoulliRoot, intercept: 0, edgeParents: [], edgeFns: [], absorbParents: [], absorbFns: [], interactions: [], noiseSampler: identity, riskFn, combineFn: link, variable, response: preparedNode.response });
+      plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, empirical: false, isRoot: true, rootSampler: compileDistributionSampler(mechanism.distribution), binaryNonBernoulliRoot, intercept: 0, edgeParents: [], edgeFns: [], absorbParents: [], absorbFns: [], interactions: [], noiseSampler: identity, riskFn, combineFn: link, variable, response: preparedNode.response });
       continue;
     }
     const edgeParents: number[] = []; const edgeFns: Array<(x: number) => number> = [];
     const absorbParents: number[] = []; const absorbFns: Array<(x: number) => number> = [];
-    let lookupParent = -1;
-    let lookupFn: (x: number) => number = (x) => x;
     for (const preparedEdge of preparedNode.activeIncoming) {
       const edgeMechanism = preparedEdge.mechanism;
       const fn = compileEdgeFn(edgeMechanism);
       const pIdx = preparedEdge.sourceIndex;
-      if (edgeMechanism.kind === "table_lookup") { lookupParent = pIdx; lookupFn = fn; }
       if (edgeMechanism.kind === "absorbing") { absorbParents.push(pIdx); absorbFns.push(fn); }
       else { edgeParents.push(pIdx); edgeFns.push(fn); }
     }
-    // Plasmode passthrough: a node read from data (ANY table_lookup edge, no interactions) IS the real
-    // cell value — pass it through raw, using ONLY the lookup and IGNORING other incoming edges. Those
-    // other edges are STRUCTURAL (the causal DAG you draw for adjustment), not a regenerating model — so
-    // wiring confounders into a plasmode treatment must not blow up its linear predictor.
-    const rawLookup = preparedNode.rawLookup;
-    // A data-backed node IS its cell: drop its intercept / noise / combiner so a stale fitted marginal
-    // can't be added on top (see plasmodePassthroughMechanism). No-op for curated plasmode nodes, which
-    // already carry intercept 0 + constant-0 noise + additive — so the values AND rng stream are unchanged.
-    const passIntercept = rawLookup ? 0 : mechanism.intercept;
-    const passNoise: FastSampler = rawLookup ? identity : compileDistributionSampler(mechanism.noise);
-    const passLink: (eta: number) => number = rawLookup ? ((eta) => eta) : link;
-    const passRisk: (eta: number) => number = rawLookup ? ((eta) => clamp01(eta)) : riskFn;
-    plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, rawLookup, lookupParent, lookupFn, isRoot: false, rootSampler: identity, binaryNonBernoulliRoot: false, intercept: passIntercept, edgeParents, edgeFns, absorbParents, absorbFns, interactions: mechanism.interactions.map((interaction) => compileInteractionFn(interaction, index)), noiseSampler: passNoise, riskFn: passRisk, combineFn: passLink, variable, response: preparedNode.response });
+    plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, empirical: preparedNode.source === "empirical", isRoot: false, rootSampler: identity, binaryNonBernoulliRoot: false, intercept: mechanism.intercept, edgeParents, edgeFns, absorbParents, absorbFns, interactions: mechanism.interactions.map((interaction) => compileInteractionFn(interaction, index)), noiseSampler: compileDistributionSampler(mechanism.noise), riskFn, combineFn: link, variable, response: preparedNode.response });
   }
-  return capabilitySuccess({ plan, index });
+  return capabilitySuccess({ plan, index, empiricalBlocks: prepared.empiricalBlocks });
 }
 
 type CompiledIntervention = (ctx: { nodeId: string; sampleIndex: number; values: Record<string, number>; variable: VariableModel }) => number | null | undefined;
@@ -179,6 +168,10 @@ export function runPreparedCompiledForward(
   options: PreparedCompiledForwardOptions = {}
 ): { samples: Record<string, number[]>; lastValues: Record<string, number> } {
   const plan = (compiled as LoweredCompiledModel).plan;
+  const rootProvider = composeRootProviders(
+    options.rootProvider,
+    createEmpiricalValueProvider(compiled.empiricalBlocks, rng)
+  );
   const numNodes = plan.length;
   const vals = new Float64Array(numNodes);
   const out: number[][] = plan.map(() => new Array<number>(sampleCount));
@@ -186,7 +179,7 @@ export function runPreparedCompiledForward(
   for (let s = 0; s < sampleCount; s += 1) {
     // Dynamic interventions and root providers receive the current topological prefix, not a full row left
     // over from the previous sample. Reuse the object, but clear its keys between samples when either runs.
-    if ((options.intervention || options.rootProvider) && s > 0) {
+    if ((options.intervention || rootProvider) && s > 0) {
       for (let i = 0; i < numNodes; i += 1) delete valuesRecord[plan[i]!.id];
     }
     for (let i = 0; i < numNodes; i += 1) {
@@ -195,7 +188,8 @@ export function runPreparedCompiledForward(
       const external = resolveExternalNodeValue(n, valuesRecord, {
         sampleIndex: s,
         overrides: spec.overrides,
-        ...options
+        ...options,
+        rootProvider
       });
       if (external) {
         v = external.value;
@@ -203,22 +197,18 @@ export function runPreparedCompiledForward(
         v = n.rootSampler(rng);
         if (n.binaryNonBernoulliRoot) v = coerceBinary(v);
       } else {
+        if (n.empirical) {
+          throw new Error(`Compiled empirical node ${n.id} has no value from its empirical source block.`);
+        }
         let eta = n.intercept;
         let interactionSum = 0;
         let noise = 0;
-        if (n.rawLookup) {
-          // Value comes from the data cell only; structural edges + interactions are ignored (see compile).
-          eta += n.lookupFn(vals[n.lookupParent]!);
-          noise = n.noiseSampler(rng); // keep the rng stream in step (plasmode noise is zero)
-          eta += noise;
-        } else {
-          const ep = n.edgeParents; const ef = n.edgeFns;
-          for (let k = 0; k < ep.length; k += 1) eta += ef[k]!(vals[ep[k]!]!);
-          const ix = n.interactions;
-          for (let j = 0; j < ix.length; j += 1) interactionSum += ix[j]!(vals);
-          noise = n.noiseSampler(rng);
-          eta = eta + (interactionSum + noise);
-        }
+        const ep = n.edgeParents; const ef = n.edgeFns;
+        for (let k = 0; k < ep.length; k += 1) eta += ef[k]!(vals[ep[k]!]!);
+        const ix = n.interactions;
+        for (let j = 0; j < ix.length; j += 1) interactionSum += ix[j]!(vals);
+        noise = n.noiseSampler(rng);
+        eta = eta + (interactionSum + noise);
         let probabilityOfNoPriorEvent = 1;
         const ap = n.absorbParents; const af = n.absorbFns;
         for (let a = 0; a < ap.length; a += 1) {
@@ -235,7 +225,7 @@ export function runPreparedCompiledForward(
           1,
           noise
         );
-        v = n.rawLookup && !n.binary ? coerceVariableValue(realized, n.variable) : realized;
+        v = realized;
       }
       vals[i] = v; out[i]![s] = v; valuesRecord[n.id] = v;
     }

@@ -13,8 +13,8 @@ import type {
 /**
  * Internal schema-v3 model used while the public schema remains GraphDocument v2.
  *
- * Nothing in simulation, fitting, persistence, or the UI consumes these types yet. Keeping the shadow
- * boundary explicit lets migration be characterized before it becomes an executable document format.
+ * The public document is still schema v2. Its one compatibility projection and the runtime attachment /
+ * empirical-source queries use these intent types while persistence and public APIs await the v3 cutover.
  */
 
 export type DatasetStorage = "builtin" | "carried" | "session";
@@ -75,6 +75,8 @@ export type NodeSource =
 export interface EmpiricalSourceBlock {
   id: string;
   datasetId: string;
+  /** Digest of the member columns in row order; unrelated dataset columns do not invalidate the source. */
+  sourceFingerprint: string | null;
   members: Array<{ nodeId: string; column: string; attachmentId: string }>;
   sampling: "joint_rows" | "independent_rows";
   sourceNodeId?: string;

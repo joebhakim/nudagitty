@@ -8,6 +8,7 @@ import { LALONDE_DATASET } from "./data/lalonde";
 import { LALONDE_OBS_DATASET } from "./data/lalonde-obs";
 import { LALONDE_SYNTHETIC } from "./data/lalonde-synthetic";
 import { withPointMassIndicator } from "./data/pointMass";
+import { documentObservedData } from "./data/observedData";
 
 export type { CovariateDataset };
 
@@ -53,45 +54,36 @@ export function datasetColumnIndex(name: string, column: string): number {
   return lookupDataset(name)?.columns.indexOf(column) ?? -1;
 }
 
-// Audit which columns of the datasets a document draws from are actually wired to a node (via a
-// `table_lookup` edge) vs left ORPHAN (present in the data but absent from the DAG). Powers the
-// data-table "N columns aren't in the DAG" check. Reads mechanism kinds off the raw spec (already
-// normalized on load) to avoid a graph-normalize dependency here.
-// The plasmode "joint sources" in a document: every node that fans out to covariates via table_lookup
-// edges. Each is the empirical analogue of a copula block — one hidden row-identity that couples the
-// covariates by making them read the same real row. `covariates` are the fed nodes + the column each reads.
+// Attachment-backed data queries. Schema-v2 lookup edges are interpreted only by the legacy projection;
+// these UI-facing helpers consume its explicit attachments and empirical source blocks.
 export function plasmodeSources(document: GraphDocument): Array<{ sourceId: string; dataset: string; covariates: Array<{ nodeId: string; column: string }> }> {
-  const bySource = new Map<string, { dataset: string; covariates: Array<{ nodeId: string; column: string }> }>();
-  for (const edge of document.graph.edges) {
-    const mechanism = document.simulation.edges[edge.id];
-    if (mechanism?.kind !== "table_lookup" || !mechanism.dataset || mechanism.enabled === false) continue; // a DISABLED lookup = a fitted node that now generates → not a data-read covariate
-    const columns = lookupDataset(mechanism.dataset)?.columns ?? [];
-    const column = columns[mechanism.dataColumn ?? 0] ?? `column ${mechanism.dataColumn ?? 0}`;
-    let entry = bySource.get(edge.source);
-    if (!entry) { entry = { dataset: mechanism.dataset, covariates: [] }; bySource.set(edge.source, entry); }
-    entry.covariates.push({ nodeId: edge.target, column });
-  }
-  return [...bySource].map(([sourceId, value]) => ({ sourceId, dataset: value.dataset, covariates: value.covariates }));
+  const observed = documentObservedData(document);
+  return Object.values(observed.projection.empiricalBlocks).map((block) => ({
+    sourceId: block.sourceNodeId ?? block.id,
+    dataset: observed.projection.data.datasets[block.datasetId]?.legacyName ?? block.datasetId,
+    covariates: block.members.map((member) => ({ nodeId: member.nodeId, column: member.column }))
+  }));
 }
 
 export function documentDatasets(document: GraphDocument): Array<{ dataset: string; allColumns: string[]; wiredColumns: string[]; orphanColumns: string[] }> {
-  const wired = new Map<string, Set<number>>();
-  for (const edge of document.graph.edges) {
-    const mechanism = document.simulation.edges[edge.id];
-    if (mechanism?.kind === "table_lookup" && mechanism.dataset) {
-      let columns = wired.get(mechanism.dataset);
-      if (!columns) { columns = new Set(); wired.set(mechanism.dataset, columns); }
-      columns.add(mechanism.dataColumn ?? 0);
-    }
+  const observed = documentObservedData(document);
+  const wired = new Map<string, Set<string>>();
+  for (const attachment of observed.projection.data.attachments) {
+    const columns = wired.get(attachment.datasetId) ?? new Set<string>();
+    columns.add(attachment.column);
+    wired.set(attachment.datasetId, columns);
   }
   const out: Array<{ dataset: string; allColumns: string[]; wiredColumns: string[]; orphanColumns: string[] }> = [];
-  for (const [dataset, indices] of wired) {
-    const allColumns = lookupDataset(dataset)?.columns ?? [];
+  for (const [datasetId, columns] of wired) {
+    const descriptor = observed.projection.data.datasets[datasetId];
+    if (!descriptor) continue;
+    const dataset = descriptor.legacyName;
+    const allColumns = (document.simulation.datasets?.[dataset] ?? lookupDataset(dataset))?.columns ?? [];
     out.push({
       dataset,
       allColumns,
-      wiredColumns: allColumns.filter((_, i) => indices.has(i)),
-      orphanColumns: allColumns.filter((_, i) => !indices.has(i))
+      wiredColumns: allColumns.filter((column) => columns.has(column)),
+      orphanColumns: allColumns.filter((column) => !columns.has(column))
     });
   }
   return out;

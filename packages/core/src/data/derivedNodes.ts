@@ -8,8 +8,8 @@ import {
   normalizeVariableModel,
   withGraph
 } from "../graph";
-import { lookupDataset, registerRuntimeDataset } from "../datasets";
-import { nodeColumn } from "../fit/dataBinding";
+import { registerRuntimeDataset } from "../datasets";
+import { documentObservedData } from "./observedData";
 import { ZERO_NOISE } from "../simulation/specEditing";
 import {
   categoryCandidate,
@@ -39,11 +39,12 @@ import {
 
 /** Is this node's column a point-mass candidate — i.e. does its data pile up at a single value? */
 export function pointMassCandidate(document: GraphDocument, nodeId: string, at = 0): { column: string; share: number } | null {
-  const col = nodeColumn(document, nodeId);
-  if (!col) return null;
-  const ds = lookupDataset(col.dataset);
-  const column = ds?.columns[col.dataColumn];
-  if (!ds || !column) return null;
+  const observed = documentObservedData(document);
+  const col = observed.column(nodeId);
+  if (!col || col.dataColumn < 0) return null;
+  const ds = observed.resolve(col)?.dataset;
+  const column = col.column;
+  if (!ds) return null;
   const distinct = new Set(ds.rows.map((r) => r[col.dataColumn])).size;
   if (distinct <= 2) return null;                                          // already binary — nothing to indicate
   // Match an existing indicator by VALUE, not by name — lalonde's is called `u74`, not `re74_is_zero`. And
@@ -52,8 +53,8 @@ export function pointMassCandidate(document: GraphDocument, nodeId: string, at =
   const existingIndex = existing ? ds.columns.indexOf(existing) : -1;
   if (existingIndex >= 0) {
     const wired = document.graph.nodes.some((n) => {
-      const c = nodeColumn(document, n.id);
-      return c && c.dataset === col.dataset && c.dataColumn === existingIndex;
+      const c = observed.column(n.id);
+      return c && c.datasetId === col.datasetId && c.column === existing;
     });
     if (wired) return null;
   }
@@ -67,11 +68,12 @@ export function pointMassCandidate(document: GraphDocument, nodeId: string, at =
  * causes, which is the whole reason it is a node and not a hidden basis term.
  */
 export function addPointMassIndicator(input: GraphDocument, nodeId: string, at = 0): GraphDocument {
-  const col = nodeColumn(input, nodeId);
+  const observed = documentObservedData(input);
+  const col = observed.column(nodeId);
   const node = input.graph.nodes.find((n) => n.id === nodeId);
-  if (!col || !node) return input;
-  const base = lookupDataset(col.dataset);
-  const sourceColumn = base?.columns[col.dataColumn];
+  if (!col || col.dataColumn < 0 || !node) return input;
+  const base = observed.resolve(col)?.dataset;
+  const sourceColumn = col.column;
   if (!base || !sourceColumn) return input;
 
   // Reuse an existing indicator column if the dataset already has one (LaLonde ships `u74`/`u75`); only
@@ -89,7 +91,8 @@ export function addPointMassIndicator(input: GraphDocument, nodeId: string, at =
   if (dataColumn < 0) return input;
 
   // The row-source is whatever feeds the original column — the indicator must be read from the SAME row.
-  const lookupEdge = input.graph.edges.find((e) => e.id === col.lookupEdgeId);
+  const legacy = observed.projection.bindings.find((binding) => binding.attachment.id === col.attachmentId);
+  const lookupEdge = legacy?.edge;
   if (!lookupEdge) return input;
 
   const indicatorId = `${nodeId}_is_zero`;
@@ -115,11 +118,12 @@ export function addPointMassIndicator(input: GraphDocument, nodeId: string, at =
 
 /** Is this node's column an unordered category that needs dummies? (The OTHER thing edges cannot express.) */
 export function categoryIndicatorCandidate(document: GraphDocument, nodeId: string): { levels: number[] } | null {
-  const col = nodeColumn(document, nodeId);
-  if (!col) return null;
-  const ds = lookupDataset(col.dataset);
-  const column = ds?.columns[col.dataColumn];
-  if (!ds || !column) return null;
+  const observed = documentObservedData(document);
+  const col = observed.column(nodeId);
+  if (!col || col.dataColumn < 0) return null;
+  const ds = observed.resolve(col)?.dataset;
+  const column = col.column;
+  if (!ds) return null;
   const node = document.graph.nodes.find((n) => n.id === nodeId);
   if (!node || normalizeVariableModel(node.variable).valueType !== "categorical") return null;
   const cand = categoryCandidate(ds, column);
@@ -138,11 +142,12 @@ export function categoryIndicatorCandidate(document: GraphDocument, nodeId: stri
  * missing shortcut. See docs/scope-boundary.md.
  */
 export function addCategoryDummies(input: GraphDocument, nodeId: string): GraphDocument {
-  const col = nodeColumn(input, nodeId);
+  const observed = documentObservedData(input);
+  const col = observed.column(nodeId);
   const node = input.graph.nodes.find((n) => n.id === nodeId);
-  if (!col || !node) return input;
-  const base = lookupDataset(col.dataset);
-  const sourceColumn = base?.columns[col.dataColumn];
+  if (!col || col.dataColumn < 0 || !node) return input;
+  const base = observed.resolve(col)?.dataset;
+  const sourceColumn = col.column;
   if (!base || !sourceColumn) return input;
 
   const variable = normalizeVariableModel(node.variable);
@@ -153,7 +158,8 @@ export function addCategoryDummies(input: GraphDocument, nodeId: string): GraphD
   if (!built) return input;
   registerRuntimeDataset(col.dataset, built.dataset);
 
-  const lookupEdge = input.graph.edges.find((e) => e.id === col.lookupEdgeId);
+  const legacy = observed.projection.bindings.find((binding) => binding.attachment.id === col.attachmentId);
+  const lookupEdge = legacy?.edge;
   if (!lookupEdge) return input;
 
   const document = cloneDocument(input);

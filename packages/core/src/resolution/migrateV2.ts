@@ -1,7 +1,6 @@
 import type { CovariateDataset } from "../data/dataset";
 import { copulaBlockStatuses } from "../copulaActivation";
 import { DATASETS } from "../datasets";
-import { drawnDataParents } from "../fit/dataBinding";
 import { type DatasetAccess, datasetFingerprint } from "../fit/datasetAccess";
 import { edgeKey, interceptKey, noiseKey } from "../fit/keys";
 import {
@@ -15,16 +14,12 @@ import { imposedEffectEdge } from "../imposedEffect/query";
 import type {
   EdgeMechanism,
   GraphDocument,
-  GraphEdge,
   NodeDistribution,
   NodeMechanism
 } from "../types";
 import type {
-  ColumnAttachment,
-  ColumnDerivation,
   DatasetDescriptor,
   DgpConstraint,
-  EmpiricalSourceBlock,
   FitSpec,
   GraphDocumentV3,
   MaterializedParameter,
@@ -35,6 +30,7 @@ import type {
   ResolutionUnitMaterialization
 } from "./schemaV3";
 import { parameterRefKey } from "./schemaV3";
+import { projectLegacyData, type LegacyLookupBinding } from "./legacyData";
 
 export type V2MigrationWarningCode =
   | "active_unowned_parameter"
@@ -64,15 +60,6 @@ export interface V2MigrationResult {
   warnings: V2MigrationWarning[];
 }
 
-interface LookupBinding {
-  edge: GraphEdge;
-  mechanism: EdgeMechanism;
-  datasetName: string;
-  datasetId: string;
-  column: string;
-  attachment: ColumnAttachment;
-}
-
 interface ParameterCandidate {
   ref: ParameterRef;
   value: number;
@@ -93,30 +80,10 @@ export function migrateGraphDocumentV2(
   input: GraphDocument,
   access: DatasetAccess = persistedDatasetAccess(input)
 ): V2MigrationResult {
-  const warnings: V2MigrationWarning[] = [];
-  const datasetNames = legacyDatasetNames(input);
-  const resolvedDatasets = new Map<string, CovariateDataset>();
-  const datasetIdByName = new Map<string, string>();
-  const datasets: Record<string, DatasetDescriptor> = {};
-
-  for (const name of datasetNames) {
-    const resolved = access.resolve(name);
-    if (resolved) resolvedDatasets.set(name, resolved.dataset);
-    const id = legacyDatasetId(name);
-    datasetIdByName.set(name, id);
-    datasets[id] = describeDataset(input, name, resolved?.dataset ?? null, resolved?.fingerprint ?? null);
-    if (!resolved) {
-      warnings.push({
-        code: "missing_dataset_asset",
-        dataset: name,
-        message: `Legacy dataset “${name}” is referenced but unavailable; its attachment and source intent were retained.`
-      });
-    }
-  }
-
-  const bindings = collectLookupBindings(input, datasetIdByName, resolvedDatasets, warnings);
-  const attachments = bindings.map((binding) => binding.attachment);
-  warnAboutAmbiguousBindings(bindings, warnings);
+  const projectedData = projectLegacyData(input.graph, input.simulation, access);
+  const warnings: V2MigrationWarning[] = [...projectedData.warnings];
+  const { bindings, empiricalBlocks } = projectedData;
+  const { datasets } = projectedData.data;
 
   const nodeMechanisms = Object.fromEntries(input.graph.nodes.map((node) => [
     node.id,
@@ -126,7 +93,9 @@ export function migrateGraphDocumentV2(
   const nodeSources: GraphDocumentV3["dgp"]["nodeSources"] = Object.fromEntries(
     input.graph.nodes.map((node) => [node.id, { kind: "equation" as const }])
   );
-  const empiricalBlocks = buildEmpiricalBlocks(bindings, nodeMechanisms, nodeSources, warnings);
+  for (const [nodeId, blockId] of Object.entries(projectedData.empiricalSourceByNode)) {
+    nodeSources[nodeId] = { kind: "empirical", blockId };
+  }
   applyCopulaSources(input, nodeSources, warnings);
 
   const nodeEquations = Object.fromEntries(input.graph.nodes.map((node) => [node.id, {
@@ -164,7 +133,6 @@ export function migrateGraphDocumentV2(
     warnings
   );
 
-  const derivations = inferColumnDerivations(attachments, resolvedDatasets, datasetIdByName);
   const copulaBlocks = deepClone(input.simulation.copulaBlocks ?? []);
 
   return {
@@ -173,7 +141,7 @@ export function migrateGraphDocumentV2(
       id: input.id,
       title: input.title,
       graph: cloneGraph(input.graph),
-      data: { datasets, attachments, derivations },
+      data: projectedData.data,
       dgp: {
         nodeSources,
         nodeEquations,
@@ -219,168 +187,6 @@ function persistedDatasetAccess(document: GraphDocument): DatasetAccess {
       return resolved;
     }
   };
-}
-
-function legacyDatasetNames(document: GraphDocument): string[] {
-  const names = new Set<string>();
-  for (const edge of document.graph.edges) {
-    const mechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    if (mechanism.kind === "table_lookup") names.add(legacyLookupDatasetName(edge.id, mechanism));
-  }
-  for (const name of Object.keys(document.simulation.datasets ?? {})) names.add(name);
-  return [...names].sort();
-}
-
-function legacyDatasetId(name: string): string {
-  return `legacy-dataset:${encodeURIComponent(name)}`;
-}
-
-function legacyLookupDatasetName(edgeId: string, mechanism: EdgeMechanism): string {
-  return mechanism.dataset ?? `missing-dataset-for:${edgeId}`;
-}
-
-function describeDataset(
-  document: GraphDocument,
-  name: string,
-  dataset: CovariateDataset | null,
-  fingerprint: string | null
-): DatasetDescriptor {
-  const carried = Object.hasOwn(document.simulation.datasets ?? {}, name);
-  const builtin = Object.hasOwn(DATASETS, name);
-  return {
-    id: legacyDatasetId(name),
-    legacyName: name,
-    storage: carried ? "carried" : builtin ? "builtin" : "session",
-    fingerprint,
-    rowOrderFingerprint: dataset ? rowOrderFingerprint(dataset) : null,
-    columnFingerprints: dataset ? Object.fromEntries(dataset.columns.map((column, index) => [
-      column,
-      columnFingerprint(dataset, column, index)
-    ])) : {},
-    ...(carried && dataset ? { data: deepClone(dataset) } : {})
-  };
-}
-
-function rowOrderFingerprint(dataset: CovariateDataset): string {
-  return datasetFingerprint({
-    name: "__row_order__",
-    source: "schema-v3 identity",
-    // There is no legacy row-id column, so the only recoverable row-order identity is the ordered row
-    // content itself. Fit signatures below still use only selected column fingerprints, meaning an unrelated
-    // added column does not invalidate a fit.
-    columns: dataset.columns,
-    rows: dataset.rows,
-    covariates: []
-  });
-}
-
-function columnFingerprint(dataset: CovariateDataset, column: string, index: number): string {
-  return datasetFingerprint({
-    name: "__column__",
-    source: "schema-v3 identity",
-    columns: [column],
-    rows: dataset.rows.map((row) => [row[index] ?? Number.NaN]),
-    covariates: []
-  });
-}
-
-function collectLookupBindings(
-  document: GraphDocument,
-  datasetIdByName: Map<string, string>,
-  resolvedDatasets: Map<string, CovariateDataset>,
-  warnings: V2MigrationWarning[]
-): LookupBinding[] {
-  const out: LookupBinding[] = [];
-  for (const edge of document.graph.edges) {
-    const mechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    if (mechanism.kind !== "table_lookup") continue;
-    const datasetName = legacyLookupDatasetName(edge.id, mechanism);
-    const index = mechanism.dataColumn ?? 0;
-    const dataset = resolvedDatasets.get(datasetName);
-    const column = dataset?.columns[index] ?? `column ${index}`;
-    if (dataset && !dataset.columns[index]) {
-      warnings.push({
-        code: "missing_dataset_column",
-        nodeId: edge.target,
-        edgeId: edge.id,
-        dataset: datasetName,
-        message: `Lookup ${edge.id} points outside dataset “${datasetName}”; numeric column ${index} was retained as a placeholder.`
-      });
-    }
-    const datasetId = datasetIdByName.get(datasetName) ?? legacyDatasetId(datasetName);
-    out.push({
-      edge,
-      mechanism,
-      datasetName,
-      datasetId,
-      column,
-      attachment: {
-        id: `legacy-attachment:${edge.id}`,
-        nodeId: edge.target,
-        datasetId,
-        column,
-        legacyLookupEdgeId: edge.id
-      }
-    });
-  }
-  return out;
-}
-
-function warnAboutAmbiguousBindings(bindings: LookupBinding[], warnings: V2MigrationWarning[]): void {
-  const byNode = groupBy(bindings, (binding) => binding.edge.target);
-  for (const [nodeId, nodeBindings] of byNode) {
-    if (nodeBindings.length < 2) continue;
-    warnings.push({
-      code: "ambiguous_lookup_bindings",
-      nodeId,
-      message: `Node ${nodeId} has ${nodeBindings.length} legacy lookup bindings. All became attachments; source migration follows the last enabled lookup, matching simulation v2.`
-    });
-  }
-}
-
-function buildEmpiricalBlocks(
-  bindings: LookupBinding[],
-  nodeMechanisms: Record<string, NodeMechanism>,
-  nodeSources: GraphDocumentV3["dgp"]["nodeSources"],
-  warnings: V2MigrationWarning[]
-): Record<string, EmpiricalSourceBlock> {
-  const selected = new Map<string, LookupBinding>();
-  for (const binding of bindings) {
-    if (binding.edge.kind !== "directed" || !binding.mechanism.enabled) continue;
-    const mechanism = nodeMechanisms[binding.edge.target];
-    if (mechanism?.interactions.length) {
-      warnings.push({
-        code: "lookup_interaction_equation",
-        nodeId: binding.edge.target,
-        edgeId: binding.edge.id,
-        dataset: binding.datasetName,
-        message: `Node ${binding.edge.target} has an enabled lookup plus interactions; v3 records an equation source to preserve its v2 structural behavior.`
-      });
-      continue;
-    }
-    selected.set(binding.edge.target, binding);
-  }
-
-  const families = groupBy([...selected.values()], (binding) => JSON.stringify([binding.edge.source, binding.datasetId]));
-  const out: Record<string, EmpiricalSourceBlock> = {};
-  for (const family of families.values()) {
-    const first = family[0]!;
-    const id = `legacy-empirical:${encodeURIComponent(first.edge.source)}:${encodeURIComponent(first.datasetId)}`;
-    const block: EmpiricalSourceBlock = {
-      id,
-      datasetId: first.datasetId,
-      members: family.map((binding) => ({
-        nodeId: binding.edge.target,
-        column: binding.column,
-        attachmentId: binding.attachment.id
-      })),
-      sampling: family.length > 1 ? "joint_rows" : "independent_rows",
-      ...(family.length > 1 ? { sourceNodeId: first.edge.source } : {})
-    };
-    out[id] = block;
-    for (const member of block.members) nodeSources[member.nodeId] = { kind: "empirical", blockId: id };
-  }
-  return out;
 }
 
 function applyCopulaSources(
@@ -491,7 +297,7 @@ function ownableNoiseValues(noise: NodeDistribution): Array<["sd" | "shape" | "s
 
 function reconstructFits(
   document: GraphDocument,
-  bindings: LookupBinding[],
+  bindings: LegacyLookupBinding[],
   candidates: ParameterCandidate[],
   pins: Set<string>,
   warnings: V2MigrationWarning[]
@@ -537,7 +343,7 @@ function reconstructFits(
     const refs = dedupeRefs(nodeCandidates.map((candidate) => candidate.ref));
     const node = document.graph.nodes.find((candidate) => candidate.id === nodeId);
     const mechanism = normalizeNodeMechanism(document.simulation.nodes[nodeId]);
-    const drawn = drawnDataParents(document, nodeId);
+    const drawn = legacyDrawnDataParents(document, nodeId, bindings);
     const predictorNodeIds = new Set(drawn.map((edge) => edge.source));
     for (const interaction of mechanism.interactions) {
       if (interaction.kind === "product") {
@@ -584,7 +390,7 @@ function reconstructFits(
 
 function reconstructConstraints(
   document: GraphDocument,
-  bindings: LookupBinding[],
+  bindings: LegacyLookupBinding[],
   candidates: ParameterCandidate[],
   pins: Set<string>,
   warnings: V2MigrationWarning[]
@@ -677,7 +483,7 @@ function reconstructConstraints(
 function assignAuthorities(
   candidates: ParameterCandidate[],
   nodeSources: GraphDocumentV3["dgp"]["nodeSources"],
-  bindings: LookupBinding[],
+  bindings: LegacyLookupBinding[],
   pins: Set<string>,
   authored: Set<string>,
   fitIdByParameter: Map<string, string>,
@@ -822,54 +628,6 @@ function materializeLegacyResolution(
   return { status: overall, parameters: materialized, fits: fitUnits, constraints: constraintUnits };
 }
 
-function inferColumnDerivations(
-  attachments: ColumnAttachment[],
-  datasets: Map<string, CovariateDataset>,
-  datasetIdByName: Map<string, string>
-): ColumnDerivation[] {
-  const nameByDatasetId = new Map([...datasetIdByName].map(([name, id]) => [id, name]));
-  const firstAttachmentByNode = firstBy(attachments, (attachment) => attachment.nodeId);
-  const out: ColumnDerivation[] = [];
-  for (const attachment of attachments) {
-    const candidates = [...firstAttachmentByNode.values()]
-      .filter((source) => source.datasetId === attachment.datasetId && attachment.nodeId.startsWith(`${source.nodeId}_is_`))
-      .sort((left, right) => right.nodeId.length - left.nodeId.length);
-    const source = candidates[0];
-    if (!source) continue;
-    const datasetName = nameByDatasetId.get(attachment.datasetId);
-    const dataset = datasetName ? datasets.get(datasetName) : undefined;
-    if (!dataset) continue;
-    const sourceIndex = dataset.columns.indexOf(source.column);
-    const outputIndex = dataset.columns.indexOf(attachment.column);
-    if (sourceIndex < 0 || outputIndex < 0) continue;
-    const suffix = attachment.nodeId.slice(`${source.nodeId}_is_`.length);
-    const level = suffix === "zero" ? 0 : Number(suffix);
-    if (!Number.isFinite(level)) continue;
-    const valid = dataset.rows.every((row) => (row[outputIndex] ?? Number.NaN) === (row[sourceIndex] === level ? 1 : 0));
-    if (!valid) continue;
-    out.push(suffix === "zero" ? {
-      id: `legacy-derivation:${attachment.nodeId}`,
-      kind: "point_mass_indicator",
-      datasetId: attachment.datasetId,
-      sourceNodeId: source.nodeId,
-      sourceColumn: source.column,
-      nodeId: attachment.nodeId,
-      outputColumn: attachment.column,
-      at: 0
-    } : {
-      id: `legacy-derivation:${attachment.nodeId}`,
-      kind: "category_indicator",
-      datasetId: attachment.datasetId,
-      sourceNodeId: source.nodeId,
-      sourceColumn: source.column,
-      nodeId: attachment.nodeId,
-      outputColumn: attachment.column,
-      level
-    });
-  }
-  return out;
-}
-
 function dedupeRefs(refs: ParameterRef[]): ParameterRef[] {
   const seen = new Set<string>();
   return refs.filter((ref) => {
@@ -880,20 +638,23 @@ function dedupeRefs(refs: ParameterRef[]): ParameterRef[] {
   });
 }
 
+function legacyDrawnDataParents(
+  document: GraphDocument,
+  nodeId: string,
+  bindings: LegacyLookupBinding[]
+): GraphDocument["graph"]["edges"] {
+  const attached = new Set(bindings.map((binding) => binding.edge.target));
+  return document.graph.edges.filter((edge) =>
+    edge.kind === "directed" &&
+    edge.target === nodeId &&
+    attached.has(edge.source) &&
+    normalizeEdgeMechanism(document.simulation.edges[edge.id]).kind !== "table_lookup"
+  );
+}
+
 function firstBy<T>(values: T[], key: (value: T) => string): Map<string, T> {
   const out = new Map<string, T>();
   for (const value of values) if (!out.has(key(value))) out.set(key(value), value);
-  return out;
-}
-
-function groupBy<T>(values: T[], key: (value: T) => string): Map<string, T[]> {
-  const out = new Map<string, T[]>();
-  for (const value of values) {
-    const id = key(value);
-    const group = out.get(id) ?? [];
-    group.push(value);
-    out.set(id, group);
-  }
   return out;
 }
 

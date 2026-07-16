@@ -27,6 +27,7 @@ import {
 } from "./conditioning";
 import { empiricalDistribution, emptyEmpiricalDistribution, simulatePreparedEmpiricalDistributions } from "./empirical";
 import { evaluatePreparedNode } from "./evaluator";
+import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
 import { runPreparedInterpretedForward } from "./forward";
 import { prepareDgp } from "./prepare";
 import type { PreparedNode } from "./prepare";
@@ -68,7 +69,10 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   if (prepared.preparedCopulaBlocks.length > 0) {
     for (const preparedBlock of prepared.preparedCopulaBlocks) Object.assign(blockDraw, drawCopulaBlockSample(preparedBlock, rng));
   }
-  const rootProvider = ({ nodeId }: { nodeId: string }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined;
+  const rootProvider = composeRootProviders(
+    ({ nodeId }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined,
+    createEmpiricalValueProvider(prepared.empiricalBlocks, rng, "representative")
+  );
 
   for (const preparedNode of prepared.nodes) {
     const { id, mechanism, variable } = preparedNode;
@@ -84,12 +88,12 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
 
     const analytic = evaluated.source === "hard_override"
       ? analyticConstant(evaluated.value, "hard do intervention")
-      : evaluated.source === "root_provider"
+      : evaluated.source === "root_provider" || evaluated.source === "empirical"
         ? null
         : evaluated.source === "root"
           ? analyticDistribution(mechanism.distribution, "root distribution")
-          : analyticForStructuralNode(preparedNode, evaluated.effectiveMechanism, analyticByNode);
-    const authored = evaluated.source === "root" || evaluated.source === "replay" || evaluated.source === "structural";
+          : analyticForStructuralNode(preparedNode, mechanism, analyticByNode);
+    const authored = evaluated.source === "root" || evaluated.source === "structural";
     values[id] = authored && variable.valueType === "distributional"
       ? distributionProjection(analytic, evaluated.value)
       : evaluated.value;

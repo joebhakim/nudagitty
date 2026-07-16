@@ -124,6 +124,11 @@ function linearGaussianJointDecision(facts: CapabilityFacts): CapabilityDecision
 
     if (Object.hasOwn(facts.overrides, id)) continue;
 
+    if (node.source === "empirical") {
+      reasons.push(capabilityReason(backend, "empirical_source", `Node ${id} is supplied by an empirical source block.`, { nodeId: id }));
+      continue;
+    }
+
     if (isRoot) {
       if (!binaryLatent && !linearGaussianDistributionMoments(mechanism.distribution)) {
         reasons.push(capabilityReason(backend, "root_distribution", `Root ${id} is not constant or Gaussian.`, { nodeId: id }));

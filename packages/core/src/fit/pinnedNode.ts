@@ -1,8 +1,9 @@
 import type { EdgeMechanism, GraphDocument, NodeDistribution, NodeGate, NodeMechanism } from "../types";
+import { documentObservedData, selectedColumnSignature, type DocumentObservedData } from "../data/observedData";
 import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import { ZERO_NOISE } from "../simulation/specEditing";
 import { edgeBaseline, edgeBasis, edgeContribution, interactionContribution } from "../simulation/interpreter";
-import { drawnDataParents, nodeColumn } from "./dataBinding";
+import { drawnDataParents } from "./dataBinding";
 import type { DatasetAccess } from "./datasetAccess";
 import { edgeKey, interceptKey, noiseKey } from "./keys";
 import { applyLink, linkForValueType } from "./links";
@@ -61,7 +62,13 @@ function fitFormSignature(mechanism: EdgeMechanism): string {
   return JSON.stringify(mechanism);
 }
 
-function interactionOffsets(document: GraphDocument, mechanism: NodeMechanism, rows: number[][]): number[] {
+function interactionOffsets(
+  document: GraphDocument,
+  mechanism: NodeMechanism,
+  rows: number[][],
+  observed: DocumentObservedData,
+  datasetId: string
+): number[] {
   const zero = rows.map(() => 0);
   if (mechanism.interactions.length === 0) return zero;
   const ids = new Set<string>();
@@ -71,8 +78,8 @@ function interactionOffsets(document: GraphDocument, mechanism: NodeMechanism, r
   }
   const columns: Array<[string, number]> = [];
   for (const id of ids) {
-    const column = nodeColumn(document, id);
-    if (!column) return zero;
+    const column = observed.column(id);
+    if (!column || column.datasetId !== datasetId || column.dataColumn < 0) return zero;
     columns.push([id, column.dataColumn]);
   }
   return rows.map((row) => {
@@ -105,13 +112,14 @@ export function fitPinnedNode(document: GraphDocument, nodeId: string, policy: F
   const pinSet = new Set(document.metadata.pins ?? []);
   const authoredSet = new Set(document.metadata.authored ?? []);
   const node = document.graph.nodes.find((candidate) => candidate.id === nodeId);
-  const column = nodeColumn(document, nodeId);
+  const observed = documentObservedData(document, policy.datasets);
+  const column = observed.column(nodeId);
   if (!node || !column) return null;
-  const resolved = policy.datasets.resolve(column.dataset);
+  const resolved = observed.resolve(column);
   const rows = resolved?.dataset.rows ?? [];
-  if (rows.length < 4 || !resolved) return null;
+  if (rows.length < 4 || !resolved || column.dataColumn < 0) return null;
 
-  const drawn = drawnDataParents(document, nodeId);
+  const drawn = drawnDataParents(document, nodeId, observed);
   const pinnedEdges = drawn.filter((edge) => pinSet.has(edgeKey(edge.id)));
   const authoredEdges = drawn.filter((edge) => authoredSet.has(edgeKey(edge.id)));
   const fitIntercept = pinSet.has(interceptKey(nodeId));
@@ -123,34 +131,36 @@ export function fitPinnedNode(document: GraphDocument, nodeId: string, policy: F
   const mechanism = normalizeNodeMechanism(document.simulation.nodes[nodeId]);
   const { link, combiner: linkCombiner } = linkForValueType(valueType, mechanism.combiner);
   const intensiveOnly = valueType === "semicontinuous" && link === "identity";
-  const pinnedFacts = pinnedEdges.map((edge) => {
-    const parent = nodeColumn(document, edge.source)!;
+  const pinnedFacts = pinnedEdges.flatMap((edge) => {
+    const parent = observed.column(edge.source);
+    if (!parent || parent.datasetId !== column.datasetId || parent.dataColumn < 0) return [];
     const edgeMechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    return { edge, parent, mechanism: edgeMechanism };
+    return [{ edge, parent, mechanism: edgeMechanism }];
   });
-  const authoredFacts = authoredEdges.map((edge) => {
-    const parent = nodeColumn(document, edge.source)!;
+  const authoredFacts = authoredEdges.flatMap((edge) => {
+    const parent = observed.column(edge.source);
+    if (!parent || parent.datasetId !== column.datasetId || parent.dataColumn < 0) return [];
     const edgeMechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    return { edge, parent, mechanism: edgeMechanism };
+    return [{ edge, parent, mechanism: edgeMechanism }];
   });
 
   const fitSignature = [
-    `D${column.dataset}:${resolved.fingerprint}`,
-    `Y${column.dataColumn}:${isBinary ? "binary" : link}`,
+    `D${column.datasetId}`,
+    `Y${selectedColumnSignature(column)}:${isBinary ? "binary" : link}`,
     fitIntercept ? "Pi" : `Ai${mechanism.intercept}`,
     fitNoise ? "Pn" : `An${mechanism.noise.kind === "normal" ? mechanism.noise.sd : 1}`,
     mechanism.interactions.length ? `X${JSON.stringify(mechanism.interactions)}` : "X-",
     ...pinnedFacts.map(({ edge, parent, mechanism: edgeMechanism }) =>
-      `P${edge.id}:${edge.source}:${parent.dataColumn}:${fitFormSignature(edgeMechanism)}`).sort(),
+      `P${edge.id}:${edge.source}:${selectedColumnSignature(parent)}:${fitFormSignature(edgeMechanism)}`).sort(),
     ...authoredFacts.map(({ edge, parent, mechanism: edgeMechanism }) =>
-      `A${edge.id}:${edge.source}:${parent.dataColumn}:${JSON.stringify(edgeMechanism)}`).sort()
+      `A${edge.id}:${edge.source}:${selectedColumnSignature(parent)}:${JSON.stringify(edgeMechanism)}`).sort()
   ].join("|");
   const gateSignature = valueType === "semicontinuous"
     ? [
-        `D${column.dataset}:${resolved.fingerprint}`,
-        `Y${column.dataColumn}`,
+        `D${column.datasetId}`,
+        `Y${selectedColumnSignature(column)}`,
         ...pinnedFacts.map(({ edge, parent, mechanism: edgeMechanism }) =>
-          `P${edge.id}:${edge.source}:${parent.dataColumn}:${fitFormSignature(edgeMechanism)}`).sort()
+          `P${edge.id}:${edge.source}:${selectedColumnSignature(parent)}:${fitFormSignature(edgeMechanism)}`).sort()
       ].join("|")
     : null;
 
@@ -178,7 +188,7 @@ export function fitPinnedNode(document: GraphDocument, nodeId: string, policy: F
       }
     }
     const baseOffset = fitIntercept ? 0 : mechanism.intercept;
-    const interactionOffset = interactionOffsets(document, mechanism, rows);
+    const interactionOffset = interactionOffsets(document, mechanism, rows, observed, column.datasetId);
     const yRaw = rows.map((row) => isBinary ? (row[column.dataColumn] ?? 0) : applyLink(row[column.dataColumn] ?? 0, link));
     const offsetRaw = rows.map((row, index) => {
       let value = baseOffset + interactionOffset[index]!;

@@ -137,6 +137,12 @@ describe("schema-v2 to schema-v3 shadow migration", () => {
       outputColumn: "u74",
       at: 0
     }));
+    const originalBlock = Object.values(pointMass.dgp.empiricalBlocks).find((block) =>
+      block.members.some((member) => member.nodeId === "Earnings_74"));
+    const derivedBlock = Object.values(pointMass.dgp.empiricalBlocks).find((block) =>
+      block.members.some((member) => member.nodeId === "Earnings_74_is_zero"));
+    expect(derivedBlock?.id).toBe(originalBlock?.id);
+    expect(derivedBlock?.sourceNodeId).toBe(originalBlock?.sourceNodeId);
 
     const imported = documentFromDataFrame(parseCsvToDataFrame(
       "region,y\nNorth,1\nSouth,2\nWest,3\nNorth,4\nSouth,5\nWest,6\n"
@@ -164,8 +170,13 @@ describe("schema-v2 to schema-v3 shadow migration", () => {
     const changedDescriptor = Object.values(changed.data.datasets).find((dataset) => dataset.legacyName === "lalonde-obs")!;
     const baselineFit = baseline.dgp.fits.find((fit) => fit.nodeId === "Earnings_78")!;
     const changedFit = changed.dgp.fits.find((fit) => fit.nodeId === "Earnings_78")!;
+    const baselineSource = Object.values(baseline.dgp.empiricalBlocks).find((block) => block.datasetId === baselineDescriptor.id)!;
+    const changedSource = Object.values(changed.dgp.empiricalBlocks).find((block) => block.datasetId === changedDescriptor.id)!;
 
     expect(changedDescriptor.fingerprint).not.toBe(baselineDescriptor.fingerprint);
+    expect(changedDescriptor.rowOrderFingerprint).not.toBe(baselineDescriptor.rowOrderFingerprint);
+    expect(changedDescriptor.columnFingerprints.re78).toBe(baselineDescriptor.columnFingerprints.re78);
+    expect(changedSource.sourceFingerprint).toBe(baselineSource.sourceFingerprint);
     expect(changed.materialization.fits[changedFit.id]!.dependencySignature)
       .toBe(baseline.materialization.fits[baselineFit.id]!.dependencySignature);
   });

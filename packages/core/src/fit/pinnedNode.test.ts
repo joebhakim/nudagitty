@@ -49,13 +49,14 @@ describe("pure pinned-node fit patches", () => {
     expect(noOp.changed).toEqual([]);
   });
 
-  it("invalidates a cached fit when any carried dataset value changes in place", () => {
+  it("invalidates a cached fit when a selected carried-dataset column changes in place", () => {
     const document = exampleDocument("lalonde-fit-recover")!;
     const dataset = structuredClone(lookupDataset("lalonde-obs")!);
     document.simulation.datasets = { "lalonde-obs": dataset };
     const first = fitPinnedNode(document, OUTCOME, { datasets: documentDatasetAccess(document) })!;
     const row = dataset.rows[dataset.rows.length - 1]!;
-    row[row.length - 1] = (row[row.length - 1] ?? 0) + 1;
+    const outcomeColumn = dataset.columns.indexOf("re78");
+    row[outcomeColumn] = (row[outcomeColumn] ?? 0) + 1;
     const second = fitPinnedNode(document, OUTCOME, {
       datasets: documentDatasetAccess(document),
       cachedFit: first.cache.fit,

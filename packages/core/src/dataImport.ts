@@ -2,8 +2,9 @@ import type { DataFrame } from "./dataframe";
 import type { GraphDocument, GraphNode } from "./types";
 import { cloneDocument, createGraphDocument, createNode, edgeId, reconcileSimulationSpec } from "./graph";
 import { addPlasmodeCovariates, layoutExampleDocument, setBinaryVariable, setContinuousVariable, setVariable } from "./examples/builders";
-import { lookupDataset, registerRuntimeDataset } from "./datasets";
+import { registerRuntimeDataset } from "./datasets";
 import { dataFrameToDataset } from "./dataframe";
+import { documentObservedData } from "./data/observedData";
 
 // Turn a column name into a valid, unique node id (keep the original as the label).
 function sanitizeId(name: string, taken: Set<string>): string {
@@ -66,15 +67,20 @@ export function documentFromDataFrame(df: DataFrame, options?: { title?: string;
 // the source node(s) + table_lookup edges from the covariate→column mapping, then re-lays-out.
 export function setPlasmodeJointMode(input: GraphDocument, dataset: string, mode: "shared" | "independent"): GraphDocument {
   const document = cloneDocument(input);
-  const columns = lookupDataset(dataset)?.columns ?? [];
+  const observed = documentObservedData(document);
   const covariates: Array<{ id: string; column: string }> = [];
   const seen = new Set<string>();
   const oldSources = new Set<string>();
-  for (const edge of document.graph.edges) {
-    const mechanism = document.simulation.edges[edge.id];
-    if (mechanism?.kind !== "table_lookup" || mechanism.dataset !== dataset) continue;
-    oldSources.add(edge.source);
-    if (!seen.has(edge.target)) { seen.add(edge.target); covariates.push({ id: edge.target, column: columns[mechanism.dataColumn ?? 0] ?? `column ${mechanism.dataColumn ?? 0}` }); }
+  for (const block of Object.values(observed.projection.empiricalBlocks)) {
+    const descriptor = observed.projection.data.datasets[block.datasetId];
+    if (descriptor?.legacyName !== dataset) continue;
+    if (block.sourceNodeId) oldSources.add(block.sourceNodeId);
+    for (const member of block.members) {
+      if (!seen.has(member.nodeId)) {
+        seen.add(member.nodeId);
+        covariates.push({ id: member.nodeId, column: member.column });
+      }
+    }
   }
   if (covariates.length === 0) return input;
   const datasets = document.simulation.datasets; // carry the (possibly imported) table so it still reaches the worker

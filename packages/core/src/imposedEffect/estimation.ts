@@ -1,7 +1,7 @@
 import type { GraphDocument } from "../types";
+import { documentObservedData, type ObservedColumnBinding } from "../data/observedData";
 import { normalizeVariableModel } from "../graph";
-import { datasetRows } from "../datasets";
-import { drawnDataParents, nodeColumn } from "../fit/dataBinding";
+import { drawnDataParents } from "../fit/dataBinding";
 import { fitLinearModel } from "../fit/regression";
 import { imposedEffectContext, sigmoid01 } from "./solver";
 
@@ -32,17 +32,19 @@ export function dataImpliedEffect(document: GraphDocument, exposureId: string, o
   const outcomeNode = document.graph.nodes.find((n) => n.id === outcomeId);
   if (!outcomeNode || normalizeVariableModel(outcomeNode.variable).valueType !== "semicontinuous") return null;
 
-  const col = nodeColumn(document, outcomeId);
-  const expCol = nodeColumn(document, exposureId);
-  if (!col || !expCol) return null;
-  const rows = datasetRows(col.dataset);
+  const observed = documentObservedData(document);
+  const col = observed.column(outcomeId);
+  const expCol = observed.column(exposureId);
+  if (!col || !expCol || col.dataColumn < 0 || expCol.dataColumn < 0 || expCol.datasetId !== col.datasetId) return null;
+  const rows = observed.resolve(col)?.dataset.rows ?? [];
   if (rows.length < 8) return null;
 
   // Predictors: the outcome's other data parents, then the exposure LAST (so its coefficient is coefs[p-1]).
-  const confounders = drawnDataParents(document, outcomeId)
+  const confounders = drawnDataParents(document, outcomeId, observed)
     .filter((e) => e.source !== exposureId)
-    .map((e) => ({ source: e.source, col: nodeColumn(document, e.source) }))
-    .filter((c): c is { source: string; col: NonNullable<ReturnType<typeof nodeColumn>> } => Boolean(c.col));
+    .map((e) => ({ source: e.source, col: observed.column(e.source) }))
+    .filter((c): c is { source: string; col: ObservedColumnBinding } =>
+      Boolean(c.col && c.col.datasetId === col.datasetId && c.col.dataColumn >= 0));
   const predictors = [...confounders.map((c) => c.col.dataColumn), expCol.dataColumn];
   const p = predictors.length;
 

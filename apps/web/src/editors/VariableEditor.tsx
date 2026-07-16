@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useWorkbenchStore } from "../store/workbenchStore";
-import { candidateInstruments, classifyConditioned, nodeGenerates, nodeProvenance, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, pinKeys, residualDiagnostics } from "@nudagitty/core";
+import { candidateInstruments, classifyConditioned, nodeDataMode, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, pinKeys, residualDiagnostics } from "@nudagitty/core";
 import type { ResidualDiagnostic } from "@nudagitty/core";
 import type {
   AnalysisOperation,
@@ -738,8 +738,9 @@ export function VariableEditor(props: {
           onAddDummies={props.onAddDummies}
         />
         {(() => {
-          const isData = nodeProvenance(props.document, node.id) === "data"; // marginal comes from the data column
-          const generates = nodeGenerates(props.document, node.id);
+          const dataMode = nodeDataMode(props.document, node.id);
+          const isData = dataMode !== null; // marginal comes from the data column
+          const generates = dataMode !== "read";
           const parentEdges = props.document.graph.edges
             .filter((e) => e.target === node.id && e.kind === "directed" && normalizeEdgeMechanism(props.document.simulation.edges[e.id]).kind !== "table_lookup")
             .map((e) => {

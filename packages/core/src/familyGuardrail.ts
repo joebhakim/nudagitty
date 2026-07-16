@@ -1,9 +1,8 @@
 import type { GraphDocument, VariableValueType } from "./types";
+import { documentObservedData } from "./data/observedData";
 import { normalizeVariableModel } from "./graph";
-import { datasetRows } from "./datasets";
 import { categoryIndicatorCandidate, pointMassCandidate } from "./data/derivedNodes";
-import { nodeColumn } from "./fit/dataBinding";
-import { nodeGenerates } from "./fit/provenance";
+import { nodeGeneratesFromObserved } from "./fit/provenance";
 
 /**
  * Guardrails: does the declared response FAMILY match the variable it claims to model?
@@ -74,10 +73,11 @@ const BEYOND_SUPPORT_FACTOR = 5;
  */
 export function familyWarnings(document: GraphDocument, nodeId: string, generated?: readonly number[]): FamilyWarning[] {
   const node = document.graph.nodes.find((n) => n.id === nodeId);
-  const col = nodeColumn(document, nodeId);
-  if (!node || !col) return [];   // no real column to compare against ⇒ nothing to be honest about
+  const observed = documentObservedData(document);
+  const col = observed.column(nodeId);
+  if (!node || !col || col.dataColumn < 0) return [];   // no real column to compare against ⇒ nothing to be honest about
 
-  const rows = datasetRows(col.dataset);
+  const rows = observed.resolve(col)?.dataset.rows ?? [];
   if (rows.length < 8) return [];
   const data = rows.map((r) => r[col.dataColumn] ?? 0);
   const valueType = normalizeVariableModel(node.variable).valueType;
@@ -92,7 +92,7 @@ export function familyWarnings(document: GraphDocument, nodeId: string, generate
   // The FAMILY rules only apply to a node that GENERATES. A plasmode covariate that replays its data column
   // IS the data — its declared family is never consulted, so it cannot be wrong. Warning about it was a
   // false positive that fired on every zero-inflated covariate in every plasmode example.
-  const generates = nodeGenerates(document, nodeId);
+  const generates = nodeGeneratesFromObserved(observed, nodeId);
 
   // 1. A zero spike under an additive family. Requires a genuinely continuous, non-negative column — a 0/1
   //    column is binary, not a spike, and a column that already goes negative has no floor to violate.

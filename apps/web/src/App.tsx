@@ -55,7 +55,7 @@ import {
   nodeProvenance,
   nodeGenerates,
   residualDiagnostics,
-  edgeProvenance,
+  documentProvenance,
   pinKeyElement,
   pinKeys,
   copulaInertReason,
@@ -557,11 +557,7 @@ export function App() {
   // Provenance overlay: each node/edge's origin (authored / read-from-data / pinned-by-fit) + the
   // elements whose pinned numbers just moved (for the change flash).
   const provenance = useMemo(() => {
-    const nodes = new Map<string, ReturnType<typeof nodeProvenance>>();
-    const edges = new Map<string, ReturnType<typeof edgeProvenance>>();
-    for (const node of document.graph.nodes) nodes.set(node.id, nodeProvenance(document, node.id));
-    for (const edge of document.graph.edges) edges.set(edge.id, edgeProvenance(document, edge.id));
-    return { nodes, edges };
+    return documentProvenance(document);
   }, [document]);
   const changedElements = useMemo(() => {
     const nodeIds = new Set<string>(); const edgeIds = new Set<string>();

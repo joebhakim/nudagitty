@@ -4,7 +4,7 @@ export { pinKeyElement, pinKeys } from "./fit/keys";
 export { applyLink, linkForValueType } from "./fit/links";
 export { addCategoryDummies, addPointMassIndicator, categoryIndicatorCandidate, pointMassCandidate } from "./data/derivedNodes";
 export { distanceCorrelation, residualDiagnostics } from "./fit/diagnostics";
-export { edgeProvenance, nodeDataMode, nodeGenerates, nodeProvenance } from "./fit/provenance";
+export { documentProvenance, edgeProvenance, nodeDataMode, nodeGenerates, nodeProvenance } from "./fit/provenance";
 export { gateCoefficientState, imposableEffect, imposedEffectEdge } from "./imposedEffect/query";
 export { imposedEffectContext } from "./imposedEffect/solver";
 export { dataImpliedEffect, suggestImposedShare } from "./imposedEffect/estimation";
@@ -14,7 +14,7 @@ export { reconcilePins } from "./fit/reconcile";
 export { fitDgpFromData, pinNumber, setNodeDataMode } from "./fit/commands";
 
 export type { FitLink } from "./fit/links";
-export type { NodeDataMode, Provenance } from "./fit/provenance";
+export type { DocumentProvenance, NodeDataMode, Provenance } from "./fit/provenance";
 export type { DcorTest, GateCheck, NormalityCheck, ResidualDiagnostic, ResidualParentCheck } from "./fit/diagnostics";
 export type { GateNumberState } from "./imposedEffect/query";
 export type { ImposedEffectContext, ImposedEffectSolution } from "./imposedEffect/solver";

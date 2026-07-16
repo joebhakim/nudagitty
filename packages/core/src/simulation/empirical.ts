@@ -32,6 +32,7 @@ import type { PreparedCopulaBlock } from "../copulaVine";
 import { VARIANCE_EPSILON } from "./constants";
 import { evaluatePreparedNode } from "./evaluator";
 import type { NodeProposal, ProposedDraw } from "./evaluator";
+import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
 import { clampProbability, inverseStandardNormalCdf, standardNormalCdf } from "./math";
 import { choleskyDecomposition } from "../stats/linalg";
 import { prepareDgp } from "./prepare";
@@ -131,6 +132,7 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
     }
   }
   const maxAttempts = conditions.length > 0 ? sampleCount * 20 : sampleCount;
+  const empiricalProvider = createEmpiricalValueProvider(prepared.empiricalBlocks, rng);
   let attempts = 0;
   let accepted = 0;
   let guidedSampleCount = 0;
@@ -141,7 +143,10 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
     // root provider after dynamic and hard interventions have had precedence.
     const blockDraw: Record<string, number> = {};
     for (const pb of preparedBlocks) Object.assign(blockDraw, drawCopulaBlockSample(pb, rng));
-    const rootProvider = ({ nodeId }: { nodeId: string }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined;
+    const rootProvider = composeRootProviders(
+      ({ nodeId }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined,
+      empiricalProvider
+    );
     let logWeight = 0;
     let possible = true;
     let guidedThisSample = false;
@@ -299,8 +304,7 @@ function sampleResidual(factor: number[][], rng: () => number): number[] {
 function importanceProposal(condition: SimulationSelectionCondition): NodeProposal {
   return ({ stage, node, distribution, shift, rng }) => {
     if (!isImportanceSamplingValueType(node.variable)) return null;
-    const effectiveCombiner = node.rawLookup ? "additive" : node.mechanism.combiner;
-    if (stage === "noise" && effectiveCombiner !== "additive") return null;
+    if (stage === "noise" && node.mechanism.combiner !== "additive") return null;
     return guidedDistributionSample(distribution, condition, shift, rng);
   };
 }

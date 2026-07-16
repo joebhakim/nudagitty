@@ -1,11 +1,11 @@
 import type { GraphDocument } from "../types";
+import { documentObservedData, selectedColumnSignature } from "../data/observedData";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import { edgeBasis, edgeContribution } from "../simulation/interpreter";
-import { drawnDataParents, nodeColumn } from "./dataBinding";
-import { documentDatasetAccess } from "./datasetAccess";
+import { drawnDataParents } from "./dataBinding";
 import { applyLink, linkForValueType } from "./links";
 import type { FitLink } from "./links";
-import { nodeGenerates } from "./provenance";
+import { nodeGeneratesFromObserved } from "./provenance";
 
 // ---------- residual-independence (exogeneity) diagnostics ----------
 // This is RESIT (Peters et al. 2014, JMLR 15): after an additive-noise fit y = intercept + Σβx + ε, the
@@ -134,19 +134,20 @@ function jarqueBera(v: number[]): NormalityCheck {
 export function residualDiagnostics(document: GraphDocument, nodeId: string, cap = 240, perms = 199, seed = 0): ResidualDiagnostic {
   const empty: ResidualDiagnostic = { available: false, n: 0, perms, parents: [], points: [], independence: { dcor: 0, pValue: 1 }, heteroskedasticity: { dcor: 0, pValue: 1 }, normality: { skewness: 0, excessKurtosis: 0, jarqueBera: 0, pValue: 1 }, linear: true, identifiabilityWarning: false, worst: null, verdict: "ok", severity: "ok", scale: "identity", gate: null };
   const node = document.graph.nodes.find((n) => n.id === nodeId);
-  const col = nodeColumn(document, nodeId);
-  if (!node || !col) return empty;
+  const observed = documentObservedData(document);
+  const col = observed.column(nodeId);
+  if (!node || !col || col.dataColumn < 0) return empty;
   if (normalizeVariableModel(node.variable).valueType === "binary") return empty;
-  if (!nodeGenerates(document, nodeId)) return empty; // only meaningful once a model is fit/authored
-  const drawn = drawnDataParents(document, nodeId);
+  if (!nodeGeneratesFromObserved(observed, nodeId)) return empty; // only meaningful once a model is fit/authored
+  const drawn = drawnDataParents(document, nodeId, observed);
   if (drawn.length === 0) return empty;
-  const resolved = documentDatasetAccess(document).resolve(col.dataset);
+  const resolved = observed.resolve(col);
   const rows = resolved?.dataset.rows ?? [];
   if (rows.length < 20) return empty;
   const mech = normalizeNodeMechanism(document.simulation.nodes[nodeId]);
   const parentCols = drawn
     .map((edge) => {
-      const pc = nodeColumn(document, edge.source);
+      const pc = observed.column(edge.source);
       const em = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
       // Carry the MECHANISM, not just a coefficient. The fitted value must be reconstructed by the
       // simulator's own edgeContribution, or a log_linear edge silently contributes ZERO to it — and the
@@ -156,11 +157,12 @@ export function residualDiagnostics(document: GraphDocument, nodeId: string, cap
       // basis columns, so they must be applied to basis(x) here too.
       return { edge, col: pc, mech: em, basis: edgeBasis(em), kind: em.kind, label: document.graph.nodes.find((n) => n.id === edge.source)?.label ?? edge.source };
     })
-    .filter((p): p is typeof p & { col: NonNullable<typeof p.col> } => Boolean(p.col));
+    .filter((p): p is typeof p & { col: NonNullable<typeof p.col> } =>
+      Boolean(p.col && p.col.datasetId === col.datasetId && p.col.dataColumn >= 0));
   if (parentCols.length === 0) return empty;
 
-  const sig = `${col.dataset}|${resolved?.fingerprint ?? "missing"}|${col.dataColumn}|${mech.intercept}|${normalizeVariableModel(node.variable).valueType}|cap${cap}|p${perms}|s${seed}|` +
-    parentCols.map((p) => `${p.col.dataColumn}:${JSON.stringify(p.mech)}`).join(",") +
+  const sig = `${selectedColumnSignature(col)}|${mech.intercept}|${normalizeVariableModel(node.variable).valueType}|cap${cap}|p${perms}|s${seed}|` +
+    parentCols.map((p) => `${selectedColumnSignature(p.col)}:${JSON.stringify(p.mech)}`).join(",") +
     (mech.gate ? `|g${mech.gate.intercept}:${parentCols.map((p) => mech.gate!.coefficients[p.edge.source] ?? 0).join(",")}` : "");
   const cached = residCache.get(sig);
   if (cached) return cached;

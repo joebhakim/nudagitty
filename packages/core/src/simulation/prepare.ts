@@ -19,12 +19,12 @@ import type {
 import { activeSelectionConditions } from "./conditioning";
 import { derivePreparedDgpCapabilities } from "./capabilities";
 import type { PreparedDgpCapabilities } from "./capabilities";
-import { plasmodePassthroughMechanism } from "./interpreter";
 import { empiricalSampleSize } from "./math";
+import { prepareLegacyEmpiricalSources, type PreparedEmpiricalBlock } from "./empiricalSources";
 import { prepareResponseOperator } from "./response";
 import type { PreparedResponseOperator } from "./response";
 
-export type PreparedNodeSource = "root" | "replay" | "structural";
+export type PreparedNodeSource = "root" | "empirical" | "structural";
 
 /**
  * A normalized active edge as consumed by the simulation engines.
@@ -47,7 +47,6 @@ export interface PreparedNode {
   node: GraphNode;
   variable: VariableModel;
   mechanism: NodeMechanism;
-  effectiveMechanism: NodeMechanism;
   response: PreparedResponseOperator;
   /** Structural parent shape, including disabled parents only in the legacy low-level wrapper mode. */
   incoming: PreparedEdge[];
@@ -55,10 +54,8 @@ export interface PreparedNode {
   activeIncoming: PreparedEdge[];
   regularIncoming: PreparedEdge[];
   absorbingIncoming: PreparedEdge[];
-  lookupIncoming: PreparedEdge[];
-  replayEdge: PreparedEdge | null;
   source: PreparedNodeSource;
-  rawLookup: boolean;
+  empiricalBlockId: string | null;
   copulaMember: boolean;
 }
 
@@ -87,6 +84,7 @@ export interface PreparedDgp {
   inertCopulaBlocks: CopulaBlockStatus[];
   preparedCopulaBlocks: PreparedCopulaBlock[];
   copulaNodeIds: Set<string>;
+  empiricalBlocks: PreparedEmpiricalBlock[];
   capabilities: PreparedDgpCapabilities;
 }
 
@@ -137,6 +135,8 @@ export function prepareDgp(
   const activeBlocks = copulaStatuses.filter((status) => status.active).map((status) => status.block);
   const inertBlocks = copulaStatuses.filter((status) => !status.active && !status.degenerate);
   const copulaNodeIds = new Set(activeBlocks.flatMap((block) => block.nodes));
+  const empiricalSources = prepareLegacyEmpiricalSources(graph, spec, copulaNodeIds);
+  diagnostics.push(...empiricalSources.diagnostics);
 
   const topological = topologicalOrder(activeGraph);
   if (!topological) diagnostics.push("Simulation disabled because the enabled directed graph contains a cycle.");
@@ -173,26 +173,21 @@ export function prepareDgp(
 
     const mechanism = normalizeNodeMechanism(spec.nodes[id]);
     const activeIncoming = incoming.filter((preparedEdge) => preparedEdge.mechanism.enabled);
-    const lookupIncoming = activeIncoming.filter((preparedEdge) => preparedEdge.mechanism.kind === "table_lookup");
-    const rawLookup = lookupIncoming.length > 0 && mechanism.interactions.length === 0;
+    const empiricalBlockId = empiricalSources.blockIdByNode.get(id) ?? null;
     const variable = normalizeVariableModel(node.variable);
-    const effectiveMechanism = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
     const preparedNode: PreparedNode = {
       id,
       index,
       node,
       variable,
       mechanism,
-      effectiveMechanism,
-      response: prepareResponseOperator(variable, effectiveMechanism, rawLookup),
+      response: prepareResponseOperator(variable, mechanism, false),
       incoming,
       activeIncoming,
       regularIncoming: activeIncoming.filter((preparedEdge) => preparedEdge.mechanism.kind !== "absorbing"),
       absorbingIncoming: activeIncoming.filter((preparedEdge) => preparedEdge.mechanism.kind === "absorbing"),
-      lookupIncoming,
-      replayEdge: lookupIncoming.at(-1) ?? null,
-      source: incoming.length === 0 ? "root" : rawLookup ? "replay" : "structural",
-      rawLookup,
+      source: empiricalBlockId ? "empirical" : incoming.length === 0 ? "root" : "structural",
+      empiricalBlockId,
       copulaMember: copulaNodeIds.has(id)
     };
     nodes.push(preparedNode);
@@ -208,7 +203,7 @@ export function prepareDgp(
     graph,
     activeGraph,
     spec,
-    valid: topological !== null,
+    valid: topological !== null && empiricalSources.valid,
     diagnostics,
     order,
     indexById,
@@ -222,7 +217,8 @@ export function prepareDgp(
     activeCopulaBlocks: activeBlocks,
     inertCopulaBlocks: inertBlocks,
     preparedCopulaBlocks,
-    copulaNodeIds
+    copulaNodeIds,
+    empiricalBlocks: empiricalSources.blocks
   };
   return {
     ...preparedWithoutCapabilities,

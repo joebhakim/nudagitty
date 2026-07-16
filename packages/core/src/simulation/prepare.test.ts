@@ -35,6 +35,9 @@ describe("prepareDgp", () => {
     const rowB = document.graph.edges.find((edge) => edge.target === "B")!;
     const aC = document.graph.edges.find((edge) => edge.target === "C")!;
     document.simulation.edges[rowA.id] = { ...defaultEdgeMechanism("table_lookup"), dataset: "fixture", dataColumn: 0 };
+    document.simulation.datasets = {
+      fixture: { name: "fixture", source: "prepare test", columns: ["A"], rows: [[2]], covariates: ["A"] }
+    };
     document.simulation.edges[rowB.id] = { ...defaultEdgeMechanism(), coefficient: 8, enabled: false };
     document.simulation.edges[aC.id] = defaultEdgeMechanism("absorbing");
     document.simulation.selections.C = {
@@ -87,12 +90,9 @@ describe("prepareDgp", () => {
       expect(node.absorbingIncoming.map((edge) => edge.edge.id)).toEqual(
         legacyEdges.filter((_, edgeIndex) => legacyMechanisms[edgeIndex]?.kind === "absorbing").map((edge) => edge.id)
       );
-      expect(node.lookupIncoming.map((edge) => edge.edge.id)).toEqual(
-        legacyEdges.filter((_, edgeIndex) => legacyMechanisms[edgeIndex]?.kind === "table_lookup").map((edge) => edge.id)
-      );
       const legacyRawLookup = legacyMechanisms.some((edge) => edge.kind === "table_lookup") && mechanism.interactions.length === 0;
-      expect(node.rawLookup).toBe(legacyRawLookup);
-      expect(node.source).toBe(legacyParents.length === 0 ? "root" : legacyRawLookup ? "replay" : "structural");
+      expect(node.empiricalBlockId !== null).toBe(legacyRawLookup);
+      expect(node.source).toBe(legacyParents.length === 0 ? "root" : legacyRawLookup ? "empirical" : "structural");
     }
   });
 
@@ -191,19 +191,20 @@ describe("prepareDgp", () => {
         ? { ...defaultEdgeMechanism("table_lookup"), dataset: "missing", dataColumn: 0 }
         : defaultEdgeMechanism("absorbing");
     }
+    document.simulation.datasets = {
+      missing: { name: "missing", source: "prepare test", columns: ["x"], rows: [[4]], covariates: ["x"] }
+    };
 
     const prepared = prepareDgp(document.graph, document.simulation);
     const replay = prepared.nodeById.get("Replay")!;
     const mixed = prepared.nodeById.get("Mixed")!;
 
     expect(prepared.nodeById.get("Row")?.source).toBe("root");
-    expect(replay.source).toBe("replay");
-    expect(replay.rawLookup).toBe(true);
-    expect(replay.lookupIncoming).toHaveLength(1);
+    expect(replay.source).toBe("empirical");
+    expect(replay.empiricalBlockId).not.toBeNull();
     expect(replay.absorbingIncoming).toHaveLength(1);
-    expect(replay.replayEdge?.edge.source).toBe("Row");
     expect(mixed.source).toBe("structural");
-    expect(mixed.rawLookup).toBe(false);
+    expect(mixed.empiricalBlockId).toBeNull();
   });
 
   it("preserves the legacy first-match behavior for parallel same-endpoint edges", () => {

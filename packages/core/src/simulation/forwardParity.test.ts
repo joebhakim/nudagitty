@@ -244,6 +244,7 @@ function replayDocument(): GraphDocument {
   };
   registerRuntimeDataset(dataset.name, dataset);
   document.simulation.datasets = { [dataset.name]: dataset };
+  document.graph.nodes.find((node) => node.id === "Row")!.roles.latent = true;
   document.simulation.nodes.Row = normalizeNodeMechanism({ distribution: { kind: "uniform", min: 0, max: dataset.rows.length }, noise: { kind: "constant", value: 0 } });
   const types = {
     Continuous: ["continuous", []],

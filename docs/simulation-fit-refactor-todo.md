@@ -321,19 +321,34 @@ under `npm run typecheck` and 73 Vitest files / 542 tests, with no golden change
 
 #### B2b. Separate observed attachments from empirical generation
 
-- [ ] Make fitting, diagnostics, observed plots, and estimators resolve columns through the attachment layer;
+- [x] Make fitting, diagnostics, observed plots, and estimators resolve columns through the attachment layer;
   they must not discover data through simulation edges.
-- [ ] Represent exact-row replay through explicit empirical source blocks, including joint-row versus
+- [x] Represent exact-row replay through explicit empirical source blocks, including joint-row versus
   independent-row sampling and stable dataset fingerprints.
-- [ ] Give data assets row-order and per-column fingerprints. Fit/source signatures consume only selected
+- [x] Give data assets row-order and per-column fingerprints. Fit/source signatures consume only selected
   columns, and deterministic point-mass/dummy derivations retain lineage and row-block membership.
-- [ ] Require a visible latent graph source for a multi-member joint-row block so identification sees the
+- [x] Require a visible latent graph source for a multi-member joint-row block so identification sees the
   common cause.
-- [ ] Supply empirical values through the prepared external-source seam below interventions. Empirical source
+- [x] Supply empirical values through the prepared external-source seam below interventions. Empirical source
   unconditionally bypasses the equation, including interactions, gates, noise, and response realization.
-- [ ] Preserve legacy behavior during migration by converting lookup-plus-interaction nodes to equation
+- [x] Preserve legacy behavior during migration by converting lookup-plus-interaction nodes to equation
   sources with a warning; do not preserve the ambiguity in newly authored documents.
-- [ ] Stop creating or retaining `table_lookup` edges merely to remember fit/diagnostic columns.
+- [x] Stop retaining `table_lookup` as a fit/diagnostic binding or executable replay decision below the one
+  schema-v2 compatibility projection. Physical v2 authoring/persistence still encodes attachments and source
+  arrows with lookup mechanisms; deleting that encoding remains the schema-v3 command/persistence cutover in
+  B2e–B2g, not a temporary sidecar format.
+
+B2b centralizes the remaining v2 interpretation in `resolution/legacyData.ts`. Attachment-backed queries now
+serve fitting, residual/family diagnostics, imposed-effect estimation, provenance, dataset UI, derived-column
+lineage, and replay warnings. Preparation turns the projection into fingerprinted empirical blocks; both
+forward engines and conditioned execution receive those cells through the external-source provider after
+dynamic interventions and hard overrides. Migrated binary cells retain their historical no-op Bernoulli RNG
+draw solely for seeded compatibility, without passing the cell through response realization.
+
+Characterization covers selected-column invalidation, derived row-block membership, joint versus independent
+rows, visible-latent validation, unconditional equation bypass, intervention precedence, the warned legacy
+lookup-plus-interaction equation exception, and compiled/interpreted hash parity. The completed pass is green
+under `npm run typecheck` and 74 Vitest files / 547 tests with unchanged engine goldens.
 
 #### B2c. Resolve intent into a concrete DGP
 

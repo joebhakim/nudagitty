@@ -1,6 +1,7 @@
 import type { GraphDocument } from "../types";
+import { documentObservedData } from "../data/observedData";
 import { normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { drawnDataParents, nodeColumn } from "../fit/dataBinding";
+import { drawnDataParents } from "../fit/dataBinding";
 import { edgeKey } from "../fit/keys";
 
 export type ImposedEffectFamily = "additive" | "log" | "two_part";
@@ -61,8 +62,9 @@ export function imposableEffect(document: GraphDocument, edgeId: string): { expo
   const edge = document.graph.edges.find((e) => e.id === edgeId);
   if (!edge || edge.kind !== "directed") return null;
   if (document.metadata.imposedEffect) return null;                       // one at a time — already imposed
-  if (!nodeColumn(document, edge.source) || !nodeColumn(document, edge.target)) return null;
-  if (drawnDataParents(document, edge.target).length === 0) return null;  // nothing fitted to impose ON TOP OF
+  const observed = documentObservedData(document);
+  if (!observed.column(edge.source) || !observed.column(edge.target)) return null;
+  if (drawnDataParents(document, edge.target, observed).length === 0) return null;  // nothing fitted to impose ON TOP OF
   const node = document.graph.nodes.find((n) => n.id === edge.target);
   if (!node) return null;
   const vt = normalizeVariableModel(node.variable).valueType;

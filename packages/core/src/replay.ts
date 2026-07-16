@@ -1,14 +1,12 @@
 import type { GraphDocument } from "./types";
-import { normalizeEdgeMechanism, normalizeNodeMechanism } from "./graph";
+import { documentObservedData, type DocumentObservedData } from "./data/observedData";
+import { normalizeEdgeMechanism } from "./graph";
 
 /**
  * REPLAY — which nodes are reading their data column instead of being generated, and what that costs.
  *
- * Right after an import, every node is fed by an enabled `table_lookup` edge, so the simulator takes this
- * branch (simulation/core.ts):
- *
- *     const rawLookup = lookupContribution !== null && mechanism.interactions.length === 0;
- *     if (rawLookup) value = lookupContribution!;   // the data cell REPLACES everything
+ * Right after a schema-v2 import, the compatibility projection turns each enabled lookup binding into an
+ * explicit empirical source block. The prepared external-source seam supplies the cell before equations run.
  *
  * The node IS its cell. Its intercept, noise, combiner and — the part nobody expects — **every other
  * incoming edge** are discarded. So the DAG you just drew does not generate anything, and the arrows render
@@ -23,8 +21,8 @@ import { normalizeEdgeMechanism, normalizeNodeMechanism } from "./graph";
  * it — because intervening on a column that is read from a file cannot change it. It is the most persuasive
  * number on the screen and it is structurally guaranteed to be wrong.
  *
- * This module is the single predicate for that state, and it mirrors the simulator's `rawLookup` exactly. If
- * these two ever disagree, the UI is lying about which arrows are live — so they must be read together.
+ * This module queries the same empirical block intent that preparation executes. It never rediscovers the
+ * source state by inspecting a simulation edge.
  */
 export interface ReplayState {
   /** Nodes replaying their data column. Their equations AND their incoming structural edges are ignored. */
@@ -38,14 +36,13 @@ export interface ReplayState {
   any: boolean;
 }
 
-/** Does this node replay its data cell? EXACTLY the simulator's `rawLookup` predicate — keep them in step. */
-export function nodeReplaysData(document: GraphDocument, nodeId: string): boolean {
-  if (normalizeNodeMechanism(document.simulation.nodes[nodeId]).interactions.length > 0) return false;
-  return document.graph.edges.some((edge) => {
-    if (edge.target !== nodeId || edge.kind !== "directed") return false;
-    const mech = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    return mech.kind === "table_lookup" && mech.enabled;
-  });
+/** Does this node use an empirical source block instead of its equation? */
+export function nodeReplaysData(
+  document: GraphDocument,
+  nodeId: string,
+  observed: DocumentObservedData = documentObservedData(document)
+): boolean {
+  return observed.empiricalBlock(nodeId) !== null;
 }
 
 /** Is this edge drawn but dead — i.e. does it contribute nothing to generation? */
@@ -59,8 +56,9 @@ export function edgeIsInert(document: GraphDocument, edgeId: string): boolean {
 }
 
 export function replayState(document: GraphDocument): ReplayState {
+  const observed = documentObservedData(document);
   const replayNodes = document.graph.nodes
-    .filter((node) => nodeReplaysData(document, node.id))
+    .filter((node) => nodeReplaysData(document, node.id, observed))
     .map((node) => node.id);
   const replaying = new Set(replayNodes);
   const inertEdges = document.graph.edges

@@ -1,5 +1,5 @@
 import { sampleDistribution } from "../distributions";
-import type { EdgeMechanism, NodeDistribution, NodeMechanism, VariableModel } from "../types";
+import type { EdgeMechanism, NodeDistribution, VariableModel } from "../types";
 import {
   clamp01,
   coerceVariableValue,
@@ -18,8 +18,8 @@ export type EvaluatedValueSource =
   | "dynamic_intervention"
   | "hard_override"
   | "root_provider"
+  | "empirical"
   | "root"
-  | "replay"
   | "structural";
 
 export interface NodeProviderContext {
@@ -72,7 +72,6 @@ export interface EvaluatedEdgeContribution extends StructuralContribution {
 export interface NodeEvaluationResult {
   value: number;
   source: EvaluatedValueSource;
-  effectiveMechanism: NodeMechanism;
   predictor: number | null;
   noise: number | null;
   proposal: ProposedDraw | null;
@@ -131,12 +130,17 @@ export function evaluatePreparedNode(
   if (external) {
     return {
       value: external.value,
-      source: external.source,
-      effectiveMechanism: node.mechanism,
+      source: external.source === "root_provider" && node.source === "empirical"
+        ? "empirical"
+        : external.source,
       predictor: null,
       noise: null,
       proposal: null
     };
+  }
+
+  if (node.source === "empirical") {
+    throw new Error(`Prepared empirical node ${node.id} has no value from its empirical source block.`);
   }
 
   const forceDraw = options.realization === "stochastic";
@@ -156,7 +160,6 @@ export function evaluatePreparedNode(
     return {
       value,
       source: "root",
-      effectiveMechanism: node.mechanism,
       predictor: null,
       noise: null,
       proposal
@@ -168,14 +171,12 @@ export function evaluatePreparedNode(
   const tracedContributions = options.traceContributions ? [] as EvaluatedEdgeContribution[] : undefined;
   const parentMechanisms = Object.create(null) as Record<string, EdgeMechanism>;
   let predictor = node.mechanism.intercept;
-  let lookupContribution: number | null = null;
   for (const preparedEdge of node.activeIncoming) {
     const sourceId = preparedEdge.edge.source;
     const contribution = edgeContribution(values[sourceId] ?? 0, preparedEdge.mechanism);
     const absorbing = preparedEdge.mechanism.kind === "absorbing";
     parentMechanisms[sourceId] = preparedEdge.mechanism;
     tracedContributions?.push({ edgeId: preparedEdge.edge.id, sourceId, value: contribution, absorbing });
-    if (preparedEdge.mechanism.kind === "table_lookup") lookupContribution = contribution;
     if (absorbing) probabilityOfNoPriorEvent *= 1 - clamp01(contribution);
     else {
       regularContributions.push(contribution);
@@ -183,45 +184,39 @@ export function evaluatePreparedNode(
     }
   }
 
-  const effectiveMechanism = node.effectiveMechanism;
-  if (node.rawLookup) predictor = lookupContribution ?? 0;
-  const interaction = interactionContribution(values as Record<string, number>, effectiveMechanism);
+  const interaction = interactionContribution(values as Record<string, number>, node.mechanism);
   const shift = predictor + interaction;
   const proposal = options.proposal?.({
     stage: "noise",
     node,
-    distribution: effectiveMechanism.noise,
+    distribution: node.mechanism.noise,
     shift,
     sampleIndex: options.sampleIndex,
     values,
     rng: options.rng
   }) ?? null;
-  const noise = proposal?.value ?? sampleDistribution(effectiveMechanism.noise, options.rng);
+  const noise = proposal?.value ?? sampleDistribution(node.mechanism.noise, options.rng);
   // Preserve both legacy arithmetic groupings exactly: ordinary execution used
   // `predictor + (interaction + noise)`, while a guided-noise proposal returned
   // `(predictor + interaction) + noise`.
   predictor = proposal ? shift + noise : predictor + (interaction + noise);
   const gateProb = node.variable.valueType === "semicontinuous"
-    ? gateProbability(effectiveMechanism, values as Record<string, number>, parentMechanisms)
+    ? gateProbability(node.mechanism, values as Record<string, number>, parentMechanisms)
     : 1;
   const realized = realizePreparedResponse(
     node.response,
     predictor,
     regularContributions,
     probabilityOfNoPriorEvent,
-    effectiveMechanism.intercept + interaction + noise,
+    node.mechanism.intercept + interaction + noise,
     options.rng,
     forceDraw,
     gateProb,
     noise
   );
-  const value = node.rawLookup && node.variable.valueType !== "binary"
-    ? coerceVariableValue(realized, node.variable)
-    : realized;
   return {
-    value,
-    source: node.rawLookup ? "replay" : "structural",
-    effectiveMechanism,
+    value: realized,
+    source: "structural",
     predictor,
     noise,
     proposal,

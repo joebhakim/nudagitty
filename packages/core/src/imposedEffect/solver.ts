@@ -1,7 +1,8 @@
 import type { GraphDocument, ImposedEffect, NodeMechanism } from "../types";
+import { documentObservedData, type DocumentObservedData } from "../data/observedData";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import { edgeBasis, edgeContribution, interactionContribution, softplusMean } from "../simulation/interpreter";
-import { drawnDataParents, nodeColumn } from "../fit/dataBinding";
+import { drawnDataParents } from "../fit/dataBinding";
 import { documentDatasetAccess, type DatasetAccess } from "../fit/datasetAccess";
 import type { ImposedEffectFamily } from "./query";
 
@@ -83,7 +84,14 @@ export const sigmoid01 = (x: number) => 1 / (1 + Math.exp(-Math.max(-40, Math.mi
  * Returns [] when there are no interactions (the fast paths stay bit-identical, and the additive branch stays
  * data-free), or null when a modifier's value cannot be read — better a missing pad than a confident lie.
  */
-function interactionShifts(document: GraphDocument, datasets: DatasetAccess, outcome: string, exposure: string, mech: NodeMechanism): number[] | null {
+function interactionShifts(
+  document: GraphDocument,
+  datasets: DatasetAccess,
+  observed: DocumentObservedData,
+  outcome: string,
+  exposure: string,
+  mech: NodeMechanism
+): number[] | null {
   if (mech.interactions.length === 0) return [];
   const ids = new Set<string>();
   for (const it of mech.interactions) {
@@ -91,14 +99,14 @@ function interactionShifts(document: GraphDocument, datasets: DatasetAccess, out
     else { ids.add(it.source); ids.add(it.gate); }
   }
   ids.delete(exposure);                          // the exposure is what we FLIP, not something we read
+  const own = observed.column(outcome);
+  if (!own || own.dataColumn < 0) return null;
   const cols: Array<[string, number]> = [];
   for (const id of ids) {
-    const c = nodeColumn(document, id);
-    if (!c) return null;                         // a synthetic modifier: no column ⇒ no distribution to average over
+    const c = observed.column(id);
+    if (!c || c.datasetId !== own.datasetId || c.dataColumn < 0) return null;
     cols.push([id, c.dataColumn]);
   }
-  const own = nodeColumn(document, outcome);
-  if (!own) return null;
   const resolved = datasets.resolve(own.dataset);
   if (!resolved) return null;
   return resolved.dataset.rows.map((r) => {
@@ -141,9 +149,10 @@ export function imposedEffectContextWithDatasets(document: GraphDocument, datase
   const target = imposed.target;
 
   const mech = normalizeNodeMechanism(document.simulation.nodes[outcome]);
+  const observed = documentObservedData(document, datasets);
   // The EFFECT MODIFIERS. Must be read before any branch: an interaction moves η with T on EVERY family, so
   // "the coefficient IS the ATE" is only true when there are none.
-  const shifts = interactionShifts(document, datasets, outcome, exposure, mech);
+  const shifts = interactionShifts(document, datasets, observed, outcome, exposure, mech);
   if (shifts === null) return null;                 // a modifier we cannot evaluate ⇒ no pad, rather than a wrong one
   const heterogeneous = shifts.some((v) => v !== 0);
   const shiftAt = (i: number) => shifts[i] ?? 0;
@@ -166,8 +175,8 @@ export function imposedEffectContextWithDatasets(document: GraphDocument, datase
   }
 
   // Nonlinear families need the covariate distribution, which we read from the outcome's data rows.
-  const col = nodeColumn(document, outcome);
-  if (!col) return null;
+  const col = observed.column(outcome);
+  if (!col || col.dataColumn < 0) return null;
   const rows = datasets.resolve(col.dataset)?.dataset.rows ?? [];
   if (rows.length < 4) return null;
 
@@ -182,16 +191,17 @@ export function imposedEffectContextWithDatasets(document: GraphDocument, datase
 
   // η's over the CONFOUNDERS ONLY — the exposure's own contribution is exactly what γ/δ add, so it must be
   // excluded here or we'd double-count it.
-  const confounders = drawnDataParents(document, outcome)
+  const confounders = drawnDataParents(document, outcome, observed)
     .filter((e) => e.source !== exposure)
     .map((e) => {
-      const pc = nodeColumn(document, e.source);
+      const pc = observed.column(e.source);
       const em = normalizeEdgeMechanism(document.simulation.edges[e.id]);
       // The confounder's contribution is whatever its MECHANISM says it is (a log_linear edge contributes
       // coef·log(1+x), not coef·x) — read it from the simulator so the solve matches what will be generated.
       return { source: e.source, col: pc, mech: em, basis: edgeBasis(em) };
     })
-    .filter((c): c is typeof c & { col: NonNullable<typeof c.col> } => Boolean(c.col));
+    .filter((c): c is typeof c & { col: NonNullable<typeof c.col> } =>
+      Boolean(c.col && c.col.datasetId === col.datasetId && c.col.dataColumn >= 0));
 
   const etaG: number[] = [], etaA: number[] = [], amount: number[] = [];
   for (const r of rows) {

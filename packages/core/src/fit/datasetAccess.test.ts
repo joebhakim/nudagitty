@@ -38,7 +38,8 @@ describe("explicit fit dataset access", () => {
     document.simulation.datasets = { "lalonde-obs": dataset };
     const first = residualDiagnostics(document, "Earnings_78", 40, 1, 7);
     const row = dataset.rows[dataset.rows.length - 1]!;
-    row[row.length - 1] = (row[row.length - 1] ?? 0) + 1;
+    const outcomeColumn = dataset.columns.indexOf("re78");
+    row[outcomeColumn] = (row[outcomeColumn] ?? 0) + 1;
     const second = residualDiagnostics(document, "Earnings_78", 40, 1, 7);
     expect(second).not.toBe(first);
   });

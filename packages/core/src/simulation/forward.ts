@@ -1,6 +1,7 @@
 import type { GraphModel, SimulationSpec, VariableModel } from "../types";
 import { evaluatePreparedNode } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
+import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
 import { prepareDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 
@@ -63,6 +64,10 @@ export function runPreparedCanonicalForward(
   options: PreparedForwardOptions = {}
 ): ForwardSamples {
   const spec = prepared.spec;
+  const rootProvider = composeRootProviders(
+    options.rootProvider,
+    createEmpiricalValueProvider(prepared.empiricalBlocks, rng)
+  );
   const samples: Record<string, number[]> = Object.fromEntries(prepared.order.map((id) => [id, []]));
   let lastValues: Record<string, number> = {};
 
@@ -74,7 +79,8 @@ export function runPreparedCanonicalForward(
         sampleIndex,
         rng,
         overrides: spec.overrides,
-        ...options
+        ...options,
+        rootProvider
       });
       values[preparedNode.id] = evaluated.value;
     }

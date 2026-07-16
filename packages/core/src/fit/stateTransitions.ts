@@ -1,8 +1,8 @@
 import type { GraphDocument } from "../types";
+import { documentObservedData } from "../data/observedData";
 import { cloneDocument, normalizeEdgeMechanism, normalizeVariableModel } from "../graph";
 import { drawnDataParents, nodeColumn } from "./dataBinding";
 import { edgeKey, interceptKey, noiseKey, pinKeyElement } from "./keys";
-import { nodeGenerates } from "./provenance";
 import { imposedEffectEdge } from "../imposedEffect/query";
 
 // Mark a node's whole equation (its drawn-parent coefficients + intercept + noise) as PINNED, and switch
@@ -45,11 +45,17 @@ export function unpinNumber(input: GraphDocument, key: string): GraphDocument {
  *  once any is fitted/authored. Runs on every commit so the read/generate state can't drift from the provenance. */
 export function syncGenerativeState(input: GraphDocument): GraphDocument {
   const document = cloneDocument(input);
+  const observed = documentObservedData(document);
+  const learned = [...document.metadata.pins, ...document.metadata.authored];
   let changed = false;
   for (const node of document.graph.nodes) {
-    const col = nodeColumn(document, node.id);
+    const col = nodeColumn(document, node.id, observed);
     if (!col) continue;
-    const shouldRead = !nodeGenerates(document, node.id);
+    const shouldRead = !learned.some((key) => {
+      const element = pinKeyElement(key);
+      if (element?.kind === "node") return element.id === node.id;
+      return element?.kind === "edge" && document.graph.edges.find((edge) => edge.id === element.id)?.target === node.id;
+    });
     if (col.enabled !== shouldRead) {
       document.simulation.edges[col.lookupEdgeId] = { ...normalizeEdgeMechanism(document.simulation.edges[col.lookupEdgeId]), enabled: shouldRead };
       changed = true;

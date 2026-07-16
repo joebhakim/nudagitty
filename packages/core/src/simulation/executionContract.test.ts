@@ -70,6 +70,7 @@ function conditionedReplayDocument(): { document: GraphDocument; rows: number[][
     covariates: ["continuous", "binary", "count", "ordinal", "category", "positive", "proportion", "semicontinuous"]
   };
   document.simulation.datasets = { [dataset.name]: dataset };
+  document.graph.nodes.find((node) => node.id === "Row")!.roles.latent = true;
   document.simulation.nodes.Row = normalizeNodeMechanism({ distribution: { kind: "uniform", min: 0, max: dataset.rows.length }, noise: { kind: "constant", value: 0 } });
   document.simulation.nodes.Selector = normalizeNodeMechanism({ distribution: { kind: "normal", mean: 0, sd: 1 }, noise: { kind: "constant", value: 0 } });
   const types = {
