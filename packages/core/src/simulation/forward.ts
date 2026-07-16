@@ -1,15 +1,6 @@
-import { sampleDistribution } from "../distributions";
-import type { EdgeMechanism, GraphModel, SimulationSpec, VariableModel } from "../types";
-import type { StructuralContribution } from "./interpreter";
-import {
-  coerceVariableValue,
-  edgeContribution,
-  finalizeNodeValue,
-  gateProbability,
-  interactionContribution,
-  plasmodePassthroughMechanism,
-  sampleRootValue
-} from "./interpreter";
+import type { GraphModel, SimulationSpec, VariableModel } from "../types";
+import { evaluatePreparedNode } from "./evaluator";
+import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { prepareDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 
@@ -25,6 +16,11 @@ export type ForwardIntervention = (context: ForwardInterventionContext) => numbe
 export interface ForwardSamples {
   samples: Record<string, number[]>;
   lastValues: Record<string, number>;
+}
+
+export interface PreparedForwardOptions {
+  intervention?: DynamicIntervention;
+  rootProvider?: RootValueProvider;
 }
 
 /**
@@ -57,6 +53,15 @@ export function runPreparedInterpretedForward(
   sampleCount: number,
   intervention?: ForwardIntervention
 ): ForwardSamples {
+  return runPreparedCanonicalForward(prepared, rng, sampleCount, { intervention });
+}
+
+export function runPreparedCanonicalForward(
+  prepared: PreparedDgp,
+  rng: () => number,
+  sampleCount: number,
+  options: PreparedForwardOptions = {}
+): ForwardSamples {
   const spec = prepared.spec;
   const samples: Record<string, number[]> = Object.fromEntries(prepared.order.map((id) => [id, []]));
   let lastValues: Record<string, number> = {};
@@ -64,55 +69,14 @@ export function runPreparedInterpretedForward(
   for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
     const values: Record<string, number> = {};
     for (const preparedNode of prepared.nodes) {
-      const { id, mechanism, variable } = preparedNode;
-      const intervened = intervention?.({ nodeId: id, sampleIndex, values, variable });
-      if (intervened !== null && intervened !== undefined) {
-        values[id] = coerceVariableValue(intervened, variable);
-        continue;
-      }
-      if (Object.hasOwn(spec.overrides, id)) {
-        values[id] = coerceVariableValue(spec.overrides[id] ?? 0, variable);
-        continue;
-      }
-      if (preparedNode.source === "root") {
-        values[id] = sampleRootValue(mechanism.distribution, variable, rng, true);
-        continue;
-      }
-      const nodeContributions: StructuralContribution[] = [];
-      let value = mechanism.intercept;
-      let lookupContribution: number | null = null;
-      const parentMechanisms: Record<string, EdgeMechanism> = {};
-      for (const preparedEdge of preparedNode.activeIncoming) {
-        const parent = preparedEdge.edge.source;
-        const edgeMechanism = preparedEdge.mechanism;
-        parentMechanisms[parent] = edgeMechanism;
-        const contribution = edgeContribution(values[parent] ?? 0, edgeMechanism);
-        const absorbing = edgeMechanism.kind === "absorbing";
-        nodeContributions.push({ value: contribution, absorbing });
-        if (edgeMechanism.kind === "table_lookup") lookupContribution = contribution;
-        if (!absorbing) value += contribution;
-      }
-      const rawLookup = preparedNode.rawLookup;
-      const effectiveMechanism = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
-      if (rawLookup) value = lookupContribution!;
-      const interaction = interactionContribution(values, effectiveMechanism);
-      const noise = sampleDistribution(effectiveMechanism.noise, rng);
-      value += interaction + noise;
-      const gateProb = variable.valueType === "semicontinuous"
-        ? gateProbability(effectiveMechanism, values, parentMechanisms)
-        : 1;
-      values[id] = finalizeNodeValue(
-        value,
-        effectiveMechanism,
-        variable,
-        nodeContributions,
-        effectiveMechanism.intercept + interaction + noise,
+      const evaluated = evaluatePreparedNode(preparedNode, values, {
+        realization: "stochastic",
+        sampleIndex,
         rng,
-        true,
-        gateProb,
-        noise,
-        rawLookup
-      );
+        overrides: spec.overrides,
+        ...options
+      });
+      values[preparedNode.id] = evaluated.value;
     }
     lastValues = values;
     for (const id of prepared.order) samples[id]?.push(values[id] ?? 0);

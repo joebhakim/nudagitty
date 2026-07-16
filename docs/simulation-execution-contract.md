@@ -135,9 +135,31 @@ A2′ is the behavior-neutral organizational subset of the original sequence:
 4. A shadow test independently recomputes the legacy derivations, including the known replay and parallel-edge
    traps; raw-row/RNG parity and the full golden suite guard execution.
 
-This pass intentionally contains no caching, batching, worker/RNG redesign, packed lowering, benchmarking, or
-other performance work. Capability/decline-result types, scenario separation, the explicit root-provider seam,
-and a single canonical evaluator remain later semantic consolidation.
+This pass intentionally contained no caching, batching, worker/RNG redesign, packed lowering, benchmarking,
+or other performance work. Capability/decline-result types and scenario separation remain later work; A3 has
+since delivered the explicit root-provider seam and canonical scalar evaluator.
+
+## A3 canonical evaluator delivered
+
+`evaluatePreparedNode` is now the one scalar definition of:
+
+1. `dynamic intervention > hard override > root provider > authored source` precedence and support coercion;
+2. root, replay, and structural-node execution;
+3. regular/absorbing edge contributions, interactions, noise, gate, link, and response realization; and
+4. optional per-edge contribution tracing.
+
+Representative, conditioned empirical, replay, and dynamic/interpreted execution all call it. Rejection
+sampling matches after a canonical row; importance sampling supplies root/noise proposal adapters carrying
+their log weights instead of evaluating another structural equation.
+
+Copula draws now enter through a distinct root provider in both scalar and optimized execution. A hard `do()`
+therefore wins by construction rather than because a callback knows when to return `null`. This also corrects
+source-backed copulas under conditioned scalar execution: their members have structural joint-source arrows,
+but still receive their coupled values from the provider.
+
+The optimized runner remains a numeric lowering with its own response-family switch. It consumes the same
+prepared source classification and the same external-source resolver, and raw-row/RNG parity remains the
+guardrail. Consolidating or replacing that lowering is A4, not A3.
 
 ## Original A2 follow-on sequence
 

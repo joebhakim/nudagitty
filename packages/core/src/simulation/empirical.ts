@@ -1,9 +1,7 @@
-import { createSeededRandomSource, sampleDistribution } from "../distributions";
+import { createSeededRandomSource } from "../distributions";
 import type {
-  EdgeMechanism,
   GraphModel,
   NodeDistribution,
-  NodeMechanism,
   SimulatedEmpiricalDistribution,
   SimulationConditioningSummary,
   SimulationSelectionCondition,
@@ -22,23 +20,16 @@ import {
   selectionConditionUsesRef,
   shouldUseImportanceSampling
 } from "./conditioning";
-import { compilePreparedModel, runCompiledForward } from "./compiled";
+import { compilePreparedModel, runPreparedCompiledForward } from "./compiled";
 import { drawCopulaBlockSample } from "../copulaVine";
 import type { PreparedCopulaBlock } from "../copulaVine";
 import { VARIANCE_EPSILON } from "./constants";
-import type { StructuralContribution } from "./interpreter";
-import { coerceVariableValue, edgeContribution, finalizeNodeValue, gateProbability, interactionContribution, plasmodePassthroughMechanism, sampleRootValue } from "./interpreter";
+import { evaluatePreparedNode } from "./evaluator";
+import type { NodeProposal, ProposedDraw } from "./evaluator";
 import { clampProbability, inverseStandardNormalCdf, standardNormalCdf } from "./math";
 import { choleskyDecomposition } from "../stats/linalg";
 import { prepareDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
-
-interface GuidedSample {
-  value: number;
-  logWeight: number;
-  guided: boolean;
-  possible: boolean;
-}
 
 export interface EmpiricalSimulation {
   byNode: Record<string, SimulatedEmpiricalDistribution>;
@@ -93,33 +84,31 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
   const logWeights: number[] = [];
   const rng = createSeededRandomSource((spec.seed || 1) ^ 0x9E3779B9);
   const conditions = prepared.selectionConditions;
-  // Copula blocks couple root-covariate marginals via a moderated mixture vine. Only valid on roots;
-  // when present, the analytic/compiled fast paths are skipped so the coupled draw runs in the loop.
+  // Copula blocks couple root-covariate marginals via a moderated mixture vine. Their dependent roots rule
+  // out linear-Gaussian importance sampling; unconditioned compiled execution receives them through the
+  // explicit root-provider seam, while conditioned execution supplies the same provider to the scalar loop.
   // The roots-only rule now lives in ONE place (copulaActivation.ts) — it used to be inline here and
   // ABSENT from runSimulation, which is how the analytic path came to be computed from independent roots.
   const blocks = prepared.activeCopulaBlocks;
   const preparedBlocks = prepared.preparedCopulaBlocks;
-  const blockNodeIds = prepared.copulaNodeIds;
   const linearGaussianImportance = blocks.length === 0
     ? simulateLinearGaussianConditionedEmpirical(prepared, conditions, sampleCount, rng)
     : null;
   if (linearGaussianImportance) return linearGaussianImportance;
   // Fast path: unconditioned forward sampling (no rejection/importance) via the compiled loop.
-  // Copula blocks ride the same fast path — draw the coupled root values up front and inject them
-  // through the intervention hook (which skips those nodes' own draws), instead of the slow loop.
+  // Copula blocks ride the same fast path — draw the coupled values up front and supply them independently
+  // of dynamic interventions, instead of forcing the provider through an intervention callback.
   if (conditions.length === 0) {
     const compiled = compilePreparedModel(prepared);
     if (compiled) {
-      let intervention: Parameters<typeof runCompiledForward>[4];
+      let rootProvider: ((context: { nodeId: string; sampleIndex: number }) => number | undefined) | undefined;
       if (blocks.length > 0) {
         const blockSamples = drawBlockSamplesCached(preparedBlocks, sampleCount, spec, prepared, rng);
-        // A do()-override on a coupled node MUST win over the copula draw and sever its coupling: the
-        // copula is a latent common cause (a bidirected edge), so do(X) cuts that edge at X. Returning
-        // null here lets runCompiledForward apply the override; the other coupled nodes keep their
-        // (marginal) coupled draws, now independent of the forced constant — exactly ADMG do() semantics.
-        intervention = (ctx) => (blockNodeIds.has(ctx.nodeId) && !Object.hasOwn(spec.overrides, ctx.nodeId) ? (blockSamples[ctx.nodeId]?.[ctx.sampleIndex] ?? 0) : null);
+        rootProvider = ({ nodeId, sampleIndex }) => Object.hasOwn(blockSamples, nodeId)
+          ? (blockSamples[nodeId]?.[sampleIndex] ?? 0)
+          : undefined;
       }
-      const { samples } = runCompiledForward(compiled, spec, rng, sampleCount, intervention);
+      const { samples } = runPreparedCompiledForward(compiled, spec, rng, sampleCount, { rootProvider });
       const logWeights = new Array<number>(sampleCount).fill(0);
       const weights = normalizedWeights(logWeights);
       return {
@@ -144,67 +133,34 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
   while (attempts < maxAttempts && accepted < sampleCount) {
     attempts += 1;
     const values: Record<string, number> = {};
-    // Draw the coupled block values for this attempt up front; block (root) nodes read them below.
+    // Draw the coupled block values for this attempt up front; the canonical evaluator reads them from its
+    // root provider after dynamic and hard interventions have had precedence.
     const blockDraw: Record<string, number> = {};
     for (const pb of preparedBlocks) Object.assign(blockDraw, drawCopulaBlockSample(pb, rng));
+    const rootProvider = ({ nodeId }: { nodeId: string }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined;
     let logWeight = 0;
     let possible = true;
     let guidedThisSample = false;
     for (const preparedNode of prepared.nodes) {
       if (!possible) break;
-      const { id, mechanism, variable } = preparedNode;
+      const { id } = preparedNode;
       const condition = conditions.find(([conditionId]) => conditionId === id)?.[1] ?? null;
-      if (Object.hasOwn(spec.overrides, id)) {
-        values[id] = coerceVariableValue(spec.overrides[id] ?? 0, variable);
-      } else {
-        if (preparedNode.source === "root" && blockNodeIds.has(id)) {
-          values[id] = coerceVariableValue(blockDraw[id] ?? 0, variable); // coupled draw from the vine
-        } else if (preparedNode.source === "root") {
-          const guided = condition && shouldUseImportanceSampling(condition) ? guidedRootSample(mechanism.distribution, condition, variable, rng) : null;
-          if (guided) {
-            if (!guided.possible) possible = false;
-            values[id] = guided.value;
-            logWeight += guided.logWeight;
-            guidedThisSample = guidedThisSample || guided.guided;
-          } else {
-            values[id] = sampleRootValue(mechanism.distribution, variable, rng, true);
-          }
-        } else {
-          const nodeContributions: StructuralContribution[] = [];
-          let value = mechanism.intercept;
-          let lookupContribution: number | null = null;
-          const parentMechanisms: Record<string, EdgeMechanism> = {};
-          for (const preparedEdge of preparedNode.activeIncoming) {
-            const parent = preparedEdge.edge.source;
-            const edgeMechanism = preparedEdge.mechanism;
-            parentMechanisms[parent] = edgeMechanism;   // the gate needs each parent's basis
-            const contribution = edgeContribution(values[parent] ?? 0, edgeMechanism);
-            const absorbing = edgeMechanism.kind === "absorbing";
-            nodeContributions.push({ value: contribution, absorbing });
-            if (edgeMechanism.kind === "table_lookup") lookupContribution = contribution;
-            if (!absorbing) value += contribution;
-          }
-          // Plasmode: a node read from data (an ENABLED table_lookup, no interactions) IS the cell value —
-          // ignore the other structural edges AND its own intercept/noise/combiner, so a stale fitted
-          // marginal can never be added on top of the column. Matches core.ts / compiled.ts.
-          const rawLookup = preparedNode.rawLookup;
-          const mech = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
-          if (rawLookup) value = lookupContribution!;
-          const interaction = interactionContribution(values, mech);
-          const base = value + interaction;
-          const guided = condition && shouldUseImportanceSampling(condition) ? guidedAdditiveNoiseSample(base, mech, variable, condition, rng) : null;
-          if (guided) {
-            if (!guided.possible) possible = false;
-            values[id] = guided.value;
-            logWeight += guided.logWeight;
-            guidedThisSample = guidedThisSample || guided.guided;
-            continue;
-          }
-          const noise = sampleDistribution(mech.noise, rng);
-          value += interaction + noise;
-          const gateProb = variable.valueType === "semicontinuous" ? gateProbability(mech, values, parentMechanisms) : 1;
-          values[id] = finalizeNodeValue(value, mech, variable, nodeContributions, mech.intercept + interaction + noise, rng, true, gateProb, noise, rawLookup);
-        }
+      const proposal = condition && shouldUseImportanceSampling(condition)
+        ? importanceProposal(condition)
+        : undefined;
+      const evaluated = evaluatePreparedNode(preparedNode, values, {
+        realization: "stochastic",
+        sampleIndex: attempts - 1,
+        rng,
+        overrides: spec.overrides,
+        rootProvider,
+        proposal
+      });
+      values[id] = evaluated.value;
+      if (evaluated.proposal) {
+        if (!evaluated.proposal.possible) possible = false;
+        logWeight += evaluated.proposal.logWeight;
+        guidedThisSample = guidedThisSample || evaluated.proposal.guided;
       }
     }
     if (!possible) continue;
@@ -309,26 +265,16 @@ function sampleResidual(factor: number[][], rng: () => number): number[] {
   return factor.map((row) => row.reduce((sum, coefficient, index) => sum + coefficient * (z[index] ?? 0), 0));
 }
 
-function guidedRootSample(distribution: NodeDistribution, condition: SimulationSelectionCondition, variable: VariableModel, rng: () => number): GuidedSample | null {
-  if (!isImportanceSamplingValueType(variable)) return null;
-  return guidedDistributionSample(distribution, condition, 0, rng);
+function importanceProposal(condition: SimulationSelectionCondition): NodeProposal {
+  return ({ stage, node, distribution, shift, rng }) => {
+    if (!isImportanceSamplingValueType(node.variable)) return null;
+    const effectiveCombiner = node.rawLookup ? "additive" : node.mechanism.combiner;
+    if (stage === "noise" && effectiveCombiner !== "additive") return null;
+    return guidedDistributionSample(distribution, condition, shift, rng);
+  };
 }
 
-function guidedAdditiveNoiseSample(
-  base: number,
-  mechanism: NodeMechanism,
-  variable: VariableModel,
-  condition: SimulationSelectionCondition,
-  rng: () => number
-): GuidedSample | null {
-  if (!isImportanceSamplingValueType(variable)) return null;
-  if (mechanism.combiner !== "additive") return null;
-  const guided = guidedDistributionSample(mechanism.noise, condition, base, rng);
-  if (!guided) return null;
-  return { ...guided, value: base + guided.value };
-}
-
-function guidedDistributionSample(distribution: NodeDistribution, condition: SimulationSelectionCondition, shift: number, rng: () => number): GuidedSample | null {
+function guidedDistributionSample(distribution: NodeDistribution, condition: SimulationSelectionCondition, shift: number, rng: () => number): ProposedDraw | null {
   const [lower, upper] = selectionBounds(condition);
   const shiftedLower = lower - shift;
   const shiftedUpper = upper - shift;

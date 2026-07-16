@@ -8,6 +8,8 @@ import type {
   VariableModel
 } from "../types";
 import { clamp01, coerceBinary, coerceVariableValue, edgeContribution, ordinalThresholds, safeExp, sigmoid, softplus } from "./interpreter";
+import { resolveExternalNodeValue } from "./evaluator";
+import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { prepareDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 
@@ -150,34 +152,45 @@ export function compilePreparedModel(prepared: PreparedDgp): CompiledModel | nul
 
 type CompiledIntervention = (ctx: { nodeId: string; sampleIndex: number; values: Record<string, number>; variable: VariableModel }) => number | null | undefined;
 
+export interface PreparedCompiledForwardOptions {
+  intervention?: DynamicIntervention;
+  rootProvider?: RootValueProvider;
+}
+
 // The hot loop. `out[i]` holds node i's N draws; mirrors the interpreted loops draw-for-draw.
 export function runCompiledForward(compiled: CompiledModel, spec: SimulationSpec, rng: () => number, sampleCount: number, intervention?: CompiledIntervention): { samples: Record<string, number[]>; lastValues: Record<string, number> } {
+  return runPreparedCompiledForward(compiled, spec, rng, sampleCount, { intervention });
+}
+
+/** Internal execution entry point with the canonical root-provider seam. */
+export function runPreparedCompiledForward(
+  compiled: CompiledModel,
+  spec: SimulationSpec,
+  rng: () => number,
+  sampleCount: number,
+  options: PreparedCompiledForwardOptions = {}
+): { samples: Record<string, number[]>; lastValues: Record<string, number> } {
   const plan = compiled.plan;
   const numNodes = plan.length;
   const vals = new Float64Array(numNodes);
   const out: number[][] = plan.map(() => new Array<number>(sampleCount));
-  const overrideVal = new Float64Array(numNodes).fill(Number.NaN);
-  for (let i = 0; i < numNodes; i += 1) {
-    const node = plan[i]!;
-    if (Object.hasOwn(spec.overrides, node.id)) overrideVal[i] = coerceVariableValue(spec.overrides[node.id] ?? 0, node.variable);
-  }
   const valuesRecord: Record<string, number> = {};
   for (let s = 0; s < sampleCount; s += 1) {
-    // Intervention callbacks receive the current topological prefix, not a full row left over from the
-    // previous sample. Reuse the object (important for the copula injection hot path) but clear its keys.
-    if (intervention && s > 0) for (let i = 0; i < numNodes; i += 1) delete valuesRecord[plan[i]!.id];
+    // Dynamic interventions and root providers receive the current topological prefix, not a full row left
+    // over from the previous sample. Reuse the object, but clear its keys between samples when either runs.
+    if ((options.intervention || options.rootProvider) && s > 0) {
+      for (let i = 0; i < numNodes; i += 1) delete valuesRecord[plan[i]!.id];
+    }
     for (let i = 0; i < numNodes; i += 1) {
       const n = plan[i]!;
       let v: number;
-      if (intervention) {
-        const intervened = intervention({ nodeId: n.id, sampleIndex: s, values: valuesRecord, variable: n.variable });
-        if (intervened !== null && intervened !== undefined) {
-          v = coerceVariableValue(intervened, n.variable);
-          vals[i] = v; out[i]![s] = v; valuesRecord[n.id] = v; continue;
-        }
-      }
-      if (!Number.isNaN(overrideVal[i])) {
-        v = overrideVal[i]!;
+      const external = resolveExternalNodeValue(n, valuesRecord, {
+        sampleIndex: s,
+        overrides: spec.overrides,
+        ...options
+      });
+      if (external) {
+        v = external.value;
       } else if (n.isRoot) {
         v = n.rootSampler(rng);
         if (n.binaryNonBernoulliRoot) v = coerceBinary(v);

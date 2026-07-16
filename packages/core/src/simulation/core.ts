@@ -1,8 +1,7 @@
-import { createSeededRandomSource, sampleDistribution } from "../distributions";
+import { createSeededRandomSource } from "../distributions";
 import { copulaInertReason, labelOf } from "../copulaActivation";
 import { drawCopulaBlockSample } from "../copulaVine";
 import type {
-  EdgeMechanism,
   GraphModel,
   NodeDistribution,
   NodeMechanism,
@@ -23,9 +22,8 @@ import {
   shouldApplyAnalyticInference
 } from "./conditioning";
 import { empiricalDistribution, emptyEmpiricalDistribution, simulatePreparedEmpiricalDistributions } from "./empirical";
+import { evaluatePreparedNode } from "./evaluator";
 import { runPreparedInterpretedForward } from "./forward";
-import type { StructuralContribution } from "./interpreter";
-import { coerceVariableValue, edgeContribution, finalizeNodeValue, gateProbability, interactionContribution, plasmodePassthroughMechanism, sampleRootValue } from "./interpreter";
 import { prepareDgp } from "./prepare";
 import type { PreparedNode } from "./prepare";
 
@@ -66,59 +64,31 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   if (prepared.preparedCopulaBlocks.length > 0) {
     for (const preparedBlock of prepared.preparedCopulaBlocks) Object.assign(blockDraw, drawCopulaBlockSample(preparedBlock, rng));
   }
+  const rootProvider = ({ nodeId }: { nodeId: string }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined;
 
   for (const preparedNode of prepared.nodes) {
     const { id, mechanism, variable } = preparedNode;
-    if (Object.hasOwn(spec.overrides, id)) {
-      const value = coerceVariableValue(spec.overrides[id] ?? 0, variable);
-      values[id] = value;
-      analyticByNode.set(id, analyticConstant(value, "hard do intervention"));
-      continue;
-    }
-    // A COUPLED MEMBER takes its value from the block, not from its parents. Its only parent is the joint
-    // source, and that edge is STRUCTURE (so d-separation sees the latent common cause) — it generates
-    // nothing. Exactly the shape of a plasmode node, which IS its data cell.
-    if (Object.hasOwn(blockDraw, id)) {
-      const value = coerceVariableValue(blockDraw[id] ?? 0, variable);
-      values[id] = value;
-      analyticByNode.set(id, null);   // NORTA through a vine is not a linear-Gaussian marginal
-      continue;
-    }
-    if (preparedNode.source === "root") {
-      const analytic = analyticDistribution(mechanism.distribution, "root distribution");
-      const value = sampleRootValue(mechanism.distribution, variable, rng);
-      values[id] = variable.valueType === "distributional" ? distributionProjection(analytic, value) : value;
-      analyticByNode.set(id, analytic);
-      continue;
-    }
-    let value = mechanism.intercept;
-    const nodeContributions: StructuralContribution[] = [];
-    let lookupContribution: number | null = null;
-    const parentMechanisms: Record<string, EdgeMechanism> = {};   // the gate needs each parent's basis
-    for (const preparedEdge of preparedNode.activeIncoming) {
-      const parent = preparedEdge.edge.source;
-      const edgeMechanism = preparedEdge.mechanism;
-      parentMechanisms[parent] = edgeMechanism;
-      const contribution = edgeContribution(values[parent] ?? 0, edgeMechanism);
-      contributions[preparedEdge.edge.id] = contribution;
-      const absorbing = edgeMechanism.kind === "absorbing";
-      nodeContributions.push({ value: contribution, absorbing });
-      if (edgeMechanism.kind === "table_lookup") lookupContribution = contribution;
-      if (!absorbing) value += contribution;
-    }
-    // Plasmode: a node read from data (a table_lookup edge, no interactions) IS the cell value — ignore the
-    // other structural edges (the causal DAG for adjustment, not a regenerating model) AND the node's own
-    // intercept/noise/combiner (a stale fitted marginal must not be added on top). Matches compiled.
-    const rawLookup = preparedNode.rawLookup;
-    const mech = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
-    if (rawLookup) value = lookupContribution!;
-    const interaction = interactionContribution(values, mech);
-    const noise = sampleDistribution(mech.noise, rng);
-    value += interaction + noise;
-    const analytic = analyticForStructuralNode(preparedNode, mech, analyticByNode);
-    const gateProb = variable.valueType === "semicontinuous" ? gateProbability(mech, values, parentMechanisms) : 1;
-    const finalized = finalizeNodeValue(value, mech, variable, nodeContributions, mech.intercept + interaction + noise, rng, false, gateProb, noise, rawLookup);
-    values[id] = variable.valueType === "distributional" ? distributionProjection(analytic, finalized) : finalized;
+    const evaluated = evaluatePreparedNode(preparedNode, values, {
+      realization: "representative",
+      sampleIndex: 0,
+      rng,
+      overrides: spec.overrides,
+      rootProvider,
+      traceContributions: true
+    });
+    for (const contribution of evaluated.contributions ?? []) contributions[contribution.edgeId] = contribution.value;
+
+    const analytic = evaluated.source === "hard_override"
+      ? analyticConstant(evaluated.value, "hard do intervention")
+      : evaluated.source === "root_provider"
+        ? null
+        : evaluated.source === "root"
+          ? analyticDistribution(mechanism.distribution, "root distribution")
+          : analyticForStructuralNode(preparedNode, evaluated.effectiveMechanism, analyticByNode);
+    const authored = evaluated.source === "root" || evaluated.source === "replay" || evaluated.source === "structural";
+    values[id] = authored && variable.valueType === "distributional"
+      ? distributionProjection(analytic, evaluated.value)
+      : evaluated.value;
     analyticByNode.set(id, analytic);
   }
   const selectionConditions = prepared.selectionConditions;

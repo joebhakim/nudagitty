@@ -1,6 +1,6 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: active on `canary`; A1 and the behavior-neutral A2′ consolidation are complete.
+Status: active on `canary`; A1, the behavior-neutral A2′ consolidation, and A3 are complete.
 
 This is the working checklist for two related cleanups:
 
@@ -52,7 +52,7 @@ deferred until these two refactors are complete.
 - [x] Cover dynamic-intervention versus hard-override precedence.
 - [x] Verify hard overrides and dynamic interventions canonicalize count, ordinal, and categorical values
   identically in interpreted and optimized execution before descendants consume them.
-- [ ] Cover hard override versus root-provider precedence once A2/A3 replaces the copula callback convention
+- [x] Cover hard override versus root-provider precedence once A2/A3 replaces the copula callback convention
   with an explicit root-provider seam.
 - [x] Verify a dynamic-intervention callback sees only the current partial row, never downstream values from
   the preceding sample.
@@ -84,8 +84,9 @@ deferred until these two refactors are complete.
 
 A2′ deliberately does **not** add caching, scenario batching, output projection, worker changes, packed
 operators, benchmarks, or kernel/RNG tuning. Those are performance work to revisit separately. It also does
-not adopt the target replay contract, root-provider seam, canonical node evaluator, capability/decline-result
-types, or the intervened-result cleanup; those remain explicit semantic follow-ons below.
+not adopt the target replay contract, capability/decline-result types, or the intervened-result cleanup; those
+remain explicit semantic follow-ons below. A3 subsequently delivered the root-provider seam and canonical
+scalar evaluator.
 
 - [ ] Add `prepareDgp(graph, spec)` as the single owner of:
   - runtime dataset registration;
@@ -108,34 +109,35 @@ types, or the intervened-result cleanup; those remain explicit semantic follow-o
 
 ### A3. Establish one canonical node evaluator
 
-- [ ] Implement source precedence once.
-- [ ] Implement root, replay, and structural-node evaluation once.
-- [ ] Implement predictor construction once: intercept, regular contributions, interactions, noise, gate,
+- [x] Implement source precedence once.
+- [x] Implement root, replay, and structural-node evaluation once.
+- [x] Implement predictor construction once: intercept, regular contributions, interactions, noise, gate,
   absorbing contributions, then response realization.
-- [ ] Make optional contribution tracing a flag/output of the evaluator rather than a separate loop.
-- [ ] Migrate the representative pass to the prepared evaluator.
-- [ ] Migrate the slow empirical loop to the prepared evaluator.
-- [ ] Migrate dynamic-intervention simulation to the prepared evaluator.
-- [ ] Preserve the existing seed partitions and expected-value display behavior during migration.
+- [x] Make optional contribution tracing a flag/output of the evaluator rather than a separate loop.
+- [x] Migrate the representative pass to the prepared evaluator.
+- [x] Migrate the slow empirical loop to the prepared evaluator.
+- [x] Migrate dynamic-intervention simulation to the prepared evaluator; optimized execution shares the same
+  external-source resolver and remains a separately parity-checked lowering.
+- [x] Preserve the existing seed partitions and expected-value display behavior during migration.
 
 ### A4. Make optimized execution a backend, not a second semantics
 
-- [ ] Make the optimized batch runner consume `PreparedDgp`.
+- [x] Make the optimized batch runner consume `PreparedDgp`.
 - [ ] Reuse the same prepared response-family and edge functions; remove its duplicate family switch where
   practical.
 - [ ] Keep typed-array storage and allocation-free hot loops where they measurably help.
-- [ ] Ensure the optimized backend cannot silently acquire a different replay or intervention contract.
+- [x] Ensure the optimized backend cannot silently acquire a different replay or intervention contract.
 - [ ] Benchmark representative examples before and after; investigate material regressions rather than
   sacrificing semantic unification preemptively.
 - [ ] Delete the old duplicated loops only after parity coverage passes.
 
 ### A5. Put conditioning around the canonical executor
 
-- [ ] Keep rejection sampling as post-row matching around canonical forward draws.
-- [ ] Express guided root/noise draws as proposal adapters that return a draw and log weight.
-- [ ] Keep response-family finalization in the canonical evaluator after a proposed noise/root draw.
+- [x] Keep rejection sampling as post-row matching around canonical forward draws.
+- [x] Express guided root/noise draws as proposal adapters that return a draw and log weight.
+- [x] Keep response-family finalization in the canonical evaluator after a proposed noise/root draw.
 - [ ] Derive analytic and linear-Gaussian-importance eligibility from `PreparedDgp` capabilities.
-- [ ] Verify conditioning changes the target population, not the structural meaning of any replayed node.
+- [x] Verify conditioning changes the target population, not the structural meaning of any replayed node.
 - [ ] Keep analytic sampling as an explicit specialized backend, with a reason when it declines.
 
 ### A6. Manual distribution oracle — parallel browser pass
