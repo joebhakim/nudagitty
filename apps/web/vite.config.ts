@@ -24,13 +24,14 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        // Two pages: the app, and a standalone chart gallery (deployable to a
-        // gallery.* subdomain). In dev both are served at / and /gallery.html.
+        // The app plus standalone review/explainer artifacts. Vite serves each HTML entry directly in dev
+        // and emits the same path in production.
         main: resolve(root, "index.html"),
         gallery: resolve(root, "gallery.html"),
         "joint-lab": resolve(root, "joint-lab.html"),
         effects: resolve(root, "effects.html"),
         dependence: resolve(root, "dependence.html"),
+        "setup-summary": resolve(root, "setup-summary.html"),
         // Prototype-only: side-by-side design variants for editor chrome (see src/uilab/).
         "ui-lab": resolve(root, "ui-lab.html")
       }
