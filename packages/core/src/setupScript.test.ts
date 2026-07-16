@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { EXAMPLES, exampleDocument } from "./examples";
+import { exampleDocumentV3 } from "./resolution/examplesV3";
 import { analyzeSetup, setupScript, SETUP_GLYPHS as G } from "./setupScript";
 
 /**
@@ -100,6 +101,19 @@ describe("the derived structure disagrees with the author — correctly", () => 
 });
 
 describe("the glyphs say what they mean", () => {
+  it("schema v3 reads native parameter authority, empirical sources, and imposed effects", () => {
+    const lal = analyzeSetup(exampleDocumentV3("lalonde-fit-recover-2part")!);
+    const outcome = lal.nodes.find((n) => n.id === "Earnings_78")!;
+
+    expect(lal.edges).toEqual({ plumbing: 10, fitted: 15, authored: 3, total: 28 });
+    expect(lal.effectOwner).toBe("authored");
+    expect(lal.facts).toContain("imposed   +1794   extensive 62%");
+    expect(outcome.cells.ownI).toBe(G.fitted);
+    expect(outcome.cells.ownN).toBe(G.fitted); // shape + scale, not a legacy hard-coded `sd` slot
+    expect(lal.nodes.find((n) => n.id === "Age")!.cells.ownI).toBe(G.fromData);
+    expect(lal.nodes.find((n) => n.id === "Row_source")!.cells.ownI).toBe(G.plumbing);
+  }, 60000);
+
   it("the family glyph IS the support", () => {
     expect(cellOf("lalonde-fit-recover-2part", "Earnings_78", rowKey("family"))).toBe(G.twopart);  // ≥ zero or more
     expect(cellOf("lalonde-fit-recover-2part", "In_program", rowKey("family"))).toBe(G.binary);    // ½

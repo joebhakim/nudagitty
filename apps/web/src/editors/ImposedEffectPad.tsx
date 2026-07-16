@@ -1,7 +1,14 @@
 import type React from "react";
 import { useMemo, useRef, useState } from "react";
-import type { GraphDocument, ImposedEffect } from "@nudagitty/core";
-import { dataImpliedEffect, imposableEffect, imposedEffectContext, suggestImposedShare } from "@nudagitty/core";
+import type { GraphDocumentV3, ImposedEffect, ParameterRef } from "@nudagitty/core";
+import {
+  dataImpliedEffectV3,
+  imposableEffectV3,
+  imposedEffectContextV3,
+  imposedEffectEdgeV3,
+  parameterAuthorityForRef,
+  suggestImposedShareV3
+} from "@nudagitty/core";
 import { Checkbox, InfoDot } from "../controls";
 
 export interface ImposeSpec { exposure: string; outcome: string; target: number; extensiveShare?: number }
@@ -23,15 +30,14 @@ const FIT_TRAP_TIP =
  * Now it says something, and offers the one-click fix.
  */
 export function EffectEdgeFitWarning(props: {
-  document: GraphDocument;
+  document: GraphDocumentV3;
   edge: { id: string; source: string; target: string };
-  onAuthor: (key: string) => void;
+  onAuthor: (ref: ParameterRef) => void;
 }) {
   const nodes = props.document.graph.nodes;
   const isExposure = nodes.find((n) => n.id === props.edge.source)?.roles?.exposure;
   const isOutcome = nodes.find((n) => n.id === props.edge.target)?.roles?.outcome;
-  const key = `e:${props.edge.id}`;
-  const fitted = props.document.metadata.pins?.includes(key);
+  const fitted = parameterAuthorityForRef(props.document, { kind: "edge_coefficient", edgeId: props.edge.id })?.kind === "fitted";
   if (!isExposure || !isOutcome || !fitted) return null;
   return (
     <div className="effect-fit-warning">
@@ -41,7 +47,7 @@ export function EffectEdgeFitWarning(props: {
         association</b>, not the causal effect. Fitting it teaches the simulator your bias — <code>do()</code>{" "}
         will just hand it back, and there is no imposed truth to recover.
       </p>
-      <button type="button" onClick={() => props.onAuthor(key)}>Author it instead</button>
+      <button type="button" onClick={() => props.onAuthor({ kind: "edge_coefficient", edgeId: props.edge.id })}>Author it instead</button>
     </div>
   );
 }
@@ -57,17 +63,17 @@ const SHAPE_TIP =
  * LaLonde benchmark from a spreadsheet could not actually rebuild it. Now they can, in two fields.
  */
 export function ImposeEffectCard(props: {
-  document: GraphDocument;
+  document: GraphDocumentV3;
   edgeId: string;
   onImpose: (spec: ImposeSpec) => void;
 }) {
-  const cand = useMemo(() => imposableEffect(props.document, props.edgeId), [props.document, props.edgeId]);
+  const cand = useMemo(() => imposableEffectV3(props.document, props.edgeId), [props.document, props.edgeId]);
   const [text, setText] = useState("");
   const twoPart = cand?.family === "two_part";
   // The two-margin fit runs an IRLS over every row and does NOT depend on the typed target — so it is
   // memoized on the document alone, and typing costs only the cheap S(γ) map.
   const implied = useMemo(
-    () => (cand && twoPart ? dataImpliedEffect(props.document, cand.exposure, cand.outcome) : null),
+    () => (cand && twoPart ? dataImpliedEffectV3(props.document, cand.exposure, cand.outcome) : null),
     [props.document, cand?.exposure, cand?.outcome, twoPart] // eslint-disable-line react-hooks/exhaustive-deps
   );
   if (!cand) return null;
@@ -75,7 +81,7 @@ export function ImposeEffectCard(props: {
   const target = Number(text);
   const valid = text.trim() !== "" && Number.isFinite(target) && Math.abs(target) > 1e-9;
   const suggestion = valid && twoPart
-    ? suggestImposedShare(props.document, cand.exposure, cand.outcome, target, implied)
+    ? suggestImposedShareV3(props.document, cand.exposure, cand.outcome, target, implied)
     : null;
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 
@@ -137,12 +143,13 @@ export function ImposeEffectCard(props: {
  * engine uses to derive the coefficients — so what you see is literally what the DGP does.
  */
 export function ImposedEffectPad(props: {
-  document: GraphDocument;
+  document: GraphDocumentV3;
   edgeId: string;
   onChange: (patch: Partial<ImposedEffect>) => void;
   onClear: () => void;
 }) {
-  const ctx = useMemo(() => imposedEffectContext(props.document), [props.document]);
+  const active = useMemo(() => imposedEffectEdgeV3(props.document), [props.document]);
+  const ctx = useMemo(() => imposedEffectContextV3(props.document), [props.document]);
   const [locked, setLocked] = useState(true);
   const [preview, setPreview] = useState<{ gamma: number; delta: number } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -151,7 +158,7 @@ export function ImposedEffectPad(props: {
   // (for an additive outcome the coefficient simply IS the ATE — there is nothing to choose).
   if (!ctx || ctx.family !== "two_part" || ctx.edgeId !== props.edgeId) return null;
 
-  const share = props.document.metadata.imposedEffect?.extensiveShare ?? 0;
+  const share = active?.constraint.extensiveShare ?? 0;
   const maxShare = ctx.maxExtensiveShare;
   const committed = ctx.solve(share);
   const at = preview ?? committed;

@@ -14,6 +14,56 @@ export interface NodeDgpAxes {
   resolution: ResolutionStatus;
 }
 
+export type DgpProvenance = "data" | "not-learned" | "fitted" | "authored";
+
+export interface DgpDocumentProvenance {
+  nodes: Map<string, DgpProvenance>;
+  edges: Map<string, DgpProvenance>;
+}
+
+/** Return the declared owner of one parameter slot. This is the native v3
+ * replacement for inferring ownership from the schema-v2 pins/authored lists. */
+export function parameterAuthorityForRef(
+  document: GraphDocumentV3,
+  ref: ParameterRef
+): ParameterAuthority | null {
+  const key = parameterRefKey(ref);
+  return document.dgp.parameters.find((parameter) => parameterRefKey(parameter.ref) === key)?.authority ?? null;
+}
+
+/** Canvas-level summary derived from explicit v3 sources and parameter authorities. */
+export function documentDgpProvenance(document: GraphDocumentV3): DgpDocumentProvenance {
+  const observedNodes = new Set(document.data.attachments.map((attachment) => attachment.nodeId));
+  const nodes = new Map(document.graph.nodes.map((node): [string, DgpProvenance] => [
+    node.id,
+    observedNodes.has(node.id) ? "data" : "authored"
+  ]));
+  const edges = new Map<string, DgpProvenance>();
+  for (const edge of document.graph.edges) {
+    const realization = document.dgp.edgeRealizations[edge.id];
+    if (realization?.kind === "source_relation") {
+      if (realization.blockKind === "empirical") edges.set(edge.id, "data");
+      else {
+        const block = document.dgp.copulaBlocks.find((candidate) => candidate.id === realization.blockId);
+        edges.set(edge.id, block?.authority.kind === "fitted" ? "fitted" : "authored");
+      }
+      continue;
+    }
+    if (realization?.kind === "legacy_observed_term") {
+      edges.set(edge.id, "data");
+      continue;
+    }
+    const parameter = document.dgp.parameters.find((candidate) =>
+      candidate.ref.kind === "edge_coefficient" && candidate.ref.edgeId === edge.id);
+    const authority = parameter?.authority;
+    edges.set(edge.id,
+      authority?.kind === "fitted" ? "fitted"
+        : authority?.kind === "unset" || (!authority && observedNodes.has(edge.target)) ? "not-learned"
+          : "authored");
+  }
+  return { nodes, edges };
+}
+
 /** Query the four independent provenance axes; no label is inferred from another axis. */
 export function nodeDgpAxes(document: GraphDocumentV3, nodeId: string): NodeDgpAxes {
   const parameters = document.dgp.parameters

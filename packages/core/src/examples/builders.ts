@@ -64,7 +64,7 @@ export function layoutExampleDocument(document: GraphDocument): GraphDocument {
   };
 }
 
-function layoutExampleGraph(graph: GraphModel): GraphModel {
+export function layoutExampleGraph(graph: GraphModel): GraphModel {
   if (graph.nodes.length <= 1) return graph;
   const directedEdges = graph.edges.filter(isRankedEdge);
   const rankById = rankExampleNodes(graph, directedEdges);

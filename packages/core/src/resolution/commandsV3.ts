@@ -323,7 +323,27 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       document.dgp.empiricalBlocks[command.block.id] = clone(command.block);
       refreshEmpiricalBlockFingerprint(document, command.block.id);
       for (const member of command.block.members) document.dgp.nodeSources[member.nodeId] = { kind: "empirical", blockId: command.block.id };
+      if (command.block.sourceNodeId) {
+        for (const member of command.block.members) {
+          const relationId = edgeId(command.block.sourceNodeId, member.nodeId, "directed");
+          if (!document.graph.edges.some((edge) => edge.id === relationId)) {
+            document.graph.edges.push({
+              id: relationId,
+              source: command.block.sourceNodeId,
+              target: member.nodeId,
+              kind: "directed"
+            });
+          }
+          document.dgp.edgeRealizations[relationId] = {
+            kind: "source_relation",
+            edgeId: relationId,
+            blockKind: "empirical",
+            blockId: command.block.id
+          };
+        }
+      }
       for (const edgeId of command.relationEdgeIds ?? []) {
+        if (!document.graph.edges.some((edge) => edge.id === edgeId)) continue;
         document.dgp.edgeRealizations[edgeId] = {
           kind: "source_relation",
           edgeId,
@@ -339,14 +359,6 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       }
       removeNodeFromEmpiricalSource(document, command.nodeId);
       document.dgp.nodeSources[command.nodeId] = { kind: "equation" };
-      for (const edgeId of command.sourceRelationEdgeIds ?? []) {
-        const edge = document.graph.edges.find((candidate) => candidate.id === edgeId);
-        if (!edge || edge.target !== command.nodeId) continue;
-        const previous = document.dgp.edgeRealizations[edgeId];
-        if (previous?.kind === "source_relation") {
-          document.dgp.edgeRealizations[edgeId] = { kind: "legacy_noop", edgeId, reason: "attachment_only" };
-        }
-      }
       return null;
     case "fit_parameters": {
       for (const ref of command.fit.outputs) {
@@ -358,12 +370,6 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       for (const ref of command.fit.outputs) setAuthority(document, ref, { kind: "fitted", fitId: command.fit.id });
       removeNodeFromEmpiricalSource(document, command.fit.nodeId);
       document.dgp.nodeSources[command.fit.nodeId] = { kind: "equation" };
-      for (const edge of document.graph.edges.filter((candidate) => candidate.target === command.fit.nodeId)) {
-        const realization = document.dgp.edgeRealizations[edge.id];
-        if (realization?.kind === "source_relation" && realization.blockKind === "empirical") {
-          document.dgp.edgeRealizations[edge.id] = { kind: "legacy_noop", edgeId: edge.id, reason: "attachment_only" };
-        }
-      }
       return null;
     }
     case "set_parameter": {
@@ -568,10 +574,17 @@ function removeNodeFromEmpiricalSource(document: GraphDocumentV3, nodeId: string
   if (source?.kind !== "empirical") return;
   const block = document.dgp.empiricalBlocks[source.blockId];
   if (!block) return;
+  const removedEdgeIds = new Set<string>();
   for (const edge of document.graph.edges.filter((candidate) => candidate.target === nodeId)) {
     if (isSourceRelationFor(document, edge.id, "empirical", block.id)) {
-      document.dgp.edgeRealizations[edge.id] = { kind: "legacy_noop", edgeId: edge.id, reason: "attachment_only" };
+      removedEdgeIds.add(edge.id);
+      delete document.dgp.edgeRealizations[edge.id];
     }
+  }
+  if (removedEdgeIds.size > 0) {
+    document.graph.edges = document.graph.edges.filter((edge) => !removedEdgeIds.has(edge.id));
+    document.dgp.parameters = document.dgp.parameters.filter((parameter) =>
+      parameter.ref.kind !== "edge_coefficient" || !removedEdgeIds.has(parameter.ref.edgeId));
   }
   block.members = block.members.filter((member) => member.nodeId !== nodeId);
   if (block.members.length === 0) delete document.dgp.empiricalBlocks[block.id];

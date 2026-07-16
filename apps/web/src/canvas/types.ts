@@ -44,7 +44,6 @@ export interface GraphCanvasProps {
   edgeProvenanceById: Map<string, Provenance>;
   residualVerdicts: Map<string, "ok" | "weak" | "violated">;
   onNoiseClick: (id: string) => void;
-  changedElements: { nodeIds: Set<string>; edgeIds: Set<string> };
   disabledEdgeIds: Set<string>;
   /** Edges that are drawn but contribute NOTHING to generation, because their target replays its data
    *  column. Not the same as disabled — the user never switched these off; the engine just ignores them. */

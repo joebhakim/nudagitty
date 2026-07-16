@@ -4,6 +4,7 @@ import { normalizeVariableModel } from "../graph";
 import { drawnDataParents } from "../fit/dataBinding";
 import { fitLinearModel } from "../fit/regression";
 import { imposedEffectContext, sigmoid01 } from "./solver";
+import type { CovariateDataset } from "../data/dataset";
 
 /** What the DATA says about the effect — the outcome-regression estimate, on BOTH margins. Never a truth. */
 export interface DataImpliedEffect {
@@ -18,6 +19,62 @@ export interface DataImpliedEffect {
    * suggest a SHAPE, and the UI must say so rather than invent one.
    */
   extensiveShare: number | null;
+}
+
+/** Dataset-level kernel shared by the schema-v2 adapter and native v3 attachment query. */
+export function estimateDataImpliedEffect(
+  dataset: Pick<CovariateDataset, "rows">,
+  outcomeColumn: number,
+  exposureColumn: number,
+  confounderColumns: readonly number[]
+): DataImpliedEffect | null {
+  const rows = dataset.rows;
+  if (rows.length < 8 || outcomeColumn < 0 || exposureColumn < 0 || confounderColumns.some((column) => column < 0)) return null;
+  const predictors = [...confounderColumns, exposureColumn];
+  const p = predictors.length;
+  const y = rows.map((row) => row[outcomeColumn] ?? 0);
+  const X = rows.map((row) => predictors.map((column) => row[column] ?? 0));
+  const positive: number[] = y.map((value) => (value > 0 ? 1 : 0));
+  const nPos = positive.reduce((sum, value) => sum + value, 0);
+  if (nPos < p + 2 || nPos === rows.length) return null;
+
+  const gateFit = fitLinearModel(positive, X, new Array(rows.length).fill(0), true, true);
+  if (!gateFit) return null;
+  const positiveIndexes = y.map((value, index) => (value > 0 ? index : -1)).filter((index) => index >= 0);
+  const amountFit = fitLinearModel(
+    positiveIndexes.map((index) => Math.log(y[index]!)),
+    positiveIndexes.map((index) => X[index]!),
+    new Array(positiveIndexes.length).fill(0), true, false
+  );
+  if (!amountFit) return null;
+
+  const gamma = gateFit.coefs[p - 1]!;
+  const delta = amountFit.coefs[p - 1]!;
+  const halfVariance = (amountFit.residualSd * amountFit.residualSd) / 2;
+  let extensive = 0;
+  let intensive = 0;
+  let ate = 0;
+  for (const row of rows) {
+    let gatePredictor = gateFit.intercept;
+    let amountPredictor = amountFit.intercept;
+    for (let index = 0; index < confounderColumns.length; index += 1) {
+      const value = row[confounderColumns[index]!] ?? 0;
+      gatePredictor += gateFit.coefs[index]! * value;
+      amountPredictor += amountFit.coefs[index]! * value;
+    }
+    const p0 = sigmoid01(gatePredictor);
+    const p1 = sigmoid01(gatePredictor + gamma);
+    const a0 = Math.exp(amountPredictor + halfVariance);
+    const a1 = a0 * Math.exp(delta);
+    extensive += (p1 - p0) * a0;
+    intensive += p1 * (a1 - a0);
+    ate += p1 * a1 - p0 * a0;
+  }
+  extensive /= rows.length;
+  intensive /= rows.length;
+  ate /= rows.length;
+  const usable = ate > 0 && extensive >= 0 && intensive >= 0;
+  return { gamma, delta, extensive, intensive, ate, extensiveShare: usable ? extensive / ate : null };
 }
 
 /**
@@ -36,8 +93,8 @@ export function dataImpliedEffect(document: GraphDocument, exposureId: string, o
   const col = observed.column(outcomeId);
   const expCol = observed.column(exposureId);
   if (!col || !expCol || col.dataColumn < 0 || expCol.dataColumn < 0 || expCol.datasetId !== col.datasetId) return null;
-  const rows = observed.resolve(col)?.dataset.rows ?? [];
-  if (rows.length < 8) return null;
+  const dataset = observed.resolve(col)?.dataset;
+  if (!dataset) return null;
 
   // Predictors: the outcome's other data parents, then the exposure LAST (so its coefficient is coefs[p-1]).
   const confounders = drawnDataParents(document, outcomeId, observed)
@@ -45,52 +102,12 @@ export function dataImpliedEffect(document: GraphDocument, exposureId: string, o
     .map((e) => ({ source: e.source, col: observed.column(e.source) }))
     .filter((c): c is { source: string; col: ObservedColumnBinding } =>
       Boolean(c.col && c.col.datasetId === col.datasetId && c.col.dataColumn >= 0));
-  const predictors = [...confounders.map((c) => c.col.dataColumn), expCol.dataColumn];
-  const p = predictors.length;
-
-  const y = rows.map((r) => r[col.dataColumn] ?? 0);
-  const X = rows.map((r) => predictors.map((j) => r[j] ?? 0));
-  const positive: number[] = y.map((v) => (v > 0 ? 1 : 0));
-  const nPos = positive.reduce((s, v) => s + v, 0);
-  if (nPos < p + 2 || nPos === rows.length) return null;   // no zeros ⇒ no gate ⇒ no split to speak of
-
-  const gateFit = fitLinearModel(positive, X, new Array(rows.length).fill(0), true, true);
-  if (!gateFit) return null;
-  const posIdx = y.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0);
-  const amtFit = fitLinearModel(
-    posIdx.map((i) => Math.log(y[i]!)),
-    posIdx.map((i) => X[i]!),
-    new Array(posIdx.length).fill(0), true, false
+  return estimateDataImpliedEffect(
+    dataset,
+    col.dataColumn,
+    expCol.dataColumn,
+    confounders.map((confounder) => confounder.col.dataColumn)
   );
-  if (!amtFit) return null;
-
-  const gamma = gateFit.coefs[p - 1]!;
-  const delta = amtFit.coefs[p - 1]!;
-  const h = (amtFit.residualSd * amtFit.residualSd) / 2;
-
-  // Decompose over the CONFOUNDER-only linear predictors — same construction as imposedEffectContext, so
-  // this share is directly comparable to the one the pad solves for.
-  let extensive = 0, intensive = 0, ate = 0;
-  for (const row of rows) {
-    let g = gateFit.intercept, a = amtFit.intercept;
-    for (let j = 0; j < confounders.length; j += 1) {
-      const v = row[predictors[j]!] ?? 0;
-      g += gateFit.coefs[j]! * v;
-      a += amtFit.coefs[j]! * v;
-    }
-    const p0 = sigmoid01(g), p1 = sigmoid01(g + gamma);
-    const a0 = Math.exp(a + h), a1 = a0 * Math.exp(delta);
-    extensive += (p1 - p0) * a0;
-    intensive += p1 * (a1 - a0);
-    ate += p1 * a1 - p0 * a0;
-  }
-  const n = rows.length;
-  extensive /= n; intensive /= n; ate /= n;
-
-  // A share is only meaningful when both margins push the SAME way and the total is positive. Otherwise the
-  // ratio is a number without a story (e.g. share = 3.1 because the intensive margin is −$8k).
-  const usable = ate > 0 && extensive >= 0 && intensive >= 0;
-  return { gamma, delta, extensive, intensive, ate, extensiveShare: usable ? extensive / ate : null };
 }
 
 /** Where a default extensive/intensive split comes from, so the UI can be honest about it. */

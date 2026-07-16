@@ -125,6 +125,8 @@ describe("schema-v3 authoring commands", () => {
     expect(equation.document.dgp.nodeSources.x).toEqual({ kind: "equation" });
     expect(Object.values(equation.document.dgp.empiricalBlocks).every((item) =>
       item.members.every((member) => member.nodeId !== "x"))).toBe(true);
+    expect(Object.values(equation.document.dgp.edgeRealizations).some((item) => item.kind === "legacy_noop")).toBe(false);
+    expect(equation.document.graph.edges.some((edge) => relationEdgeIds.includes(edge.id))).toBe(false);
     expect(equation.resolution.execution.ok).toBe(true);
 
     const restoredBlock = { ...block, sourceFingerprint: null };
@@ -136,6 +138,7 @@ describe("schema-v3 authoring commands", () => {
     expect(rows.ok).toBe(true);
     if (rows.ok) {
       expect(rows.document.dgp.nodeSources.x).toEqual({ kind: "empirical", blockId: block.id });
+      expect(rows.document.graph.edges.some((edge) => relationEdgeIds.includes(edge.id))).toBe(true);
       expect(rows.resolution.execution.ok).toBe(true);
     }
   });

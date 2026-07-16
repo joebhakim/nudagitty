@@ -119,20 +119,27 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
   const graph = document.graph;
   const order = topologicalOrder(graph) ?? graph.nodes.map((node) => node.id);
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const parentEdges = (id: string): GraphEdge[] => graph.edges.filter((edge) => edge.kind === "directed" && edge.target === id);
+  const parentEdges = (id: string): GraphEdge[] => graph.edges.filter((edge) => edge.kind === "directed" && edge.target === id &&
+    (!props.intent || props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation"));
   const mechOf = (id: string): NodeMechanism => normalizeNodeMechanism(document.simulation.nodes[id]);
   const edgeMechOf = (edge: GraphEdge): EdgeMechanism => normalizeEdgeMechanism(document.simulation.edges[edge.id]);
 
   // --- detect the data-generating mechanism for the covariate joint ---
   const edgeMechs = graph.edges.map(edgeMechOf);
   const nodeMechs = graph.nodes.map((node) => mechOf(node.id));
-  // Copula = node combiner (marginal transform); plasmode = table_lookup edge (Phase 3).
-  const hasCopula = nodeMechs.some((m) => m.combiner === "copula_marginal");
-  const hasPlasmode = edgeMechs.some((m) => (m.kind as string) === "table_lookup");
+  const hasCopula = props.intent
+    ? props.intent.dgp.copulaBlocks.length > 0
+    : nodeMechs.some((mechanism) => mechanism.combiner === "copula_marginal");
+  const empiricalBlocks = props.intent ? Object.values(props.intent.dgp.empiricalBlocks) : [];
+  const hasPlasmode = props.intent
+    ? empiricalBlocks.length > 0
+    : edgeMechs.some((mechanism) => (mechanism.kind as string) === "table_lookup");
   const adjusted = graph.nodes.filter((node) => node.roles.adjusted);
   const confounders = (adjusted.length > 0 ? adjusted : graph.nodes.filter((node) => parentEdges(node.id).length === 0));
   const confoundersHaveParents = confounders.some((node) => parentEdges(node.id).length > 0);
-  const plasmodeDataset = edgeMechs.find((m) => (m.kind as string) === "table_lookup")?.dataset;
+  const plasmodeDataset = props.intent && empiricalBlocks[0]
+    ? props.intent.data.datasets[empiricalBlocks[0].datasetId]?.name
+    : edgeMechs.find((mechanism) => (mechanism.kind as string) === "table_lookup")?.dataset;
   const dgmName = hasPlasmode ? `Plasmode — resampled real rows${plasmodeDataset ? ` (${plasmodeDataset})` : ""}`
     : hasCopula ? "Gaussian copula (specified dependence)"
     : confoundersHaveParents ? "Confounder DAG (edges among covariates)"

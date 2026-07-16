@@ -8,6 +8,7 @@ export { documentProvenance, edgeProvenance, nodeDataMode, nodeGenerates, nodePr
 export { gateCoefficientState, imposableEffect, imposedEffectEdge } from "./imposedEffect/query";
 export { imposedEffectContext } from "./imposedEffect/solver";
 export { dataImpliedEffect, suggestImposedShare } from "./imposedEffect/estimation";
+export { dataImpliedEffectV3, imposableEffectV3, imposedEffectContextV3, imposedEffectEdgeV3, suggestImposedShareV3 } from "./imposedEffect/v3";
 export { clearImposedEffect, imposeEffect, setImposedEffect } from "./imposedEffect/authoring";
 export { authorNumber, pinNodeEquation, syncGenerativeState, unlearnNumber, unpinForNode, unpinKey, unpinNumber } from "./fit/stateTransitions";
 export { reconcilePins } from "./fit/reconcile";

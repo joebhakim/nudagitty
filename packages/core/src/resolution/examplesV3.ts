@@ -1,65 +1,71 @@
-import { createGraphDocument } from "../graph";
-import { exampleDocument } from "../examples";
-import { DATASETS } from "../datasets";
+import { cloneGraph, defaultEdgeMechanism, defaultNodeMechanism, nowIso } from "../graph";
+import generatedExamples from "../examples/generated-v3.json";
 import type { GraphModel } from "../types";
-import { hydrateGraphDocumentV3 } from "./lifecycleV3";
-import { migrateGraphDocumentV2 } from "./migrateV2";
 import { resolveDgp } from "./resolveDgp";
-import { describeDatasetAsset } from "./datasetAssets";
+import { enumerateOwnableParameterRefs, readTemplateParameter } from "./parameterSlots";
 import type { GraphDocumentV3 } from "./schemaV3";
 
 export function exampleDocumentV3(id: string): GraphDocumentV3 | null {
-  const legacy = exampleDocument(id);
-  if (!legacy) return null;
-  const migrated = migrateGraphDocumentV2(legacy).document;
-  if (id === "fit-joint-perturb") upgradeFitJointExample(migrated);
-  const resolution = resolveDgp(migrated, undefined, migrated.materialization, { mode: "recompute" });
-  migrated.materialization = resolution.materialization;
-  if (!resolution.execution.ok) throw new Error(`Example ${id} does not carry an executable materialization.`);
-  return migrated;
-}
-
-function upgradeFitJointExample(document: GraphDocumentV3): void {
-  const dataset = DATASETS["lalonde-obs"];
-  const block = document.dgp.copulaBlocks[0];
-  if (!dataset || !block || block.authority.kind !== "fitted") return;
-  const fitId = block.authority.fitId;
-  const datasetId = "dataset:lalonde-obs";
-  const identity = describeDatasetAsset(datasetId, dataset);
-  document.data.datasets[datasetId] = {
-    id: datasetId,
-    name: "lalonde-obs",
-    legacyName: "lalonde-obs",
-    storage: "builtin",
-    fingerprint: identity.fingerprint,
-    rowOrderFingerprint: identity.rowOrderFingerprint,
-    columnFingerprints: identity.columnFingerprints
-  };
-  const members = [
-    { nodeId: "Age", column: "age", attachmentId: "attachment:fit-joint:age" },
-    { nodeId: "Education", column: "education", attachmentId: "attachment:fit-joint:education" }
-  ];
-  document.data.attachments.push(...members.map((member) => ({
-    id: member.attachmentId,
-    nodeId: member.nodeId,
-    datasetId,
-    column: member.column
-  })));
-  document.dgp.fits = document.dgp.fits.filter((fit) => fit.id !== fitId);
-  document.dgp.fits.push({
-    kind: "copula",
-    id: fitId,
-    blockId: block.id,
-    datasetId,
-    members: members.map(({ nodeId, attachmentId }) => ({ nodeId, attachmentId })),
-    algorithm: { kind: "gaussian_vine", pairwiseCap: 1500 }
-  });
-  document.materialization = { status: "unresolved", parameters: [], artifacts: [], fits: {}, constraints: {} };
+  const fixture = (generatedExamples as unknown as Record<string, GraphDocumentV3>)[id];
+  return fixture ? structuredClone(fixture) : null;
 }
 
 export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Untitled model"): GraphDocumentV3 {
-  const migrated = migrateGraphDocumentV2(createGraphDocument(graph, title)).document;
-  const hydrated = hydrateGraphDocumentV3(migrated);
-  if (!hydrated) throw new Error("Failed to construct schema-v3 document.");
-  return hydrated.document;
+  const model = cloneGraph({
+    kind: graph?.kind ?? "dag",
+    nodes: graph?.nodes ?? [],
+    edges: graph?.edges ?? []
+  });
+  const nodeEquations = Object.fromEntries(model.nodes.map((node) => [node.id, {
+    nodeId: node.id,
+    template: defaultNodeMechanism(node)
+  }]));
+  const edgeRealizations: GraphDocumentV3["dgp"]["edgeRealizations"] = Object.fromEntries(model.edges.flatMap((edge) =>
+    edge.kind === "directed"
+      ? [[edge.id, { kind: "equation" as const, edgeId: edge.id, template: defaultEdgeMechanism() }] as const]
+      : []));
+  const document: GraphDocumentV3 = {
+    schemaVersion: 3,
+    id: `model-${Math.random().toString(36).slice(2, 10)}`,
+    title,
+    graph: model,
+    data: { datasets: {}, attachments: [], derivations: [] },
+    dgp: {
+      nodeSources: Object.fromEntries(model.nodes.map((node) => [node.id, { kind: "equation" as const }])),
+      nodeEquations,
+      edgeRealizations,
+      empiricalBlocks: {},
+      copulaBlocks: [],
+      parameters: [],
+      fits: [],
+      constraints: []
+    },
+    scenario: {
+      seed: 1,
+      overrides: {},
+      selections: {},
+      nodeViews: Object.fromEntries(model.nodes.map((node) => [node.id, { ...node.variable.simulation }]))
+    },
+    materialization: { status: "unresolved", parameters: [], artifacts: [], fits: {}, constraints: {} },
+    metadata: {
+      longitudinal: {
+        timePoints: [],
+        variables: {},
+        treatmentStrategies: [],
+        estimands: [],
+        censoring: [],
+        survivalOutputs: []
+      },
+      sources: []
+    },
+    updatedAt: nowIso()
+  };
+  document.dgp.parameters = enumerateOwnableParameterRefs(document.dgp).map((ref) => {
+    const value = readTemplateParameter(document.dgp, ref);
+    return { ref, authority: value === null ? { kind: "unset" as const } : { kind: "authored" as const, value } };
+  });
+  const resolution = resolveDgp(document);
+  document.materialization = resolution.materialization;
+  if (!resolution.execution.ok) throw new Error(`Failed to construct executable schema-v3 document: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
+  return document;
 }

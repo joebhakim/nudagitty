@@ -125,14 +125,6 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   // between react-flow's own selection and the model-data sync. `wireArmed` = the pick-a-target step.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [wireArmed, setWireArmed] = useState(false);
-  // Transparency flash: briefly highlight the node/edge numbers a live re-fit just moved.
-  const [flashing, setFlashing] = useState<{ nodeIds: Set<string>; edgeIds: Set<string> }>({ nodeIds: new Set(), edgeIds: new Set() });
-  useEffect(() => {
-    if (props.changedElements.nodeIds.size === 0 && props.changedElements.edgeIds.size === 0) return undefined;
-    setFlashing(props.changedElements);
-    const timer = window.setTimeout(() => setFlashing({ nodeIds: new Set(), edgeIds: new Set() }), 1200);
-    return () => window.clearTimeout(timer);
-  }, [props.changedElements]);
   const selectedRef = useRef<Set<string>>(selectedIds);
   selectedRef.current = selectedIds;
   const wireArmedRef = useRef(false);
@@ -181,12 +173,12 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         onNodeClick: handleNodeSelect,
         onNoiseClick: props.onNoiseClick
       },
-      className: `prov-${props.nodeProvenanceById.get(node.id) ?? "authored"}${flashing.nodeIds.has(node.id) ? " prov-flash" : ""}`,
+      className: `prov-${props.nodeProvenanceById.get(node.id) ?? "authored"}`,
       selected,
       draggable: true,
       focusable: true
     };
-  }), [candidateInstrumentIds, handleNodeSelect, selectedIds, flashing, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.derived.nodes, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.simulation.nodeStates, props.simulation.values, props.showNoiseNodes]);
+  }), [candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.derived.nodes, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.simulation.nodeStates, props.simulation.values, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(false);
   const [cloudPositions, setCloudPositions] = useState<Record<string, { x: number; y: number }>>({});
@@ -285,9 +277,9 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         inert: props.inertEdgeIds?.has(edge.id) ?? false,
         onSelect: props.onEdgeClick
       },
-      className: `prov-${props.edgeProvenanceById.get(edge.id) ?? "authored"}${flashing.edgeIds.has(edge.id) ? " prov-flash" : ""}`
+      className: `prov-${props.edgeProvenanceById.get(edge.id) ?? "authored"}`
     };
-  }), [denseEdges, flashing, hiddenNodeIds, liveNodesById, props.disabledEdgeIds, props.edgeMechanisms, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.selection]);
+  }), [denseEdges, hiddenNodeIds, liveNodesById, props.disabledEdgeIds, props.edgeMechanisms, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.selection]);
 
   useEffect(() => {
     setNodes(computedNodes); // computedNodes.selected already reflects selectedIds — no merge needed

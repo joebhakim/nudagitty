@@ -49,11 +49,8 @@ import {
   addNode,
   orphanDataColumns,
   plasmodeSources,
-  nodeProvenance,
-  nodeGenerates,
   residualDiagnostics,
-  documentProvenance,
-  pinKeyElement,
+  documentDgpProvenance,
   isExogenous,
   replayState,
   addCategoryDummiesV3,
@@ -78,15 +75,13 @@ import {
   findNode,
   normalizeVariableModel,
   parseModel,
-  reconcileSimulationSpec,
   renameNode,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
   runSimulation,
   runResolvedSimulation,
   resolveDgp,
-  migrateGraphDocumentV2,
-  projectGraphDocumentV3ToV2,
+  legacyComputationDocumentV3,
   serializeModel,
   setNodeRole,
   updateNode,
@@ -262,13 +257,6 @@ function couplingId(blockId: string, a: string, b: string): string {
   return `${blockId}:${[a, b].sort().join("~")}`;
 }
 
-function parameterRefFromLegacyKey(key: string): ParameterRef | null {
-  if (key.startsWith("e:")) return { kind: "edge_coefficient", edgeId: key.slice(2) };
-  if (key.startsWith("ni:")) return { kind: "node_intercept", nodeId: key.slice(3) };
-  if (key.startsWith("nn:")) return { kind: "node_noise", nodeId: key.slice(3), parameter: "sd" };
-  return null;
-}
-
 function fitFamilyFor(node: GraphDocument["graph"]["nodes"][number], mechanism: NodeMechanism): EquationFitFamily {
   const valueType = normalizeVariableModel(node.variable).valueType;
   if (valueType === "binary") return "binary_logit";
@@ -335,7 +323,9 @@ function fittableDgpIntent(intent: GraphDocumentV3): boolean {
 
 export function App() {
   const authoringDocument = useWorkbenchStore((state) => state.document);
-  const document = useMemo(() => projectGraphDocumentV3ToV2(authoringDocument), [authoringDocument]);
+  // Temporary public-type bridge for estimator/output modules. It contains resolved execution, never v2
+  // pins/authored authority; all live authoring and provenance queries read authoringDocument directly.
+  const document = useMemo(() => legacyComputationDocumentV3(authoringDocument), [authoringDocument]);
   const history = useWorkbenchStore((state) => state.history);
   const future = useWorkbenchStore((state) => state.future);
   const selection = useWorkbenchStore((state) => state.selection);
@@ -345,7 +335,6 @@ export function App() {
   const effectKind = useWorkbenchStore((state) => state.effectKind);
   const showProvenance = useWorkbenchStore((state) => state.showProvenance);
   const toggleProvenance = useWorkbenchStore((state) => state.toggleProvenance);
-  const changedPins = useWorkbenchStore((state) => state.changedPins);
   const bibliographyTopic = useWorkbenchStore((state) => state.bibliographyTopic);
   const showCausal = useWorkbenchStore((state) => state.showCausal);
   const showBiasing = useWorkbenchStore((state) => state.showBiasing);
@@ -358,10 +347,6 @@ export function App() {
   const modelDirty = useWorkbenchStore((state) => state.modelDirty);
   const scatterPair = useWorkbenchStore((state) => state.scatterPair);
   const commitAuthoring = useWorkbenchStore((state) => state.commit);
-  // Temporary schema-v2 editor adapter. B2e commands bypass this; B2g removes the remaining projection UI.
-  const commit = useCallback((next: GraphDocument) => {
-    commitAuthoring(migrateGraphDocumentV2(next).document);
-  }, [commitAuthoring]);
   const commitCommands = useCallback((commands: DgpAuthoringCommand[]) => {
     let next = authoringDocument;
     for (const command of commands) {
@@ -516,7 +501,7 @@ export function App() {
   // The document's "joint sources" as clouds — one unified visual for however the covariates' shared
   // dependence is generated. Two mechanisms today: a COPULA block (parametric — the latent projection
   // of the coupling; coupled nodes are children, a moderated edge's conditioner feeds INTO the cloud)
-  // and a PLASMODE row-source (empirical — a latent node fanning table_lookup edges to the covariates).
+  // and a PLASMODE row-source (empirical — a latent source relation fanning out to the covariates).
   // Both render as the same cloud; plasmode's real source node + edges are hidden by the canvas.
   const jointSources = useMemo<JointSourceCloud[]>(() => {
     const clouds: JointSourceCloud[] = [];
@@ -646,13 +631,8 @@ export function App() {
   // Provenance overlay: each node/edge's origin (authored / read-from-data / pinned-by-fit) + the
   // elements whose pinned numbers just moved (for the change flash).
   const provenance = useMemo(() => {
-    return documentProvenance(document);
-  }, [document]);
-  const changedElements = useMemo(() => {
-    const nodeIds = new Set<string>(); const edgeIds = new Set<string>();
-    for (const key of changedPins) { const el = pinKeyElement(key); if (el?.kind === "node") nodeIds.add(el.id); else if (el?.kind === "edge") edgeIds.add(el.id); }
-    return { nodeIds, edgeIds };
-  }, [changedPins]);
+    return documentDgpProvenance(authoringDocument);
+  }, [authoringDocument]);
   // The residual IS the estimated disturbance ε, so its check verdict lives on the always-shown ε satellites.
   // residualDiagnostics caches by fit signature, so recomputing every commit is cheap (only changed fits re-run).
   const [diagnosticsRunNonce, setDiagnosticsRunNonce] = useState(0);
@@ -816,18 +796,15 @@ export function App() {
     setEdgeSource(null);
     replaceGraph(graph);
     // Wiring into a still-reading data variable adds a NOT-LEARNED dependence — pause and offer to fit it.
-    setWirePrompt(nodeProvenance(document, target) === "data" && !nodeGenerates(document, target) ? target : null);
-  }, [document, edgeSource, replaceGraph, selectEdge]);
+    const attached = authoringDocument.data.attachments.some((attachment) => attachment.nodeId === target);
+    const readsRows = authoringDocument.dgp.nodeSources[target]?.kind === "empirical";
+    setWirePrompt(attached && readsRows ? target : null);
+  }, [authoringDocument.data.attachments, authoringDocument.dgp.nodeSources, document.graph, edgeSource, replaceGraph, selectEdge]);
 
   const updateModelFromText = useCallback(() => {
     const parsed = parseModel(modelText, document.title);
-    commit({
-      ...parsed.document,
-      id: document.id,
-      title: document.title,
-      simulation: reconcileSimulationSpec(parsed.document.graph, document.simulation)
-    });
-  }, [commit, document.id, document.simulation, document.title, modelText]);
+    commitCommands([{ kind: "replace_graph", graph: parsed.document.graph }]);
+  }, [commitCommands, document.title, modelText]);
 
   const loadExample = useCallback((id: string) => {
     const document = exampleDocumentV3(id);
@@ -1004,27 +981,17 @@ export function App() {
   const updateEdgeMechanism = useCallback((edge: GraphEdge, patch: Partial<EdgeMechanism>) => {
     trackEditCommitted("edge");
     const current = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    // Editing the coefficient/form AUTHORS the edge; a pure enable-toggle changes only its equation shape.
-    const onlyEnabled = Object.keys(patch).length === 1 && "enabled" in patch;
     const nextMechanism = normalizeEdgeMechanism({ ...current, ...patch });
-    if (!onlyEnabled) {
-      commitCommands([{
-        kind: "set_edge_equation",
-        edgeId: edge.id,
-        template: nextMechanism,
-        authorCoefficient: true
-      }]);
-      return;
-    }
-    commitCommands([{ kind: "set_edge_equation", edgeId: edge.id, template: nextMechanism }]);
+    commitCommands([{
+      kind: "set_edge_equation",
+      edgeId: edge.id,
+      template: nextMechanism,
+      authorCoefficient: true
+    }]);
   }, [commitCommands, document]);
 
   const updateEdgeCoefficient = useCallback((edge: GraphEdge, coefficient: number) => {
     updateEdgeMechanism(edge, { coefficient, beta1: coefficient, scale: coefficient });
-  }, [updateEdgeMechanism]);
-
-  const updateEdgeEnabled = useCallback((edge: GraphEdge, enabled: boolean) => {
-    updateEdgeMechanism(edge, { enabled });
   }, [updateEdgeMechanism]);
 
   const changeNodeFamily = useCallback((nodeId: string, kind: VariableModel["valueType"]) => {
@@ -1136,9 +1103,7 @@ export function App() {
     if (constraint) commitCommands([{ kind: "clear_constraint", constraintId: constraint.id }]);
   }, [authoringDocument.dgp.constraints, commitCommands]);
 
-  const fitParameterIntent = useCallback((key: string) => {
-    const ref = parameterRefFromLegacyKey(key);
-    if (!ref) return;
+  const fitParameterIntent = useCallback((ref: ParameterRef) => {
     const nodeId = ref.kind === "edge_coefficient"
       ? authoringDocument.graph.edges.find((edge) => edge.id === ref.edgeId)?.target
       : ref.nodeId;
@@ -1174,9 +1139,7 @@ export function App() {
     }]);
   }, [authoringDocument, commitCommands, document.simulation.nodes]);
 
-  const authorParameterIntent = useCallback((key: string) => {
-    const ref = parameterRefFromLegacyKey(key);
-    if (!ref) return;
+  const authorParameterIntent = useCallback((ref: ParameterRef) => {
     const nodeMechanism = ref.kind === "edge_coefficient" ? null : normalizeNodeMechanism(document.simulation.nodes[ref.nodeId]);
     const value = ref.kind === "edge_coefficient"
       ? normalizeEdgeMechanism(document.simulation.edges[ref.edgeId]).coefficient
@@ -1188,9 +1151,8 @@ export function App() {
     if (value !== null) commitCommands([{ kind: "set_parameter", ref, value }]);
   }, [commitCommands, document.simulation]);
 
-  const unsetParameterIntent = useCallback((key: string) => {
-    const ref = parameterRefFromLegacyKey(key);
-    if (ref) commitCommands([{ kind: "unset_parameter", ref }]);
+  const unsetParameterIntent = useCallback((ref: ParameterRef) => {
+    commitCommands([{ kind: "unset_parameter", ref }]);
   }, [commitCommands]);
 
   const setNodeDataModeIntent = useCallback((nodeId: string, mode: "read" | "fit" | "author") => {
@@ -1198,23 +1160,17 @@ export function App() {
       candidate.members.some((member) => member.nodeId === nodeId));
     const attachment = authoringDocument.data.attachments.find((item) => item.nodeId === nodeId);
     if (mode === "read" && !block && attachment) {
-      const relation = authoringDocument.graph.edges.find((edge) => {
-        if (edge.target !== nodeId) return false;
-        const realization = authoringDocument.dgp.edgeRealizations[edge.id];
-        return realization?.kind === "legacy_noop" && realization.reason === "attachment_only";
-      });
       const sibling = Object.values(authoringDocument.dgp.empiricalBlocks).find((candidate) =>
-        candidate.datasetId === attachment.datasetId && candidate.sourceNodeId === relation?.source);
+        candidate.datasetId === attachment.datasetId && candidate.sourceNodeId);
       block = sibling ? {
         ...sibling,
         members: [...sibling.members, { nodeId, column: attachment.column, attachmentId: attachment.id }]
       } : {
-        id: `empirical:rows:${encodeURIComponent(attachment.datasetId)}:${encodeURIComponent(relation?.source ?? nodeId)}`,
+        id: `empirical:rows:${encodeURIComponent(attachment.datasetId)}:${encodeURIComponent(nodeId)}`,
         datasetId: attachment.datasetId,
         sourceFingerprint: null,
         members: [{ nodeId, column: attachment.column, attachmentId: attachment.id }],
-        sampling: relation ? "joint_rows" : "independent_rows",
-        ...(relation ? { sourceNodeId: relation.source } : {})
+        sampling: "independent_rows"
       };
     }
     const sourceRelationEdgeIds = authoringDocument.graph.edges
@@ -1364,7 +1320,6 @@ export function App() {
             onSelectionCondition={setSelectionCondition}
             onSetOperation={setOperation}
             onCoefficient={updateEdgeCoefficient}
-            onEdgeEnabled={updateEdgeEnabled}
             onEdgeMechanism={updateEdgeMechanism}
             onDeleteEdge={deleteEdgeById}
             onSetDataMode={setNodeDataModeIntent}
@@ -1393,9 +1348,8 @@ export function App() {
     </Panel>
   );
 
-  // A shared link cannot carry an imported table, so a doc arriving this way has table_lookup columns that
-  // resolve to nothing. Previously that was silent (empty columns, a broken fit); now we say it and offer
-  // the fix.
+  // A compact shared link can omit carried rows while retaining attachment fingerprints. Previously that was
+  // silent (empty columns, a broken fit); now we say it and offer exact reattachment.
   const missingData = useMemo(() => missingDatasets(authoringDocument), [authoringDocument]);
 
   // REPLAY: which nodes are reading their data column, and therefore which drawn arrows are dead. The
@@ -1454,7 +1408,6 @@ export function App() {
         nodeProvenanceById={provenance.nodes}
         edgeProvenanceById={provenance.edges}
         residualVerdicts={residualVerdicts}
-        changedElements={changedElements}
         disabledEdgeIds={new Set(Object.entries(document.simulation.edges).filter(([, mechanism]) => !mechanism.enabled).map(([id]) => id))}
         inertEdgeIds={new Set(replay.inertEdges)}
         highlightedEdges={highlightedEdges}

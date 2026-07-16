@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { normalizeVariableModel, pinKeys } from "@nudagitty/core";
-import type { GraphDocument, GraphEdge, GraphNode, NodeCombinerKind, NodeMechanism, VariableModel } from "@nudagitty/core";
-import { gateCoefficientState } from "@nudagitty/core";
+import { normalizeVariableModel, parameterAuthorityForRef } from "@nudagitty/core";
+import type { GraphDocumentV3, GraphEdge, GraphNode, NodeCombinerKind, NodeMechanism, ParameterRef, VariableModel } from "@nudagitty/core";
 import { NODE_COMBINERS } from "../app/constants";
 
 // The generation block rendered as the node's REAL structural equation. The generative form is the thing
@@ -20,9 +19,10 @@ const STATE_NOTE: Record<DepState, string> = {
 };
 const STATES: DepState[] = ["not-learned", "fitted", "authored"];
 
-export function depStateOf(document: GraphDocument, key: string): DepState {
-  if (document.metadata.pins.includes(key)) return "fitted";
-  if (document.metadata.authored.includes(key)) return "authored";
+export function depStateOf(document: GraphDocumentV3, ref: ParameterRef): DepState {
+  const authority = parameterAuthorityForRef(document, ref);
+  if (authority?.kind === "fitted") return "fitted";
+  if (authority?.kind === "authored" || authority?.kind === "derived") return "authored";
   return "not-learned";
 }
 
@@ -102,7 +102,7 @@ export interface ParentTerm {
   label: string;
   coef: number | null;   // null ⇒ a non-linear mechanism (edit it on the edge)
   kind: string;
-  key: string;
+  ref: ParameterRef;
 }
 
 /** How this node's family renders as an equation. */
@@ -120,15 +120,15 @@ function shapeFor(variable: VariableModel, mechanism: NodeMechanism, chip: React
 
 export function EquationBlock(props: {
   node: GraphNode;
-  document: GraphDocument;
+  document: GraphDocumentV3;
   mechanism: NodeMechanism;
   isData: boolean;
   parents: ParentTerm[];
   onMechanism: (id: string, patch: Partial<NodeMechanism>) => void;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
-  onPinNumber: (key: string) => void;
-  onUnpinKey: (key: string) => void;
-  onUnlearnNumber: (key: string) => void;
+  onPinNumber: (ref: ParameterRef) => void;
+  onUnpinKey: (ref: ParameterRef) => void;
+  onUnlearnNumber: (ref: ParameterRef) => void;
   /** Jump to the edge carrying the imposed effect — where a DERIVED γ is legitimately changed. */
   onSelectEdge?: (edgeId: string) => void;
 }) {
@@ -137,11 +137,11 @@ export function EquationBlock(props: {
   const [linkOpen, setLinkOpen] = useState(false);
 
   // A from-scratch node's numbers are always authored; only a DATA node has the 3-way provenance.
-  const stateOf = (key: string): DepState => (isData ? depStateOf(doc, key) : "authored");
-  const setState = (key: string) => (s: DepState) => {
-    if (s === "fitted") props.onPinNumber(key);
-    else if (s === "authored") props.onUnpinKey(key);
-    else props.onUnlearnNumber(key);
+  const stateOf = (ref: ParameterRef): DepState => (isData ? depStateOf(doc, ref) : "authored");
+  const setState = (ref: ParameterRef) => (s: DepState) => {
+    if (s === "fitted") props.onPinNumber(ref);
+    else if (s === "authored") props.onUnpinKey(ref);
+    else props.onUnlearnNumber(ref);
   };
 
   const chip = <span className="node-name">{node.label || node.id}</span>;
@@ -149,8 +149,8 @@ export function EquationBlock(props: {
   const gate = mechanism.gate ?? null;
   const noiseSd = mechanism.noise.kind === "normal" ? mechanism.noise.sd : null;
 
-  const interceptKey = pinKeys.intercept(node.id);
-  const noiseKey = pinKeys.noise(node.id);
+  const interceptRef: ParameterRef = { kind: "node_intercept", nodeId: node.id };
+  const noiseRef: ParameterRef = { kind: "node_noise", nodeId: node.id, parameter: "sd" };
 
   const setGateCoef = (source: string, v: number) => {
     if (!gate) return;
@@ -162,18 +162,21 @@ export function EquationBlock(props: {
       <div className="eq-term">
         <span className="eq-lead">{lead} =</span>
         {forGate && gate
-          ? /* The gate INTERCEPT has no provenance key in core (only edges/intercept/noise do), so it can't
-               be authored-vs-fitted independently. It IS fitted (reconcilePins' gate fit sets it), so say so
-               and offer value-editing only — a re-fit will overwrite it. */
-            <NumberCell value={gate.intercept} state={isData ? "fitted" : "authored"} editable isData={false}
+          ? (() => {
+            const ref: ParameterRef = { kind: "gate_intercept", nodeId: node.id };
+            const authority = parameterAuthorityForRef(doc, ref);
+            const fitted = authority?.kind === "fitted";
+            const derived = authority?.kind === "derived";
+            return <NumberCell value={gate.intercept} state={stateOf(ref)} editable={!fitted && !derived} isData={false}
               onValue={(v) => props.onMechanism(node.id, { gate: { intercept: v, coefficients: gate.coefficients } })}
-              onState={() => {}} />
-          : <NumberCell value={mechanism.intercept} state={stateOf(interceptKey)} editable isData={isData}
+              onState={() => {}} />;
+          })()
+          : <NumberCell value={mechanism.intercept} state={stateOf(interceptRef)} editable isData={isData}
               onValue={(v) => props.onMechanism(node.id, { intercept: v })}
-              onState={setState(interceptKey)} />}
+              onState={setState(interceptRef)} />}
       </div>
       {parents.map((p) => {
-        const state = stateOf(p.key);
+        const state = stateOf(p.ref);
         const off = isData && state === "not-learned";
         // The gate's coefficient for this parent lives on mechanism.gate, not on the edge.
         const value = forGate ? (gate?.coefficients[p.edge.source] ?? 0) : p.coef;
@@ -188,13 +191,15 @@ export function EquationBlock(props: {
             </div>
           );
         }
-        // The GATE coefficient has no provenance key of its own (it lives on mechanism.gate, not the edge),
-        // so ask core who actually owns it. Typing into a cell the ENGINE owns is the lie we're removing:
+        // Ask the v3 parameter ledger who owns the gate coefficient. Typing into a cell the ENGINE owns
+        // is the lie we're removing:
         // a fitted γ silently reverts on the next gate re-fit, and a DERIVED γ is re-solved from the
         // estimand on every commit. You move a derived γ by moving the STORY, on the pad.
-        const gateState = forGate ? gateCoefficientState(doc, node.id, p.edge.source) : null;
-        const derived = gateState === "derived";
-        const gateFitted = gateState === "fitted";
+        const gateAuthority = forGate
+          ? parameterAuthorityForRef(doc, { kind: "gate_coefficient", nodeId: node.id, sourceId: p.edge.source })
+          : null;
+        const derived = gateAuthority?.kind === "derived";
+        const gateFitted = gateAuthority?.kind === "fitted";
         const cellState: DepState = derived ? "fitted" : state; // 📌-style chip; `derived` isn't a DepState
         return (
           <div className={`eq-term${off ? " is-off" : ""}${derived ? " is-derived" : ""}`} key={p.edge.id}>
@@ -202,7 +207,7 @@ export function EquationBlock(props: {
             <NumberCell value={off ? null : value} state={cellState}
               editable={!off && !derived && !gateFitted} isData={isData}
               onValue={(v) => (forGate ? setGateCoef(p.edge.source, v) : props.onCoefficient(p.edge, v))}
-              onState={derived ? () => {} : setState(p.key)} />
+              onState={derived ? () => {} : setState(p.ref)} />
             <span className="eq-mul">·</span>
             {/* Click the parent to open ITS arrow. The canvas is not a reliable route: the import lays nodes
                 out in a grid, so an edge between two NEIGHBOURS is drawn entirely underneath them and cannot
@@ -262,9 +267,9 @@ export function EquationBlock(props: {
         <div className="eq-term">
           <span className="eq-lead">ε ~</span>
           <span className="eq-dist">N(0,</span>
-          <NumberCell value={noiseSd} state={stateOf(noiseKey)} editable isData={isData}
+          <NumberCell value={noiseSd} state={stateOf(noiseRef)} editable isData={isData}
             onValue={(v) => props.onMechanism(node.id, { noise: { kind: "normal", mean: 0, sd: v } })}
-            onState={setState(noiseKey)} />
+            onState={setState(noiseRef)} />
           <span className="eq-dist">)</span>
         </div>
       )}

@@ -1,8 +1,9 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: active on `canary`; Track A, B0, B1, and B2a–B2f are complete. The prototype lifecycle originally
-planned as B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. B2g is the
-remaining compatibility-deletion boundary. Performance work remains deliberately separate from this refactor.
+Status: active on `canary`; Track A, B0, B1, and B2a–B2g are complete. The prototype lifecycle originally
+planned as B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. Schema-v2
+public API adapters remain quarantined for the later public-types pass; they are no longer live authoring
+state or a construction dependency. Performance work remains deliberately separate from this refactor.
 
 This is the working checklist for two related cleanups:
 
@@ -447,14 +448,28 @@ Sequence this as (1) remove the remaining projection-backed UI/query and model-t
 example factories emit v3 directly, then (3) delete the prototype core. Do not mix this deletion with prepared
 plan caching or packed execution; those use the new boundary afterward.
 
-- [ ] Remove `metadata.pins`, `metadata.authored`, pin-key state transitions, `nodeDataMode`, `nodeGenerates`,
-  `syncGenerativeState`, and unconditional reconciliation from the store commit path.
-- [ ] Remove `table_lookup` as an overloaded fit/replay/data-binding mechanism after empirical sources and
-  attachments own those jobs.
-- [ ] Remove internal `reconcilePins` callers; keep only a temporary deprecated/rejecting adapter if the later
-  public-types pass still needs source compatibility.
-- [ ] Delete global runtime-dataset correctness paths after every resolver receives explicit dataset access.
-- [ ] Verify no internal import or serialized v3 document depends on the removed representation.
+- [x] Remove `metadata.pins`, `metadata.authored`, pin-key state transitions, `nodeDataMode`, `nodeGenerates`,
+  `syncGenerativeState`, and unconditional reconciliation from the live store/editor path. Editors now pass
+  `ParameterRef` values and query v3 authorities directly; the dead `changedPins` store/canvas path is gone.
+- [x] Remove `table_lookup` as an authored fit/replay/data-binding mechanism. Native documents use attachments,
+  empirical blocks, source relations, and equation realizations; `table_lookup` survives only in v2 migration
+  and the narrow resolved-execution view for estimator modules whose public types are still schema v2.
+- [x] Remove live `reconcilePins` callers. Its remaining callers are the quarantined schema-v2 API and the
+  offline fixture generator; the app, v3 commands, hydration, imports, and example loading never invoke it.
+- [x] Delete runtime-dataset registration from native construction. Carried imports persist their exact asset;
+  built-ins are located by descriptor and accepted only when their fingerprints match.
+- [x] Verify serialized v3 examples contain no `table_lookup`, pins, or authored-key arrays and are loaded
+  without building or migrating v2 documents. The deterministic generator is an offline compatibility tool.
+
+B2g keeps one explicit type bridge: `legacyComputationDocumentV3` lowers resolved execution for estimator,
+diagnostic, and output modules still typed as `GraphDocument`. It projects no v2 authority, cannot be committed,
+and is not an authoring input. Renaming/converting those public computation types belongs to the already
+deferred public-types pass, not this lifecycle deletion.
+
+The generated fixtures also retain 18 `legacy_noop` realizations as migration audit records for old disabled
+or attachment-only edges. Native constructors and commands do not create them. Canonicalizing those records
+would change characterized legacy examples, so it belongs with an explicit migration rebaseline rather than
+being hidden inside this refactor.
 
 ### B3. Automated architecture and resolution gates
 

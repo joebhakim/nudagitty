@@ -1,12 +1,15 @@
 import type { DataFrame } from "./dataframe";
 import type { GraphDocument, GraphNode } from "./types";
-import { cloneDocument, createGraphDocument, createNode, edgeId, reconcileSimulationSpec } from "./graph";
-import { addPlasmodeCovariates, layoutExampleDocument, setBinaryVariable, setContinuousVariable, setVariable } from "./examples/builders";
+import { cloneDocument, createGraphDocument, createNode, edgeId, normalizeNodeMechanism, normalizeVariableModel, reconcileSimulationSpec } from "./graph";
+import { addPlasmodeCovariates, layoutExampleDocument, layoutExampleGraph, setBinaryVariable, setContinuousVariable, setVariable } from "./examples/builders";
 import { registerRuntimeDataset } from "./datasets";
 import { dataFrameToDataset } from "./dataframe";
 import { documentObservedData } from "./data/observedData";
-import { migrateGraphDocumentV2 } from "./resolution/migrateV2";
 import { resolveDgp } from "./resolution/resolveDgp";
+import { createGraphDocumentV3 } from "./resolution/examplesV3";
+import { describeDatasetAsset } from "./resolution/datasetAssets";
+import { datasetFingerprint } from "./fit/datasetAccess";
+import { parameterRefKey } from "./resolution/schemaV3";
 import type { GraphDocumentV3 } from "./resolution/schemaV3";
 
 // Turn a column name into a valid, unique node id (keep the original as the label).
@@ -63,9 +66,105 @@ export function documentFromDataFrame(df: DataFrame, options?: { title?: string;
   return laidOut;
 }
 
-/** Native persistence boundary for new imports; the v2 builder above is a temporary B2g construction adapter. */
+/** Native schema-v3 import. The legacy builder remains only for the public v2 compatibility API. */
 export function documentFromDataFrameV3(df: DataFrame, options?: { title?: string; datasetName?: string }): GraphDocumentV3 {
-  const document = migrateGraphDocumentV2(documentFromDataFrame(df, options)).document;
+  const datasetName = options?.datasetName ?? "user-data";
+  const dataset = dataFrameToDataset(df, datasetName);
+  if (df.columns.length === 0) return createGraphDocumentV3({ kind: "dag", nodes: [], edges: [] }, options?.title ?? "Imported data");
+
+  const taken = new Set<string>();
+  const columns = df.columns.map((column) => ({ column, id: sanitizeId(column.name, taken) }));
+  const sourceId = sanitizeId("Data_rows", taken);
+  const perRow = Math.min(5, Math.max(1, columns.length));
+  const gapX = 2.7;
+  const gapY = 3.0;
+  const width = (perRow - 1) * gapX;
+  const nodes: GraphNode[] = columns.map(({ column, id }, index) => {
+    const node = createNode(id, { x: (index % perRow) * gapX - width / 2, y: Math.floor(index / perRow) * gapY });
+    node.label = column.name;
+    const base = normalizeVariableModel(node.variable);
+    const description = `Imported column “${column.name}”.`;
+    node.variable = normalizeVariableModel({
+      ...base,
+      description,
+      unit: column.unit ?? "",
+      valueType: column.type === "binary" ? "binary" : column.type === "categorical" ? "categorical" : "continuous",
+      categories: column.type === "binary" ? ["0", "1"] : column.type === "categorical" ? column.categories ?? [] : [],
+      simulation: column.type === "binary" ? { ...base.simulation, mode: "expected_value" } : base.simulation
+    });
+    return node;
+  });
+  const source = createNode(sourceId, { x: 0, y: -gapY }, { latent: true });
+  source.label = "imported rows (resample)";
+  source.variable = normalizeVariableModel({
+    ...source.variable,
+    description: "Row resample index over the imported table (unobserved).",
+    unit: "row"
+  });
+  nodes.unshift(source);
+  const edges = columns.map(({ id }) => ({
+    id: edgeId(sourceId, id, "directed"),
+    source: sourceId,
+    target: id,
+    kind: "directed" as const
+  }));
+  const document = createGraphDocumentV3({ kind: "dag", nodes, edges }, options?.title ?? "Imported data");
+  document.graph = layoutExampleGraph(document.graph);
+  const datasetId = `dataset:${datasetName}`;
+  const identity = describeDatasetAsset(datasetId, dataset);
+  document.data.datasets[datasetId] = {
+    id: datasetId,
+    name: datasetName,
+    storage: "carried",
+    fingerprint: identity.fingerprint,
+    rowOrderFingerprint: identity.rowOrderFingerprint,
+    columnFingerprints: identity.columnFingerprints,
+    data: dataset
+  };
+  const members = columns.map(({ column, id }) => ({
+    nodeId: id,
+    column: column.name,
+    attachmentId: `attachment:${datasetId}:${id}`
+  }));
+  document.data.attachments = members.map((member) => ({
+    id: member.attachmentId,
+    nodeId: member.nodeId,
+    datasetId,
+    column: member.column
+  }));
+  const blockId = `empirical:${datasetId}`;
+  document.dgp.empiricalBlocks[blockId] = {
+    id: blockId,
+    datasetId,
+    sourceFingerprint: datasetFingerprint({
+      name: "__empirical_source__",
+      source: "schema-v3 selected columns",
+      columns: members.map((member) => member.column),
+      rows: dataset.rows.map((row) => members.map((member) => row[dataset.columns.indexOf(member.column)] ?? Number.NaN)),
+      covariates: []
+    }),
+    members,
+    sampling: "joint_rows",
+    sourceNodeId: sourceId
+  };
+  for (const member of members) document.dgp.nodeSources[member.nodeId] = { kind: "empirical", blockId };
+  for (const edge of edges) {
+    document.dgp.edgeRealizations[edge.id] = { kind: "source_relation", edgeId: edge.id, blockKind: "empirical", blockId };
+  }
+  document.dgp.nodeEquations[sourceId] = {
+    nodeId: sourceId,
+    template: normalizeNodeMechanism({
+      ...document.dgp.nodeEquations[sourceId]!.template,
+      distribution: { kind: "uniform", min: 0, max: dataset.rows.length },
+      intercept: 0,
+      noise: { kind: "constant", value: 0 }
+    })
+  };
+  const ownableKeys = new Set(Object.values(document.dgp.edgeRealizations).flatMap((realization) =>
+    realization.kind === "equation" ? [`edge:${realization.edgeId}:coefficient`] : []));
+  document.dgp.parameters = document.dgp.parameters.filter((parameter) =>
+    parameter.ref.kind !== "edge_coefficient" || ownableKeys.has(parameterRefKey(parameter.ref)));
+  document.materialization = { status: "unresolved", parameters: [], artifacts: [], fits: {}, constraints: {} };
   const resolution = resolveDgp(document);
   document.materialization = resolution.materialization;
   if (!resolution.execution.ok) {

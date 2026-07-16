@@ -39,7 +39,6 @@ type WorkbenchStore = {
   modelText: string;
   modelDirty: boolean;
   scatterPair: ScatterPair;
-  changedPins: string[];
   showProvenance: boolean;
   toggleProvenance: () => void;
   // A request to scroll the residual-test panel into view (nonce bumps so re-clicking the same ε re-fires).
@@ -79,7 +78,6 @@ function commitState(state: WorkbenchStore, next: GraphDocumentV3): Partial<Work
     modelText: serializeModel(document.graph),
     modelDirty: false,
     scatterPair: reconcileScatterPair(document.graph, state.scatterPair),
-    changedPins: []
   };
 }
 
@@ -130,7 +128,6 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   modelText: serializeModel(initialDocument.graph),
   modelDirty: false,
   scatterPair: defaultScatterPair(initialDocument.graph),
-  changedPins: [],
   showProvenance: false,
   toggleProvenance: () => set((state) => ({ showProvenance: !state.showProvenance })),
   focusResidual: null,

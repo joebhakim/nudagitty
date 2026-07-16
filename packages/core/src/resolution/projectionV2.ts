@@ -7,8 +7,21 @@ import type { GraphDocumentV3, ParameterRef } from "./schemaV3";
 import { lowerResolvedDgp } from "./lowerResolvedDgp";
 import { parameterRefKey } from "./schemaV3";
 
-/** Read-only compatibility projection for UI modules awaiting B2g deletion. Never use it as authoring input. */
+/**
+ * Narrow compatibility view for estimator/output modules whose public types still name GraphDocument.
+ * It carries resolved execution plus scenario/analysis metadata, but deliberately projects no v2 authority:
+ * live authoring and UI queries must read v3 sources/attachments/parameters directly.
+ */
+export function legacyComputationDocumentV3(document: GraphDocumentV3): GraphDocument {
+  return project(document, false);
+}
+
+/** Deprecated public compatibility projection. Never use it as authoring input. */
 export function projectGraphDocumentV3ToV2(document: GraphDocumentV3): GraphDocument {
+  return project(document, true);
+}
+
+function project(document: GraphDocumentV3, includeLegacyAuthority: boolean): GraphDocument {
   const resolution = resolveDgp(document);
   const lowered = resolution.execution.ok
     ? lowerResolvedDgp(resolution.execution.dgp, document.scenario)
@@ -17,10 +30,10 @@ export function projectGraphDocumentV3ToV2(document: GraphDocumentV3): GraphDocu
   const metadata: GraphDocumentMetadata = {
     longitudinal: structuredClone(document.metadata.longitudinal),
     sources: structuredClone(document.metadata.sources),
-    pins: document.dgp.parameters.flatMap((parameter) => parameter.authority.kind === "fitted"
-      ? keyForRef(parameter.ref, "fitted") : []),
-    authored: document.dgp.parameters.flatMap((parameter) => parameter.authority.kind === "authored"
-      ? keyForRef(parameter.ref, "authored") : []),
+    pins: includeLegacyAuthority ? document.dgp.parameters.flatMap((parameter) => parameter.authority.kind === "fitted"
+      ? keyForRef(parameter.ref, "fitted") : []) : [],
+    authored: includeLegacyAuthority ? document.dgp.parameters.flatMap((parameter) => parameter.authority.kind === "authored"
+      ? keyForRef(parameter.ref, "authored") : []) : [],
     ...(constraint ? {
       imposedEffect: {
         target: constraint.target,

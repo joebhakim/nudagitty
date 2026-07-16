@@ -4,9 +4,9 @@ Status: accepted design for the replacement Track B2 on 2026-07-16. B2a's intern
 migration landed as `5bb36c1`, `97541a6`, and `9e57fdb`; B2b projects schema-v2 data plumbing once at the
 compatibility boundary. B2c now implements the internal typed recipes, resolution/materialization build, and
 concrete `ResolvedDgp`, with a parity-only lowering through the existing engine. B2d–B2f now make
-`prepareDgp`, the store, commands, persistence, and the application simulation boundary schema v3. Old UI
-helpers remain available through an explicit schema-v2 read projection, plus one deterministic model-text
-import adapter, until B2g deletes them.
+`prepareDgp`, the store, commands, persistence, and the application simulation boundary schema v3. B2g
+removed the projection-backed authoring queries and model-text write adapter, made imports and curated
+example loading native v3, and quarantined the remaining schema-v2 public computation adapters.
 
 This decision replaces the prototype model in which `table_lookup.enabled`, `metadata.pins`, and
 `metadata.authored` jointly and indirectly decide whether a node reads data, generates an equation, is
@@ -432,10 +432,10 @@ Implementing B2d–B2f tightened four decisions that were easy to leave abstract
    schema v2. The later public-types pass should rename the canonical type deliberately rather than making B2g
    preserve that naming accident.
 
-One behavior remains intentionally undecided at this boundary: the old edge `enabled` toggle still edits the
-equation template through a v3 command. B2g must decide whether to remove that UI, make a zero coefficient the
-explicit authored no-effect model, or introduce a first-class dormant-equation state. It must not quietly
-reuse `enabled` as source selection or provenance.
+The old edge `enabled` toggle is removed at B2g. In v3, a structural equation edge participates in generation;
+an authored zero coefficient is the explicit no-effect equation, and deleting the edge removes the structural
+claim. If a future workflow needs a dormant-but-retained equation, that state must be first-class rather than
+reusing a compatibility mechanism flag as source selection or provenance.
 
 ## Rejected alternatives
 

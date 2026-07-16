@@ -1,8 +1,8 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { defaultEdgeMechanism, imposableEffect, imposedEffectEdge, normalizeEdgeMechanism } from "@nudagitty/core";
-import type { EdgeMechanism, EdgeMechanismKind, GraphDocument, GraphEdge, ImposedEffect, SimulatedNodeState, SimulationResult, VariableModel } from "@nudagitty/core";
-import { Checkbox, TactileNumberField } from "../controls";
+import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism } from "@nudagitty/core";
+import type { EdgeMechanism, EdgeMechanismKind, GraphDocument, GraphDocumentV3, GraphEdge, ImposedEffect, ParameterRef, SimulatedNodeState, SimulationResult, VariableModel } from "@nudagitty/core";
+import { TactileNumberField } from "../controls";
 import { functionGlyphPath, nodeOutputLabel } from "../compute/format";
 import { formatSignedValue, formatValue } from "../shared/formatting";
 import { SvgAxisName } from "../shared/NodeNames";
@@ -17,16 +17,16 @@ import { FamilyGuardrail } from "./FamilyGuardrail";
 export function EdgeEditor(props: {
   edge: GraphEdge;
   document: GraphDocument;
+  intent: GraphDocumentV3;
   simulation: SimulationResult;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
-  onEnabled: (edge: GraphEdge, enabled: boolean) => void;
   onMechanism: (edge: GraphEdge, patch: Partial<EdgeMechanism>) => void;
   onDelete: (edgeId: string) => void;
   onImposedEffect: (patch: Partial<ImposedEffect>) => void;
   onImposeEffect: (spec: ImposeSpec) => void;
   onClearImposedEffect: () => void;
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
-  onAuthorNumber: (key: string) => void;
+  onAuthorNumber: (ref: ParameterRef) => void;
 }) {
   const committed = useMemo(() => normalizeEdgeMechanism(props.document.simulation.edges[props.edge.id]), [props.document.simulation.edges, props.edge.id]);
   // The edge is edited as a local draft so dragging/typing only repaints the transfer
@@ -41,7 +41,7 @@ export function EdgeEditor(props: {
   const sourceLabel = sourceNode ? nodeOutputLabel(sourceNode) : props.edge.source;
   const targetLabel = targetNode ? nodeOutputLabel(targetNode) : props.edge.target;
   const editablePoints = draft.kind === "piecewise_linear" || draft.kind === "monotone_spline";
-  const imposed = imposedEffectEdge(props.document)?.edgeId === props.edge.id;
+  const imposed = imposedEffectEdgeV3(props.intent)?.edgeId === props.edge.id;
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
       <div className="selection-editor-header">
@@ -53,10 +53,10 @@ export function EdgeEditor(props: {
       <div className="selection-editor-body">
         {/* When this edge carries an IMPOSED effect, its coefficient is DERIVED from the estimand — so the
             control is the estimand's story (the extensive/intensive split), not the raw number below. */}
-        <EffectEdgeFitWarning document={props.document} edge={props.edge} onAuthor={props.onAuthorNumber} />
+        <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
         {/* On the EFFECT edge only: a positive control whose outcome family cannot generate its own outcome
             is worse than no benchmark at all, so say it before the target is ever typed. */}
-        {(imposableEffect(props.document, props.edge.id) || imposedEffectEdge(props.document)?.edgeId === props.edge.id) && (
+        {(imposableEffectV3(props.intent, props.edge.id) || imposedEffectEdgeV3(props.intent)?.edgeId === props.edge.id) && (
           <FamilyGuardrail
             document={props.document}
             nodeId={props.edge.target}
@@ -64,8 +64,8 @@ export function EdgeEditor(props: {
             onChangeFamily={props.onChangeFamily}
           />
         )}
-        <ImposeEffectCard document={props.document} edgeId={props.edge.id} onImpose={props.onImposeEffect} />
-        <ImposedEffectPad document={props.document} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
+        <ImposeEffectCard document={props.intent} edgeId={props.edge.id} onImpose={props.onImposeEffect} />
+        <ImposedEffectPad document={props.intent} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
         {/* When this edge CARRIES an imposed effect its coefficient is DERIVED — re-solved from the estimand
             on every commit. Showing an editable "coefficient", a transfer plot and an enabled-checkbox
             alongside the pad invited the user to type a number that would be silently overwritten, and the
@@ -121,7 +121,6 @@ export function EdgePanel(props: {
   const mechanism = props.mechanism;
   return (
     <div className="edge-panel">
-      <Checkbox label="enabled in simulation" checked={mechanism.enabled} onChange={(enabled) => props.onDraft({ ...mechanism, enabled })} />
       <div className="field">
         <span>function</span>
         <FunctionPicker

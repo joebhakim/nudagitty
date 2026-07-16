@@ -1,10 +1,12 @@
 import type { GraphDocument, GraphModel, GraphNode } from "./types";
-import type { GraphDocumentV3 } from "./resolution/schemaV3";
-import { projectGraphDocumentV3ToV2 } from "./resolution/projectionV2";
+import type { GraphDocumentV3, ParameterRef } from "./resolution/schemaV3";
+import { legacyComputationDocumentV3 } from "./resolution/projectionV2";
+import { parameterAuthorityForRef } from "./resolution/provenanceV3";
 import { normalizeNodeMechanism, normalizeVariableModel, normalizeEdgeMechanism } from "./graph";
 import { ancestorsOf, classifyConditioned, descendantsOf } from "./analysis";
 import { nodeDataMode } from "./fit/provenance";
 import { imposedEffectEdge } from "./imposedEffect/query";
+import { imposedEffectEdgeV3 } from "./imposedEffect/v3";
 
 /**
  * THE SETUP SCRIPT — a whole nudagitty configuration as one dense, pasteable glyph block.
@@ -193,11 +195,12 @@ function structureOf(doc: GraphDocument): Map<string, { glyph: string; why: stri
 }
 
 export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScript {
-  const doc = input.schemaVersion === 3 ? projectGraphDocumentV3ToV2(input) : input;
+  const intent = input.schemaVersion === 3 ? input : null;
+  const doc: GraphDocument = input.schemaVersion === 3 ? legacyComputationDocumentV3(input) : input;
   const G = SETUP_GLYPHS;
   const g = doc.graph;
   const struct = structureOf(doc);
-  const effect = imposedEffectEdge(doc);
+  const effect = intent ? imposedEffectEdgeV3(intent) : imposedEffectEdge(doc);
   const exposures = g.nodes.filter((n) => n.roles?.exposure).map((n) => n.id);
   const taken = new Set<string>();
   const warnings: string[] = [];
@@ -208,8 +211,8 @@ export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScrip
     : n.roles?.latent ? "latent" : n.roles?.adjusted ? "adjusted" : "other";
   const RANK: Record<SetupGroup, number> = { exposure: 0, outcome: 1, adjusted: 2, other: 3, latent: 4 };
 
-  const pins = new Set(doc.metadata.pins ?? []);
-  const authoredKeys = new Set(doc.metadata.authored ?? []);
+  const pins = new Set(intent ? [] : doc.metadata.pins ?? []);
+  const authoredKeys = new Set(intent ? [] : doc.metadata.authored ?? []);
 
   const nodes: SetupNode[] = [...g.nodes]
     .sort((a, b) => RANK[groupOf(a)] - RANK[groupOf(b)] || g.nodes.indexOf(a) - g.nodes.indexOf(b))
@@ -217,29 +220,50 @@ export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScrip
       const mech = normalizeNodeMechanism(doc.simulation.nodes[n.id]);
       const vt = normalizeVariableModel(n.variable).valueType;
       const st = struct.get(n.id) ?? { glyph: G.none as string, why: "", note: "" };
-      const mode = nodeDataMode(doc, n.id);
-      const isPlumbing = Boolean(n.roles?.latent) && mode === null &&
-        g.edges.some((e) => e.source === n.id && normalizeEdgeMechanism(doc.simulation.edges[e.id]).kind === "table_lookup");
+      const mode = intent ? null : nodeDataMode(doc, n.id);
+      const isPlumbing = Boolean(n.roles?.latent) && (intent
+        ? g.edges.some((edge) => edge.source === n.id && intent.dgp.edgeRealizations[edge.id]?.kind === "source_relation")
+        : mode === null && g.edges.some((edge) => edge.source === n.id &&
+          normalizeEdgeMechanism(doc.simulation.edges[edge.id]).kind === "table_lookup"));
+      const empirical = intent?.dgp.nodeSources[n.id]?.kind === "empirical";
       const owner = isPlumbing ? G.plumbing
-        : mode === "read" ? G.fromData
+        : empirical || mode === "read" ? G.fromData
         : mode === "fit" ? G.fitted
         : G.authored;   // no data column ⇒ every number in it is yours
       const modifies = mech.interactions.some((i) =>
         i.kind === "product" ? exposures.includes(i.left) || exposures.includes(i.right) : exposures.includes(i.source));
       const vm = normalizeVariableModel(n.variable);
-      const coupled = (doc.simulation.copulaBlocks ?? []).some((b) => (b.nodes ?? []).includes(n.id));
+      const coupled = intent
+        ? intent.dgp.copulaBlocks.some((block) => block.nodes.includes(n.id))
+        : (doc.simulation.copulaBlocks ?? []).some((block) => (block.nodes ?? []).includes(n.id));
 
       // PROVENANCE IS PER-NUMBER, NOT PER NODE. There are 63 of them in the LaLonde benchmark and exactly
       // one is authored — the effect. Collapsing them to a single glyph hid the only cell that matters, so
       // the ink now splits along the axis the provenance keys already use: intercept · coefficients · noise.
-      const ownerOf = (key: string) =>
-        authoredKeys.has(key) ? G.authored : pins.has(key) ? G.fitted : owner;
+      const ownerOf = (key: string, ref: ParameterRef) => {
+        if (isPlumbing) return G.plumbing;
+        const authority = intent ? parameterAuthorityForRef(intent, ref) : null;
+        if (authority?.kind === "fitted") return G.fitted;
+        if (authority?.kind === "authored" || authority?.kind === "derived") return G.authored;
+        return authoredKeys.has(key) ? G.authored : pins.has(key) ? G.fitted : owner;
+      };
       const inEdges = g.edges.filter((e) => e.target === n.id && e.kind === "directed");
-      const INK = [G.plumbing, G.fromData, G.fitted, G.authored];      // ordered by how much of it is YOU
-      const coefInk = inEdges.length === 0 ? G.blank : inEdges
-        .map((e) => normalizeEdgeMechanism(doc.simulation.edges[e.id]).kind === "table_lookup"
-          ? G.plumbing : ownerOf(`e:${e.id}`))
-        .reduce((a, b) => (INK.indexOf(b) > INK.indexOf(a) ? b : a), G.plumbing);   // MAX ink: show the effect
+      const INK: readonly string[] = [G.plumbing, G.fromData, G.fitted, G.authored]; // ordered by how much is YOU
+      const darkestInk = (values: string[]) => values
+        .reduce((a, b) => (INK.indexOf(b) > INK.indexOf(a) ? b : a), G.plumbing);
+      const coefInk = inEdges.length === 0 ? G.blank : darkestInk(inEdges
+        .map((edge) => (intent
+          ? intent.dgp.edgeRealizations[edge.id]?.kind === "source_relation"
+          : normalizeEdgeMechanism(doc.simulation.edges[edge.id]).kind === "table_lookup")
+          ? G.plumbing : ownerOf(`e:${edge.id}`, { kind: "edge_coefficient", edgeId: edge.id })));
+      // MAX ink: show the darkest authority among the node's incoming coefficients, including the effect.
+      const noiseRefs = intent?.dgp.parameters
+        .map((parameter) => parameter.ref)
+        .filter((ref): ref is Extract<ParameterRef, { kind: "node_noise" }> =>
+          ref.kind === "node_noise" && ref.nodeId === n.id) ?? [];
+      const noiseInk = intent
+        ? noiseRefs.length === 0 ? G.blank : darkestInk(noiseRefs.map((ref) => ownerOf("", ref)))
+        : ownerOf(`nn:${n.id}`, { kind: "node_noise", nodeId: n.id, parameter: "sd" });
 
       // A WARNING is a CONTRADICTION or a bias you are actively creating — never merely an observation.
       // A precision covariate is GOOD (it buys variance). An unadjusted collider is FINE. Only the pairing
@@ -294,9 +318,9 @@ export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScrip
             : vm.measurement.missingRate > 0 ? G.missing : G.blank,
           coupled: coupled ? G.coupled : G.blank,
           modifier: modifies ? G.modifier : G.blank,
-          ownI: ownerOf(`ni:${n.id}`),
+          ownI: ownerOf(`ni:${n.id}`, { kind: "node_intercept", nodeId: n.id }),
           ownB: coefInk,
-          ownN: ownerOf(`nn:${n.id}`)
+          ownN: noiseInk
         }
       };
     });
@@ -304,23 +328,27 @@ export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScrip
   const directed = g.edges.filter((e) => e.kind === "directed");
   let plumbing = 0, fitted = 0, authored = 0;
   for (const e of directed) {
+    const realization = intent?.dgp.edgeRealizations[e.id];
     const kind = normalizeEdgeMechanism(doc.simulation.edges[e.id]).kind;
-    if (kind === "table_lookup") plumbing++;
-    else if (pins.has(`e:${e.id}`)) fitted++;
+    const authority = intent ? parameterAuthorityForRef(intent, { kind: "edge_coefficient", edgeId: e.id }) : null;
+    if (realization?.kind === "source_relation" || realization?.kind === "legacy_observed_term" || (!intent && kind === "table_lookup")) plumbing++;
+    else if (authority?.kind === "fitted" || pins.has(`e:${e.id}`)) fitted++;
     else authored++;
   }
   const effectOwner: SetupScript["effectOwner"] = !effect ? null
-    : authoredKeys.has(`e:${effect.edgeId}`) ? "authored"
-    : pins.has(`e:${effect.edgeId}`) ? "fitted" : "authored";
+    : intent
+      ? parameterAuthorityForRef(intent, { kind: "edge_coefficient", edgeId: effect.edgeId })?.kind === "fitted" ? "fitted" : "authored"
+      : authoredKeys.has(`e:${effect.edgeId}`) ? "authored"
+        : pins.has(`e:${effect.edgeId}`) ? "fitted" : "authored";
   if (effectOwner === "fitted") {
     warnings.push("THE EFFECT EDGE IS FITTED — the imposed truth is gone; the DGP now carries the confounded association");
   }
 
   const facts: string[] = [];
-  const imposed = doc.metadata.imposedEffect;
+  const imposed = intent?.dgp.constraints.find((constraint) => constraint.kind === "imposed_effect") ?? doc.metadata.imposedEffect;
   if (imposed) facts.push(`imposed   ${imposed.target > 0 ? "+" : ""}${imposed.target}` +
     (imposed.extensiveShare != null ? `   extensive ${Math.round(imposed.extensiveShare * 100)}%` : ""));
-  facts.push(`counts    ${g.nodes.length} nodes · ${directed.length} edges · ${plumbing} lookup / ${fitted} fitted / ${authored} authored`);
+  facts.push(`counts    ${g.nodes.length} nodes · ${directed.length} edges · ${plumbing} plumbing / ${fitted} fitted / ${authored} authored`);
 
   return {
     title: doc.title || doc.id || "untitled",

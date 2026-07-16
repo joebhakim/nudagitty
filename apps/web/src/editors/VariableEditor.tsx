@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useWorkbenchStore } from "../store/workbenchStore";
-import { candidateInstruments, classifyConditioned, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, pinKeys, residualDiagnostics } from "@nudagitty/core";
+import { candidateInstruments, classifyConditioned, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, residualDiagnostics } from "@nudagitty/core";
 import type { ResidualDiagnostic } from "@nudagitty/core";
 import type {
   AnalysisOperation,
@@ -15,6 +15,7 @@ import type {
   NodeInteraction,
   NodeMechanism,
   NodeRoleFlags,
+  ParameterRef,
   SimulationResult,
   SimulationSelectionCondition,
   VariableModel
@@ -33,7 +34,7 @@ import { nodeDisplayName, nodeOutputLabel } from "../compute/format";
 import { analyticDistributionLabel, defaultDistribution, valueTypeFromDistribution, valueTypeLabel } from "../compute/distributionPlot";
 import { conditioningSliderBounds, conditioningSliderStep, roundToStep } from "../compute/conditioning";
 import { Checkbox, InfoDot, NumberField, RoleToggle, TactileNumberField } from "../controls";
-import { EquationBlock } from "./EquationBlock";
+import { depStateOf, EquationBlock } from "./EquationBlock";
 import { EdgeEditor, EdgePanel } from "./EdgeEditor";
 import { DistributionEditor } from "./DistributionEditor";
 import { AdjustmentMethodEditor } from "./adjustment";
@@ -274,7 +275,6 @@ export function SelectionEditor(props: {
   onSelectionCondition: (nodeId: string, condition: SimulationSelectionCondition | null) => void;
   onSetOperation: (nodeId: string, operation: AnalysisOperation) => void;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
-  onEdgeEnabled: (edge: GraphEdge, enabled: boolean) => void;
   onEdgeMechanism: (edge: GraphEdge, patch: Partial<EdgeMechanism>) => void;
   onImposedEffect: (patch: Partial<ImposedEffect>) => void;
   onImposeEffect: (spec: ImposeSpec) => void;
@@ -282,13 +282,13 @@ export function SelectionEditor(props: {
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAddIndicator: (nodeId: string) => void;
   onAddDummies: (nodeId: string) => void;
-  onAuthorNumber: (key: string) => void;
+  onAuthorNumber: (ref: ParameterRef) => void;
   onSelectEdge: (edgeId: string) => void;
   onDeleteEdge: (edgeId: string) => void;
   onSetDataMode: (nodeId: string, mode: "read" | "fit" | "author") => void;
-  onPinNumber: (key: string) => void;
-  onUnpinKey: (key: string) => void;
-  onUnlearnNumber: (key: string) => void;
+  onPinNumber: (ref: ParameterRef) => void;
+  onUnpinKey: (ref: ParameterRef) => void;
+  onUnlearnNumber: (ref: ParameterRef) => void;
 }) {
   if (props.mode === "basic") return <BasicSelectionEditor {...props} />;
   if (props.node) return <VariableEditor
@@ -320,8 +320,8 @@ export function SelectionEditor(props: {
     edge={props.edge}
     simulation={props.simulation}
     document={props.document}
+    intent={props.intent}
     onCoefficient={props.onCoefficient}
-    onEnabled={props.onEdgeEnabled}
     onMechanism={props.onEdgeMechanism}
     onDelete={props.onDeleteEdge}
     onImposedEffect={props.onImposedEffect}
@@ -426,11 +426,10 @@ export function BasicEdgeEditor(props: Parameters<typeof SelectionEditor>[0] & {
         <div className="basic-current-card">
           <span>current contribution</span>
           <strong className={contribution >= 0 ? "positive" : "negative"}>{formatSignedValue(contribution)}</strong>
-          <small>{mechanism.enabled ? "included in the simulation" : "shown but disabled"}</small>
+          <small>included in the structural equation</small>
         </div>
         <div className="selection-editor-block">
           <strong>Causal link</strong>
-          <Checkbox label="included in simulation" checked={mechanism.enabled} onChange={(enabled) => props.onEdgeEnabled(props.edge, enabled)} />
           {mechanism.kind === "linear" && <TactileNumberField
             label="effect strength"
             value={mechanism.coefficient}
@@ -451,29 +450,6 @@ export function BasicEdgeEditor(props: Parameters<typeof SelectionEditor>[0] & {
           <button type="button" onClick={() => props.onDeleteEdge(props.edge.id)}>delete</button>
         </div>
       </div>
-    </div>
-  );
-}
-
-type DepState = "not-learned" | "fitted" | "authored";
-function depStateOf(document: GraphDocument, keyStr: string): DepState {
-  if (document.metadata.pins.includes(keyStr)) return "fitted";
-  if (document.metadata.authored.includes(keyStr)) return "authored";
-  return "not-learned";
-}
-
-// A per-number dependence control for a DATA node: not-learned (∅, structural only) / fitted (📌, from data) /
-// authored (✎, you set it). For a from-scratch node numbers are always authored — a static chip.
-function DepControl(props: {
-  state: DepState; keyStr: string; isData: boolean;
-  onFit: (k: string) => void; onAuthor: (k: string) => void; onUnlearn: (k: string) => void;
-}) {
-  if (!props.isData) return <span className="prov-chip authored" title="authored value">✎</span>;
-  return (
-    <div className="dep-control" role="group" aria-label="dependence provenance">
-      <button type="button" className={props.state === "not-learned" ? "active" : ""} title="not learned — structural only, no number" onClick={() => props.onUnlearn(props.keyStr)}>∅</button>
-      <button type="button" className={props.state === "fitted" ? "active" : ""} title="fitted from data" onClick={() => props.onFit(props.keyStr)}>📌</button>
-      <button type="button" className={props.state === "authored" ? "active" : ""} title="authored — you set this number" onClick={() => props.onAuthor(props.keyStr)}>✎</button>
     </div>
   );
 }
@@ -645,9 +621,9 @@ export function VariableEditor(props: {
   onSetOperation: (nodeId: string, operation: AnalysisOperation) => void;
   onSetDataMode: (nodeId: string, mode: "read" | "fit" | "author") => void;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
-  onPinNumber: (key: string) => void;
-  onUnpinKey: (key: string) => void;
-  onUnlearnNumber: (key: string) => void;
+  onPinNumber: (ref: ParameterRef) => void;
+  onUnpinKey: (ref: ParameterRef) => void;
+  onUnlearnNumber: (ref: ParameterRef) => void;
   onSelectEdge: (edgeId: string) => void;
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAddIndicator: (nodeId: string) => void;
@@ -744,20 +720,28 @@ export function VariableEditor(props: {
         {(() => {
           const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
           const generates = props.intent.dgp.nodeSources[node.id]?.kind !== "empirical";
-          const parentEdges = props.document.graph.edges
-            .filter((e) => e.target === node.id && e.kind === "directed" && normalizeEdgeMechanism(props.document.simulation.edges[e.id]).kind !== "table_lookup")
+          const parentEdges = props.intent.graph.edges
+            .filter((edge) => edge.target === node.id && edge.kind === "directed" &&
+              props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
             .map((e) => {
               const em = normalizeEdgeMechanism(props.document.simulation.edges[e.id]);
               const parent = props.document.graph.nodes.find((n) => n.id === e.source);
-              return { edge: e, label: parent?.label ?? e.source, coef: em.kind === "linear" ? em.coefficient : null, kind: em.kind, key: pinKeys.edge(e.id) };
+              return {
+                edge: e,
+                label: parent?.label ?? e.source,
+                coef: em.kind === "linear" ? em.coefficient : null,
+                kind: em.kind,
+                ref: { kind: "edge_coefficient" as const, edgeId: e.id }
+              };
             });
           const isBinary = variable.valueType === "binary";
-          const dep = (k: string) => depStateOf(props.document, k);
-          const depProps = { isData, onFit: props.onPinNumber, onAuthor: props.onUnpinKey, onUnlearn: props.onUnlearnNumber };
-          const learnedKeys = [pinKeys.intercept(node.id), ...(isBinary ? [] : [pinKeys.noise(node.id)]), ...parentEdges.map((p) => p.key)];
-          const allFitted = learnedKeys.every((k) => dep(k) === "fitted");
-          const interceptState = dep(pinKeys.intercept(node.id));
-          const noiseState = dep(pinKeys.noise(node.id));
+          const dep = (ref: ParameterRef) => depStateOf(props.intent, ref);
+          const learnedRefs: ParameterRef[] = [
+            { kind: "node_intercept", nodeId: node.id },
+            ...(isBinary ? [] : [{ kind: "node_noise" as const, nodeId: node.id, parameter: "sd" as const }]),
+            ...parentEdges.map((p) => p.ref)
+          ];
+          const allFitted = learnedRefs.every((ref) => dep(ref) === "fitted");
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
@@ -841,7 +825,7 @@ export function VariableEditor(props: {
                   <EquationBlock
                     onSelectEdge={props.onSelectEdge}
                     node={node}
-                    document={props.document}
+                    document={props.intent}
                     mechanism={mechanism}
                     isData={isData}
                     parents={parentEdges}
