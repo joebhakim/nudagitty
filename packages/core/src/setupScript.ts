@@ -2,7 +2,7 @@ import type { GraphDocument, GraphModel, GraphNode } from "./types";
 import { normalizeNodeMechanism, normalizeVariableModel, normalizeEdgeMechanism } from "./graph";
 import { ancestorsOf, classifyConditioned, descendantsOf } from "./analysis";
 import { nodeDataMode } from "./fit/provenance";
-import { imposedEffectEdge } from "./fitDgp";
+import { imposedEffectEdge } from "./imposedEffect/query";
 
 /**
  * THE SETUP SCRIPT — a whole nudagitty configuration as one dense, pasteable glyph block.
