@@ -237,7 +237,7 @@ Recorded app observations at `4d0f67b`:
   `data/pointMass.ts` as the lower-level dataset transformation layer.
 - [x] Extract read-only provenance to `fit/provenance.ts`: `nodeProvenance`, `edgeProvenance`,
   `nodeGenerates`, `nodeDataMode`, and their public types. Do not mix commands into this module.
-- [ ] Extract `fit/diagnostics.ts` after provenance — residual, distance-correlation, heteroskedasticity,
+- [x] Extract `fit/diagnostics.ts` after provenance — residual, distance-correlation, heteroskedasticity,
   normality, and gate diagnostics with its own cache.
 - [ ] Split imposed-effect code into four dependency layers:
   - `imposedEffect/query.ts` — cheap metadata, edge, family-eligibility, and gate-ownership lookup;
