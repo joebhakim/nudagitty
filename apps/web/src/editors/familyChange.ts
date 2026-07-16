@@ -1,6 +1,7 @@
 import { cloneDocument, normalizeNodeMechanism, normalizeVariableModel } from "@nudagitty/core";
 import type { GraphDocument, NodeCombinerKind, NodeDistribution, VariableModel } from "@nudagitty/core";
 import { defaultDistribution } from "../compute/distributionPlot";
+import { defaultNoiseForModel } from "./generationSemantics";
 
 type Family = VariableModel["valueType"];
 
@@ -37,7 +38,13 @@ export function applyFamilyChange(document: GraphDocument, nodeId: string, kind:
     if (dist) next.simulation.nodes[nodeId] = { ...mech, distribution: defaultDistribution(dist) };
   } else {
     const combiner = FAMILY_LINK[kind];
-    if (combiner) next.simulation.nodes[nodeId] = { ...mech, combiner };
+    if (combiner) next.simulation.nodes[nodeId] = {
+      ...mech,
+      combiner,
+      // Family selection is the canonical response-model transaction. Discrete families get their
+      // stochasticity from the response draw; continuous/link-scale families get an explicit disturbance.
+      noise: defaultNoiseForModel(kind, combiner)
+    };
   }
   return next;
 }

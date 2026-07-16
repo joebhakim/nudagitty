@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { normalizeVariableModel, parameterAuthorityForRef } from "@nudagitty/core";
-import type { GraphDocumentV3, GraphEdge, GraphNode, NodeCombinerKind, NodeMechanism, ParameterRef, VariableModel } from "@nudagitty/core";
-import { NODE_COMBINERS } from "../app/constants";
+import type { GraphDocumentV3, GraphEdge, GraphNode, NodeMechanism, ParameterRef, VariableModel } from "@nudagitty/core";
 
 // The generation block rendered as the node's REAL structural equation. The generative form is the thing
 // worth teaching (a binary node is a logistic; a two-part outcome is a gate × an exp()), so we show it
@@ -134,7 +133,6 @@ export function EquationBlock(props: {
 }) {
   const { node, document: doc, mechanism, isData, parents } = props;
   const variable = normalizeVariableModel(node.variable);
-  const [linkOpen, setLinkOpen] = useState(false);
 
   // A from-scratch node's numbers are always authored; only a DATA node has the 3-way provenance.
   const stateOf = (ref: ParameterRef): DepState => (isData ? depStateOf(doc, ref) : "authored");
@@ -148,9 +146,12 @@ export function EquationBlock(props: {
   const { rhs, noise: hasNoise, twoPart } = shapeFor(variable, mechanism, chip);
   const gate = mechanism.gate ?? null;
   const noiseSd = mechanism.noise.kind === "normal" ? mechanism.noise.sd : null;
+  const gammaNoise = mechanism.noise.kind === "gamma" ? mechanism.noise : null;
 
   const interceptRef: ParameterRef = { kind: "node_intercept", nodeId: node.id };
   const noiseRef: ParameterRef = { kind: "node_noise", nodeId: node.id, parameter: "sd" };
+  const noiseShapeRef: ParameterRef = { kind: "node_noise", nodeId: node.id, parameter: "shape" };
+  const noiseScaleRef: ParameterRef = { kind: "node_noise", nodeId: node.id, parameter: "scale" };
 
   const setGateCoef = (source: string, v: number) => {
     if (!gate) return;
@@ -238,26 +239,18 @@ export function EquationBlock(props: {
 
   return (
     <div className="eq-body">
-      {/* Line 1: the shape. Doubles as the link/combiner control — no separate dropdown row. */}
+      {/* The response form is selected explicitly above this equation. This row is a read-only rendering of
+          that choice; it must not hide a second, family-inconsistent combiner menu behind a caret. */}
       <div className="eq-term eq-shape-row">
         <code className="eq-shape">{rhs}</code>
         <span className="eq-tail" />
-        <button type="button" className="eq-link" title="change the link / combiner" onClick={() => setLinkOpen((v) => !v)}>▾</button>
       </div>
-      {linkOpen && (
-        <div className="eq-term eq-link-row">
-          <select value={mechanism.combiner}
-            onChange={(e) => { props.onMechanism(node.id, { combiner: e.target.value as NodeCombinerKind }); setLinkOpen(false); }}>
-            {NODE_COMBINERS.map((c) => <option value={c.kind} key={c.kind}>{c.label}</option>)}
-          </select>
-        </div>
-      )}
 
       {twoPart && gate && (
         <>
           <div className="eq-term eq-sub"><code>works? ~ Bernoulli( σ(η_gate) )</code><span className="eq-tail" /><span className="eq-margin-tag">ext</span></div>
           {terms("η_gate", true)}
-          <div className="eq-term eq-sub"><code>amount = exp( η + ε )</code><span className="eq-tail" /><span className="eq-margin-tag">int</span></div>
+          <div className="eq-term eq-sub"><code>{mechanism.combiner === "positive_softplus" ? "amount = softplus(η) × ε_amount" : "amount = exp( η + ε )"}</code><span className="eq-tail" /><span className="eq-margin-tag">int</span></div>
         </>
       )}
 
@@ -272,6 +265,23 @@ export function EquationBlock(props: {
             onState={setState(noiseRef)} />
           <span className="eq-dist">)</span>
         </div>
+      )}
+      {hasNoise && gammaNoise !== null && (
+        <div className="eq-term">
+          <span className="eq-lead">ε_amount ~</span>
+          <span className="eq-dist">Gamma(shape</span>
+          <NumberCell value={gammaNoise.shape} state={stateOf(noiseShapeRef)} editable isData={isData}
+            onValue={(shape) => props.onMechanism(node.id, { noise: { ...gammaNoise, shape } })}
+            onState={setState(noiseShapeRef)} />
+          <span className="eq-dist">, scale</span>
+          <NumberCell value={gammaNoise.scale} state={stateOf(noiseScaleRef)} editable isData={isData}
+            onValue={(scale) => props.onMechanism(node.id, { noise: { ...gammaNoise, scale } })}
+            onState={setState(noiseScaleRef)} />
+          <span className="eq-dist">)</span>
+        </div>
+      )}
+      {hasNoise && mechanism.noise.kind === "constant" && (
+        <div className="eq-term"><span className="eq-lead">ε =</span><span className="eq-dist">{mechanism.noise.value} (deterministic)</span></div>
       )}
     </div>
   );

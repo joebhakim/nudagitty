@@ -210,22 +210,26 @@ Recorded app observations at `b7f545bab81304c05acaaface35e4c1f9642a0c2` (`10/10`
 
 ### A6 follow-up — UI semantics debt
 
-- [ ] Restore an explicit non-root noise-family control where the response family actually has a separate
+- [x] Restore an explicit non-root noise-family control where the response family actually has a separate
   noise law. The equation editor currently exposes only Normal `ε` scale, and hides the noise row entirely
   for Gamma/two-part noise; Bernoulli and Poisson should continue to explain that the response draw itself
   supplies the stochasticity rather than implying that a separate `ε` picker is missing.
-- [ ] Collapse the redundant response-family/link surface. Today the visible `type` picker chooses the
+- [x] Collapse the redundant response-family/link surface. Today the visible `type` picker chooses the
   canonical family/link, while the equation's tiny `▾` reveals a second combiner dropdown; one coherent
   control should expose family, link/combiner, and any legitimate advanced override without a dropdown that
   merely reveals another dropdown.
-- [ ] Keep “Estimator setting — outcome model” on the analysis/output side—it changes the estimator, not the
+- [x] Keep “Estimator setting — outcome model” on the analysis/output side—it changes the estimator, not the
   DGP—but scope and label it to the active analysis pair/outcome. A single global `outcomeModel` is ambiguous
   when the graph has multiple outcome variables; consider per-analysis-pair state or at least “Outcome model
   for Y in X → Y.”
-- [ ] Make split provenance legible in the labels: a node's badge means its *marginal column* comes from data,
+- [x] Make split provenance legible in the labels: a node's badge means its *marginal column* comes from data,
   while edge/number badges own the fitted or authored equation. In fitted-DGP examples, “data-derived” nodes
   plus mostly fitted edges and one authored imposed-effect edge are simultaneously correct, but the current
   node wording makes that look contradictory.
+- [x] Let both top-bar tool groups wrap their buttons at narrow widths instead of forcing horizontal overflow.
+
+The UI semantics pass is covered by focused unit tests plus `apps/web/tests/ui-semantics.spec.ts`, including
+an actual 900 px layout assertion that the model-action buttons occupy multiple rows without overflowing.
 
 ## Track B — split `fitDgp`
 

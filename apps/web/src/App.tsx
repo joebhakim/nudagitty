@@ -188,6 +188,7 @@ import { useAppTelemetry } from "./hooks/useAppTelemetry";
 import { useComputationWorkers } from "./hooks/useComputationWorkers";
 import { useUnifiedAdjustment } from "./hooks/useUnifiedAdjustment";
 import { useContinuousEffect } from "./hooks/useContinuousEffect";
+import { outcomeModelForAnalysis, withOutcomeModelForAnalysis } from "./outputs/outcomeModelState";
 import { useBasicOutputs } from "./hooks/useBasicOutputs";
 import { useOverlapDiagnostic } from "./hooks/useOverlapDiagnostic";
 import {
@@ -422,9 +423,14 @@ export function App() {
   // How flexibly continuous confounders enter the parametric estimators (outcome
   // regression, AIPW). Drives the basis selector on the methods panel.
   const [covariateBasis, setCovariateBasis] = useState<CovariateBasis>("linear");
-  // The outcome-model rung. Default is the SMALLEST hypothesis class and stays that way: silently
-  // defaulting to the family that happens to match the DGP would make every benchmark circular.
-  const [outcomeModel, setOutcomeModel] = useState<OutcomeLearnerId>("ols");
+  // Estimator learners belong to an analysis target, not to the DGP and not to the whole app. Scope them by
+  // document + active X→Y pair so a graph with multiple outcomes cannot leak Y1's learner into Y2.
+  const estimatorPair = useMemo(() => reconcileScatterPair(computationDocument.graph, scatterPair), [computationDocument.graph, scatterPair]);
+  const [outcomeModels, setOutcomeModels] = useState<Record<string, OutcomeLearnerId>>({});
+  const outcomeModel = outcomeModelForAnalysis(outcomeModels, authoringDocument.id, estimatorPair);
+  const setOutcomeModel = useCallback((model: OutcomeLearnerId) => {
+    setOutcomeModels((current) => withOutcomeModelForAnalysis(current, authoringDocument.id, estimatorPair, model));
+  }, [authoringDocument.id, estimatorPair]);
   const outputContext = useMemo<OutputContext>(() => ({
     analysis,
     document: computationDocument,
@@ -1662,7 +1668,7 @@ export function App() {
             <IconButton label="Glossary" pressed={showGlossary} onClick={() => setShowGlossary((open) => !open)}><BookOpen size={18} /></IconButton>
             <IconButton label="Overlap / positivity" pressed={showOverlap} badge={positivity === "ok" ? null : positivity} onClick={() => setShowOverlap((open) => !open)}><Blend size={18} /></IconButton>
             <IconButton label="Data — the current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => setShowData((open) => !open)}><Table size={18} /></IconButton>
-            <IconButton label="Provenance — colour each number by origin (authored / data / fitted)" pressed={showProvenance} onClick={toggleProvenance}><Palette size={18} /></IconButton>
+            <IconButton label="Provenance — nodes show observed-column attachment; edges show fitted / authored parameters" pressed={showProvenance} onClick={toggleProvenance}><Palette size={18} /></IconButton>
             <input
               ref={snapshotInputRef}
               type="file"

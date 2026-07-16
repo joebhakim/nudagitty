@@ -381,17 +381,17 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         {marqueeBox && <div className="canvas-marquee" style={{ left: marqueeBox.left, top: marqueeBox.top, width: marqueeBox.width, height: marqueeBox.height }} />}
         {props.showProvenance && (
           <div className="provenance-legend" aria-label="Provenance">
-            <span className="prov-legend-group">nodes</span>
+            <span className="prov-legend-group">node observation</span>
             <span>
               <svg className="prov-nodemark" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="9" fill="#1f8a6d" /><g><rect x="-5" y="-4.5" width="10" height="9" rx="1.2" fill="none" stroke="#fff" strokeWidth="1.1" /><line x1="-5" y1="-0.5" x2="5" y2="-0.5" stroke="#fff" strokeWidth="0.9" /><line x1="0" y1="-4.5" x2="0" y2="4.5" stroke="#fff" strokeWidth="0.9" /></g></svg>
-              data-derived
+              observed column attached
             </span>
             <span>
               <svg className="prov-nodemark" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="9" fill="#c08a2e" /><text x="0" y="4" textAnchor="middle" fontSize="13" fontStyle="italic" fontWeight="700" fill="#fff">&fnof;</text></svg>
-              model-defined
+              no observed column
             </span>
             <span className="prov-legend-sep" aria-hidden="true" />
-            <span className="prov-legend-group">edges</span>
+            <span className="prov-legend-group">edge parameter</span>
             <span><i className="prov-swatch prov-fitted" />fitted 📌</span>
             <span><i className="prov-swatch prov-authored" />authored ✎</span>
             <span><i className="prov-swatch prov-not-learned" />not learned</span>
@@ -578,8 +578,8 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
         {showProvenance && (provenance === "data" || provenance === "authored") && (
           <g className={`prov-node-badge prov-${provenance}`} transform="translate(-30,-30)">
             <title>{provenance === "data"
-              ? "Data-derived — this variable's marginal is a real data column."
-              : "Model-defined (ex nihilo) — authored from scratch, no data column behind it."}</title>
+              ? "Observed column attached. This node badge says nothing about whether generation replays that column or uses an equation."
+              : "No observed column is attached. This node is defined entirely by the model."}</title>
             <circle r="9" />
             {provenance === "data" ? (
               // a mini data table (rows + a divider) → "from a real column"

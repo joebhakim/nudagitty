@@ -1567,7 +1567,9 @@
    to see the ceiling and say "my model isn't here". */
 .outcome-ladder { display: grid; gap: 3px; margin-top: 10px; padding: 9px 10px; border: 1px solid var(--line, #e2e2ea); border-radius: 7px; background: var(--surface-1, #fbfbfd); }
 .outcome-ladder-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
-.outcome-ladder-head > span:first-child { font-size: 11px; font-weight: 700; color: #3d464e; }
+.outcome-ladder-head > span:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; min-width: 0; font-size: 11px; font-weight: 700; color: #3d464e; }
+.outcome-ladder-head > span:first-child > small { flex-basis: 100%; color: var(--muted, #8a93a0); font-size: 9px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.04em; }
+.outcome-ladder-head code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent, #23716f); font-size: 10px; }
 .outcome-ladder-axis { font-size: 9.5px; color: var(--muted, #667); text-transform: uppercase; letter-spacing: 0.03em; }
 .outcome-rung { display: flex; align-items: flex-start; gap: 7px; width: 100%; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: none; text-align: left; cursor: pointer; font: inherit; }
 .outcome-rung:hover:not(:disabled) { background: var(--surface-2, #f2f2f6); }

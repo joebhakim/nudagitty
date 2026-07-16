@@ -2,7 +2,6 @@ import type { CanvasViewport, DesignModuleStatus } from "./types";
 import type {
   EdgeMechanismKind,
   ExampleDenouement,
-  NodeCombinerKind,
   VariableModel
 } from "@nudagitty/core";
 import type { BibliographyTopic } from "../shared/appState";
@@ -44,16 +43,6 @@ export const EDGE_MECHANISMS: Array<{ kind: EdgeMechanismKind; label: string; de
   { kind: "log_linear", label: "log-linear", description: "Fast early change that flattens with input." },
   { kind: "power_law", label: "power law", description: "Scaled curved response with an exponent." },
   { kind: "monotone_spline", label: "monotone spline", description: "Smooth shape-constrained increasing or decreasing curve." }
-];
-
-export const NODE_COMBINERS: Array<{ kind: NodeCombinerKind; label: string }> = [
-  { kind: "additive", label: "additive / normal mean" },
-  { kind: "bounded_logistic", label: "bounded logistic" },
-  { kind: "positive_softplus", label: "positive softplus" },
-  { kind: "bernoulli_logit", label: "Bernoulli logit probability" },
-  { kind: "poisson_log", label: "Poisson log rate" },
-  { kind: "gamma_log", label: "Gamma log mean" },
-  { kind: "noisy_or", label: "noisy-OR probability" }
 ];
 
 // The RESPONSE FAMILY — what kind of thing this variable IS, which decides how it is fit and how it is

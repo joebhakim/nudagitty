@@ -33,15 +33,23 @@ export function OutcomeModelLadder(props: {
   value?: OutcomeLearnerId;
   onChange: (id: OutcomeLearnerId) => void;
   document?: GraphDocument;
+  treatmentLabel?: string;
+  outcomeLabel?: string;
 }) {
   const current = props.value ?? "ols";
+  const treatmentLabel = props.treatmentLabel ?? "X";
+  const outcomeLabel = props.outcomeLabel ?? "Y";
   // A WARNING, never a recommendation. See specificationMatch() — the ladder is dangerously flattering
   // without it, because the rung that matches the DGP recovers the truth by tautology.
   const match = props.document ? specificationMatch(props.document, current) : null;
   return (
-    <div className="outcome-ladder">
+    <div className="outcome-ladder" aria-label={`Outcome model for ${outcomeLabel} in ${treatmentLabel} to ${outcomeLabel}`}>
       <div className="outcome-ladder-head">
-        <span>Estimator setting — outcome model{<InfoDot tip={LADDER_TIP} href="/effects.html#honesty" />}</span>
+        <span>
+          <small>Estimator setting</small>
+          Outcome model for <b>{outcomeLabel}</b> in <code>{treatmentLabel} → {outcomeLabel}</code>
+          {<InfoDot tip={LADDER_TIP} href="/effects.html#honesty" />}
+        </span>
         <span className="outcome-ladder-axis">smallest hypothesis class → largest</span>
       </div>
 

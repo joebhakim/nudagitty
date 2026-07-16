@@ -33,9 +33,14 @@
 .toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  flex: 0 0 auto;
-  min-width: max-content;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.toolbar[aria-label="Model actions"] {
+  flex: 1 1 640px;
 }
 
 .presentation-mode .topbar {
@@ -95,4 +100,3 @@
   color: #1f5553;
   font-weight: 700;
 }
-

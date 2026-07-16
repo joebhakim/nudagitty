@@ -10,7 +10,7 @@ export interface DocumentProvenance {
   edges: Map<string, Provenance>;
 }
 
-/** A node's MARGINAL provenance — a data column's marginal is always empirical; a from-scratch node's is authored. */
+/** A node's OBSERVATION provenance: whether an observed data column is attached. Generation source is separate. */
 export function nodeProvenance(document: GraphDocument, nodeId: string): Provenance {
   return documentObservedData(document).column(nodeId) ? "data" : "authored";
 }

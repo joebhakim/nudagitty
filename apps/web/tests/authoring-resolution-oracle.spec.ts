@@ -36,7 +36,7 @@ test("attachment and generation source remain separate axes", async ({ page }) =
   const equation = source.getByRole("button", { name: /Equation/ });
 
   await expect(observed).toHaveAttribute("aria-pressed", "true");
-  await expect(editor).toContainText("marginal = observed column");
+  await expect(editor).toContainText("replayed for generation");
   const initial = await storedDocument(page);
   const attachment = initial.data.attachments.find((item: StoredAttachment) => item.nodeId === "Earnings_78");
   expect(attachment).toBeTruthy();
@@ -45,7 +45,7 @@ test("attachment and generation source remain separate axes", async ({ page }) =
   await equation.click();
   await waitForStored(page, (document) => document.dgp.nodeSources.Earnings_78?.kind === "equation");
   await expect(equation).toHaveAttribute("aria-pressed", "true");
-  await expect(editor).toContainText("modeled on parents");
+  await expect(editor).toContainText("equation generates");
   const generated = await storedDocument(page);
   expect(generated.data.attachments.find((item: StoredAttachment) => item.nodeId === "Earnings_78")).toEqual(attachment);
   await editor.screenshot({ path: shot("attached-equation-source.png"), animations: "disabled" });
@@ -53,7 +53,7 @@ test("attachment and generation source remain separate axes", async ({ page }) =
   await observed.click();
   await waitForStored(page, (document) => document.dgp.nodeSources.Earnings_78?.kind === "empirical");
   await expect(observed).toHaveAttribute("aria-pressed", "true");
-  await expect(editor).toContainText("marginal = observed column");
+  await expect(editor).toContainText("replayed for generation");
   const replayed = await storedDocument(page);
   expect(replayed.data.attachments.find((item: StoredAttachment) => item.nodeId === "Earnings_78")).toEqual(attachment);
   expect(replayed.dgp.nodeEquations.Earnings_78).toEqual(initial.dgp.nodeEquations.Earnings_78);

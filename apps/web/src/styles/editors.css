@@ -1139,7 +1139,7 @@ button.prov-chip { cursor: pointer; }
 .generation-fit { align-self: flex-start; appearance: none; border: none; background: #6b40b0; color: #fff; font-size: 12.5px; font-weight: 700; border-radius: 7px; padding: 7px 13px; cursor: pointer; margin-top: 8px; }
 .generation-fit:hover { background: #5a2fa0; }
 
-/* Marginal (from data) — a stated fact, separate from the learned dependence. */
+/* Observed-column attachment — a stated fact, separate from generation source and learned dependence. */
 .marginal-row { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; font-size: 12px; line-height: 1.4; flex-wrap: wrap; }
 .generation-source { display: grid; gap: 4px; margin: 2px 0 10px; }
 .generation-source > span { font-size: 11px; color: var(--muted, #667); }
@@ -1151,7 +1151,6 @@ button.prov-chip { cursor: pointer; }
 .source-choice > button > span { font-size: 10px; line-height: 1.35; color: var(--muted, #8a93a0); }
 .prov-badge { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; }
 .prov-badge.data { color: #0d6b52; background: #d8f2ea; border: 1px solid #9ed9c6; }
-.prov-badge.modeled { color: #8a5a12; background: #f6ecd8; border: 1px solid #e0c48f; }
 
 /* Dependence — the per-edge learned part. */
 .dependence-block { display: flex; flex-direction: column; }
@@ -1352,10 +1351,6 @@ button.prov-chip { cursor: pointer; }
 /* Line 1 — the shape. The variable uses the house .node-name chip. */
 .eq-shape-row { padding-bottom: 2px; margin-bottom: 2px; border-bottom: 1px solid #eceef1; }
 .eq-shape { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; color: #2b3640; white-space: nowrap; }
-.eq-link { appearance: none; border: none; background: none; cursor: pointer; font-size: 10px; color: var(--muted, #99a); padding: 0 3px; border-radius: 3px; }
-.eq-link:hover { background: rgba(0,0,0,0.06); color: var(--text, #202428); }
-.eq-link-row > select { width: 100%; font-size: 10.5px; }
-
 /* Two-part margin headers — one tight line each. */
 .eq-sub > code { font-family: ui-monospace, monospace; font-size: 10px; color: var(--muted, #65717d); white-space: nowrap; }
 .eq-margin-tag { font-size: 8px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--accent, #23716f); opacity: 0.7; }
@@ -1410,6 +1405,16 @@ button.prov-chip { cursor: pointer; }
 .amount-choice > button.selected { border-color: var(--accent, #23716f); background: var(--accent-soft, #eaf5f4); }
 .amount-choice > button > b { font-size: 11.5px; color: var(--text, #222); }
 .amount-choice > button > span { font-size: 10px; line-height: 1.35; color: var(--muted, #8a93a0); }
+
+/* One visible response-model surface: family, legitimate link/form choices, then the disturbance law.
+   The equation below only renders the selected form; it no longer hides a second combiner menu. */
+.response-model { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--line, #e2e2ea); border-radius: 7px; background: var(--surface-1, #fbfbfd); }
+.response-form-field small,
+.generation-noise small { color: var(--muted, #7b8490); font-size: 10px; line-height: 1.4; }
+.response-form-summary { display: grid; gap: 3px; }
+.response-form-summary > span { color: var(--muted, #667); font-size: 11px; }
+.response-form-summary > strong { color: var(--text, #263133); font-size: 11px; line-height: 1.45; font-weight: 600; }
+.response-stochasticity { margin: 0; padding: 6px 8px; border-left: 3px solid var(--accent, #23716f); border-radius: 4px; background: var(--accent-soft, #eaf5f4); color: #43505a; font-size: 10.5px; line-height: 1.45; }
 
 /* The equation's parent term is a link to its arrow. The canvas cannot be relied on: an imported grid
    layout draws an edge between two NEIGHBOURING nodes entirely underneath them, so it is unclickable —

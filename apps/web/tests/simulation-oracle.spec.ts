@@ -184,8 +184,8 @@ test("replayed outcome preserves its observed marginal", async ({ page }) => {
   await loadExample(page, "Job training → earnings (recover the RCT)");
   await selectNode(page, "earnings '78");
   const editor = page.getByLabel("Variable Earnings_78");
-  await expect(editor).toContainText("from data");
-  await expect(editor).toContainText("marginal = observed column");
+  await expect(editor).toContainText("observed column");
+  await expect(editor).toContainText("replayed for generation");
   await openMarginal(editor);
   await expect(editor.locator(".marg-spike")).toBeVisible();
   const zeroPercent = await spikePercent(editor);

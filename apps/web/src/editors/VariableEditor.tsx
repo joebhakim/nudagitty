@@ -10,7 +10,6 @@ import type {
   GraphEdge,
   ImposedEffect,
   GraphNode,
-  NodeCombinerKind,
   NodeDistribution,
   NodeInteraction,
   NodeMechanism,
@@ -21,7 +20,7 @@ import type {
   VariableModel
 } from "@nudagitty/core";
 import type { SimulationDerivedCache } from "../app/types";
-import { NODE_COMBINERS, PLANNED_CAUSAL_MODULES, VARIABLE_TYPES } from "../app/constants";
+import { PLANNED_CAUSAL_MODULES, VARIABLE_TYPES } from "../app/constants";
 import type { ScatterPair } from "../shared/pairs";
 import type { WorkbenchMode } from "../shared/workbench";
 import { OPERATION_BLURBS, OPERATION_LABELS, deriveOperation } from "../shared/operations";
@@ -38,6 +37,16 @@ import { depStateOf, EquationBlock } from "./EquationBlock";
 import { EdgeEditor, EdgePanel } from "./EdgeEditor";
 import { DistributionEditor } from "./DistributionEditor";
 import { AdjustmentMethodEditor } from "./adjustment";
+import {
+  allowedNoiseKinds,
+  defaultNoiseForKind,
+  defaultNoiseForModel,
+  noiseLabel,
+  responseDrawNote,
+  responseFormOptions,
+  responseFormSummary,
+  selectedResponseForm
+} from "./generationSemantics";
 
 export function HardDoEditor(props: {
   node: GraphNode;
@@ -735,35 +744,46 @@ export function VariableEditor(props: {
                 ref: { kind: "edge_coefficient" as const, edgeId: e.id }
               };
             });
-          const isBinary = variable.valueType === "binary";
           const dep = (ref: ParameterRef) => depStateOf(props.intent, ref);
+          const noiseRefs: ParameterRef[] = mechanism.noise.kind === "normal"
+            ? [{ kind: "node_noise", nodeId: node.id, parameter: "sd" }]
+            : mechanism.noise.kind === "gamma"
+              ? [
+                  { kind: "node_noise", nodeId: node.id, parameter: "shape" },
+                  { kind: "node_noise", nodeId: node.id, parameter: "scale" }
+                ]
+              : [];
           const learnedRefs: ParameterRef[] = [
             { kind: "node_intercept", nodeId: node.id },
-            ...(isBinary ? [] : [{ kind: "node_noise" as const, nodeId: node.id, parameter: "sd" as const }]),
+            ...noiseRefs,
             ...parentEdges.map((p) => p.ref)
           ];
           const allFitted = learnedRefs.every((ref) => dep(ref) === "fitted");
           const equationFit = props.intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === node.id);
           const fitStatus = equationFit ? props.intent.materialization.fits[equationFit.id]?.status ?? "unresolved" : null;
           const needsRefit = fitStatus === "stale" || fitStatus === "unresolved" || fitStatus === "failed";
+          const formOptions = responseFormOptions(variable.valueType);
+          const responseForm = selectedResponseForm(variable.valueType, mechanism.combiner);
+          const noiseKinds = allowedNoiseKinds(variable.valueType, responseForm);
+          const visibleNoiseKinds = noiseKinds.includes(mechanism.noise.kind)
+            ? noiseKinds
+            : [mechanism.noise.kind, ...noiseKinds];
+          const drawNote = responseDrawNote(variable.valueType);
+          const setResponseForm = (combiner: NodeMechanism["combiner"]) => props.onMechanism(node.id, {
+            combiner,
+            noise: defaultNoiseForModel(variable.valueType, combiner)
+          });
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
-              {/* MARGINAL — terse; the full caveat lives in the tooltip. */}
-              {isData && (() => {
-                const marginalFromData = !generates || isBinary;
-                return marginalFromData ? (
-                  <div className="marginal-row" title={`${node.label}'s marginal is the observed data column${generates ? " — its rate is preserved by the fit" : ", not authored"}.`}>
-                    <span className="prov-badge data">from data</span>
-                    <span className="muted">marginal = observed column</span>
-                  </div>
-                ) : (
-                  <div className="marginal-row" title={`${node.label} is generated from the fit — its mean matches the data, but the full marginal shape is approximate (exact-shape preservation is planned).`}>
-                    <span className="prov-badge modeled">modeled</span>
-                    <span className="muted">mean matches data · shape approx.</span>
-                  </div>
-                );
-              })()}
+              {/* Observation and generation are separate axes. This badge says only that an observed column
+                  is attached; the source chooser immediately below says whether simulation replays it. */}
+              {isData && (
+                <div className="marginal-row" title={`${node.label} has an observed column attached. This does not say how simulated values are generated; see generation source below.`}>
+                  <span className="prov-badge data">observed column</span>
+                  <span className="muted">{usesObservedRows ? "replayed for generation" : "available for fitting and diagnostics · equation generates"}</span>
+                </div>
+              )}
               {isData && (
                 <div className="generation-source">
                   <span>generation source</span>
@@ -800,41 +820,64 @@ export function VariableEditor(props: {
                 );
               })()}
               {!isRoot && (
-                <label className="field">
-                  <span>{isData ? "fit family (link)" : "type"}{variable.valueType === "semicontinuous" && <InfoDot tip={TWO_PART_FAMILY_TIP} href="/effects.html#two-margins" />}</span>
-                  <select value={variable.valueType} onChange={(event) => changeFamily(event.target.value as VariableModel["valueType"])}>
-                    {VARIABLE_TYPES.map(([kind, label]) => (<option value={kind} key={kind} disabled={!REALIZED_FAMILIES.has(kind) && kind !== variable.valueType}>{label}{REALIZED_FAMILIES.has(kind) ? "" : " (planned)"}</option>))}
-                  </select>
-                </label>
-              )}
-              {/* THE AMOUNT MODEL. A two-part outcome has a second, independent choice — how E[Y | Y>0] is
-                  built — and it was previously reachable only through an unlabelled "▾" in the equation
-                  block, offering "positive softplus", which tells a practitioner nothing. Nobody would
-                  ever find the specification the LaLonde literature actually uses. Now it is a visible
-                  choice with the tradeoff stated. */}
-              {!isRoot && variable.valueType === "semicontinuous" && (
-                <div className="field two-part-amount">
-                  <span>amount model — E[Y | Y &gt; 0]{<InfoDot tip={AMOUNT_MODEL_TIP} href="/effects.html#honesty" />}</span>
-                  <div className="amount-choice">
-                    <button
-                      type="button"
-                      aria-pressed={mechanism.combiner !== "positive_softplus"}
-                      className={mechanism.combiner !== "positive_softplus" ? "selected" : ""}
-                      onClick={() => props.onMechanism(node.id, { combiner: "gamma_log" })}
-                    >
-                      <b>log-scale</b>
-                      <span>exp(η), lognormal noise — the textbook two-part</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={mechanism.combiner === "positive_softplus"}
-                      className={mechanism.combiner === "positive_softplus" ? "selected" : ""}
-                      onClick={() => props.onMechanism(node.id, { combiner: "positive_softplus" })}
-                    >
-                      <b>levels</b>
-                      <span>softplus(η), gamma noise — what the earnings literature fits</span>
-                    </button>
-                  </div>
+                <div className="response-model" aria-label={`${node.id} response model`}>
+                  <label className="field">
+                    <span>response family{variable.valueType === "semicontinuous" && <InfoDot tip={TWO_PART_FAMILY_TIP} href="/effects.html#two-margins" />}</span>
+                    <select aria-label={`${node.id} response family`} value={variable.valueType} onChange={(event) => changeFamily(event.target.value as VariableModel["valueType"])}>
+                      {VARIABLE_TYPES.map(([kind, label]) => (<option value={kind} key={kind} disabled={!REALIZED_FAMILIES.has(kind) && kind !== variable.valueType}>{label}{REALIZED_FAMILIES.has(kind) ? "" : " (planned)"}</option>))}
+                    </select>
+                  </label>
+
+                  {variable.valueType === "semicontinuous" ? (
+                    <div className="field two-part-amount">
+                      <span>amount model — E[Y | Y &gt; 0]{<InfoDot tip={AMOUNT_MODEL_TIP} href="/effects.html#honesty" />}</span>
+                      <div className="amount-choice" role="group" aria-label={`${node.id} amount model`}>
+                        {formOptions.map((option) => (
+                          <button
+                            type="button"
+                            key={option.kind}
+                            aria-pressed={responseForm === option.kind}
+                            className={responseForm === option.kind ? "selected" : ""}
+                            onClick={() => setResponseForm(option.kind)}
+                          >
+                            <b>{option.kind === "gamma_log" ? "log-scale" : "levels"}</b>
+                            <span>{option.description}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : formOptions.length > 0 ? (
+                    <label className="field response-form-field">
+                      <span>link / response form</span>
+                      <select aria-label={`${node.id} link or response form`} value={responseForm} onChange={(event) => setResponseForm(event.target.value as NodeMechanism["combiner"])}>
+                        {formOptions.map((option) => <option value={option.kind} key={option.kind}>{option.label}</option>)}
+                      </select>
+                      <small>{responseFormSummary(variable.valueType, responseForm)}</small>
+                    </label>
+                  ) : (
+                    <div className="response-form-summary">
+                      <span>link / response form</span>
+                      <strong>{responseFormSummary(variable.valueType, responseForm)}</strong>
+                    </div>
+                  )}
+
+                  {noiseKinds.length > 0 ? (
+                    <label className="field generation-noise">
+                      <span>{noiseLabel(variable.valueType, responseForm)}</span>
+                      <select
+                        aria-label={`${node.id} noise distribution`}
+                        value={mechanism.noise.kind}
+                        onChange={(event) => props.onMechanism(node.id, { noise: defaultNoiseForKind(event.target.value as NodeDistribution["kind"]) })}
+                      >
+                        {visibleNoiseKinds.map((kind) => <option value={kind} key={kind}>{kind === "constant" ? "none — deterministic" : kind === "gamma" ? "Gamma" : "Normal"}</option>)}
+                      </select>
+                      <small>{variable.valueType === "semicontinuous" && responseForm === "positive_softplus"
+                        ? "Positive multiplicative variation in the amount margin; shape and scale are editable in the equation."
+                        : "Additive on the model's link scale; its parameters are editable in the equation."}</small>
+                    </label>
+                  ) : drawNote ? (
+                    <p className="response-stochasticity">{drawNote}</p>
+                  ) : null}
                 </div>
               )}
               {isRoot ? (

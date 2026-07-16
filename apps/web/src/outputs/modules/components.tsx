@@ -600,6 +600,9 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
   // The chosen method's own graph belongs in this panel — but only when it's a from-data estimator;
   // when the chosen method IS the naive/oracle, that graph already lives in the observed/re-simulated panel.
   const showChosenGraph = primary !== null && primary.id !== "naive" && primary.id !== "g_formula";
+  const treatmentId = props.treatmentId ?? comparison.treatmentVariables[0] ?? "X";
+  const treatmentLabel = props.document?.graph.nodes.find((node) => node.id === treatmentId)?.label || treatmentId;
+  const outcomeLabel = props.document?.graph.nodes.find((node) => node.id === comparison.outcome)?.label || comparison.outcome;
   return (
     <details className="output-box adjustment-methods-panel" open>
       <summary><strong>Adjustment methods</strong><span>the chosen estimator's adjusted effect, and how every method gets there</span></summary>
@@ -696,7 +699,13 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
       {/* The RESPONSE-FAMILY axis: which model fills the E[Y|T,L] slot. Ordered by hypothesis class,
           defaulting to the smallest. This is the axis that actually fixes the impossible counterfactual. */}
       {props.onOutcomeModelChange && (
-        <OutcomeModelLadder value={props.outcomeModel} onChange={props.onOutcomeModelChange} document={props.document} />
+        <OutcomeModelLadder
+          value={props.outcomeModel}
+          onChange={props.onOutcomeModelChange}
+          document={props.document}
+          treatmentLabel={treatmentLabel}
+          outcomeLabel={outcomeLabel}
+        />
       )}
       {/* The OTHER axis: flexibility IN L. Deliberately still a plain select and NOT a ladder — it does not
           converge on truth (linear +18,088 / quadratic −5,347 / cubic +5,083 against a real +1,794), so it
