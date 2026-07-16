@@ -1,0 +1,230 @@
+import { describe, expect, it } from "vitest";
+import { addCategoryDummies, addPointMassIndicator } from "../data/derivedNodes";
+import { documentFromDataFrame, setPlasmodeJointMode } from "../dataImport";
+import { parseCsvToDataFrame } from "../dataframe";
+import { lookupDataset } from "../datasets";
+import { EXAMPLES, exampleDocument } from "../examples";
+import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
+import type { GraphDocument } from "../types";
+import { migrateGraphDocumentV2 } from "./migrateV2";
+import { parameterRefKey } from "./schemaV3";
+
+describe("schema-v2 to schema-v3 shadow migration", () => {
+  it("is pure, deterministic, and keeps the public v2 document untouched", () => {
+    const input = exampleDocument("lalonde-fit-recover")!;
+    const before = JSON.stringify(input);
+    const first = migrateGraphDocumentV2(input);
+    const second = migrateGraphDocumentV2(input);
+
+    expect(JSON.stringify(input)).toBe(before);
+    expect(first).toEqual(second);
+    expect(first.document.schemaVersion).toBe(3);
+    expect(first.document).not.toHaveProperty("simulation");
+    expect(first.document.metadata).not.toHaveProperty("pins");
+    expect(first.document.metadata).not.toHaveProperty("authored");
+    expect(first.document.metadata).not.toHaveProperty("imposedEffect");
+  });
+
+  it("structurally inspects every curated example", () => {
+    const unexpected: string[] = [];
+    for (const example of EXAMPLES) {
+      const input = exampleDocument(example.id)!;
+      const { document, warnings } = migrateGraphDocumentV2(input);
+      const parameterKeys = document.dgp.parameters.map((parameter) => parameterRefKey(parameter.ref));
+
+      for (const warning of warnings) {
+        if ([
+          "missing_dataset_asset",
+          "missing_dataset_column",
+          "orphan_fit_parameter",
+          "unsupported_pinned_parameter",
+          "unresolved_imposed_effect"
+        ].includes(warning.code)) unexpected.push(`${example.id}:${warning.code}:${warning.message}`);
+      }
+
+      expect(document.id, example.id).toBe(input.id);
+      expect(Object.keys(document.dgp.nodeSources).sort(), example.id)
+        .toEqual(input.graph.nodes.map((node) => node.id).sort());
+      expect(new Set(parameterKeys).size, example.id).toBe(parameterKeys.length);
+      expect(document.data.attachments.length, example.id).toBe(countLegacyLookups(input));
+
+      for (const attachment of document.data.attachments) {
+        expect(document.data.datasets[attachment.datasetId], `${example.id}:${attachment.id}`).toBeDefined();
+      }
+      for (const block of Object.values(document.dgp.empiricalBlocks)) {
+        expect(document.data.datasets[block.datasetId], `${example.id}:${block.id}`).toBeDefined();
+        expect(block.members.length, `${example.id}:${block.id}`).toBeGreaterThan(0);
+        for (const member of block.members) {
+          expect(document.data.attachments.some((attachment) => attachment.id === member.attachmentId),
+            `${example.id}:${member.attachmentId}`).toBe(true);
+        }
+      }
+      for (const fit of document.dgp.fits) {
+        for (const ref of fit.parameters) {
+          expect(document.dgp.parameters.some((parameter) => parameterRefKey(parameter.ref) === parameterRefKey(ref)),
+            `${example.id}:${fit.id}:${parameterRefKey(ref)}`).toBe(true);
+        }
+      }
+      for (const constraint of document.dgp.constraints) {
+        for (const ref of constraint.parameters) {
+          expect(document.dgp.parameters.some((parameter) => parameterRefKey(parameter.ref) === parameterRefKey(ref)),
+            `${example.id}:${constraint.id}:${parameterRefKey(ref)}`).toBe(true);
+        }
+      }
+    }
+    expect(unexpected).toEqual([]);
+  });
+
+  it("separates observed attachments, empirical sources, fits, and imposed constraints", () => {
+    const replay = migrateGraphDocumentV2(exampleDocument("lalonde-recover-rct")!).document;
+    expect(replay.data.attachments.length).toBeGreaterThan(0);
+    expect(Object.values(replay.dgp.empiricalBlocks).some((block) =>
+      block.sampling === "joint_rows" && block.members.length > 1)).toBe(true);
+
+    const fitted = migrateGraphDocumentV2(exampleDocument("lalonde-fit-recover")!).document;
+    expect(fitted.data.attachments.some((attachment) => attachment.nodeId === "Earnings_78")).toBe(true);
+    expect(fitted.dgp.nodeSources.Earnings_78).toEqual({ kind: "equation" });
+    expect(fitted.dgp.fits.some((fit) => fit.nodeId === "Earnings_78")).toBe(true);
+    expect(fitted.dgp.constraints).toHaveLength(1);
+    const effect = fitted.dgp.constraints[0]!;
+    expect(effect.kind).toBe("imposed_effect");
+    for (const ref of effect.parameters) {
+      expect(fitted.dgp.parameters.find((parameter) => parameterRefKey(parameter.ref) === parameterRefKey(ref))?.authority.kind)
+        .toBe("derived");
+    }
+  });
+
+  it("turns legacy copula membership into an explicit node source", () => {
+    const input = exampleDocument("confounder-joint-copula")!;
+    const migrated = migrateGraphDocumentV2(input).document;
+    const legacyBlock = input.simulation.copulaBlocks?.[0];
+    expect(legacyBlock).toBeDefined();
+    expect(migrated.dgp.copulaBlocks[0]).toEqual(legacyBlock);
+    expect(migrated.dgp.copulaBlocks[0]).not.toBe(legacyBlock);
+    for (const nodeId of legacyBlock!.nodes) {
+      expect(migrated.dgp.nodeSources[nodeId]).toEqual({ kind: "copula", blockId: legacyBlock!.id });
+    }
+  });
+
+  it("reconstructs carried imports as joint or independent empirical row blocks", () => {
+    const imported = documentFromDataFrame(parseCsvToDataFrame(
+      "age,region,outcome\n20,A,1\n30,B,2\n40,C,3\n50,A,4\n"
+    ), { datasetName: "v3-shadow-import" });
+    const shared = migrateGraphDocumentV2(imported).document;
+    const descriptor = Object.values(shared.data.datasets)[0]!;
+    expect(descriptor.storage).toBe("carried");
+    expect(descriptor.data?.rows).toHaveLength(4);
+    expect(Object.values(shared.dgp.empiricalBlocks)).toHaveLength(1);
+    expect(Object.values(shared.dgp.empiricalBlocks)[0]).toMatchObject({ sampling: "joint_rows" });
+
+    const independent = migrateGraphDocumentV2(
+      setPlasmodeJointMode(imported, "v3-shadow-import", "independent")
+    ).document;
+    expect(Object.values(independent.dgp.empiricalBlocks)).toHaveLength(3);
+    expect(Object.values(independent.dgp.empiricalBlocks).every((block) => block.sampling === "independent_rows"))
+      .toBe(true);
+  });
+
+  it("recovers point-mass and categorical dummy lineage from v2 lookup plumbing", () => {
+    const pointMass = migrateGraphDocumentV2(
+      addPointMassIndicator(exampleDocument("lalonde-fit-recover")!, "Earnings_74")
+    ).document;
+    expect(pointMass.data.derivations).toContainEqual(expect.objectContaining({
+      kind: "point_mass_indicator",
+      sourceNodeId: "Earnings_74",
+      sourceColumn: "re74",
+      nodeId: "Earnings_74_is_zero",
+      outputColumn: "u74",
+      at: 0
+    }));
+
+    const imported = documentFromDataFrame(parseCsvToDataFrame(
+      "region,y\nNorth,1\nSouth,2\nWest,3\nNorth,4\nSouth,5\nWest,6\n"
+    ), { datasetName: "v3-shadow-dummies" });
+    const withDummies = addCategoryDummies(imported, "region");
+    const migrated = migrateGraphDocumentV2(withDummies).document;
+    expect(migrated.data.derivations.filter((derivation) => derivation.kind === "category_indicator"))
+      .toHaveLength(2);
+  });
+
+  it("keys fit materialization to selected columns rather than unrelated dataset columns", () => {
+    const input = exampleDocument("lalonde-fit-recover")!;
+    const baseline = migrateGraphDocumentV2(input).document;
+    const extended = cloneDocument(input);
+    const source = lookupDataset("lalonde-obs")!;
+    extended.simulation.datasets = {
+      "lalonde-obs": {
+        ...source,
+        columns: [...source.columns, "irrelevant_shadow_test"],
+        rows: source.rows.map((row, index) => [...row, index % 2])
+      }
+    };
+    const changed = migrateGraphDocumentV2(extended).document;
+    const baselineDescriptor = Object.values(baseline.data.datasets).find((dataset) => dataset.legacyName === "lalonde-obs")!;
+    const changedDescriptor = Object.values(changed.data.datasets).find((dataset) => dataset.legacyName === "lalonde-obs")!;
+    const baselineFit = baseline.dgp.fits.find((fit) => fit.nodeId === "Earnings_78")!;
+    const changedFit = changed.dgp.fits.find((fit) => fit.nodeId === "Earnings_78")!;
+
+    expect(changedDescriptor.fingerprint).not.toBe(baselineDescriptor.fingerprint);
+    expect(changed.materialization.fits[changedFit.id]!.dependencySignature)
+      .toBe(baseline.materialization.fits[baselineFit.id]!.dependencySignature);
+  });
+
+  it("warns rather than guessing across the known v2 ambiguities", () => {
+    const interaction = cloneDocument(exampleDocument("lalonde-recover-rct")!);
+    const replayEdge = interaction.graph.edges.find((edge) =>
+      normalizeEdgeMechanism(interaction.simulation.edges[edge.id]).kind === "table_lookup")!;
+    interaction.simulation.nodes[replayEdge.target] = {
+      ...normalizeNodeMechanism(interaction.simulation.nodes[replayEdge.target]),
+      interactions: [{ id: "legacy-interaction", kind: "product", left: replayEdge.target, right: replayEdge.target, coefficient: 0.5 }]
+    };
+    const interactionResult = migrateGraphDocumentV2(interaction);
+    expect(interactionResult.document.dgp.nodeSources[replayEdge.target]).toEqual({ kind: "equation" });
+    expect(interactionResult.warnings).toContainEqual(expect.objectContaining({
+      code: "lookup_interaction_equation",
+      nodeId: replayEdge.target
+    }));
+
+    const multiple = cloneDocument(exampleDocument("lalonde-recover-rct")!);
+    const duplicate = { ...replayEdge, id: `${replayEdge.id}-duplicate` };
+    multiple.graph.edges.push(duplicate);
+    multiple.simulation.edges[duplicate.id] = { ...normalizeEdgeMechanism(multiple.simulation.edges[replayEdge.id]) };
+    const multipleResult = migrateGraphDocumentV2(multiple);
+    expect(multipleResult.warnings).toContainEqual(expect.objectContaining({
+      code: "ambiguous_lookup_bindings",
+      nodeId: replayEdge.target
+    }));
+    expect(multipleResult.document.data.attachments.filter((attachment) => attachment.nodeId === replayEdge.target))
+      .toHaveLength(2);
+
+    const missing = missingDatasetFixture();
+    const missingResult = migrateGraphDocumentV2(missing);
+    expect(missingResult.warnings).toContainEqual(expect.objectContaining({
+      code: "missing_dataset_asset",
+      dataset: "v3-shadow-definitely-missing"
+    }));
+    expect(missingResult.warnings).toContainEqual(expect.objectContaining({
+      code: "legacy_materialization_without_fingerprint",
+      nodeId: "Earnings_78"
+    }));
+    expect(missingResult.document.materialization.status).toBe("detached");
+  });
+});
+
+function countLegacyLookups(document: GraphDocument): number {
+  return document.graph.edges.filter((edge) =>
+    normalizeEdgeMechanism(document.simulation.edges[edge.id]).kind === "table_lookup"
+  ).length;
+}
+
+function missingDatasetFixture(): GraphDocument {
+  const document = cloneDocument(exampleDocument("lalonde-fit-recover")!);
+  delete document.simulation.datasets;
+  for (const edge of document.graph.edges) {
+    const mechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
+    if (mechanism.kind === "table_lookup") {
+      document.simulation.edges[edge.id] = { ...mechanism, dataset: "v3-shadow-definitely-missing" };
+    }
+  }
+  return document;
+}

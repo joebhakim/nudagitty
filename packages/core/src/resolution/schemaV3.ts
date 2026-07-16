@@ -152,6 +152,8 @@ export interface ImposedEffectConstraint {
   outcome: string;
   target: number;
   extensiveShare?: number;
+  /** Present when solving the estimand requires averaging over an observed covariate distribution. */
+  datasetId?: string;
   parameters: ParameterRef[];
 }
 
