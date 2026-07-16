@@ -1,6 +1,8 @@
 # DGP authoring, data, and resolution architecture
 
-Status: accepted design for the replacement Track B2 on 2026-07-16. Implementation has not started.
+Status: accepted design for the replacement Track B2 on 2026-07-16. B2a's internal schema and pure shadow
+migration landed as `5bb36c1` and `97541a6`; runtime consumers still use schema v2 pending B2b and later
+cutover steps.
 
 This decision replaces the prototype model in which `table_lookup.enabled`, `metadata.pins`, and
 `metadata.authored` jointly and indirectly decide whether a node reads data, generates an equation, is

@@ -299,15 +299,25 @@ resolution status are separate axes. Hydration migrates and validates but does n
 
 - [x] Decide the layer boundary, target concepts, persistence policy, and legacy migration rules before
   implementation.
-- [ ] Add internal schema-v3 types separating graph, data intent, DGP intent, run scenario, and resolution
+- [x] Add internal schema-v3 types separating graph, data intent, DGP intent, run scenario, and resolution
   materialization, including dataset descriptors/column derivations, attachments, equation/empirical/copula
   sources, empirical blocks, typed parameter references/authorities, fit specs, and constraints.
-- [ ] Keep the types internal while the legacy `GraphDocument` remains the public compatibility input.
-- [ ] Implement a pure v2 → v3 shadow migration and inspect its output for every curated example, imported
+- [x] Keep the types internal while the legacy `GraphDocument` remains the public compatibility input.
+- [x] Implement a pure v2 → v3 shadow migration and inspect its output for every curated example, imported
   dataset workflow, point-mass/dummy derivation, copula/plasmode block, and imposed-effect document.
-- [ ] Report migration warnings explicitly, especially enabled lookup plus interactions, ambiguous/multiple
+- [x] Report migration warnings explicitly, especially enabled lookup plus interactions, ambiguous/multiple
   lookup bindings, missing assets, and legacy materializations without reconstructable fingerprints.
-- [ ] Move no simulation or UI behavior in the schema/shadow-migration commit.
+- [x] Move no simulation or UI behavior in the schema/shadow-migration commit.
+
+B2a landed as `5bb36c1` and `97541a6`. The target schema and migration remain internal under
+`packages/core/src/resolution`; no barrel export or runtime consumer changed. The migration records every
+lookup as an attachment, reconstructs the v2 simulator's last-enabled replay source separately, groups row
+sources, externalizes solver-owned parameter authority, seeds fitted/derived materializations, and emits
+typed warnings instead of resolving ambiguities silently. Dataset descriptors now carry full, row-order, and
+per-column fingerprints; legacy fit signatures use only their selected outcome/predictor columns. The audit
+covers every curated example plus imported joint/independent rows, point-mass and dummy lineage, copulas,
+fits, constraints, missing data, lookup/interactions, and multiple bindings. The completed pass is green
+under `npm run typecheck` and 73 Vitest files / 542 tests, with no golden changes.
 
 #### B2b. Separate observed attachments from empirical generation
 
