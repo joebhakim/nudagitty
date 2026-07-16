@@ -1,9 +1,10 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: active on `canary`; Track A, B0, B1, and B2a–B2g are complete. The prototype lifecycle originally
-planned as B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. Schema-v2
-public API adapters remain quarantined for the later public-types pass; they are no longer live authoring
-state or a construction dependency. Performance work remains deliberately separate from this refactor.
+Status: complete on `canary` through A6 and B4. The implementation closeout is `b7f545b`; its full automated,
+build, fixture, and app-oracle evidence is recorded below. The prototype lifecycle originally planned as B2
+has been replaced by a schema-versioned authoring-intent/resolution architecture. Schema-v2 public API
+adapters remain quarantined for the later public-types pass; they are no longer live authoring state or a
+construction dependency. Performance work remains deliberately separate from this refactor.
 
 This is the working checklist for two related cleanups:
 
@@ -17,12 +18,12 @@ lifecycle belongs to B2 and is not deferred with the broader public-type audit.
 
 ## Working rules
 
-- [ ] Keep filesystem moves and semantic changes in separate commits.
-- [ ] Preserve the `@nudagitty/core` public surface during the mechanical split.
-- [ ] Treat RNG consumption and seeded reproducibility as compatibility behavior.
-- [ ] Explain every golden-snapshot change; do not rebaseline unexplained movement.
-- [ ] Run automated checks while the same commit is manually inspected in the browser.
-- [ ] Record the commit hash beside every manual result so an eyeball pass is reproducible.
+- [x] Keep filesystem moves and semantic changes in separate commits.
+- [x] Preserve the `@nudagitty/core` public surface during the mechanical split.
+- [x] Treat RNG consumption and seeded reproducibility as compatibility behavior.
+- [x] Explain every golden-snapshot change; do not rebaseline unexplained movement.
+- [x] Run automated checks while the same commit is manually inspected in the browser.
+- [x] Record the commit hash beside every manual result so an eyeball pass is reproducible.
 
 ## Track A — harmonize simulation semantics
 
@@ -101,11 +102,11 @@ scalar evaluator.
   - normalized nodes, variables, mechanisms, and incoming edges;
   - replay/source classification; and
   - analytic/optimized capability flags.
-- [ ] Introduce backend-neutral `PreparedDgp`, `PreparedNode`, `PreparedEdge`, capability, and scenario types.
-- [ ] Keep structural preparation reusable when only overrides, selections, seed, realization policy, or a
+- [x] Introduce backend-neutral `PreparedDgp`, `PreparedNode`, `PreparedEdge`, capability, and scenario types.
+- [x] Keep structural preparation reusable when only overrides, selections, seed, realization policy, or a
   dynamic strategy changes.
 - [x] Pre-resolve regular, absorbing, and lookup parents instead of scanning graph edges inside sample loops.
-- [ ] Encode canonical edge, interaction, gate, sampler, and response-family operators in the semantic plan;
+- [x] Encode canonical edge, interaction, gate, sampler, and response-family operators in the semantic plan;
   leave JavaScript closures, typed layouts, and future opcode/WASM lowering to execution backends.
 - [x] Return analytic/optimized capability decisions with decline reasons rather than unexplained `null`.
 - [x] Add a shadow-preparation test that compares prepared facts to every legacy derivation before consumers
@@ -154,56 +155,58 @@ direction checks, not substitutes for numerical tests.
 
 - [x] **Normal root:** `N(10, 2)` is bell-shaped around 10 with spread about 2; changing only the seed changes
   the draw, not the empirical shape.
-- [ ] **Binary root:** `Bernoulli(.25)` has only 0/1 bars with roughly 25% ones; representative expected-value
+- [x] **Binary root:** `Bernoulli(.25)` has only 0/1 bars with roughly 25% ones; representative expected-value
   mode displays `.25`, while stochastic mode displays 0 or 1.
-- [ ] **Poisson count:** `lambda=4` has non-negative integer support, right skew, and mean/variance near 4;
+- [x] **Poisson count:** `lambda=4` has non-negative integer support, right skew, and mean/variance near 4;
   increasing a parent on a log-mean link shifts the distribution right.
-- [ ] **Ordinal:** only `0..K-1` occur; increasing the predictor moves mass toward higher ordered levels
+- [x] **Ordinal:** only `0..K-1` occur; increasing the predictor moves mass toward higher ordered levels
   without inventing intermediate values.
-- [ ] **Categorical:** at predictor 0, the current symmetric softmax is roughly balanced; positive and
+- [x] **Categorical:** at predictor 0, the current symmetric softmax is roughly balanced; positive and
   negative predictors move mass toward opposite ends, with no invalid category ids.
-- [ ] **Positive/log-linked:** support stays positive and right-skewed; a positive coefficient acts
+- [x] **Positive/log-linked:** support stays positive and right-skewed; a positive coefficient acts
   multiplicatively rather than as a constant additive shift.
-- [ ] **Proportion/logit-linked:** values remain in `[0,1]`; raising the predictor moves the mass right and
+- [x] **Proportion/logit-linked:** values remain in `[0,1]`; raising the predictor moves the mass right and
   shows saturation near the boundaries.
-- [ ] **Semicontinuous:** a visible point mass at zero plus a positive tail; moving a gate coefficient changes
+- [x] **Semicontinuous:** a visible point mass at zero plus a positive tail; moving a gate coefficient changes
   participation, while moving an amount coefficient changes the positive tail.
-- [ ] **Absorbing binary:** an earlier event cannot be undone downstream; setting the absorbing parent to 1
+- [x] **Absorbing binary:** an earlier event cannot be undone downstream; setting the absorbing parent to 1
   forces or raises the later-event probability as authored.
-- [ ] **Product interaction:** the `X x Z` response surface changes conditional slope/sign as the modifier
+- [x] **Product interaction:** the `X x Z` response surface changes conditional slope/sign as the modifier
   changes; it must not look like two unrelated main effects.
-- [ ] **Nonlinear edges:** threshold, smooth threshold, saturation, piecewise, Hill/Emax, log-linear, power,
+- [x] **Nonlinear edges:** threshold, smooth threshold, saturation, piecewise, Hill/Emax, log-linear, power,
   and spline scatterplots have the authored qualitative shape.
 - [x] **Hard `do()`:** the intervened node becomes a point mass; ancestors do not move; descendants move in
   the authored direction.
-- [ ] **Selection versus intervention:** conditioning changes the observed selected population; `do()` cuts
+- [x] **Selection versus intervention:** conditioning changes the observed selected population; `do()` cuts
   the target's incoming mechanism. A collider-selection example should look different from intervention.
-- [ ] **Replay:** a replayed column retains its empirical support and recognizable histogram. In particular,
+- [x] **Replay:** a replayed column retains its empirical support and recognizable histogram. In particular,
   a count column must not become a fresh Poisson and ordinal/categorical columns must not be reclassified.
-- [ ] **Dynamic strategy:** always/never/dynamic treatment curves are ordered as the authored DGP suggests,
+- [x] **Dynamic strategy:** always/never/dynamic treatment curves are ordered as the authored DGP suggests,
   and repeated execution does not show cross-row contamination.
-- [ ] **Dependence smoke test:** after the executor refactor, copula/joint examples retain their marginal
+- [x] **Dependence smoke test:** after the executor refactor, copula/joint examples retain their marginal
   histograms, visible joint shape/tail behavior, and intervention behavior.
-- [ ] **Representative-value sanity:** where nonlinear propagation makes the representative trajectory differ
+- [x] **Representative-value sanity:** where nonlinear propagation makes the representative trajectory differ
   from the empirical mean, the UI does not imply they are the same quantity.
 
 Reusable app pass: run `cd apps/web && npm run oracle:simulation` (set
 `PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium` when using a system Chromium). It records numerical UI checks,
-manual shape prompts, and screenshots under `apps/web/screenshots/a6/`. The first pass covers an authored
-Normal root plus resampling, a Poisson response, Bernoulli support, crossover signs, categorical support,
-semicontinuous support, hard intervention, and an actually replayed outcome. It deliberately uses
+manual shape prompts, and screenshots under `apps/web/screenshots/a6/`. The completed pass deliberately uses
 “recover the RCT” for replay: the superficially tempting “real LaLonde rows, plasmode” replays covariates
 but generates its outcome.
 
-Recorded app observations at `4d0f67b`:
+Recorded app observations at `b7f545bab81304c05acaaface35e4c1f9642a0c2` (`10/10`, 2.5 minutes):
 
-- `Normal(10,2)` root — pass: means 9.99 and 10.00 across resamples; both saved histograms retain the
-  authored bell shape.
-- `do(Program=0/1)` — pass: Program becomes a point mass, the Illness law stays `Normal(0,1)`, and mean
-  ER visits moves 4.46 → 2.56 in the authored direction.
-- Partial coverage (not enough to close the broader checklist rows): `Bernoulli(.25)` displays only 0/1;
-  crossover subgroup effects are +0.95/−0.96; categorical ids are 0/1/2; generated two-part earnings has
-  an 11% zero spike; replayed observed earnings has a 12% zero spike and its recognizable long tail.
+- `Normal(10,2)` means 9.99 and 10.00 across resamples; `Bernoulli(.25)` displays only 0/1 with 25% ones.
+- `do(Program=0/1)` leaves the ancestor law unchanged and moves mean ER visits 4.46 → 2.56; Program itself
+  is a point mass.
+- Crossover subgroup effects are +0.95/−0.96; categorical and ordinal ids stay on their discrete supports;
+  positive and proportion responses remain on their constrained supports.
+- Generated two-part earnings has an 11% zero spike; replayed observed earnings has a 12% zero spike and its
+  recognizable long tail.
+- All eight nonlinear previews have their named qualitative shape. Collider selection and intervention are
+  visibly distinct. Copula, absorbing-survival, and dynamic-strategy results finish and remain legible.
+- Core characterization supplies the numerical direction, representative/stochastic, absorbing-state,
+  replay-family, and cross-row-contamination assertions behind the browser shape pass.
 
 ### A6 follow-up — UI semantics debt
 
@@ -487,7 +490,7 @@ being hidden inside this refactor.
 - [x] A parameter slot cannot have fitted and derived owners simultaneously.
 - [x] Editing one fitted slot authors only that slot and preserves sibling authorities and mechanism form.
 - [x] Parent-set edits mark a fit recipe stale without silently changing its predictors.
-- [ ] Fit/gate/intensive caches invalidate from complete dependency signatures; cache state cannot change a
+- [x] Fit/gate/intensive caches invalidate from complete dependency signatures; cache state cannot change a
   resolution result.
 - [x] The imposed-effect target remains exact across share changes and refits, and guard exhaustion is a
   structured failed status.
@@ -497,43 +500,66 @@ being hidden inside this refactor.
 - [x] Missing or replaced data never erases attachments, recipes, authorities, constraints, or stored values.
 - [x] Hydration, share decode, localStorage restore, example load, and undo/redo do not refit or change a valid
   materialization.
-- [ ] Residual diagnostic outputs and verdicts remain stable on canonical resolved examples.
-- [ ] No internal consumer imports the legacy mode/provenance/reconciliation APIs at the deletion boundary.
+- [x] Residual diagnostic outputs and verdicts remain stable on canonical resolved examples.
+- [x] No native schema-v3 authoring/resolution consumer imports the legacy mode/provenance/reconciliation
+  APIs. The schema-v2 public compatibility facade, offline generator, and read-only computation bridge remain
+  intentionally quarantined for the deferred public-types pass.
 
 ### B4. Manual authoring/resolution oracle — parallel browser pass
 
-- [ ] **Separate labels:** a data-attached, equation-generated node shows its observed attachment separately
+- [x] **Separate labels:** a data-attached, equation-generated node shows its observed attachment separately
   from its source and from each parameter's fitted/authored/derived authority.
-- [ ] **Observed rows ↔ equation:** changing source visibly switches between the exact empirical cell and the
+- [x] **Observed rows ↔ equation:** changing source visibly switches between the exact empirical cell and the
   equation; dormant equation edits never leak into empirical generation.
-- [ ] **Fit recipe:** fitting names its outcome/predictors and updates only its owned parameters; a graph edit
+- [x] **Fit recipe:** fitting names its outcome/predictors and updates only its owned parameters; a graph edit
   reports staleness rather than silently changing the recipe.
-- [ ] **Manual edit:** editing one fitted value makes only that value authored and it does not snap back.
-- [ ] **Unresolved edge:** drawing an unparameterized causal edge changes structural analysis but produces an
+- [x] **Manual edit:** editing one fitted value makes only that value authored and it does not snap back.
+- [x] **Unresolved edge:** drawing an unparameterized causal edge changes structural analysis but produces an
   explicit incomplete-DGP message until it is fitted or authored.
-- [ ] **Mechanism form:** fitting a log-linear or power-law scale preserves the authored form and shape.
-- [ ] **Two-part fit:** gate and intensive parameters retain distinct authorities; zero share and positive-tail
+- [x] **Mechanism form:** fitting a log-linear or power-law scale preserves the authored form and shape.
+- [x] **Two-part fit:** gate and intensive parameters retain distinct authorities; zero share and positive-tail
   shape remain recognizable.
-- [ ] **Imposed constraint:** changing the extensive/intensive story changes derived gamma/delta while the
+- [x] **Imposed constraint:** changing the extensive/intensive story changes derived gamma/delta while the
   displayed and simulated `do()` contrast retains the target.
-- [ ] **Joint empirical source:** joint rows retain visible dependence and its latent source; independent rows
+- [x] **Joint empirical source:** joint rows retain visible dependence and its latent source; independent rows
   retain marginals but break that dependence.
-- [ ] **Detached share:** an equation-generated model whose missing rows were used only for fitting simulates
+- [x] **Detached share:** an equation-generated model whose missing rows were used only for fitting simulates
   its saved materialization while declining refitting/diagnostics; a model that still uses those rows as an
   empirical source explicitly declines simulation. Neither changes intent.
-- [ ] **Reattach/replace:** attaching the expected fingerprint restores fitting; a different dataset marks the
+- [x] **Reattach/replace:** attaching the expected fingerprint restores fitting; a different dataset marks the
   model stale and requires an explicit rebind.
-- [ ] **Load/history:** example load, share round-trip, localStorage restore, undo, and redo preserve identical
+- [x] **Load/history:** example load, share round-trip, localStorage restore, undo, and redo preserve identical
   intent/materialization without a delayed first-edit jump or load-time pin flash.
+
+Recorded app observations at `b7f545bab81304c05acaaface35e4c1f9642a0c2` (`4/4`, 3.4 minutes) via
+`cd apps/web && npm run oracle:authoring`:
+
+- An attached outcome switches observed rows → equation → observed rows without changing its attachment or
+  dormant equation.
+- Exactly one fitted slot becomes authored; undo/redo round-trips it; a two-part share edit retains the
+  `1794` target and the same derived ownership set.
+- Changing the fitted Age → Earnings basis makes the recipe stale. Explicit refit returns it to current while
+  preserving `log_linear` form and fitted scale ownership.
+- A new unparameterized edge remains in the graph with `unset` authority and produces the explicit
+  “Simulation disabled because the DGP is unresolved” state.
+- Nonvisual boundary cases are exact core/store acceptance tests: joint/independent empirical rows,
+  detached equation versus missing empirical source, expected-fingerprint reattachment versus explicit
+  replacement rebinding, compact-share byte stability, validated commits, and one-entry undo/redo.
 
 ## Per-phase validation gate
 
-- [ ] `npx vitest run`
-- [ ] `npx tsc -b`
-- [ ] Relevant Playwright/browser smoke checks when UI lifecycle behavior changes.
-- [ ] Golden joint and example snapshots unchanged, or every change explained in the commit.
-- [ ] Manual distribution/fit items affected by the phase checked against the exact commit.
-- [ ] `git status` contains only the intended phase changes.
+- [x] `npx vitest run` — 82 files / 592 tests at `b7f545b`.
+- [x] `npx tsc -b` — passed at `b7f545b`.
+- [x] Relevant Playwright/browser smoke checks when UI lifecycle behavior changes — A6 10/10, B4 4/4,
+  and deep-link/share bootstrap 3/3 with system Chromium.
+- [x] Golden joint and example snapshots unchanged, or every change explained in the commit — engine/scientific
+  values are unchanged; the generated V3 fixture moved only complete dependency signatures. Two consecutive
+  regenerations produced SHA-256 `5c10ac2078b7fff8bb16d8c7bf0220df9b7609004058464848acb98922e3627f`.
+- [x] Manual distribution/fit items affected by the phase checked against the exact commit.
+- [x] `git status` contains only the intended phase changes.
+
+Closeout build: `npm run build` passed at `b7f545b` (the existing Vite large-chunk warning remains performance
+debt, not a correctness failure).
 
 ## Deferred follow-up after Tracks A and B
 
