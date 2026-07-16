@@ -1,337 +1,104 @@
-import type { EdgeMechanism, GraphDocument, NodeDistribution, NodeGate, NodeMechanism } from "../types";
-import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, reconcileSimulationSpec } from "../graph";
-import { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
-import { datasetRows, registerRuntimeDataset } from "../datasets";
-import { edgeBaseline, edgeBasis, edgeContribution, interactionContribution } from "../simulation/interpreter";
-import { drawnDataParents, nodeColumn } from "./dataBinding";
-import { edgeKey, interceptKey, noiseKey } from "./keys";
-import { applyLink, linkForValueType } from "./links";
-import { fitLinearModel } from "./regression";
-import { imposedEffectContext } from "../imposedEffect/solver";
+import type { GraphDocument } from "../types";
+import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism, reconcileSimulationSpec } from "../graph";
+import { setLinearCoefficient } from "../simulation/specEditing";
+import { imposedEffectContextWithDatasets } from "../imposedEffect/solver";
+import { documentDatasetAccess } from "./datasetAccess";
+import { edgeKey } from "./keys";
+import {
+  applyFitPatches,
+  fitPinnedNode,
+  type FitPatch,
+  type FitSolution,
+  type GateFitSolution
+} from "./pinnedNode";
 
-// Fit cache: a node's last-fit input signature (`${docId}:${nodeId}` → sig). reconcile re-fits only when
-// the signature changes — an unrelated edit (or the second reconcile of the same commit) skips the costly
-// re-fit and keeps the carried values, which are already that fit's output.
-const fitSigCache = new Map<string, string>();
+// Caches hold solved patch values. A hit is still applied and compared with the current document, so cache
+// state can improve performance but cannot decide correctness or hide tampered fitted values.
+const fitCache = new Map<string, FitSolution>();
+const gateCache = new Map<string, GateFitSolution>();
 
-// The two-part GATE fit has its own, narrower dependency set: it regresses 1(Y>0) on the PINNED parents with
-// a zero offset, so it does NOT depend on any AUTHORED coefficient. Without a separate signature, authoring a
-// treatment effect (which lives on the intensive margin) invalidates the whole node and needlessly re-runs the
-// expensive logistic IRLS. That made the two-part example's solve→reconcile fixed-point loop ~5x slower than
-// it needs to be, and slowed opening the example in the app.
-const gateSigCache = new Map<string, string>();
-
-// ---------- fittable edge mechanisms: the user authors the FORM, the fit learns the SCALE ----------
-//
-// A mechanism is FITTABLE iff its contribution is `coefficient · f(x) + const` for some FIXED f. Then the
-// design column is f(x), the fitted number is `coefficient`, and everything else on the mechanism (offset,
-// scale, exponent, baseline) is AUTHORED SHAPE the fit must not touch. That one rule is what turns "specify
-// the functional form, then fit what ought to be fitted" into a single code path:
-//
-//   linear      f(x) = x
-//   log_linear  f(x) = log(x + offset)             ← the MINCER transform: log your dollar regressors
-//   power_law   f(x) = ((x + offset)/scale)^exp
-//
-// This is not a nicety. Fitting earnings with a LOG LINK on DOLLAR-VALUED regressors makes E[Y|L] exponential
-// in dollars, which manufactured a $2.9M tail (real max: $121k) and skew 33 (real: 1.3) — and made an
-// analyst's OLS report +$14,599 where the real rows give +$752. The benchmark was punishing estimators for a
-// world we invented. log_linear on the earnings-history edges is the fix.
-//
-// Anything else (splines, thresholds, hill) is not linear in one parameter, so it is treated as AUTHORED: its
-// contribution enters the fit as a fixed per-row offset, computed by the SIMULATOR'S OWN edgeContribution so
-// the fit and the generator cannot disagree.
-// (edgeBasis / edgeBaseline live in the interpreter, next to edgeContribution, so the fit and the generator
-// can never drift apart on what a given functional form MEANS.)
-function readCoefficient(mech: EdgeMechanism): number {
-  return mech.kind === "linear" || mech.kind === "log_linear" || mech.kind === "power_law" ? mech.coefficient : 0;
-}
-/**
- * Write a fitted coefficient back WITHOUT clobbering the authored shape. `setLinearCoefficient` replaces the
- * whole mechanism with a DEFAULT LINEAR one, so using it here would silently undo the user's chosen
- * functional form on every reconcile — the fit would quietly delete the very thing they specified.
- */
-function writeFittedCoefficient(document: GraphDocument, edgeId: string, coefficient: number): void {
-  const em = normalizeEdgeMechanism(document.simulation.edges[edgeId]);
-  if (em.kind === "linear" || em.kind === "log_linear" || em.kind === "power_law") {
-    document.simulation.edges[edgeId] = { ...em, coefficient };
-  }
-}
-
-/**
- * What the node's AUTHORED INTERACTIONS contribute at the OBSERVED data values — a fixed per-row fit offset.
- *
- * This file's own rule (see the FITTABLE comment above): an authored contribution enters the fit as an offset
- * computed by the SIMULATOR'S OWN evaluator, or the fit hands its effect to whatever IS in the design. An
- * interaction was not in that offset, so the confounders and the intercept absorbed the modifier (the
- * intercept slid −2611 → −1736 as κ grew) and generation then added κ·T·X a SECOND time on top, drifting the
- * outcome's mean 2.3% off the very data it was fitted to. Crediting a treatment effect to the covariates is
- * the fit-vs-author trap wearing a different hat.
- *
- * The GATE is deliberately untouched: an interaction lands in the AMOUNT's η (see finalizeNodeValue), and the
- * gate fit runs on a zero offset by design.
- *
- * Returns zeros when there is nothing to offset — or when a modifier has no readable column — so every
- * existing fit stays bit-identical.
- */
-function interactionOffsets(document: GraphDocument, mech: NodeMechanism, rows: number[][]): number[] {
-  const zero = rows.map(() => 0);
-  if (mech.interactions.length === 0) return zero;
-  const ids = new Set<string>();
-  for (const it of mech.interactions) {
-    if (it.kind === "product") { ids.add(it.left); ids.add(it.right); }
-    else { ids.add(it.source); ids.add(it.gate); }
-  }
-  const cols: Array<[string, number]> = [];
-  for (const id of ids) {
-    const c = nodeColumn(document, id);
-    if (!c) return zero;
-    cols.push([id, c.dataColumn]);
-  }
-  return rows.map((r) => {
-    const v: Record<string, number> = {};
-    for (const [id, ci] of cols) v[id] = r[ci] ?? 0;
-    return interactionContribution(v, mech);
-  });
+function retainBounded<K, V>(cache: Map<K, V>, key: K, value: V): void {
+  if (cache.size > 400) cache.clear();
+  cache.set(key, value);
 }
 
 // Live reconcile: re-fit every pinned number from the current data + DAG (offset-regression, so pinned
-// coefficients are estimated holding the authored ones fixed). Returns the changed keys for the flash.
+// coefficients are estimated holding authored ones fixed), then derive coefficients for an imposed ATE.
 export function reconcilePins(input: GraphDocument, depth = 0): { document: GraphDocument; changed: string[] } {
   const pinSet = new Set(input.metadata.pins ?? []);
-  const authoredSet = new Set(input.metadata.authored ?? []);
   if (pinSet.size === 0) return { document: input, changed: [] };
-  if (input.simulation.datasets) for (const [name, ds] of Object.entries(input.simulation.datasets)) registerRuntimeDataset(name, ds);
-  // Clone LAZILY: if every fit is cache-skipped (e.g. a node was just moved), return `input` untouched so
-  // its identity — crucially metadata — is preserved and downstream memos (computationDocument → the whole
-  // IPW/output pipeline) don't needlessly recompute.
-  let document = input;
-  const ensureClone = () => { if (document === input) document = cloneDocument(input); };
-  const changed: string[] = [];
-  const bump = (key: string, before: number, after: number) => { if (Math.abs(before - after) > 1e-9) changed.push(key); };
+  const datasets = documentDatasetAccess(input);
 
   const nodesToFit = new Set<string>();
   for (const key of pinSet) {
-    if (key.startsWith("e:")) { const edge = document.graph.edges.find((e) => e.id === key.slice(2)); if (edge) nodesToFit.add(edge.target); }
-    else nodesToFit.add(key.slice(3));
+    if (key.startsWith("e:")) {
+      const edge = input.graph.edges.find((candidate) => candidate.id === key.slice(2));
+      if (edge) nodesToFit.add(edge.target);
+    } else {
+      nodesToFit.add(key.slice(3));
+    }
   }
 
+  const patches: FitPatch[] = [];
   for (const nodeId of nodesToFit) {
-    const node = document.graph.nodes.find((n) => n.id === nodeId);
-    const col = nodeColumn(document, nodeId);
-    if (!node || !col) continue;
-    const rows = datasetRows(col.dataset);
-    if (rows.length < 4) continue;
-    const drawn = drawnDataParents(document, nodeId);
-    const pinnedEdges = drawn.filter((e) => pinSet.has(edgeKey(e.id)));
-    // Only AUTHORED parents contribute a fixed offset; NOT-LEARNED parents (in neither set) are excluded.
-    const authoredEdges = drawn.filter((e) => authoredSet.has(edgeKey(e.id)));
-    if (pinnedEdges.length === 0 && !pinSet.has(interceptKey(nodeId)) && !pinSet.has(noiseKey(nodeId))) continue;
-    const valueType = normalizeVariableModel(node.variable).valueType;
-    const isBinary = valueType === "binary";
-    const mech = normalizeNodeMechanism(document.simulation.nodes[nodeId]);
-    // The intensive link is the NODE's choice, carried on its combiner — not a property of the family.
-    const { link, combiner: linkCombiner } = linkForValueType(valueType, mech.combiner);
-    // The INTENSIVE margin is only about the positive rows. Under a log link that happens for free (log(0) is
-    // -Inf and gets filtered); under identity, zeros are perfectly finite, so they must be excluded by hand.
-    const intensiveOnly = valueType === "semicontinuous" && link === "identity";
-    const fitIntercept = pinSet.has(interceptKey(nodeId));
-    const fitNoise = !isBinary && pinSet.has(noiseKey(nodeId));
-
-    // Skip the re-fit when nothing that determines this node's fit has changed since it was last fitted.
-    const sig = [
-      col.dataset, rows.length,
-      rows.length ? (rows[0]![col.dataColumn] ?? 0) : 0,
-      rows.length ? (rows[rows.length >> 1]![col.dataColumn] ?? 0) : 0,
-      col.dataColumn, isBinary ? "b" : link,
-      fitIntercept ? "Pi" : `Ai${mech.intercept}`, fitNoise ? "Pn" : "-",
-      // Interactions are an authored OFFSET now, so retuning κ changes the fit's inputs — it must bust the
-      // cache. Without this, editing a modifier's coefficient would leave a stale offset silently in place.
-      mech.interactions.length ? `X${JSON.stringify(mech.interactions)}` : "-",
-      // The mechanism's FORM is part of the fit's identity now — switching an edge to log_linear must
-      // invalidate the cache, not just changing its coefficient.
-      ...pinnedEdges.map((e) => `P${nodeColumn(document, e.source)?.dataColumn}:${normalizeEdgeMechanism(document.simulation.edges[e.id]).kind}`).sort(),
-      ...authoredEdges.map((e) => `A${nodeColumn(document, e.source)?.dataColumn}:${JSON.stringify(normalizeEdgeMechanism(document.simulation.edges[e.id]))}`).sort()
-    ].join("|");
     const cacheKey = `${input.id}:${nodeId}`;
-    if (fitSigCache.get(cacheKey) === sig) continue; // inputs unchanged → carried values are already this fit
-
-    // Target on the fit's LINK scale (identity for continuous — unchanged; log for positive, etc.). The
-    // authored offset + coefficients live on that same scale (η), so this stays exact.
-    // Hoist the per-edge column lookup + mechanism normalization OUT of the row loops. These used to run for
-    // every ROW (nodeColumn scans the graph's edges), so a 2,675-row fit did ~16k graph scans and allocated a
-    // normalized mechanism per row — which dominated the cost of every fit.
-    // AUTHORED edges enter as a fixed per-row offset — computed by the SIMULATOR'S OWN edgeContribution, so
-    // an authored non-linear edge (a log_linear confounder, say) can no longer contribute its full effect at
-    // generation while silently contributing ZERO to the fit. Those two used to disagree.
-    const authoredCols = authoredEdges.map((edge) => ({
-      mech: normalizeEdgeMechanism(document.simulation.edges[edge.id]),
-      dataColumn: nodeColumn(document, edge.source)!.dataColumn
-    }));
-    // A PINNED edge is only learnable if its contribution is coefficient · f(x) + const. If it is not (a
-    // spline, say), we cannot solve for one number — so it too becomes a fixed offset rather than a lie.
-    const fitEdges: Array<{ edge: typeof pinnedEdges[number]; dataColumn: number; basis: (x: number) => number; baseline: number }> = [];
-    const offsetPinned: Array<{ mech: EdgeMechanism; dataColumn: number }> = [];
-    for (const edge of pinnedEdges) {
-      const em = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-      const basis = edgeBasis(em);
-      const dataColumn = nodeColumn(document, edge.source)!.dataColumn;
-      if (basis) fitEdges.push({ edge, dataColumn, basis, baseline: edgeBaseline(em) });
-      else offsetPinned.push({ mech: em, dataColumn });
-    }
-    const baseOffset = fitIntercept ? 0 : mech.intercept;
-    // Authored interactions are authored: they belong in the offset, exactly like a non-fittable edge.
-    const interactionOffset = interactionOffsets(document, mech, rows);
-
-    const yRaw = rows.map((r) => (isBinary ? (r[col.dataColumn] ?? 0) : applyLink(r[col.dataColumn] ?? 0, link)));
-    const offsetRaw = rows.map((r, i) => {
-      let o = baseOffset + interactionOffset[i]!;
-      for (const a of authoredCols) o += edgeContribution(r[a.dataColumn] ?? 0, a.mech);
-      for (const a of offsetPinned) o += edgeContribution(r[a.dataColumn] ?? 0, a.mech);
-      for (const f of fitEdges) o += f.baseline;   // the mechanism's constant term is not part of the design
-      return o;
+    const patch = fitPinnedNode(input, nodeId, {
+      datasets,
+      cachedFit: fitCache.get(cacheKey),
+      cachedGate: gateCache.get(`${cacheKey}:gate`)
     });
-    const XRaw = rows.map((r) => fitEdges.map((f) => f.basis(r[f.dataColumn] ?? 0)));
-    // Drop rows outside the link's domain (e.g. Y≤0 under a log link) so the fit only sees valid targets.
-    const keep: number[] = [];
-    for (let i = 0; i < yRaw.length; i += 1) {
-      if (intensiveOnly && (rows[i]![col.dataColumn] ?? 0) <= 0) continue;
-      if (Number.isFinite(yRaw[i]) && Number.isFinite(offsetRaw[i]) && XRaw[i]!.every(Number.isFinite)) keep.push(i);
-    }
-    const y = keep.map((i) => yRaw[i]!);
-    const offset = keep.map((i) => offsetRaw[i]!);
-    const X = keep.map((i) => XRaw[i]!);
-    const fit = fitLinearModel(y, X, offset, fitIntercept, isBinary);
-    if (!fit) continue;
-    ensureClone(); // a real re-fit is happening → now we need our own copy to write into
-
-    for (let j = 0; j < fitEdges.length; j += 1) {
-      const edge = fitEdges[j]!.edge;
-      const before = readCoefficient(normalizeEdgeMechanism(document.simulation.edges[edge.id]));
-      writeFittedCoefficient(document, edge.id, fit.coefs[j] ?? 0);   // preserves the authored FORM
-      bump(edgeKey(edge.id), before, fit.coefs[j] ?? 0);
-    }
-    let newIntercept = fitIntercept ? fit.intercept : mech.intercept;
-    const currentSd = mech.noise.kind === "normal" ? mech.noise.sd : 1;
-    let newNoise: NodeDistribution = isBinary ? ZERO_NOISE : { kind: "normal", mean: 0, sd: fitNoise ? fit.residualSd : currentSd };
-    if (intensiveOnly) {
-      // MULTIPLICATIVE gamma noise with mean 1 (shape k, scale 1/k), so E[Y|Y>0] = softplus(η) exactly and
-      // the draw cannot go negative. k = 1/CV² matches the observed conditional dispersion: on LaLonde the
-      // real CV of earnings among earners is 0.621 ⇒ shape ≈ 2.6. Lognormal noise on the log scale was the
-      // root cause of the $2.4M tail; this is the family the data actually has.
-      let mean = 0;
-      for (let i = 0; i < X.length; i += 1) {
-        let eta = (fitIntercept ? fit.intercept : mech.intercept) + offset[i]!;
-        for (let j = 0; j < fitEdges.length; j += 1) eta += (fit.coefs[j] ?? 0) * X[i]![j]!;
-        mean += eta;
-      }
-      mean = mean / Math.max(1, X.length);
-      const cv = fit.residualSd / Math.max(1e-9, Math.abs(mean));
-      const shape = Math.min(200, Math.max(0.2, 1 / Math.max(1e-6, cv * cv)));
-      newNoise = { kind: "gamma", shape, scale: 1 / shape };
-    }
-    // Retransformation-bias correction for the log link: generation draws Y = exp(η+ε), whose mean is
-    // exp(η+σ²/2), not exp(η). Shift the intercept so the generated MEAN matches the data mean (over the
-    // fitted rows) — keeps the "mean matches data" promise; the residual check still tests the log-scale shape.
-    if (link === "log" && !intensiveOnly && fitIntercept) {
-      const sd = newNoise.kind === "normal" ? newNoise.sd : 0;
-      const half = (sd * sd) / 2;
-      let genSum = 0, targetSum = 0;
-      for (let i = 0; i < X.length; i += 1) {
-        let eta = fit.intercept + offset[i]!;
-        for (let j = 0; j < fitEdges.length; j += 1) eta += (fit.coefs[j] ?? 0) * X[i]![j]!;
-        genSum += Math.exp(eta + half);
-        targetSum += Math.exp(y[i]!); // y is log(Y_raw) → exp recovers the raw value
-      }
-      if (genSum > 1e-9 && targetSum > 1e-9) newIntercept = fit.intercept + Math.log(targetSum / genSum);
-    }
-    // Two-part gate (extensive margin): logistic fit of 1(Y>0) on the parents over ALL rows
-    // (participation is observed for everyone, unlike the intensive amount which is Y>0-only). The
-    // logistic MLE with a free intercept makes mean P(Y>0) match the empirical participation rate,
-    // so P(Y>0)·E[Y|Y>0] reproduces the overall mean including the zero spike.
-    let gate: NodeGate | null = null;
-    if (valueType === "semicontinuous") {
-      // The gate depends only on the outcome column + the PINNED parents (zero offset, authored edges
-      // excluded) — NOT on any authored coefficient. Cache it under that narrower signature so authoring an
-      // intensive-margin effect doesn't needlessly redo the logistic IRLS.
-      const gateSig = [col.dataset, rows.length, col.dataColumn, ...pinnedEdges.map((e) => `${nodeColumn(document, e.source)?.dataColumn}:${normalizeEdgeMechanism(document.simulation.edges[e.id]).kind}`).sort()].join("|");
-      const gateKey = `${input.id}:${nodeId}:gate`;
-      if (gateSigCache.get(gateKey) === gateSig && mech.gate) {
-        gate = mech.gate; // inputs unchanged → carry the existing gate (incl. any authored coefficient)
-      } else {
-        const gk: number[] = [];
-        for (let i = 0; i < XRaw.length; i += 1) if (XRaw[i]!.every(Number.isFinite)) gk.push(i);
-        const gateFit = fitLinearModel(
-          gk.map((i) => ((rows[i]![col.dataColumn] ?? 0) > 0 ? 1 : 0)),
-          gk.map((i) => XRaw[i]!),
-          gk.map(() => 0), true, true
-        );
-        if (gateFit) {
-          // Preserve any non-pinned gate coefficient (e.g. an authored/imposed treatment effect on the
-          // extensive margin) — only the pinned (fitted) confounder parents are overwritten here.
-          const coefficients: Record<string, number> = { ...(mech.gate?.coefficients ?? {}) };
-          for (let j = 0; j < fitEdges.length; j += 1) coefficients[fitEdges[j]!.edge.source] = gateFit.coefs[j] ?? 0;
-          gate = { intercept: gateFit.intercept, coefficients };
-          if (gateSigCache.size > 400) gateSigCache.clear();
-          gateSigCache.set(gateKey, gateSig);
-        }
-      }
-    }
-    setNode(document, nodeId, { ...mech, intercept: newIntercept, combiner: isBinary ? "bernoulli_logit" : linkCombiner, noise: newNoise, ...(gate ? { gate } : {}) });
-    if (fitIntercept) bump(interceptKey(nodeId), mech.intercept, newIntercept);
-    if (fitNoise) bump(noiseKey(nodeId), currentSd, fit.residualSd);
-    if (fitSigCache.size > 400) fitSigCache.clear();
-    fitSigCache.set(cacheKey, sig);
+    if (!patch) continue;
+    patches.push(patch);
+    retainBounded(fitCache, cacheKey, patch.cache.fit);
+    if (patch.cache.gate) retainBounded(gateCache, `${cacheKey}:gate`, patch.cache.gate);
   }
 
-  // ---- derive the coefficients that realize the authored ATE ----
-  // The effect edge is AUTHORED, so the outcome's fit holds it as a per-row OFFSET — which means solving
-  // for it CHANGES the fit, which changes the η's the solve was computed against. That is a genuine
-  // fixed-point equation, so we re-reconcile until the fit reproduces what the solve assumed (below).
-  // Doing this INSIDE reconcile is what makes reconcile idempotent: reconcile(reconcile(d)) == reconcile(d).
-  // A document that is not a fixed point silently mutates the moment the app opens it (the commit pipeline
-  // reconciles on load) — and, because it no longer byte-matches exampleDocument(id), it also falls off the
-  // short `#example=` share link and serializes the whole ~10KB document instead.
-  const applyImposed = (): boolean => {
-    const ctx = imposedEffectContext(document);
-    if (!ctx) return false;
-    // If the effect edge is PINNED, the user is FITTING the effect, not imposing it — the two are mutually
-    // exclusive (fitting it learns the confounded association and destroys the imposed truth). Leave it be.
-    if (pinSet.has(edgeKey(ctx.edgeId))) return false;
-    const sol = ctx.solve(document.metadata.imposedEffect?.extensiveShare ?? 0);
-    let moved = false;
+  const fitted = applyFitPatches(input, patches);
+  let document = fitted.document;
+  const changed = [...fitted.changed];
+  const ensureClone = () => { if (document === input) document = cloneDocument(input); };
+  const bump = (key: string, before: number, after: number) => {
+    if (Math.abs(before - after) > 1e-9) changed.push(key);
+  };
 
-    const em = normalizeEdgeMechanism(document.simulation.edges[ctx.edgeId]);
-    const beforeDelta = em.kind === "linear" ? em.coefficient : 0;
-    if (Math.abs(beforeDelta - sol.delta) > 1e-9) {
+  // The effect edge is an authored offset in the outcome fit. Solving it changes that fit's inputs, so the
+  // compatibility implementation still recurses here; the next B1 slice replaces this with an explicit loop.
+  const context = imposedEffectContextWithDatasets(document, datasets);
+  let imposedMoved = false;
+  if (context && !pinSet.has(edgeKey(context.edgeId))) {
+    const solution = context.solve(document.metadata.imposedEffect?.extensiveShare ?? 0);
+    const edgeMechanism = normalizeEdgeMechanism(document.simulation.edges[context.edgeId]);
+    const beforeDelta = edgeMechanism.kind === "linear" ? edgeMechanism.coefficient : 0;
+    if (Math.abs(beforeDelta - solution.delta) > 1e-9) {
       ensureClone();
-      setLinearCoefficient(document, ctx.exposure, ctx.outcome, sol.delta);
-      bump(edgeKey(ctx.edgeId), beforeDelta, sol.delta);
-      moved = true;
+      setLinearCoefficient(document, context.exposure, context.outcome, solution.delta);
+      bump(edgeKey(context.edgeId), beforeDelta, solution.delta);
+      imposedMoved = true;
     }
-    // γ is NOT an edge — it lives on the outcome node's gate model, which is why no UI can reach it today.
-    if (ctx.family === "two_part") {
-      const gm = normalizeNodeMechanism(document.simulation.nodes[ctx.outcome]);
-      const beforeGamma = gm.gate?.coefficients[ctx.exposure] ?? 0;
-      if (Math.abs(beforeGamma - sol.gamma) > 1e-9) {
+    if (context.family === "two_part") {
+      const mechanism = normalizeNodeMechanism(document.simulation.nodes[context.outcome]);
+      const beforeGamma = mechanism.gate?.coefficients[context.exposure] ?? 0;
+      if (Math.abs(beforeGamma - solution.gamma) > 1e-9) {
         ensureClone();
-        const m = normalizeNodeMechanism(document.simulation.nodes[ctx.outcome]); // re-read: ensureClone may have swapped the doc
-        setNode(document, ctx.outcome, { ...m, gate: { intercept: m.gate?.intercept ?? 0, coefficients: { ...(m.gate?.coefficients ?? {}), [ctx.exposure]: sol.gamma } } });
-        moved = true;
+        const current = normalizeNodeMechanism(document.simulation.nodes[context.outcome]);
+        document.simulation.nodes[context.outcome] = normalizeNodeMechanism({
+          ...current,
+          gate: {
+            intercept: current.gate?.intercept ?? 0,
+            coefficients: { ...(current.gate?.coefficients ?? {}), [context.exposure]: solution.gamma }
+          }
+        });
+        imposedMoved = true;
       }
     }
-    return moved;
-  };
-  const imposedMoved = applyImposed();
+  }
 
-  if (document === input) return { document: input, changed: [] }; // nothing re-fit → no churn
+  if (document === input) return { document: input, changed: [] };
   document.simulation = reconcileSimulationSpec(document.graph, document.simulation);
   if (input.simulation.datasets) document.simulation.datasets = input.simulation.datasets;
-  // Re-fit against the coefficients we just derived, and re-solve. Converges fast (the fit's dependence on
-  // the offset is weak); the depth guard is a backstop, not the expected exit.
   if (imposedMoved && depth < 8) {
     const next = reconcilePins(document, depth + 1);
     return { document: next.document, changed: [...new Set([...changed, ...next.changed])] };
   }
-  return { document, changed };
+  return { document, changed: [...new Set(changed)] };
 }
-
