@@ -244,7 +244,7 @@ Recorded app observations at `4d0f67b`:
   - `imposedEffect/solver.ts` — read-only context, contour, feasibility, and decomposition math;
   - `imposedEffect/estimation.ts` — the two-regression data-implied effect and share suggestion;
   - `imposedEffect/authoring.ts` — set, impose, and clear commands.
-- [ ] Extract non-reconciling ownership changes to `fit/stateTransitions.ts`: author, unlearn, unpin,
+- [x] Extract non-reconciling ownership changes to `fit/stateTransitions.ts`: author, unlearn, unpin,
   generative-state synchronization, and whole-equation pin preparation.
 - [ ] Extract reconciliation to `fit/reconcile.ts` only after its query, solver, regression, link, binding,
   and key dependencies no longer live in the facade. Preserve the recursive implementation exactly in B0.
