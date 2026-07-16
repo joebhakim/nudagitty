@@ -4,6 +4,13 @@ Status: internal contract for Track A. A2′ now moves current model interpretat
 `prepareDgp` without changing execution semantics. Public names remain unchanged until the later public-types
 pass.
 
+Post-Track-A target: the accepted replacement B2 architecture in
+`docs/dgp-authoring-resolution-architecture.md` inserts `resolveDgp` before preparation and separates the
+persisted graph, data attachments, DGP intent, run scenario, and materialization. The sections below document
+the current schema and delivered executor semantics until that migration lands. After cutover,
+`prepareDgp` consumes scenario-independent `ResolvedDgp`; it no longer owns fit binding, runtime dataset
+registration, provenance, overrides, or selections.
+
 ## One semantics, several backends
 
 The engine has one data-generating process. A scalar/debug executor, an optimized JavaScript batch executor,

@@ -1,15 +1,18 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: active on `canary`; A1 through the organizational A4′ pass and A5 are complete. Performance work
-remains deliberately separate from A4′.
+Status: active on `canary`; Track A, B0, and B1 are complete. The prototype lifecycle originally planned as
+B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. Performance work remains
+deliberately separate from this refactor.
 
 This is the working checklist for two related cleanups:
 
 1. make every simulation path implement one explicit set of structural semantics; and
-2. split `packages/core/src/fitDgp.ts` without breaking provenance, fitting, or imposed-effect fixed points.
+2. replace the prototype fit/provenance lifecycle with explicit data attachments, generative sources,
+   parameter authorities, fit recipes, constraints, and a resolved execution model.
 
-The public-type cleanup, dense-graph analysis caps, and literal-NUL source separators are deliberately
-deferred until these two refactors are complete.
+The unrelated public-type audit, dense-graph analysis caps, and literal-NUL source separators are deliberately
+deferred until these two refactors are complete. The schema-v3 boundary required to remove the prototype
+lifecycle belongs to B2 and is not deferred with the broader public-type audit.
 
 ## Working rules
 
@@ -286,55 +289,161 @@ still apply/compare patches against the current document. Characterization tests
 cached-patch self-repair, no-op identity, mixed-kind parallel effect edges, and observable guard exhaustion.
 The completed pass is green under `npx tsc -b` and 72 Vitest files / 534 tests, with no golden changes.
 
-### B2. Make the document lifecycle explicit
+### B2. Replace the prototype lifecycle with authoring intent and resolution
 
-- [ ] Define one internal generative-document normalization pipeline for `syncGenerativeState` plus fitting
-  and imposed-effect reconciliation.
-- [ ] Make `read`, `fit`, and `author` transitions update lookup enablement and pin/authored ownership as one
-  atomic state change. In particular, reading must not retain authored keys that immediately re-disable the
-  lookup, and authoring must establish ownership rather than immediately falling back to replay.
-- [ ] Reconcile the currently different state predicates in `nodeDataMode`, `nodeGenerates`, lookup
-  enablement, and `nodeReplaysData`, including the interaction/replay case.
-- [ ] Decide whether initial hydration runs that pipeline or serialized documents are required to be fixed
-  points already.
-- [ ] Correct the share/hydration comments and tests to match the decision.
-- [ ] Verify undo/redo, example load, share decode, localStorage restore, import, and ordinary commit all obey
-  the same invariant.
+The decisions are fixed in `docs/dgp-authoring-resolution-architecture.md`. In particular, `read | fit |
+author` is not a persisted node state; observed attachment, generative source, parameter authority, and
+resolution status are separate axes. Hydration migrates and validates but does not refit.
 
-### B3. Automated fit/provenance gates
+#### B2a. Introduce the target schema and a shadow migration
 
-- [ ] No-op reconciliation returns the identical document object.
-- [ ] A second reconciliation is structurally identical and reports no changes.
-- [ ] Cache invalidates for data, parent set/form, interaction, authored offset, and pin changes.
-- [ ] Fitted coefficients preserve the authored edge mechanism form.
-- [ ] Read/fit/author transitions keep provenance and lookup enablement synchronized.
-- [ ] The imposed-effect target remains exact across share changes and after refitting.
-- [ ] `setImposedEffect` either supports every field admitted by `Partial<ImposedEffect>` or narrows its
-  accepted patch type; exposure/outcome-only changes must not be silently discarded by the no-op check.
-- [ ] Pinning the effect edge continues to disable derivation rather than silently claiming both states.
-- [ ] Gate and intensive fits retain their distinct ownership and cache dependencies.
-- [ ] Residual diagnostic outputs and verdicts remain stable on canonical examples.
-- [ ] Existing example fixed-point and compact-share tests remain unchanged.
+- [x] Decide the layer boundary, target concepts, persistence policy, and legacy migration rules before
+  implementation.
+- [ ] Add internal schema-v3 types separating graph, data intent, DGP intent, run scenario, and resolution
+  materialization, including dataset descriptors/column derivations, attachments, equation/empirical/copula
+  sources, empirical blocks, typed parameter references/authorities, fit specs, and constraints.
+- [ ] Keep the types internal while the legacy `GraphDocument` remains the public compatibility input.
+- [ ] Implement a pure v2 → v3 shadow migration and inspect its output for every curated example, imported
+  dataset workflow, point-mass/dummy derivation, copula/plasmode block, and imposed-effect document.
+- [ ] Report migration warnings explicitly, especially enabled lookup plus interactions, ambiguous/multiple
+  lookup bindings, missing assets, and legacy materializations without reconstructable fingerprints.
+- [ ] Move no simulation or UI behavior in the schema/shadow-migration commit.
 
-### B4. Manual fit/provenance oracle — parallel browser pass
+#### B2b. Separate observed attachments from empirical generation
 
-- [ ] **Replay → fit → author:** the same data-backed node visibly moves through all three states; replay uses
-  the column, fit generates from learned numbers, and an authored edit sticks.
-- [ ] **Pinned edit:** editing a pinned number detaches it to authored and does not snap back later.
-- [ ] **Mechanism form:** fitting a log-linear or power-law edge learns its scale without turning it into a
-  plain linear edge.
-- [ ] **Two-part fit:** zero share and positive-tail shape remain recognizable; gate and amount controls move
-  the intended margin.
-- [ ] **Imposed effect:** moving the extensive/intensive story changes gamma/delta and visible margins while
-  the displayed/simulated `do()` contrast stays at the same target.
-- [ ] **Refit fixed point:** after a structural edit, the first commit refits; a second no-op commit produces
-  no visible movement or pin flash.
-- [ ] **Residual diagnostics:** canonical good/bad specifications retain their qualitative green/yellow/red
-  verdicts and recognizable residual plots.
-- [ ] **Derived nodes:** point-mass indicators and categorical dummies still share the source row and have the
-  expected 0/1 empirical bars.
-- [ ] **Load/share:** an example and its shared round-trip open in the same fit/provenance state without a
-  delayed first-edit jump.
+- [ ] Make fitting, diagnostics, observed plots, and estimators resolve columns through the attachment layer;
+  they must not discover data through simulation edges.
+- [ ] Represent exact-row replay through explicit empirical source blocks, including joint-row versus
+  independent-row sampling and stable dataset fingerprints.
+- [ ] Give data assets row-order and per-column fingerprints. Fit/source signatures consume only selected
+  columns, and deterministic point-mass/dummy derivations retain lineage and row-block membership.
+- [ ] Require a visible latent graph source for a multi-member joint-row block so identification sees the
+  common cause.
+- [ ] Supply empirical values through the prepared external-source seam below interventions. Empirical source
+  unconditionally bypasses the equation, including interactions, gates, noise, and response realization.
+- [ ] Preserve legacy behavior during migration by converting lookup-plus-interaction nodes to equation
+  sources with a warning; do not preserve the ambiguity in newly authored documents.
+- [ ] Stop creating or retaining `table_lookup` edges merely to remember fit/diagnostic columns.
+
+#### B2c. Resolve intent into a concrete DGP
+
+- [ ] Implement pure `resolveDgp(intent, datasets, previousMaterialization)` with explicit current, detached,
+  stale, unresolved, and failed statuses.
+- [ ] Validate that each ownable parameter slot has exactly one authority and that every structural equation
+  needed for execution has a concrete non-stale value.
+- [ ] Resolve fit recipes and constraints as a dependency graph. Handle only the known fit/imposed-effect SCC
+  with B1's bounded patch loop; reject unknown cycles with their members.
+- [ ] Persist materialized fitted/derived values and dependency signatures so a data-less compact share can
+  execute a valid detached model without pretending it can refit.
+- [ ] Treat graph-parent changes as fit-recipe staleness, not permission to silently rewrite the statistical
+  model. Updating predictors is an explicit fit command.
+- [ ] Return a concrete immutable `ResolvedDgp` or structured diagnostics—never an unexplained null or a model
+  filled with active default `+1` coefficients.
+
+#### B2d. Put the resolved boundary in front of simulation
+
+- [ ] Make `prepareDgp` consume scenario-independent `ResolvedDgp`; it must not inspect pins, provenance, fit
+  bindings, runtime dataset registration, lookup enablement, overrides, or selections.
+- [ ] Supply seed, realization policy, selections, and interventions through an execution scenario after
+  resolution; scenario-only edits must neither refit nor rebuild structural intent.
+- [ ] Keep graph-only identification available when resolution fails; route simulation-dependent consumers
+  to resolution diagnostics.
+- [ ] Preserve seeded execution/RNG parity for migrated documents except the separately characterized target
+  empirical-source semantics.
+- [ ] Keep compiled/optimized lowering, batching, caching, and other performance work out of this phase.
+
+#### B2e. Replace commands and provenance queries
+
+- [ ] Replace node modes with explicit commands: attach/detach observed data, use observed rows, use equation,
+  fit selected parameters, set a parameter manually, impose/clear a constraint.
+- [ ] Editing a fitted slot changes only that slot to authored. Mechanism form remains authored independently
+  of a fitted scale; mixed fitted/authored/derived equations are normal.
+- [ ] Make constraint ownership exclusive. Attempting to fit a derived effect returns a conflict rather than
+  disabling derivation while leaving an authoritative-looking estimand.
+- [ ] Report the four axes separately in core/UI queries: observed attachment, generative source, parameter
+  authority, and resolution status.
+- [ ] Narrow imposed-effect update types to supported fields and compare every admitted field.
+- [ ] Move example builders, data import, derived-node authoring, setup-script output, and editors to the new
+  commands before deleting compatibility behavior.
+
+#### B2f. Cut over persistence and lifecycle
+
+- [ ] Write schema-v3 documents and compact-share v4 while continuing to decode v2 documents and compact
+  v2/v3 links through the deterministic migration.
+- [ ] Make initial hash/example/localStorage loading, snapshot import, ordinary load, and undo/redo install
+  intent plus validated materialization without refitting or flashing parameter changes.
+- [ ] Resolve only transactions whose intent/data dependencies changed. One user transaction produces one
+  history entry regardless of internal fit/constraint iterations.
+- [ ] Require examples and new exports to carry a current materialization; enforce this when building or
+  exporting them rather than repairing them on open.
+- [ ] Keep missing-data intent intact. Reattachment by expected fingerprint restores recomputation; a same-name
+  different-fingerprint dataset requires explicit rebinding and marks dependents stale.
+
+#### B2g. Delete the prototype representation
+
+- [ ] Remove `metadata.pins`, `metadata.authored`, pin-key state transitions, `nodeDataMode`, `nodeGenerates`,
+  `syncGenerativeState`, and unconditional reconciliation from the store commit path.
+- [ ] Remove `table_lookup` as an overloaded fit/replay/data-binding mechanism after empirical sources and
+  attachments own those jobs.
+- [ ] Remove internal `reconcilePins` callers; keep only a temporary deprecated/rejecting adapter if the later
+  public-types pass still needs source compatibility.
+- [ ] Delete global runtime-dataset correctness paths after every resolver receives explicit dataset access.
+- [ ] Verify no internal import or serialized v3 document depends on the removed representation.
+
+### B3. Automated architecture and resolution gates
+
+- [ ] V2 migration is deterministic, leaves its input untouched, and produces the expected intent for every
+  curated example and canonical imported-data workflow.
+- [ ] Migrated current examples produce byte-equivalent resolved mechanisms and unchanged simulation/RNG
+  goldens; every intentional empirical-source semantic change has its own characterization.
+- [ ] Data attachment alone never changes a node's generative source.
+- [ ] Empirical source always returns the realized cell and bypasses every equation component, including an
+  authored interaction.
+- [ ] Joint-row blocks preserve rowwise dependence and expose a latent source; independent-row blocks preserve
+  marginals while breaking the joint.
+- [ ] A structural edge with an unset parameter remains available to graph analysis but prevents resolution
+  when its equation source needs that edge.
+- [ ] A parameter slot cannot have fitted and derived owners simultaneously.
+- [ ] Editing one fitted slot authors only that slot and preserves sibling authorities and mechanism form.
+- [ ] Parent-set edits mark a fit recipe stale without silently changing its predictors.
+- [ ] Fit/gate/intensive caches invalidate from complete dependency signatures; cache state cannot change a
+  resolution result.
+- [ ] The imposed-effect target remains exact across share changes and refits, and guard exhaustion is a
+  structured failed status.
+- [ ] Current and detached parameter materializations execute identically when generative sources are
+  available; detached fits/diagnostics clearly decline, as does a missing empirical source.
+- [ ] Stale, unresolved, and failed materializations do not silently execute as the current DGP.
+- [ ] Missing or replaced data never erases attachments, recipes, authorities, constraints, or stored values.
+- [ ] Hydration, share decode, localStorage restore, example load, and undo/redo do not refit or change a valid
+  materialization.
+- [ ] Residual diagnostic outputs and verdicts remain stable on canonical resolved examples.
+- [ ] No internal consumer imports the legacy mode/provenance/reconciliation APIs at the deletion boundary.
+
+### B4. Manual authoring/resolution oracle — parallel browser pass
+
+- [ ] **Separate labels:** a data-attached, equation-generated node shows its observed attachment separately
+  from its source and from each parameter's fitted/authored/derived authority.
+- [ ] **Observed rows ↔ equation:** changing source visibly switches between the exact empirical cell and the
+  equation; dormant equation edits never leak into empirical generation.
+- [ ] **Fit recipe:** fitting names its outcome/predictors and updates only its owned parameters; a graph edit
+  reports staleness rather than silently changing the recipe.
+- [ ] **Manual edit:** editing one fitted value makes only that value authored and it does not snap back.
+- [ ] **Unresolved edge:** drawing an unparameterized causal edge changes structural analysis but produces an
+  explicit incomplete-DGP message until it is fitted or authored.
+- [ ] **Mechanism form:** fitting a log-linear or power-law scale preserves the authored form and shape.
+- [ ] **Two-part fit:** gate and intensive parameters retain distinct authorities; zero share and positive-tail
+  shape remain recognizable.
+- [ ] **Imposed constraint:** changing the extensive/intensive story changes derived gamma/delta while the
+  displayed and simulated `do()` contrast retains the target.
+- [ ] **Joint empirical source:** joint rows retain visible dependence and its latent source; independent rows
+  retain marginals but break that dependence.
+- [ ] **Detached share:** an equation-generated model whose missing rows were used only for fitting simulates
+  its saved materialization while declining refitting/diagnostics; a model that still uses those rows as an
+  empirical source explicitly declines simulation. Neither changes intent.
+- [ ] **Reattach/replace:** attaching the expected fingerprint restores fitting; a different dataset marks the
+  model stale and requires an explicit rebind.
+- [ ] **Load/history:** example load, share round-trip, localStorage restore, undo, and redo preserve identical
+  intent/materialization without a delayed first-edit jump or load-time pin flash.
 
 ## Per-phase validation gate
 
