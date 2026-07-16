@@ -2,7 +2,7 @@ import type { CovariateDataset } from "../data/dataset";
 import { copulaBlockStatuses } from "../copulaActivation";
 import { DATASETS } from "../datasets";
 import { drawnDataParents } from "../fit/dataBinding";
-import { documentDatasetAccess, type DatasetAccess, datasetFingerprint } from "../fit/datasetAccess";
+import { type DatasetAccess, datasetFingerprint } from "../fit/datasetAccess";
 import { edgeKey, interceptKey, noiseKey } from "../fit/keys";
 import {
   cloneGraph,
@@ -91,7 +91,7 @@ const FITTABLE_EDGE_KINDS = new Set<EdgeMechanism["kind"]>(["linear", "log_linea
  */
 export function migrateGraphDocumentV2(
   input: GraphDocument,
-  access: DatasetAccess = documentDatasetAccess(input)
+  access: DatasetAccess = persistedDatasetAccess(input)
 ): V2MigrationResult {
   const warnings: V2MigrationWarning[] = [];
   const datasetNames = legacyDatasetNames(input);
@@ -203,6 +203,21 @@ export function migrateGraphDocumentV2(
       updatedAt: input.updatedAt
     },
     warnings
+  };
+}
+
+/** The deterministic persisted-data boundary; callers may explicitly supply session assets when desired. */
+function persistedDatasetAccess(document: GraphDocument): DatasetAccess {
+  const cache = new Map<string, { dataset: CovariateDataset; fingerprint: string } | null>();
+  return {
+    resolve(name) {
+      if (!name) return null;
+      if (cache.has(name)) return cache.get(name) ?? null;
+      const dataset = document.simulation.datasets?.[name] ?? DATASETS[name];
+      const resolved = dataset ? { dataset, fingerprint: datasetFingerprint(dataset) } : null;
+      cache.set(name, resolved);
+      return resolved;
+    }
   };
 }
 
@@ -346,7 +361,7 @@ function buildEmpiricalBlocks(
     selected.set(binding.edge.target, binding);
   }
 
-  const families = groupBy([...selected.values()], (binding) => `${binding.edge.source}\u0000${binding.datasetId}`);
+  const families = groupBy([...selected.values()], (binding) => JSON.stringify([binding.edge.source, binding.datasetId]));
   const out: Record<string, EmpiricalSourceBlock> = {};
   for (const family of families.values()) {
     const first = family[0]!;
