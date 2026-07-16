@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { lookupDataset, registerRuntimeDataset } from "../datasets";
+import { exampleDocument } from "../examples";
+import { imposedEffectContext, imposedEffectContextWithDatasets } from "../imposedEffect/solver";
+import { datasetFingerprint, documentDatasetAccess } from "./datasetAccess";
+
+describe("explicit fit dataset access", () => {
+  it("fingerprints every row value, not only dataset shape or sampled cells", () => {
+    const original = lookupDataset("lalonde-obs")!;
+    const edited = structuredClone(original);
+    const before = datasetFingerprint(edited);
+    const last = edited.rows[edited.rows.length - 1]!;
+    last[last.length - 1] = (last[last.length - 1] ?? 0) + 1;
+    expect(datasetFingerprint(edited)).not.toBe(before);
+  });
+
+  it("uses a document-carried dataset even when the process registry has a conflicting entry", () => {
+    const canonical = lookupDataset("lalonde-obs")!;
+    const document = exampleDocument("lalonde-fit-recover-2part")!;
+    document.simulation.datasets = { "lalonde-obs": canonical };
+    const explicit = imposedEffectContextWithDatasets(document, documentDatasetAccess(document))!;
+    const expected = explicit.solve(document.metadata.imposedEffect!.extensiveShare ?? 0);
+    const poisoned = { ...canonical, rows: canonical.rows.map((row) => row.map(() => 0)) };
+
+    registerRuntimeDataset("lalonde-obs", poisoned);
+    try {
+      const actual = imposedEffectContext(document)!.solve(document.metadata.imposedEffect!.extensiveShare ?? 0);
+      expect(actual).toEqual(expected);
+    } finally {
+      registerRuntimeDataset("lalonde-obs", canonical);
+    }
+  });
+});

@@ -1,8 +1,8 @@
 import type { GraphDocument, ImposedEffect, NodeMechanism } from "../types";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { datasetRows } from "../datasets";
 import { edgeBasis, edgeContribution, interactionContribution, softplusMean } from "../simulation/interpreter";
 import { drawnDataParents, nodeColumn } from "../fit/dataBinding";
+import { documentDatasetAccess, type DatasetAccess } from "../fit/datasetAccess";
 import type { ImposedEffectFamily } from "./query";
 
 // ================= imposed effect: derive the coefficients from the authored ESTIMAND =================
@@ -83,7 +83,7 @@ export const sigmoid01 = (x: number) => 1 / (1 + Math.exp(-Math.max(-40, Math.mi
  * Returns [] when there are no interactions (the fast paths stay bit-identical, and the additive branch stays
  * data-free), or null when a modifier's value cannot be read — better a missing pad than a confident lie.
  */
-function interactionShifts(document: GraphDocument, outcome: string, exposure: string, mech: NodeMechanism): number[] | null {
+function interactionShifts(document: GraphDocument, datasets: DatasetAccess, outcome: string, exposure: string, mech: NodeMechanism): number[] | null {
   if (mech.interactions.length === 0) return [];
   const ids = new Set<string>();
   for (const it of mech.interactions) {
@@ -99,7 +99,9 @@ function interactionShifts(document: GraphDocument, outcome: string, exposure: s
   }
   const own = nodeColumn(document, outcome);
   if (!own) return null;
-  return datasetRows(own.dataset).map((r) => {
+  const resolved = datasets.resolve(own.dataset);
+  if (!resolved) return null;
+  return resolved.dataset.rows.map((r) => {
     const v: Record<string, number> = {};
     for (const [id, ci] of cols) v[id] = r[ci] ?? 0;
     return interactionContribution({ ...v, [exposure]: 1 }, mech) - interactionContribution({ ...v, [exposure]: 0 }, mech);
@@ -119,7 +121,7 @@ function bisectMonotone(f: (x: number) => number, target: number, lo: number, hi
  * editor's manifold pad can draw the ATE field, iso-ATE contour and infeasible band from exactly the same
  * math the engine uses. Returns null if there's no imposed effect (or nothing to solve against).
  */
-export function imposedEffectContext(document: GraphDocument, override?: ImposedEffect): ImposedEffectContext | null {
+export function imposedEffectContextWithDatasets(document: GraphDocument, datasets: DatasetAccess, override?: ImposedEffect): ImposedEffectContext | null {
   const imposed = override ?? document.metadata.imposedEffect;
   if (!imposed || !Number.isFinite(imposed.target)) return null;
 
@@ -141,7 +143,7 @@ export function imposedEffectContext(document: GraphDocument, override?: Imposed
   const mech = normalizeNodeMechanism(document.simulation.nodes[outcome]);
   // The EFFECT MODIFIERS. Must be read before any branch: an interaction moves η with T on EVERY family, so
   // "the coefficient IS the ATE" is only true when there are none.
-  const shifts = interactionShifts(document, outcome, exposure, mech);
+  const shifts = interactionShifts(document, datasets, outcome, exposure, mech);
   if (shifts === null) return null;                 // a modifier we cannot evaluate ⇒ no pad, rather than a wrong one
   const heterogeneous = shifts.some((v) => v !== 0);
   const shiftAt = (i: number) => shifts[i] ?? 0;
@@ -166,7 +168,7 @@ export function imposedEffectContext(document: GraphDocument, override?: Imposed
   // Nonlinear families need the covariate distribution, which we read from the outcome's data rows.
   const col = nodeColumn(document, outcome);
   if (!col) return null;
-  const rows = datasetRows(col.dataset);
+  const rows = datasets.resolve(col.dataset)?.dataset.rows ?? [];
   if (rows.length < 4) return null;
 
   const sd = mech.noise.kind === "normal" ? mech.noise.sd : 0;
@@ -296,4 +298,9 @@ export function imposedEffectContext(document: GraphDocument, override?: Imposed
   };
 
   return { family, identityAmount, exposure, outcome, edgeId: edge.id, target, c0, amax, s, maxExtensiveShare, deltaFloor, deltaFor, decompose, solve, heterogeneous };
+}
+
+/** Public compatibility wrapper; pure callers pass an explicit resolved dataset boundary above. */
+export function imposedEffectContext(document: GraphDocument, override?: ImposedEffect): ImposedEffectContext | null {
+  return imposedEffectContextWithDatasets(document, documentDatasetAccess(document), override);
 }
