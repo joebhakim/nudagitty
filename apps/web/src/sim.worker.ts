@@ -1,6 +1,6 @@
-import { runSimulation } from "@nudagitty/core";
-import type { GraphModel, SimulationSpec } from "@nudagitty/core";
+import { resolveDgp, runResolvedSimulation } from "@nudagitty/core";
+import type { GraphDocumentV3 } from "@nudagitty/core";
 
-self.onmessage = (event: MessageEvent<{ graph: GraphModel; spec: SimulationSpec }>) => {
-  self.postMessage(runSimulation(event.data.graph, event.data.spec));
+self.onmessage = (event: MessageEvent<GraphDocumentV3>) => {
+  self.postMessage(runResolvedSimulation(resolveDgp(event.data).execution, event.data.scenario));
 };

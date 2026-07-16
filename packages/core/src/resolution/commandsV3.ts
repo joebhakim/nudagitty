@@ -1,0 +1,592 @@
+import type { DatasetAssetResolver } from "./datasetAssets";
+import { documentDatasetAssets } from "./datasetAssets";
+import {
+  addEdge,
+  createNode,
+  defaultEdgeMechanism,
+  defaultNodeMechanism,
+  deleteNode,
+  edgeId,
+  ensureUniqueNodeId,
+  normalizeEdgeMechanism,
+  normalizeNodeMechanism,
+  updateNode
+} from "../graph";
+import type { CopulaBlock, EdgeMechanism, GraphModel, NodeDistribution, NodeMechanism } from "../types";
+import { datasetFingerprint } from "../fit/datasetAccess";
+import { enumerateOwnableParameterRefs, readTemplateParameter } from "./parameterSlots";
+import { resolveDgp } from "./resolveDgp";
+import type { ResolutionResult } from "./resolvedDgp";
+import type {
+  ColumnAttachment,
+  DatasetDescriptor,
+  DgpConstraint,
+  EmpiricalSourceBlock,
+  EquationFitSpec,
+  GraphDocumentV3,
+  ParameterAuthority,
+  ParameterRef
+} from "./schemaV3";
+import { parameterRefKey } from "./schemaV3";
+
+export type DgpAuthoringCommand =
+  | { kind: "replace_graph"; graph: GraphModel }
+  | { kind: "set_node_equation"; nodeId: string; template: NodeMechanism; authoredRefs?: ParameterRef[] }
+  | { kind: "set_edge_equation"; edgeId: string; template: EdgeMechanism; authorCoefficient?: boolean }
+  | { kind: "update_scenario"; scenario: GraphDocumentV3["scenario"] }
+  | { kind: "set_copula_block"; block: CopulaBlock | null }
+  | { kind: "set_empirical_sampling"; datasetId: string; sampling: EmpiricalSourceBlock["sampling"] }
+  | { kind: "attach_observed_data"; dataset: DatasetDescriptor; attachment: ColumnAttachment; rebind?: boolean }
+  | { kind: "detach_observed_data"; attachmentId: string }
+  | { kind: "use_observed_rows"; block: EmpiricalSourceBlock; relationEdgeIds?: string[] }
+  | { kind: "use_equation"; nodeId: string; sourceRelationEdgeIds?: string[] }
+  | { kind: "fit_parameters"; fit: EquationFitSpec }
+  | { kind: "set_parameter"; ref: ParameterRef; value: number }
+  | { kind: "unset_parameter"; ref: ParameterRef }
+  | { kind: "impose_constraint"; constraint: DgpConstraint }
+  | { kind: "update_imposed_effect"; constraintId: string; patch: ImposedEffectPatch }
+  | { kind: "clear_constraint"; constraintId: string };
+
+/** Intentionally excludes exposure, outcome, outputs, ownership, and dataset identity. */
+export interface ImposedEffectPatch {
+  target?: number;
+  extensiveShare?: number | null;
+}
+
+export interface DgpCommandConflict {
+  code: "invalid_command" | "ownership_conflict" | "asset_rebind_required";
+  message: string;
+  parameter?: string;
+}
+
+export type DgpCommandResult =
+  | { ok: true; document: GraphDocumentV3; resolution: ResolutionResult; changed: boolean }
+  | { ok: false; document: GraphDocumentV3; conflict: DgpCommandConflict };
+
+/**
+ * One authoring command is one scientific transaction and therefore one history entry. Internal resolver
+ * iterations are contained inside this call. Ownership-invalid commands leave the document untouched.
+ */
+export function applyDgpCommand(
+  input: GraphDocumentV3,
+  command: DgpAuthoringCommand,
+  assets?: DatasetAssetResolver
+): DgpCommandResult {
+  const document = clone(input);
+  const conflict = editIntent(document, command);
+  if (conflict) return { ok: false, document: input, conflict };
+  if (sameDocument(input, document)) {
+    return { ok: true, document: input, resolution: resolveDgp(input, assets ?? documentDatasetAssets(input)), changed: false };
+  }
+
+  const mode = command.kind === "fit_parameters" || command.kind === "impose_constraint" ||
+    command.kind === "update_imposed_effect" || (command.kind === "attach_observed_data" && !command.rebind)
+    ? "recompute" as const
+    : "validate" as const;
+  const resolution = resolveDgp(document, assets ?? documentDatasetAssets(document), input.materialization, { mode });
+  document.materialization = resolution.materialization;
+  document.updatedAt = new Date().toISOString();
+  return { ok: true, document, resolution, changed: true };
+}
+
+function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): DgpCommandConflict | null {
+  switch (command.kind) {
+    case "replace_graph": {
+      replaceGraphIntent(document, command.graph);
+      return null;
+    }
+    case "set_node_equation": {
+      if (!document.dgp.nodeEquations[command.nodeId]) {
+        return { code: "invalid_command", message: `Node ${command.nodeId} has no equation intent.` };
+      }
+      document.dgp.nodeEquations[command.nodeId] = { nodeId: command.nodeId, template: normalizeNodeMechanism(command.template) };
+      reconcileParameterLedger(document);
+      for (const ref of command.authoredRefs ?? []) {
+        const authority = authorityFor(document, ref);
+        if (authority?.kind === "derived") return ownershipConflict(ref, `constraint ${authority.constraintId}`);
+        const value = readTemplateParameter(document.dgp, ref);
+        if (value !== null) {
+          removeRefsFromFits(document, [ref]);
+          setAuthority(document, ref, { kind: "authored", value });
+        }
+      }
+      return null;
+    }
+    case "set_edge_equation": {
+      const current = document.dgp.edgeRealizations[command.edgeId];
+      if (!current || (current.kind !== "equation" && current.kind !== "legacy_noop")) {
+        return { code: "invalid_command", message: `Edge ${command.edgeId} is not an authored equation edge.` };
+      }
+      document.dgp.edgeRealizations[command.edgeId] = {
+        kind: "equation",
+        edgeId: command.edgeId,
+        template: normalizeEdgeMechanism(command.template)
+      };
+      reconcileParameterLedger(document);
+      if (command.authorCoefficient) {
+        const ref = { kind: "edge_coefficient" as const, edgeId: command.edgeId };
+        const value = readTemplateParameter(document.dgp, ref);
+        if (value !== null) {
+          const authority = authorityFor(document, ref);
+          if (authority?.kind === "derived") return ownershipConflict(ref, `constraint ${authority.constraintId}`);
+          removeRefsFromFits(document, [ref]);
+          setAuthority(document, ref, { kind: "authored", value });
+        }
+      }
+      return null;
+    }
+    case "update_scenario":
+      document.scenario = clone(command.scenario);
+      return null;
+    case "set_copula_block": {
+      const block = command.block;
+      if (!block) {
+        const sourceIds = new Set(document.dgp.copulaBlocks.flatMap((candidate) => candidate.source ? [candidate.source] : []));
+        for (const candidate of document.dgp.copulaBlocks) {
+          if (candidate.authority.kind === "fitted") {
+            const fitId = candidate.authority.fitId;
+            document.dgp.fits = document.dgp.fits.filter((fit) => fit.id !== fitId);
+          }
+          for (const nodeId of candidate.nodes) {
+            if (document.dgp.nodeSources[nodeId]?.kind === "copula") document.dgp.nodeSources[nodeId] = { kind: "equation" };
+          }
+        }
+        let graph = document.graph;
+        for (const sourceId of sourceIds) graph = deleteNode(graph, sourceId);
+        replaceGraphIntent(document, graph);
+        document.dgp.copulaBlocks = [];
+        reconcileParameterLedger(document);
+        return null;
+      }
+      const previous = document.dgp.copulaBlocks.find((candidate) => candidate.id === block.id);
+      if (block.nodes.length < 2 || block.nodes.some((nodeId) =>
+        nodeId === block.source || !document.graph.nodes.some((node) => node.id === nodeId))) {
+        return { code: "invalid_command", message: `Copula block ${block.id} needs at least two existing member nodes.` };
+      }
+      const overlap = document.dgp.copulaBlocks.find((candidate) => candidate.id !== block.id &&
+        candidate.nodes.some((nodeId) => block.nodes.includes(nodeId)));
+      if (overlap) {
+        return { code: "ownership_conflict", message: `Copula block ${block.id} overlaps source block ${overlap.id}.` };
+      }
+      const empiricalMember = block.nodes.find((nodeId) => document.dgp.nodeSources[nodeId]?.kind === "empirical");
+      if (empiricalMember) {
+        const source = document.dgp.nodeSources[empiricalMember];
+        return {
+          code: "ownership_conflict",
+          message: `Node ${empiricalMember} already belongs to empirical block ${source?.kind === "empirical" ? source.blockId : "unknown"}; switch it to an equation first.`
+        };
+      }
+      if (previous?.authority.kind === "fitted") {
+        const fitId = previous.authority.fitId;
+        document.dgp.fits = document.dgp.fits.filter((fit) => fit.id !== fitId);
+      }
+      const previousMembers = new Set(previous?.nodes ?? []);
+      const nextMembers = new Set(block.nodes);
+      const sourceId = block.source ?? previous?.source ?? `joint:${block.id}`;
+      let graph = document.graph;
+      if (previous?.source && previous.source !== sourceId) graph = deleteNode(graph, previous.source);
+      if (!graph.nodes.some((node) => node.id === sourceId)) {
+        graph = addNodeAtCentroid(graph, sourceId, block.nodes, "shared hidden causes");
+      } else {
+        graph = updateNode(graph, sourceId, { roles: { ...graph.nodes.find((node) => node.id === sourceId)!.roles, latent: true } });
+      }
+      graph = {
+        ...graph,
+        edges: graph.edges.filter((edge) => !(edge.source === sourceId &&
+          isSourceRelationFor(document, edge.id, "copula", block.id) && !nextMembers.has(edge.target)))
+      };
+      for (const nodeId of nextMembers) graph = addEdge(graph, sourceId, nodeId, "directed");
+      replaceGraphIntent(document, graph);
+      setSourceNodeEquation(document, sourceId, { kind: "constant", value: 0 });
+      for (const nodeId of previousMembers) {
+        if (!nextMembers.has(nodeId) && document.dgp.nodeSources[nodeId]?.kind === "copula") {
+          document.dgp.nodeSources[nodeId] = { kind: "equation" };
+        }
+      }
+      for (const nodeId of nextMembers) {
+        document.dgp.nodeSources[nodeId] = { kind: "copula", blockId: block.id };
+      }
+      const artifact = clone({ ...block, source: sourceId, provenance: { kind: "authored" as const } });
+      document.dgp.copulaBlocks = [
+        ...document.dgp.copulaBlocks.filter((candidate) => candidate.id !== block.id),
+        {
+          id: block.id,
+          nodes: [...block.nodes],
+          source: sourceId,
+          authority: { kind: "authored", value: artifact }
+        }
+      ];
+      for (const nodeId of nextMembers) {
+        const relationId = edgeId(sourceId, nodeId, "directed");
+        document.dgp.edgeRealizations[relationId] = {
+          kind: "source_relation",
+          edgeId: relationId,
+          blockKind: "copula",
+          blockId: block.id
+        };
+      }
+      reconcileParameterLedger(document);
+      return null;
+    }
+    case "set_empirical_sampling": {
+      const blocks = Object.values(document.dgp.empiricalBlocks).filter((block) => block.datasetId === command.datasetId);
+      if (blocks.length === 0) {
+        return { code: "invalid_command", message: `Dataset ${command.datasetId} has no active empirical source.` };
+      }
+      const asset = documentDatasetAssets(document).resolve(command.datasetId);
+      if (!asset || asset.dataset.rows.length === 0) {
+        return { code: "invalid_command", message: `Dataset ${command.datasetId} must be attached before its sampling mode can change.` };
+      }
+      const blockIds = new Set(blocks.map((block) => block.id));
+      const members = [...new Map(blocks.flatMap((block) => block.members)
+        .map((member) => [member.nodeId, member])).values()];
+      const sourceIds = new Set(blocks.flatMap((block) => block.sourceNodeId ? [block.sourceNodeId] : []));
+      for (const sourceId of sourceIds) {
+        const externallyUsed = document.graph.edges.some((edge) => (edge.source === sourceId || edge.target === sourceId) &&
+          !(edge.source === sourceId && sourceRelationBelongsTo(document, edge.id, "empirical", blockIds)));
+        if (externallyUsed) {
+          return { code: "invalid_command", message: `Empirical source node ${sourceId} has unrelated graph edges and cannot be rebuilt automatically.` };
+        }
+      }
+      const retainedSource = command.sampling === "joint_rows" ? [...sourceIds][0] : undefined;
+      let graph = document.graph;
+      for (const sourceId of sourceIds) {
+        if (sourceId !== retainedSource) graph = deleteNode(graph, sourceId);
+      }
+      if (retainedSource) {
+        graph = {
+          ...graph,
+          edges: graph.edges.filter((edge) => !(edge.source === retainedSource &&
+            sourceRelationBelongsTo(document, edge.id, "empirical", blockIds)))
+        };
+      }
+      let sourceId = retainedSource;
+      if (command.sampling === "joint_rows") {
+        if (!sourceId) {
+          sourceId = ensureUniqueNodeId(graph, `data:${command.datasetId}:rows`);
+          graph = addNodeAtCentroid(graph, sourceId, members.map((member) => member.nodeId), `${asset.dataset.name} rows (resample)`);
+        }
+        for (const member of members) graph = addEdge(graph, sourceId, member.nodeId, "directed");
+      }
+      replaceGraphIntent(document, graph);
+      const canonicalId = blocks[0]!.id;
+      for (const block of blocks) delete document.dgp.empiricalBlocks[block.id];
+      document.dgp.empiricalBlocks[canonicalId] = {
+        id: canonicalId,
+        datasetId: command.datasetId,
+        sourceFingerprint: null,
+        members: clone(members),
+        sampling: command.sampling,
+        ...(sourceId ? { sourceNodeId: sourceId } : {})
+      };
+      refreshEmpiricalBlockFingerprint(document, canonicalId);
+      for (const member of members) document.dgp.nodeSources[member.nodeId] = { kind: "empirical", blockId: canonicalId };
+      if (sourceId) {
+        setSourceNodeEquation(document, sourceId, { kind: "uniform", min: 0, max: asset.dataset.rows.length });
+        for (const member of members) {
+          const relationId = edgeId(sourceId, member.nodeId, "directed");
+          document.dgp.edgeRealizations[relationId] = {
+            kind: "source_relation",
+            edgeId: relationId,
+            blockKind: "empirical",
+            blockId: canonicalId
+          };
+        }
+      }
+      reconcileParameterLedger(document);
+      return null;
+    }
+    case "attach_observed_data": {
+      const current = document.data.datasets[command.dataset.id];
+      if (current?.fingerprint && command.dataset.fingerprint && current.fingerprint !== command.dataset.fingerprint && !command.rebind) {
+        return {
+          code: "asset_rebind_required",
+          message: `Dataset ${command.dataset.name} does not match the expected fingerprint; explicit rebinding is required.`
+        };
+      }
+      document.data.datasets[command.dataset.id] = clone(command.dataset);
+      document.data.attachments = [
+        ...document.data.attachments.filter((item) => item.id !== command.attachment.id && item.nodeId !== command.attachment.nodeId),
+        clone(command.attachment)
+      ];
+      return null;
+    }
+    case "detach_observed_data":
+      document.data.attachments = document.data.attachments.filter((item) => item.id !== command.attachmentId);
+      return null;
+    case "use_observed_rows": {
+      for (const member of command.block.members) {
+        const copula = document.dgp.copulaBlocks.find((block) => block.nodes.includes(member.nodeId));
+        if (copula) return { code: "ownership_conflict", message: `Node ${member.nodeId} already belongs to copula block ${copula.id}.` };
+        removeNodeFromEmpiricalSource(document, member.nodeId);
+      }
+      document.dgp.empiricalBlocks[command.block.id] = clone(command.block);
+      refreshEmpiricalBlockFingerprint(document, command.block.id);
+      for (const member of command.block.members) document.dgp.nodeSources[member.nodeId] = { kind: "empirical", blockId: command.block.id };
+      for (const edgeId of command.relationEdgeIds ?? []) {
+        document.dgp.edgeRealizations[edgeId] = {
+          kind: "source_relation",
+          edgeId,
+          blockKind: "empirical",
+          blockId: command.block.id
+        };
+      }
+      return null;
+    }
+    case "use_equation":
+      if (!document.dgp.nodeEquations[command.nodeId]) {
+        return { code: "invalid_command", message: `Node ${command.nodeId} has no authored equation shape.` };
+      }
+      removeNodeFromEmpiricalSource(document, command.nodeId);
+      document.dgp.nodeSources[command.nodeId] = { kind: "equation" };
+      for (const edgeId of command.sourceRelationEdgeIds ?? []) {
+        const edge = document.graph.edges.find((candidate) => candidate.id === edgeId);
+        if (!edge || edge.target !== command.nodeId) continue;
+        const previous = document.dgp.edgeRealizations[edgeId];
+        if (previous?.kind === "source_relation") {
+          document.dgp.edgeRealizations[edgeId] = { kind: "legacy_noop", edgeId, reason: "attachment_only" };
+        }
+      }
+      return null;
+    case "fit_parameters": {
+      for (const ref of command.fit.outputs) {
+        const authority = authorityFor(document, ref);
+        if (authority?.kind === "derived") return ownershipConflict(ref, `constraint ${authority.constraintId}`);
+      }
+      removeRefsFromFits(document, command.fit.outputs, command.fit.id);
+      document.dgp.fits = [...document.dgp.fits.filter((fit) => fit.id !== command.fit.id), clone(command.fit)];
+      for (const ref of command.fit.outputs) setAuthority(document, ref, { kind: "fitted", fitId: command.fit.id });
+      removeNodeFromEmpiricalSource(document, command.fit.nodeId);
+      document.dgp.nodeSources[command.fit.nodeId] = { kind: "equation" };
+      for (const edge of document.graph.edges.filter((candidate) => candidate.target === command.fit.nodeId)) {
+        const realization = document.dgp.edgeRealizations[edge.id];
+        if (realization?.kind === "source_relation" && realization.blockKind === "empirical") {
+          document.dgp.edgeRealizations[edge.id] = { kind: "legacy_noop", edgeId: edge.id, reason: "attachment_only" };
+        }
+      }
+      return null;
+    }
+    case "set_parameter": {
+      if (!Number.isFinite(command.value)) return { code: "invalid_command", message: "A manually authored parameter must be finite." };
+      const authority = authorityFor(document, command.ref);
+      if (!authority) return { code: "invalid_command", message: `Unknown parameter ${parameterRefKey(command.ref)}.` };
+      if (authority.kind === "derived") return ownershipConflict(command.ref, `constraint ${authority.constraintId}`);
+      removeRefsFromFits(document, [command.ref]);
+      setAuthority(document, command.ref, { kind: "authored", value: command.value });
+      return null;
+    }
+    case "unset_parameter": {
+      const authority = authorityFor(document, command.ref);
+      if (!authority) return { code: "invalid_command", message: `Unknown parameter ${parameterRefKey(command.ref)}.` };
+      if (authority.kind === "derived") return ownershipConflict(command.ref, `constraint ${authority.constraintId}`);
+      removeRefsFromFits(document, [command.ref]);
+      setAuthority(document, command.ref, { kind: "unset" });
+      return null;
+    }
+    case "impose_constraint": {
+      for (const ref of command.constraint.outputs) {
+        const authority = authorityFor(document, ref);
+        if (authority?.kind === "fitted") return ownershipConflict(ref, `fit ${authority.fitId}`);
+        if (authority?.kind === "derived" && authority.constraintId !== command.constraint.id) {
+          return ownershipConflict(ref, `constraint ${authority.constraintId}`);
+        }
+      }
+      document.dgp.constraints = [
+        ...document.dgp.constraints.filter((constraint) => constraint.id !== command.constraint.id),
+        clone(command.constraint)
+      ];
+      for (const ref of command.constraint.outputs) setAuthority(document, ref, { kind: "derived", constraintId: command.constraint.id });
+      return null;
+    }
+    case "update_imposed_effect": {
+      const index = document.dgp.constraints.findIndex((constraint) => constraint.id === command.constraintId);
+      const current = document.dgp.constraints[index];
+      if (!current || current.kind !== "imposed_effect") {
+        return { code: "invalid_command", message: `Imposed-effect constraint ${command.constraintId} does not exist.` };
+      }
+      const target = command.patch.target ?? current.target;
+      if (!Number.isFinite(target)) return { code: "invalid_command", message: "An imposed effect target must be finite." };
+      const extensiveShare = command.patch.extensiveShare === undefined
+        ? current.extensiveShare
+        : command.patch.extensiveShare === null ? undefined : command.patch.extensiveShare;
+      if (extensiveShare !== undefined && !Number.isFinite(extensiveShare)) {
+        return { code: "invalid_command", message: "An extensive share must be finite." };
+      }
+      document.dgp.constraints[index] = {
+        ...current,
+        target,
+        ...(extensiveShare === undefined ? {} : { extensiveShare })
+      };
+      if (extensiveShare === undefined) delete document.dgp.constraints[index]!.extensiveShare;
+      return null;
+    }
+    case "clear_constraint": {
+      const constraint = document.dgp.constraints.find((item) => item.id === command.constraintId);
+      if (!constraint) return null;
+      for (const ref of constraint.outputs) {
+        const materialized = document.materialization.parameters.find((item) => parameterRefKey(item.ref) === parameterRefKey(ref));
+        const value = materialized?.value ?? readTemplateParameter(document.dgp, ref);
+        setAuthority(document, ref, value === null ? { kind: "unset" } : { kind: "authored", value });
+      }
+      document.dgp.constraints = document.dgp.constraints.filter((item) => item.id !== command.constraintId);
+      return null;
+    }
+  }
+}
+
+function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void {
+  const previousNodes = new Set(document.graph.nodes.map((node) => node.id));
+  const nextNodes = new Set(graph.nodes.map((node) => node.id));
+  const previousEdges = new Set(document.graph.edges.map((edge) => edge.id));
+  const nextEdges = new Set(graph.edges.map((edge) => edge.id));
+  document.graph = clone(graph);
+  for (const node of graph.nodes) {
+    document.scenario.nodeViews[node.id] = clone(node.variable.simulation);
+    if (previousNodes.has(node.id)) continue;
+    document.dgp.nodeSources[node.id] = { kind: "equation" };
+    document.dgp.nodeEquations[node.id] = { nodeId: node.id, template: defaultNodeMechanism(node) };
+  }
+  for (const nodeId of previousNodes) {
+    if (nextNodes.has(nodeId)) continue;
+    delete document.scenario.nodeViews[nodeId];
+    delete document.scenario.overrides[nodeId];
+    delete document.scenario.selections[nodeId];
+    delete document.dgp.nodeSources[nodeId];
+    delete document.dgp.nodeEquations[nodeId];
+    document.data.attachments = document.data.attachments.filter((item) => item.nodeId !== nodeId);
+    document.dgp.parameters = document.dgp.parameters.filter((item) => !("nodeId" in item.ref && item.ref.nodeId === nodeId));
+  }
+  for (const edge of graph.edges) {
+    if (previousEdges.has(edge.id)) continue;
+    document.dgp.edgeRealizations[edge.id] = edge.kind === "directed"
+      ? { kind: "equation", edgeId: edge.id, template: defaultEdgeMechanism("linear") }
+      : { kind: "legacy_noop", edgeId: edge.id, reason: "non_directed" };
+  }
+  for (const edgeId of previousEdges) {
+    if (nextEdges.has(edgeId)) continue;
+    delete document.dgp.edgeRealizations[edgeId];
+    document.dgp.parameters = document.dgp.parameters.filter((item) =>
+      item.ref.kind !== "edge_coefficient" || item.ref.edgeId !== edgeId);
+  }
+  reconcileParameterLedger(document, new Set([...nextEdges].filter((edgeId) => !previousEdges.has(edgeId))));
+}
+
+function addNodeAtCentroid(graph: GraphModel, id: string, memberIds: readonly string[], label: string): GraphModel {
+  const positions = graph.nodes.filter((node) => memberIds.includes(node.id)).map((node) => node.position);
+  const x = positions.length ? positions.reduce((sum, point) => sum + point.x, 0) / positions.length : 0;
+  const y = positions.length ? positions.reduce((sum, point) => sum + point.y, 0) / positions.length - 100 : 0;
+  const node = createNode(id, { x, y }, { latent: true });
+  node.label = label;
+  return { ...graph, nodes: [...graph.nodes, node] };
+}
+
+function setSourceNodeEquation(document: GraphDocumentV3, nodeId: string, distribution: NodeDistribution): void {
+  const node = document.graph.nodes.find((candidate) => candidate.id === nodeId);
+  if (!node) return;
+  const current = document.dgp.nodeEquations[nodeId]?.template ?? defaultNodeMechanism(node);
+  document.dgp.nodeSources[nodeId] = { kind: "equation" };
+  document.dgp.nodeEquations[nodeId] = {
+    nodeId,
+    template: normalizeNodeMechanism({
+      ...current,
+      distribution,
+      intercept: 0,
+      noise: { kind: "constant", value: 0 }
+    })
+  };
+  reconcileParameterLedger(document);
+}
+
+function isSourceRelationFor(
+  document: GraphDocumentV3,
+  edgeIdToCheck: string,
+  blockKind: "empirical" | "copula",
+  blockId: string
+): boolean {
+  const realization = document.dgp.edgeRealizations[edgeIdToCheck];
+  return realization?.kind === "source_relation" && realization.blockKind === blockKind && realization.blockId === blockId;
+}
+
+function sourceRelationBelongsTo(
+  document: GraphDocumentV3,
+  edgeIdToCheck: string,
+  blockKind: "empirical" | "copula",
+  blockIds: ReadonlySet<string>
+): boolean {
+  const realization = document.dgp.edgeRealizations[edgeIdToCheck];
+  return realization?.kind === "source_relation" && realization.blockKind === blockKind && blockIds.has(realization.blockId);
+}
+
+function authorityFor(document: GraphDocumentV3, ref: ParameterRef): ParameterAuthority | undefined {
+  return document.dgp.parameters.find((item) => parameterRefKey(item.ref) === parameterRefKey(ref))?.authority;
+}
+
+function setAuthority(document: GraphDocumentV3, ref: ParameterRef, authority: ParameterAuthority): void {
+  const key = parameterRefKey(ref);
+  const index = document.dgp.parameters.findIndex((item) => parameterRefKey(item.ref) === key);
+  if (index >= 0) document.dgp.parameters[index] = { ref: clone(ref), authority };
+}
+
+function removeRefsFromFits(document: GraphDocumentV3, refs: readonly ParameterRef[], exceptFitId?: string): void {
+  const keys = new Set(refs.map(parameterRefKey));
+  document.dgp.fits = document.dgp.fits.flatMap((fit) => {
+    if (fit.kind !== "equation" || fit.id === exceptFitId) return [fit];
+    const outputs = fit.outputs.filter((ref) => !keys.has(parameterRefKey(ref)));
+    return outputs.length > 0 ? [{ ...fit, outputs }] : [];
+  });
+}
+
+function reconcileParameterLedger(document: GraphDocumentV3, unsetNewEdges: ReadonlySet<string> = new Set()): void {
+  const existing = new Map(document.dgp.parameters.map((parameter) => [parameterRefKey(parameter.ref), parameter]));
+  document.dgp.parameters = enumerateOwnableParameterRefs(document.dgp).map((ref) => {
+    const known = existing.get(parameterRefKey(ref));
+    if (known) return known;
+    if (ref.kind === "edge_coefficient" && unsetNewEdges.has(ref.edgeId)) return { ref, authority: { kind: "unset" as const } };
+    const value = readTemplateParameter(document.dgp, ref);
+    return { ref, authority: value === null ? { kind: "unset" as const } : { kind: "authored" as const, value } };
+  });
+}
+
+function refreshEmpiricalBlockFingerprint(document: GraphDocumentV3, blockId: string): void {
+  const block = document.dgp.empiricalBlocks[blockId];
+  if (!block) return;
+  const dataset = documentDatasetAssets(document).resolve(block.datasetId)?.dataset;
+  if (!dataset) return;
+  const indices = block.members.map((member) => dataset.columns.indexOf(member.column));
+  if (indices.some((index) => index < 0)) return;
+  block.sourceFingerprint = datasetFingerprint({
+    name: "__empirical_source__",
+    source: "schema-v3 selected columns",
+    columns: block.members.map((member) => member.column),
+    rows: dataset.rows.map((row) => indices.map((index) => row[index] ?? Number.NaN)),
+    covariates: []
+  });
+}
+
+function removeNodeFromEmpiricalSource(document: GraphDocumentV3, nodeId: string): void {
+  const source = document.dgp.nodeSources[nodeId];
+  if (source?.kind !== "empirical") return;
+  const block = document.dgp.empiricalBlocks[source.blockId];
+  if (!block) return;
+  for (const edge of document.graph.edges.filter((candidate) => candidate.target === nodeId)) {
+    if (isSourceRelationFor(document, edge.id, "empirical", block.id)) {
+      document.dgp.edgeRealizations[edge.id] = { kind: "legacy_noop", edgeId: edge.id, reason: "attachment_only" };
+    }
+  }
+  block.members = block.members.filter((member) => member.nodeId !== nodeId);
+  if (block.members.length === 0) delete document.dgp.empiricalBlocks[block.id];
+  else refreshEmpiricalBlockFingerprint(document, block.id);
+}
+
+function ownershipConflict(ref: ParameterRef, owner: string): DgpCommandConflict {
+  const parameter = parameterRefKey(ref);
+  return { code: "ownership_conflict", parameter, message: `${parameter} is owned by ${owner}; clear that owner explicitly first.` };
+}
+
+function sameDocument(left: GraphDocumentV3, right: GraphDocumentV3): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useWorkbenchStore } from "../store/workbenchStore";
-import { candidateInstruments, classifyConditioned, nodeDataMode, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, pinKeys, residualDiagnostics } from "@nudagitty/core";
+import { candidateInstruments, classifyConditioned, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, pinKeys, residualDiagnostics } from "@nudagitty/core";
 import type { ResidualDiagnostic } from "@nudagitty/core";
 import type {
   AnalysisOperation,
   EdgeMechanism,
   GraphDocument,
+  GraphDocumentV3,
   GraphEdge,
   ImposedEffect,
   GraphNode,
@@ -262,6 +263,7 @@ export function SelectionEditor(props: {
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
   document: GraphDocument;
+  intent: GraphDocumentV3;
   outputPair: ScatterPair;
   onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
   onRename: (id: string) => void;
@@ -294,6 +296,7 @@ export function SelectionEditor(props: {
     simulation={props.simulation}
     derived={props.derived}
     document={props.document}
+    intent={props.intent}
     outputPair={props.outputPair}
     onToggleRole={props.onToggleRole}
     onRename={props.onRename}
@@ -630,6 +633,7 @@ export function VariableEditor(props: {
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
   document: GraphDocument;
+  intent: GraphDocumentV3;
   outputPair: ScatterPair;
   onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
   onRename: (id: string) => void;
@@ -738,9 +742,8 @@ export function VariableEditor(props: {
           onAddDummies={props.onAddDummies}
         />
         {(() => {
-          const dataMode = nodeDataMode(props.document, node.id);
-          const isData = dataMode !== null; // marginal comes from the data column
-          const generates = dataMode !== "read";
+          const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
+          const generates = props.intent.dgp.nodeSources[node.id]?.kind !== "empirical";
           const parentEdges = props.document.graph.edges
             .filter((e) => e.target === node.id && e.kind === "directed" && normalizeEdgeMechanism(props.document.simulation.edges[e.id]).kind !== "table_lookup")
             .map((e) => {

@@ -17,7 +17,7 @@ import type { CapabilityResult } from "./capabilities";
 import { formatSelectionCondition, selectionBounds, selectionConditionUsesRef } from "./conditioning";
 import { coerceVariableValue } from "./interpreter";
 import { bivariateRectangleMoments, clampProbability, inverseStandardNormalCdf, standardNormalCdf, standardNormalPdf } from "./math";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 
 export interface LinearGaussianJoint {
@@ -44,7 +44,7 @@ export interface LinearGaussianConditioning {
 }
 
 export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec, order: string[]): LinearGaussianJoint | null {
-  return buildPreparedLinearGaussianJoint(prepareDgp(graph, spec, order, { retainDisabledParentShape: true }));
+  return buildPreparedLinearGaussianJoint(prepareLegacyDgp(graph, spec, order, { retainDisabledParentShape: true }));
 }
 
 /** Internal analytic entry point; deliberately omitted from the package barrel. */

@@ -11,7 +11,7 @@ import type {
 } from "../types";
 
 /**
- * Internal schema-v3 model used while the public schema remains GraphDocument v2.
+ * Canonical persisted/application schema-v3 model used while the public GraphDocument name remains v2.
  *
  * Unlike the v2 compatibility document, this schema gives every persisted fact one owner. Resolution and
  * execution consume these types directly; legacy names and lookup facts are retained only as migration audit

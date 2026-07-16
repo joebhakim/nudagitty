@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseCsvToDataFrame, documentFromDataFrame, dataFrameFromSimulation } from "./index";
-import { runSimulation } from "./simulation";
+import { addCategoryDummiesV3, addPointMassIndicatorV3, parseCsvToDataFrame, documentFromDataFrame, documentFromDataFrameV3, dataFrameFromSimulation, resolveDgp } from "./index";
+import { runResolvedSimulation, runSimulation } from "./simulation";
 
 describe("dataImport", () => {
   const csv = "age,sex,city\n30,1,NYC\n40,1,NYC\n50,0,LA\n60,0,LA\n"; // NYC⇔sex1, LA⇔sex0 (perfect joint)
@@ -36,5 +36,29 @@ describe("dataImport", () => {
     }
     expect(nyc).toBeGreaterThan(0); // both regimes appear — the exact real joint, resampled
     expect(la).toBeGreaterThan(0);
+  });
+
+  it("builds new imports as current schema-v3 intent and executes the resolved boundary", () => {
+    const document = documentFromDataFrameV3(parseCsvToDataFrame(csv), { datasetName: "test-import-v3" });
+    const resolution = resolveDgp(document);
+    expect(document.schemaVersion).toBe(3);
+    expect(document.materialization.status).toBe("current");
+    expect(resolution.execution.ok).toBe(true);
+    const result = runResolvedSimulation(resolution.execution, document.scenario);
+    expect(result.diagnostics.filter((message) => message.includes("cannot"))).toEqual([]);
+    expect(result.nodeStates.age?.empirical.samples.length).toBeGreaterThan(0);
+  });
+
+  it("authors point-mass and categorical derivations directly in schema v3", () => {
+    const point = documentFromDataFrameV3(parseCsvToDataFrame("x\n0\n0\n2\n3\n"), { datasetName: "derived-point-v3" });
+    const withPoint = addPointMassIndicatorV3(point, "x");
+    expect(withPoint.data.derivations).toContainEqual(expect.objectContaining({ kind: "point_mass_indicator", nodeId: "x_is_zero" }));
+    expect(withPoint.dgp.nodeSources.x_is_zero?.kind).toBe("empirical");
+    expect(resolveDgp(withPoint).execution.ok).toBe(true);
+
+    const categories = documentFromDataFrameV3(parseCsvToDataFrame("group\nred\nblue\ngreen\nred\n"), { datasetName: "derived-category-v3" });
+    const withDummies = addCategoryDummiesV3(categories, "group");
+    expect(withDummies.data.derivations.filter((item) => item.kind === "category_indicator")).toHaveLength(2);
+    expect(resolveDgp(withDummies).execution.ok).toBe(true);
   });
 });

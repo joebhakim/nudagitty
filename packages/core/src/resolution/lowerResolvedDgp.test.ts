@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { EXAMPLES, exampleDocument } from "../examples";
 import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
-import { runSimulation } from "../simulation/core";
+import { runResolvedSimulation, runSimulation } from "../simulation/core";
 import { lowerResolvedDgp } from "./lowerResolvedDgp";
 import { migrateGraphDocumentV2 } from "./migrateV2";
 import { resolveDgp } from "./resolveDgp";
@@ -40,9 +40,8 @@ describe("internal ResolvedDgp execution lowering", () => {
       const migrated = migrateGraphDocumentV2(original).document;
       const resolution = resolveDgp(migrated);
       if (!resolution.execution.ok) throw new Error(`${id}: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
-      const lowered = lowerResolvedDgp(resolution.execution.dgp, migrated.scenario);
       const before = runSimulation(original.graph, original.simulation);
-      const after = runSimulation(lowered.graph, lowered.spec);
+      const after = runResolvedSimulation(resolution.execution, migrated.scenario);
       expect(sampleHash(after), id).toBe(sampleHash(before));
     }
   }, 120000);

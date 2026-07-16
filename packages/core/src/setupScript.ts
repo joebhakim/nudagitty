@@ -1,4 +1,6 @@
 import type { GraphDocument, GraphModel, GraphNode } from "./types";
+import type { GraphDocumentV3 } from "./resolution/schemaV3";
+import { projectGraphDocumentV3ToV2 } from "./resolution/projectionV2";
 import { normalizeNodeMechanism, normalizeVariableModel, normalizeEdgeMechanism } from "./graph";
 import { ancestorsOf, classifyConditioned, descendantsOf } from "./analysis";
 import { nodeDataMode } from "./fit/provenance";
@@ -190,7 +192,8 @@ function structureOf(doc: GraphDocument): Map<string, { glyph: string; why: stri
   return out;
 }
 
-export function analyzeSetup(doc: GraphDocument): SetupScript {
+export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScript {
+  const doc = input.schemaVersion === 3 ? projectGraphDocumentV3ToV2(input) : input;
   const G = SETUP_GLYPHS;
   const g = doc.graph;
   const struct = structureOf(doc);
@@ -425,6 +428,6 @@ export function renderSetupScript(s: SetupScript, cw = 4): string {
 }
 
 /** One call: a document in, the pasteable block out. */
-export function setupScript(doc: GraphDocument, cw = 4): string {
+export function setupScript(doc: GraphDocument | GraphDocumentV3, cw = 4): string {
   return renderSetupScript(analyzeSetup(doc), cw);
 }

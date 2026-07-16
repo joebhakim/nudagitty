@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
-import { builtInDatasets, csvFromDataset, parseCsvToDataFrame, documentFromDataFrame } from "@nudagitty/core";
-import type { GraphDocument } from "@nudagitty/core";
+import { builtInDatasets, csvFromDataset, parseCsvToDataFrame, documentFromDataFrameV3 } from "@nudagitty/core";
+import type { GraphDocumentV3 } from "@nudagitty/core";
 import "./import-data.css";
 
 // Phase 2: bring-your-own-data. Upload/paste a CSV → a node per column (typed), all fed by one resample
@@ -12,7 +12,7 @@ function formatEffect(v: number): string {
   return v.toPrecision(2);
 }
 
-export function ImportDataModal(props: { onImport: (doc: GraphDocument) => void; onClose: () => void }) {
+export function ImportDataModal(props: { onImport: (doc: GraphDocumentV3) => void; onClose: () => void }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -24,7 +24,7 @@ export function ImportDataModal(props: { onImport: (doc: GraphDocument) => void;
   const doImport = (csv: string, title = "Imported data", datasetName?: string) => {
     const df = parseCsvToDataFrame(csv);
     if (df.columns.length === 0 || df.nRows === 0) { setError("Couldn't find any rows or columns in that CSV."); return; }
-    props.onImport(documentFromDataFrame(df, { title, ...(datasetName ? { datasetName } : {}) }));
+    props.onImport(documentFromDataFrameV3(df, { title, ...(datasetName ? { datasetName } : {}) }));
   };
 
   // Deliberately the SAME text -> DataFrame -> document path an uploaded file takes. A shortcut here would

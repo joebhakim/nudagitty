@@ -5,6 +5,8 @@ import { prepareCopulaBlock } from "../copulaVine";
 import type { PreparedCopulaBlock } from "../copulaVine";
 import { registerRuntimeDataset } from "../datasets";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
+import type { ResolvedDgp, ResolvedEdgeRealization } from "../resolution/resolvedDgp";
+import type { ScenarioSpec } from "../resolution/schemaV3";
 import type {
   CopulaBlock,
   EdgeMechanism,
@@ -20,7 +22,12 @@ import { activeSelectionConditions } from "./conditioning";
 import { derivePreparedDgpCapabilities } from "./capabilities";
 import type { PreparedDgpCapabilities } from "./capabilities";
 import { empiricalSampleSize } from "./math";
-import { prepareLegacyEmpiricalSources, type PreparedEmpiricalBlock } from "./empiricalSources";
+import {
+  prepareLegacyEmpiricalSources,
+  prepareResolvedEmpiricalSources,
+  type PreparedEmpiricalBlock
+} from "./empiricalSources";
+import { edgeContribution } from "./interpreter";
 import { prepareResponseOperator } from "./response";
 import type { PreparedResponseOperator } from "./response";
 
@@ -38,6 +45,8 @@ export interface PreparedEdge {
   mechanism: EdgeMechanism;
   sourceIndex: number;
   targetIndex: number;
+  /** Concrete resolved edge operator. It never performs a dataset-registry lookup. */
+  contribute: (parentValue: number) => number;
 }
 
 /** Facts about one node that every simulation engine previously rediscovered. */
@@ -88,6 +97,11 @@ export interface PreparedDgp {
   capabilities: PreparedDgpCapabilities;
 }
 
+/** Scenario-independent structural preparation. Bind a ScenarioSpec only at execution time. */
+export type PreparedDgpPlan = Omit<PreparedDgp,
+  "spec" | "selectionConditions" | "sampleCount" | "capabilities">
+  & { resolvedFingerprint: string };
+
 interface PrepareDgpOptions {
   /** Preserve direct low-level helper behavior that classified roots before skipping disabled edges. */
   retainDisabledParentShape?: boolean;
@@ -100,7 +114,7 @@ interface PrepareDgpOptions {
  * supply an already-computed order. Cycle validity is still diagnosed from the
  * enabled directed graph itself.
  */
-export function prepareDgp(
+export function prepareLegacyDgp(
   graph: GraphModel,
   spec: SimulationSpec,
   requestedOrder?: string[],
@@ -167,7 +181,8 @@ export function prepareDgp(
         edge,
         mechanism: normalizedEdgesById.get(edge.id)!,
         sourceIndex: indexById.get(edge.source) ?? 0,
-        targetIndex: indexById.get(edge.target) ?? index
+        targetIndex: indexById.get(edge.target) ?? index,
+        contribute: (parentValue) => edgeContribution(parentValue, normalizedEdgesById.get(edge.id)!)
       });
     }
 
@@ -229,5 +244,192 @@ export function prepareDgp(
       conditions: selectionConditions,
       overrides: spec.overrides
     })
+  };
+}
+
+/**
+ * Prepare a concrete resolved model. Authoring intent, provenance, fit bindings, registries, and run
+ * scenario state are deliberately absent from this boundary.
+ */
+export function prepareDgp(dgp: ResolvedDgp, requestedOrder?: string[]): PreparedDgpPlan {
+  const graph = dgp.graph;
+  const diagnostics: string[] = [];
+  if (graph.kind !== "dag" && graph.kind !== "digraph") diagnostics.push("Simulation is only enabled for DAG-like graphs.");
+  if (graph.edges.some((edge) => edge.kind !== "directed")) diagnostics.push("Simulation ignores non-directed edges.");
+
+  const normalizedEdgesById = new Map<string, EdgeMechanism>();
+  const activeEdges: GraphEdge[] = [];
+  for (const edge of graph.edges) {
+    const realization = dgp.edgeRealizations[edge.id];
+    const mechanism = resolvedEdgeMechanism(realization);
+    normalizedEdgesById.set(edge.id, mechanism);
+    if (edge.kind === "directed" && realization?.kind !== "legacy_noop") activeEdges.push(edge);
+  }
+  const activeGraph: GraphModel = { ...graph, edges: activeEdges };
+  const disabledEdgeCount = graph.edges.filter((edge) =>
+    edge.kind === "directed" && dgp.edgeRealizations[edge.id]?.kind === "legacy_noop").length;
+  if (disabledEdgeCount > 0) {
+    diagnostics.push(`${disabledEdgeCount} inactive directed edge${disabledEdgeCount === 1 ? " is" : "s are"} omitted.`);
+  }
+
+  const empiricalSources = prepareResolvedEmpiricalSources(dgp);
+  const activeBlocks = dgp.copulaBlocks;
+  const copulaNodeIds = new Set(activeBlocks.flatMap((block) => block.nodes));
+  const topological = topologicalOrder(activeGraph);
+  if (!topological) diagnostics.push("Simulation disabled because the resolved directed graph contains a cycle.");
+  const order = requestedOrder ?? topological ?? [];
+  const indexById = new Map(order.map((id, index) => [id, index]));
+  const nodeByGraphId = new Map(activeGraph.nodes.map((node) => [node.id, node]));
+  const activeEdgeIndex = new Map(activeGraph.edges.map((edge, index) => [edge.id, index]));
+  const nodes: PreparedNode[] = [];
+  const nodeById = new Map<string, PreparedNode>();
+
+  for (const [index, id] of order.entries()) {
+    const node = nodeByGraphId.get(id);
+    const mechanism = dgp.nodeMechanisms[id];
+    if (!node || !mechanism) continue;
+    // Preserve the characterized parallel-edge behavior during this boundary move: each parent occurrence
+    // resolves to the first same-endpoint edge. Harmonizing that semantic remains a separate decision.
+    const incoming = activeGraph.edges
+      .filter((edge) => edge.kind === "directed" && edge.target === id)
+      .map((edge) => edge.source)
+      .flatMap((sourceId): PreparedEdge[] => {
+        const edge = activeGraph.edges.find((candidate) =>
+          candidate.kind === "directed" && candidate.source === sourceId && candidate.target === id);
+        if (!edge) return [];
+        const realization = dgp.edgeRealizations[edge.id];
+        const edgeMechanism = normalizedEdgesById.get(edge.id)!;
+        return [{
+          index: activeEdgeIndex.get(edge.id) ?? 0,
+          edge,
+          mechanism: edgeMechanism,
+          sourceIndex: indexById.get(edge.source) ?? 0,
+          targetIndex: indexById.get(edge.target) ?? index,
+          contribute: resolvedEdgeContribution(dgp, realization, edgeMechanism)
+        }];
+      });
+    const empiricalBlockId = dgp.nodeSources[id]?.kind === "empirical"
+      ? dgp.nodeSources[id].blockId
+      : null;
+    const variable = normalizeVariableModel(node.variable);
+    const source = dgp.nodeSources[id]?.kind === "empirical"
+      ? "empirical"
+      : incoming.length === 0 ? "root" : "structural";
+    const preparedNode: PreparedNode = {
+      id,
+      index,
+      node,
+      variable,
+      mechanism,
+      response: prepareResponseOperator(variable, mechanism, false),
+      incoming,
+      activeIncoming: incoming,
+      regularIncoming: incoming.filter((preparedEdge) => preparedEdge.mechanism.kind !== "absorbing"),
+      absorbingIncoming: incoming.filter((preparedEdge) => preparedEdge.mechanism.kind === "absorbing"),
+      source,
+      empiricalBlockId,
+      copulaMember: copulaNodeIds.has(id)
+    };
+    nodes.push(preparedNode);
+    nodeById.set(id, preparedNode);
+  }
+
+  const preparedCopulaBlocks = activeBlocks.map((block) =>
+    prepareCopulaBlock(block, (id) => nodeById.get(id)?.mechanism.distribution ?? normalizeNodeMechanism(undefined).distribution)
+  );
+  const copulaStatuses: CopulaBlockStatus[] = activeBlocks.map((block) => ({
+    block,
+    active: true,
+    parented: [],
+    degenerate: false
+  }));
+  return {
+    graph,
+    activeGraph,
+    valid: topological !== null && empiricalSources.valid && nodes.length === order.length,
+    diagnostics: [...diagnostics, ...empiricalSources.diagnostics],
+    order,
+    indexById,
+    nodes,
+    nodeById,
+    normalizedEdgesById,
+    disabledEdgeCount,
+    copulaStatuses,
+    activeCopulaBlocks: activeBlocks,
+    inertCopulaBlocks: [],
+    preparedCopulaBlocks,
+    copulaNodeIds,
+    empiricalBlocks: empiricalSources.blocks,
+    resolvedFingerprint: dgp.fingerprint
+  };
+}
+
+/** Apply only run-specific views, interventions, and conditioning after structural resolution/preparation. */
+export function bindExecutionScenario(plan: PreparedDgpPlan, scenario: ScenarioSpec): PreparedDgp {
+  const graph: GraphModel = {
+    ...plan.graph,
+    nodes: plan.graph.nodes.map((node) => ({
+      ...node,
+      variable: {
+        ...normalizeVariableModel(node.variable),
+        simulation: { ...(scenario.nodeViews[node.id] ?? normalizeVariableModel(node.variable).simulation) }
+      }
+    }))
+  };
+  const graphNodeById = new Map(graph.nodes.map((node) => [node.id, node]));
+  const nodes = plan.nodes.map((node): PreparedNode => {
+    const authored = graphNodeById.get(node.id) ?? node.node;
+    const variable = normalizeVariableModel(authored.variable);
+    return { ...node, node: authored, variable, response: prepareResponseOperator(variable, node.mechanism, false) };
+  });
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const spec: SimulationSpec = {
+    seed: scenario.seed,
+    nodes: Object.fromEntries(nodes.map((node) => [node.id, node.mechanism])),
+    edges: Object.fromEntries([...plan.normalizedEdgesById]),
+    overrides: { ...scenario.overrides },
+    selections: { ...scenario.selections },
+    copulaBlocks: plan.activeCopulaBlocks
+  };
+  const activeGraph = { ...plan.activeGraph, nodes: graph.nodes };
+  const selectionConditions = activeSelectionConditions(spec, activeGraph);
+  return {
+    ...plan,
+    graph,
+    activeGraph,
+    nodes,
+    nodeById,
+    spec,
+    selectionConditions,
+    sampleCount: empiricalSampleSize(graph),
+    capabilities: derivePreparedDgpCapabilities({
+      nodes,
+      order: plan.order,
+      activeCopulaBlockCount: plan.activeCopulaBlocks.length,
+      conditions: selectionConditions,
+      overrides: scenario.overrides
+    })
+  };
+}
+
+function resolvedEdgeMechanism(realization: ResolvedEdgeRealization | undefined): EdgeMechanism {
+  if (realization?.kind === "equation") return realization.mechanism;
+  if (realization?.kind === "legacy_observed_term") {
+    return normalizeEdgeMechanism({ kind: "table_lookup", enabled: true, dataset: realization.datasetId, dataColumn: realization.dataColumn });
+  }
+  return normalizeEdgeMechanism({ kind: "copula_draw", enabled: realization?.kind !== "legacy_noop" });
+}
+
+function resolvedEdgeContribution(
+  dgp: ResolvedDgp,
+  realization: ResolvedEdgeRealization | undefined,
+  mechanism: EdgeMechanism
+): (parentValue: number) => number {
+  if (realization?.kind !== "legacy_observed_term") return (parentValue) => edgeContribution(parentValue, mechanism);
+  const rows = dgp.datasets[realization.datasetId]?.rows ?? [];
+  return (parentValue) => {
+    if (rows.length === 0) return 0;
+    const index = ((Math.floor(parentValue) % rows.length) + rows.length) % rows.length;
+    return rows[index]?.[realization.dataColumn] ?? 0;
   };
 }

@@ -18,7 +18,7 @@ import { activeSelectionConditions } from "./conditioning";
 import { simulateEmpiricalDistributions } from "./empirical";
 import { runInterpretedForward } from "./forward";
 import { empiricalSampleSize } from "./math";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp as prepareDgp } from "./prepare";
 
 describe("prepareDgp", () => {
   it("shadows every legacy structural derivation before executors consume it", () => {

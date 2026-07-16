@@ -3,7 +3,6 @@ import type { EdgeMechanism, NodeDistribution, VariableModel } from "../types";
 import {
   clamp01,
   coerceVariableValue,
-  edgeContribution,
   gateProbability,
   interactionContribution,
   sampleRootValue
@@ -173,7 +172,7 @@ export function evaluatePreparedNode(
   let predictor = node.mechanism.intercept;
   for (const preparedEdge of node.activeIncoming) {
     const sourceId = preparedEdge.edge.source;
-    const contribution = edgeContribution(values[sourceId] ?? 0, preparedEdge.mechanism);
+    const contribution = preparedEdge.contribute(values[sourceId] ?? 0);
     const absorbing = preparedEdge.mechanism.kind === "absorbing";
     parentMechanisms[sourceId] = preparedEdge.mechanism;
     tracedContributions?.push({ edgeId: preparedEdge.edge.id, sourceId, value: contribution, absorbing });

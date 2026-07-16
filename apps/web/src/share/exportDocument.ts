@@ -1,5 +1,5 @@
-import { exampleDocument, serializeTikz } from "@nudagitty/core";
-import type { GraphDocument, GraphModel } from "@nudagitty/core";
+import { exampleDocumentV3, serializeTikz } from "@nudagitty/core";
+import type { GraphDocumentV3, GraphModel } from "@nudagitty/core";
 import type { ShareStatus } from "../app/types";
 import {
   SHARE_COMPACT_HASH_KEY,
@@ -10,7 +10,7 @@ import {
   encodeWorkbenchSnapshot
 } from "../shared/appState";
 
-export async function compactShareUrlForDocument(document: GraphDocument, activeExampleId: string | null): Promise<string> {
+export async function compactShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
   const url = new URL(window.location.href);
   // A document identical to a curated example needs no payload at all — just name it (~60 chars).
   const exampleId = canonicalShareExampleId(document, activeExampleId);
@@ -23,7 +23,7 @@ export async function compactShareUrlForDocument(document: GraphDocument, active
   return url.toString();
 }
 
-export async function fullShareUrlForDocument(document: GraphDocument, activeExampleId: string | null): Promise<string> {
+export async function fullShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
   const url = new URL(window.location.href);
   const encoded = await encodeWorkbenchSnapshot(createWorkbenchSnapshot(document, activeExampleId));
   url.hash = `${SHARE_DOCUMENT_HASH_KEY}=${encoded}`;
@@ -35,12 +35,12 @@ export function hashMatchesPaperNetwork(hash: string): boolean {
   return params.get("paper") === "k562";
 }
 
-export function canonicalShareExampleId(document: GraphDocument, activeExampleId: string | null): string | null {
+export function canonicalShareExampleId(document: GraphDocumentV3, activeExampleId: string | null): string | null {
   if (!activeExampleId) return null;
-  const example = exampleDocument(activeExampleId);
+  const example = exampleDocumentV3(activeExampleId);
   if (!example) return null;
-  const current = JSON.stringify({ graph: document.graph, simulation: document.simulation });
-  const canonical = JSON.stringify({ graph: example.graph, simulation: example.simulation });
+  const current = JSON.stringify({ graph: document.graph, data: document.data, dgp: document.dgp, scenario: document.scenario });
+  const canonical = JSON.stringify({ graph: example.graph, data: example.data, dgp: example.dgp, scenario: example.scenario });
   return current === canonical ? activeExampleId : null;
 }
 

@@ -1,5 +1,4 @@
-import { documentDatasets, plasmodeSources } from "@nudagitty/core";
-import type { GraphDocument } from "@nudagitty/core";
+import type { GraphDocumentV3 } from "@nudagitty/core";
 import "./plasmode-source.css";
 
 type JointMode = "shared" | "independent";
@@ -7,18 +6,22 @@ type JointMode = "shared" | "independent";
 // The Plasmode tab of the Joint / DGM editor: the empirical mechanism for the confounder joint. Where
 // the Copula tab AUTHORS a parametric dependence, this one reports the wiring AND exposes the one knob
 // that matters — shared vs independent resampling (the mirror of dragging a copula's τ to zero).
-export function PlasmodeSourcePanel(props: { document: GraphDocument; onSetJointMode: (dataset: string, mode: JointMode) => void; fittable?: boolean; onFitDgp?: () => void }) {
-  const orphansByDataset = new Map(documentDatasets(props.document).map((entry) => [entry.dataset, entry.orphanColumns]));
+export function PlasmodeSourcePanel(props: { document: GraphDocumentV3; onSetJointMode: (datasetId: string, mode: JointMode) => void; fittable?: boolean; onFitDgp?: () => void }) {
   const labelOf = (id: string) => props.document.graph.nodes.find((node) => node.id === id)?.label ?? id;
 
-  // Group every plasmode covariate by its dataset (a dataset in "shared" mode has one source feeding all;
-  // in "independent" mode it has one source per covariate). This survives both states, unlike per-source.
-  const byDataset = new Map<string, { covariates: Array<{ nodeId: string; column: string }>; sourceCount: number }>();
-  for (const source of plasmodeSources(props.document)) {
-    let entry = byDataset.get(source.dataset);
-    if (!entry) { entry = { covariates: [], sourceCount: 0 }; byDataset.set(source.dataset, entry); }
-    entry.covariates.push(...source.covariates);
-    entry.sourceCount += 1;
+  const byDataset = new Map<string, {
+    covariates: Array<{ nodeId: string; column: string }>;
+    blocks: Array<GraphDocumentV3["dgp"]["empiricalBlocks"][string]>;
+  }>();
+  for (const block of Object.values(props.document.dgp.empiricalBlocks)) {
+    let entry = byDataset.get(block.datasetId);
+    if (!entry) { entry = { covariates: [], blocks: [] }; byDataset.set(block.datasetId, entry); }
+    entry.blocks.push(block);
+    for (const member of block.members) {
+      if (!entry.covariates.some((candidate) => candidate.nodeId === member.nodeId)) {
+        entry.covariates.push({ nodeId: member.nodeId, column: member.column });
+      }
+    }
   }
   const datasets = [...byDataset.entries()].filter(([, entry]) => entry.covariates.length >= 1);
 
@@ -51,12 +54,18 @@ export function PlasmodeSourcePanel(props: { document: GraphDocument; onSetJoint
         dependence is <b>exactly empirical</b> (real correlations, tails, discrete structure); draw each from its own row
         and the marginals stay real but the <b>joint is broken</b> — the empirical analogue of a copula’s τ.
       </p>
-      {datasets.map(([dataset, entry]) => {
-        const mode: JointMode = entry.sourceCount === 1 && entry.covariates.length >= 2 ? "shared" : "independent";
+      {datasets.map(([datasetId, entry]) => {
+        const descriptor = props.document.data.datasets[datasetId];
+        const dataset = descriptor?.legacyName ?? descriptor?.name ?? datasetId;
+        const mode: JointMode = entry.blocks.length === 1 && entry.blocks[0]?.sampling === "joint_rows"
+          ? "shared" : "independent";
         const canToggle = entry.covariates.length >= 2;
-        const orphans = orphansByDataset.get(dataset) ?? [];
+        const wired = new Set(props.document.data.attachments
+          .filter((attachment) => attachment.datasetId === datasetId)
+          .map((attachment) => attachment.column));
+        const orphans = descriptor?.data?.columns.filter((column) => !wired.has(column)) ?? [];
         return (
-          <div key={dataset} className="plasmode-source">
+          <div key={datasetId} className="plasmode-source">
             <div className="plasmode-source-head">
               <strong>{dataset}</strong>
               <span>{entry.covariates.length} covariates{canToggle ? "" : " (need ≥2 for a joint)"}</span>
@@ -66,9 +75,9 @@ export function PlasmodeSourcePanel(props: { document: GraphDocument; onSetJoint
                 <span className="plasmode-mode-label">Joint</span>
                 <div className="plasmode-mode-seg">
                   <button type="button" className={mode === "shared" ? "active" : ""} aria-pressed={mode === "shared"}
-                    onClick={() => mode !== "shared" && props.onSetJointMode(dataset, "shared")}>shared</button>
+                    onClick={() => mode !== "shared" && props.onSetJointMode(datasetId, "shared")}>shared</button>
                   <button type="button" className={mode === "independent" ? "active" : ""} aria-pressed={mode === "independent"}
-                    onClick={() => mode !== "independent" && props.onSetJointMode(dataset, "independent")}>independent</button>
+                    onClick={() => mode !== "independent" && props.onSetJointMode(datasetId, "independent")}>independent</button>
                 </div>
                 <span className="plasmode-mode-hint">{mode === "shared" ? "one shared row → the exact real joint" : "one row each → real marginals, joint broken"}</span>
               </div>

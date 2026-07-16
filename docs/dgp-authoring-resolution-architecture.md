@@ -3,8 +3,10 @@
 Status: accepted design for the replacement Track B2 on 2026-07-16. B2a's internal schema and pure shadow
 migration landed as `5bb36c1`, `97541a6`, and `9e57fdb`; B2b projects schema-v2 data plumbing once at the
 compatibility boundary. B2c now implements the internal typed recipes, resolution/materialization build, and
-concrete `ResolvedDgp`, with a parity-only lowering through the existing engine. `prepareDgp`, persisted
-documents, and authoring commands remain schema v2 until B2d and the later cutover steps.
+concrete `ResolvedDgp`, with a parity-only lowering through the existing engine. B2d–B2f now make
+`prepareDgp`, the store, commands, persistence, and the application simulation boundary schema v3. Old UI
+helpers remain available through an explicit schema-v2 read projection, plus one deterministic model-text
+import adapter, until B2g deletes them.
 
 This decision replaces the prototype model in which `table_lookup.enabled`, `metadata.pins`, and
 `metadata.authored` jointly and indirectly decide whether a node reads data, generates an equation, is
@@ -67,9 +69,11 @@ unresolved edge can still participate in identification and adjustment analysis,
 that needs it cannot resolve for simulation.
 
 Joint empirical or copula dependence that acts as a latent common cause must remain visible in the graph.
-A joint empirical block with more than one member therefore names a latent graph source and has directed
-structural arrows from that source to its members. The numerical draw is supplied by the source block, not
-by pretending those arrows are ordinary coefficient-bearing edges.
+An empirical block using `joint_rows` with more than one member therefore names a latent graph source and has
+directed structural arrows from that source to its members. A block using `independent_rows` is source-less:
+inventing a shared graph parent there would assert exactly the dependence that the source mode removes. The
+numerical draw is supplied by the source block, not by pretending source-relation arrows are ordinary
+coefficient-bearing edges.
 
 ## D2. Observed data is a separate attachment layer
 
@@ -408,6 +412,30 @@ The legacy representation can be deleted only after all of these are true:
 At that point remove `metadata.pins`, `metadata.authored`, `table_lookup` as an overloaded fit/replay
 mechanism, and commit-time reconciliation. Compatibility exports may remain as rejecting/deprecated adapters
 until the later public-types pass, but they must not remain architectural dependencies.
+
+## D15. Post-cutover consequences
+
+Implementing B2d–B2f tightened four decisions that were easy to leave abstract in the original design:
+
+1. Generative-source membership is exclusive. A node cannot simultaneously belong to an empirical block and
+   a copula block. Commands reject the overlap and require an explicit source switch; they never choose a
+   generator by precedence.
+2. Copula edits and shared-row empirical edits own their visible latent node and every source-relation edge in
+   the same transaction. Independent empirical sampling removes that latent relation and draws each member's
+   row inside the empirical provider.
+3. `PreparedDgpPlan` remains separate from scenario binding. Later optimization should cache that plan, then
+   bind many seeds/interventions/selections without resolving or preparing again. Before doing so, add a
+   scientific preparation fingerprint that excludes positions, labels, analysis roles, and scenario-owned
+   node views; the current resolved fingerprint contains the full compatibility `GraphModel` and is too broad
+   to be a performance-cache key.
+4. Schema v3 is the live persisted/application model even though the public `GraphDocument` name still means
+   schema v2. The later public-types pass should rename the canonical type deliberately rather than making B2g
+   preserve that naming accident.
+
+One behavior remains intentionally undecided at this boundary: the old edge `enabled` toggle still edits the
+equation template through a v3 command. B2g must decide whether to remove that UI, make a zero coefficient the
+explicit authored no-effect model, or introduce a first-class dormant-equation state. It must not quietly
+reuse `enabled` as source selection or provenance.
 
 ## Rejected alternatives
 

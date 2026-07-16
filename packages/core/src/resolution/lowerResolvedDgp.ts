@@ -9,9 +9,8 @@ export interface LoweredResolvedExecution {
 }
 
 /**
- * Internal B2c execution proof. It lowers concrete v3 facts into the still-public v2 engine input without
- * reintroducing authority, fit, or registry inference. B2d will make preparation consume `ResolvedDgp`
- * directly and delete this compatibility encoding.
+ * Compatibility read projection. Canonical simulation preparation consumes `ResolvedDgp` directly; this
+ * lowers concrete v3 facts only for schema-v2 UI/query modules awaiting B2g deletion.
  */
 export function lowerResolvedDgp(resolved: ResolvedDgp, scenario: ScenarioSpec): LoweredResolvedExecution {
   const graph: GraphModel = {

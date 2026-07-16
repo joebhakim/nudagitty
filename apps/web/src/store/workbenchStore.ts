@@ -1,14 +1,12 @@
 import { create } from "zustand";
 import {
-  cloneDocument,
-  reconcilePins,
-  syncGenerativeState,
-  serializeModel,
-  withGraph
+  applyDgpCommand,
+  resolveDgp,
+  serializeModel
 } from "@nudagitty/core";
 import type {
   EffectKind,
-  GraphDocument,
+  GraphDocumentV3,
   GraphModel,
   ViewMode
 } from "@nudagitty/core";
@@ -22,9 +20,9 @@ import type { ScatterPair } from "../shared/pairs";
 type ScatterPairUpdater = ScatterPair | ((pair: ScatterPair) => ScatterPair);
 
 type WorkbenchStore = {
-  document: GraphDocument;
-  history: GraphDocument[];
-  future: GraphDocument[];
+  document: GraphDocumentV3;
+  history: GraphDocumentV3[];
+  future: GraphDocumentV3[];
   selection: Selection;
   tool: ToolMode;
   edgeSource: string | null;
@@ -47,7 +45,7 @@ type WorkbenchStore = {
   // A request to scroll the residual-test panel into view (nonce bumps so re-clicking the same ε re-fires).
   focusResidual: { id: string; nonce: number } | null;
   focusResidualPanel: (id: string) => void;
-  commit: (next: GraphDocument) => void;
+  commit: (next: GraphDocumentV3) => void;
   undo: () => void;
   redo: () => void;
   replaceGraph: (graph: GraphModel) => void;
@@ -69,18 +67,19 @@ type WorkbenchStore = {
   setScatterPair: (pair: ScatterPairUpdater) => void;
 };
 
-function commitState(state: WorkbenchStore, next: GraphDocument): Partial<WorkbenchStore> {
-  // Live provenance: keep each data node's read/generate state in sync with its learned numbers, then
-  // re-fit every pinned number from the current data + DAG; `changed` drives the flash.
-  const { document, changed } = reconcilePins(syncGenerativeState(next));
+function commitState(state: WorkbenchStore, next: GraphDocumentV3): Partial<WorkbenchStore> {
+  const document = structuredClone(next);
+  // Store transactions install intent plus validation only. Commands that fit explicitly already supplied
+  // their recomputed materialization; ordinary commits and history navigation never estimate.
+  document.materialization = resolveDgp(document, undefined, document.materialization, { mode: "validate" }).materialization;
   return {
-    history: [...state.history.slice(-80), cloneDocument(state.document)],
+    history: [...state.history.slice(-80), structuredClone(state.document)],
     future: [],
     document,
-    modelText: serializeModel(document),
+    modelText: serializeModel(document.graph),
     modelDirty: false,
     scatterPair: reconcileScatterPair(document.graph, state.scatterPair),
-    changedPins: changed
+    changedPins: []
   };
 }
 
@@ -102,7 +101,7 @@ export async function hydrateWorkbenchState(): Promise<void> {
   useWorkbenchStore.setState({
     document: loaded.document,
     activeExampleId: loaded.activeExampleId,
-    modelText: serializeModel(loaded.document),
+    modelText: serializeModel(loaded.document.graph),
     modelDirty: false,
     scatterPair: defaultScatterPair(loaded.document.graph),
     history: [],
@@ -128,7 +127,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   workbenchMode: "pro",
   basicResultsOpen: true,
   activeExampleId: initialState.activeExampleId,
-  modelText: serializeModel(initialDocument),
+  modelText: serializeModel(initialDocument.graph),
   modelDirty: false,
   scatterPair: defaultScatterPair(initialDocument.graph),
   changedPins: [],
@@ -142,9 +141,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     if (!previous) return {};
     return {
       history: state.history.slice(0, -1),
-      future: [cloneDocument(state.document), ...state.future],
+      future: [structuredClone(state.document), ...state.future],
       document: previous,
-      modelText: serializeModel(previous),
+      modelText: serializeModel(previous.graph),
       modelDirty: false,
       scatterPair: reconcileScatterPair(previous.graph, state.scatterPair)
     };
@@ -153,17 +152,18 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     const next = state.future[0];
     if (!next) return {};
     return {
-      history: [...state.history, cloneDocument(state.document)],
+      history: [...state.history, structuredClone(state.document)],
       future: state.future.slice(1),
       document: next,
-      modelText: serializeModel(next),
+      modelText: serializeModel(next.graph),
       modelDirty: false,
       scatterPair: reconcileScatterPair(next.graph, state.scatterPair)
     };
   }),
   replaceGraph: (graph) => {
     const current = get().document;
-    get().commit(withGraph(current, graph));
+    const result = applyDgpCommand(current, { kind: "replace_graph", graph });
+    if (result.ok && result.changed) get().commit(result.document);
   },
   setSelection: (selection) => set((state) => ({
     selection: typeof selection === "function" ? selection(state.selection) : selection

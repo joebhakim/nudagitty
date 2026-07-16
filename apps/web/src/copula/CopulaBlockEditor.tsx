@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isExogenous, normalizeNodeMechanism, setCopulaBlock, simpleEdge } from "@nudagitty/core";
+import { isExogenous, normalizeNodeMechanism, simpleEdge } from "@nudagitty/core";
 import type { CopulaBlock, GraphDocument } from "@nudagitty/core";
 import { CopulaAuthor, type CopulaVariable, type VineSpec } from "./CopulaAuthor";
 
@@ -27,7 +27,7 @@ function vineToBlock(spec: VineSpec, nodeIds: string[]): CopulaBlock {
   return { id: "cov", nodes: nodeIds, order: spec.order, depth: spec.depth, edges: spec.trees };
 }
 
-export function CopulaBlockEditor(props: { document: GraphDocument; onCommit: (doc: GraphDocument) => void }) {
+export function CopulaBlockEditor(props: { document: GraphDocument; onCommit: (block: CopulaBlock) => void }) {
   const vars = rootCovariates(props.document);
   const [spec, setSpec] = useState<VineSpec>(() => blockToVine(props.document.simulation.copulaBlocks?.[0], vars) ?? defaultVine(Math.max(2, vars.length)));
   if (vars.length < 2) {
@@ -35,7 +35,7 @@ export function CopulaBlockEditor(props: { document: GraphDocument; onCommit: (d
   }
   const onSpec = (next: VineSpec) => {
     setSpec(next);
-    props.onCommit(setCopulaBlock(props.document, vineToBlock(next, vars.map((v) => v.id))));
+    props.onCommit(vineToBlock(next, vars.map((v) => v.id)));
   };
   return (
     <div>

@@ -35,7 +35,7 @@ import type { NodeProposal, ProposedDraw } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
 import { clampProbability, inverseStandardNormalCdf, standardNormalCdf } from "./math";
 import { choleskyDecomposition } from "../stats/linalg";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 
 export interface EmpiricalSimulation {
@@ -80,7 +80,7 @@ export function simulateEmpiricalDistributions(
   spec: SimulationSpec,
   order: string[]
 ): EmpiricalSimulation {
-  return simulatePreparedEmpiricalDistributions(prepareDgp(graph, spec, order, { retainDisabledParentShape: true }));
+  return simulatePreparedEmpiricalDistributions(prepareLegacyDgp(graph, spec, order, { retainDisabledParentShape: true }));
 }
 
 /** Internal prepared-plan entry point; deliberately omitted from the package barrel. */

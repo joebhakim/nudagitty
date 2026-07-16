@@ -29,8 +29,10 @@ import { empiricalDistribution, emptyEmpiricalDistribution, simulatePreparedEmpi
 import { evaluatePreparedNode } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
 import { runPreparedInterpretedForward } from "./forward";
-import { prepareDgp } from "./prepare";
-import type { PreparedNode } from "./prepare";
+import { bindExecutionScenario, prepareDgp, prepareLegacyDgp } from "./prepare";
+import type { ResolutionExecution } from "../resolution/resolvedDgp";
+import type { ScenarioSpec } from "../resolution/schemaV3";
+import type { PreparedDgp, PreparedNode } from "./prepare";
 
 export interface SimulationInterventionContext {
   nodeId: string;
@@ -42,7 +44,23 @@ export interface SimulationInterventionContext {
 export type SimulationIntervention = (context: SimulationInterventionContext) => number | null | undefined;
 
 export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?: SimulationResult): SimulationResult {
-  const prepared = prepareDgp(graph, spec);
+  return runPreparedSimulation(prepareLegacyDgp(graph, spec), spec, previous);
+}
+
+/** Canonical schema-v3 entry point. Resolution errors are surfaced without blocking graph-only analysis. */
+export function runResolvedSimulation(
+  resolution: ResolutionExecution,
+  scenario: ScenarioSpec,
+  previous?: SimulationResult
+): SimulationResult {
+  if (!resolution.ok) {
+    return unavailableSimulationResult(scenario.seed, resolution.diagnostics.map((item) => item.message), previous);
+  }
+  const prepared = bindExecutionScenario(prepareDgp(resolution.dgp), scenario);
+  return runPreparedSimulation(prepared, prepared.spec, previous);
+}
+
+function runPreparedSimulation(prepared: PreparedDgp, spec: SimulationSpec, previous?: SimulationResult): SimulationResult {
   const { activeGraph, order } = prepared;
   const diagnostics = [...prepared.diagnostics];
   if (!prepared.valid) {
@@ -148,8 +166,20 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   return { seed: spec.seed, values, nodeStates, contributions, changedNodes, diagnostics, conditioning };
 }
 
+function unavailableSimulationResult(seed: number, diagnostics: string[], previous?: SimulationResult): SimulationResult {
+  return {
+    seed,
+    values: previous?.values ?? {},
+    nodeStates: previous?.nodeStates ?? {},
+    contributions: {},
+    changedNodes: [],
+    diagnostics,
+    conditioning: previous?.conditioning ?? emptyConditioningSummary()
+  };
+}
+
 export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: SimulationSpec, intervention: SimulationIntervention): SimulationResult {
-  const prepared = prepareDgp(graph, spec);
+  const prepared = prepareLegacyDgp(graph, spec);
   const { order } = prepared;
   const diagnostics = [...prepared.diagnostics];
   if (!prepared.valid) {

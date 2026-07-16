@@ -5,7 +5,7 @@ import { createSeededRandomSource } from "../distributions";
 import { normalizeNodeMechanism } from "../graph";
 import { compilePreparedModel, runPreparedCompiledForward } from "./compiled";
 import { runPreparedCanonicalForward } from "./forward";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp as prepareDgp } from "./prepare";
 
 const CSV = "x,y\n10,101\n20,202\n30,303\n40,404\n";
 

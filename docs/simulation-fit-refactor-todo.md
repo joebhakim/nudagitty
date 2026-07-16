@@ -1,8 +1,8 @@
 # Simulation semantics + `fitDgp` refactor TODO
 
-Status: active on `canary`; Track A, B0, B1, and B2a–B2c are complete. The prototype lifecycle originally
-planned as B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. B2d is the
-next implementation boundary. Performance work remains deliberately separate from this refactor.
+Status: active on `canary`; Track A, B0, B1, and B2a–B2f are complete. The prototype lifecycle originally
+planned as B2 has been replaced by a schema-versioned authoring-intent/resolution architecture. B2g is the
+remaining compatibility-deletion boundary. Performance work remains deliberately separate from this refactor.
 
 This is the working checklist for two related cleanups:
 
@@ -381,44 +381,71 @@ completed pass is green under `npm run typecheck` and 77 Vitest files / 566 test
 
 #### B2d. Put the resolved boundary in front of simulation
 
-- [ ] Make `prepareDgp` consume scenario-independent `ResolvedDgp`; it must not inspect pins, provenance, fit
+- [x] Make `prepareDgp` consume scenario-independent `ResolvedDgp`; it must not inspect pins, provenance, fit
   bindings, runtime dataset registration, lookup enablement, overrides, or selections.
-- [ ] Supply seed, realization policy, selections, and interventions through an execution scenario after
+- [x] Supply seed, realization policy, selections, and interventions through an execution scenario after
   resolution; scenario-only edits must neither refit nor rebuild structural intent.
-- [ ] Keep graph-only identification available when resolution fails; route simulation-dependent consumers
+- [x] Keep graph-only identification available when resolution fails; route simulation-dependent consumers
   to resolution diagnostics.
-- [ ] Preserve seeded execution/RNG parity for migrated documents except the separately characterized target
+- [x] Preserve seeded execution/RNG parity for migrated documents except the separately characterized target
   empirical-source semantics.
-- [ ] Keep compiled/optimized lowering, batching, caching, and other performance work out of this phase.
+- [x] Keep compiled/optimized lowering, batching, caching, and other performance work out of this phase.
 
 #### B2e. Replace commands and provenance queries
 
-- [ ] Replace node modes with explicit commands: attach/detach observed data, use observed rows, use equation,
+- [x] Replace node modes with explicit commands: attach/detach observed data, use observed rows, use equation,
   fit selected parameters, set a parameter manually, impose/clear a constraint.
-- [ ] Editing a fitted slot changes only that slot to authored. Mechanism form remains authored independently
+- [x] Editing a fitted slot changes only that slot to authored. Mechanism form remains authored independently
   of a fitted scale; mixed fitted/authored/derived equations are normal.
-- [ ] Make constraint ownership exclusive. Attempting to fit a derived effect returns a conflict rather than
+- [x] Make constraint ownership exclusive. Attempting to fit a derived effect returns a conflict rather than
   disabling derivation while leaving an authoritative-looking estimand.
-- [ ] Report the four axes separately in core/UI queries: observed attachment, generative source, parameter
+- [x] Report the four axes separately in core/UI queries: observed attachment, generative source, parameter
   authority, and resolution status.
-- [ ] Narrow imposed-effect update types to supported fields and compare every admitted field.
-- [ ] Move example builders, data import, derived-node authoring, setup-script output, and editors to the new
-  commands before deleting compatibility behavior.
+- [x] Narrow imposed-effect update types to supported fields and compare every admitted field.
+- [x] Put example construction and setup output behind the schema-v3 lifecycle, and move live data import,
+  derived-node authoring, and editors to v3 commands. Replacing the legacy example factories themselves is
+  part of B2g's compatibility deletion.
 
 #### B2f. Cut over persistence and lifecycle
 
-- [ ] Write schema-v3 documents and compact-share v4 while continuing to decode v2 documents and compact
+- [x] Write schema-v3 documents and compact-share v4 while continuing to decode v2 documents and compact
   v2/v3 links through the deterministic migration.
-- [ ] Make initial hash/example/localStorage loading, snapshot import, ordinary load, and undo/redo install
+- [x] Make initial hash/example/localStorage loading, snapshot import, ordinary load, and undo/redo install
   intent plus validated materialization without refitting or flashing parameter changes.
-- [ ] Resolve only transactions whose intent/data dependencies changed. One user transaction produces one
+- [x] Resolve only transactions whose intent/data dependencies changed. One user transaction produces one
   history entry regardless of internal fit/constraint iterations.
-- [ ] Require examples and new exports to carry a current materialization; enforce this when building or
+- [x] Require examples and new exports to carry a current materialization; enforce this when building or
   exporting them rather than repairing them on open.
-- [ ] Keep missing-data intent intact. Reattachment by expected fingerprint restores recomputation; a same-name
+- [x] Keep missing-data intent intact. Reattachment by expected fingerprint restores recomputation; a same-name
   different-fingerprint dataset requires explicit rebinding and marks dependents stale.
 
+B2d–B2f make schema v3 the live application model. Structural preparation now consumes only `ResolvedDgp`;
+scenario binding happens afterward, and the worker returns resolution diagnostics without preventing graph
+analysis. The schema-v2 graph/spec preparer is quarantined under an explicit legacy name for the compatibility
+projection that B2g will delete. Direct resolved execution retains the large-array SHA-256 seed parity suite,
+including replay, fitted equations, copulas, and selection.
+
+The command layer owns graph/source/equation/parameter/fit/constraint/scenario transactions and rejects
+ownership conflicts before commit. The app's parameter, node-source, equation, imposed-effect, import,
+derived-column, bulk-fit, family, copula, and empirical-sampling paths use those v3 transactions; the inspector
+reports observation, generation, authority, and resolution separately. Copula/source-node structure changes
+atomically, overlapping generators are rejected, and shared versus independent empirical sampling no longer
+round-trips through schema v2. Schema-v3 examples carry current materializations (the formerly frozen
+fitted-joint example now carries its exact copula recipe), and new imports resolve directly.
+
+Local state, snapshots, history, and compact-share v4 now persist v3. Hydration and undo/redo validate but do
+not estimate. Old schema-v2 documents, snapshot-v1 files, and compact v2/v3 links still migrate
+deterministically. New exports reject non-current materializations; compact links may omit carried rows while
+retaining attachments, recipes, expected fingerprints, and detached values. Exact reattachment restores
+resolution, while replacement data needs an explicit rebind and leaves dependencies stale. The completed
+pass is green under `npm run typecheck`, the production build, and 80 Vitest files / 583 tests, without
+rebaselining engine goldens.
+
 #### B2g. Delete the prototype representation
+
+Sequence this as (1) remove the remaining projection-backed UI/query and model-text write adapter, (2) make
+example factories emit v3 directly, then (3) delete the prototype core. Do not mix this deletion with prepared
+plan caching or packed execution; those use the new boundary afterward.
 
 - [ ] Remove `metadata.pins`, `metadata.authored`, pin-key state transitions, `nodeDataMode`, `nodeGenerates`,
   `syncGenerativeState`, and unconditional reconciliation from the store commit path.
@@ -443,7 +470,7 @@ completed pass is green under `npm run typecheck` and 77 Vitest files / 566 test
 - [x] A structural edge with an unset parameter remains available to graph analysis but prevents resolution
   when its equation source needs that edge.
 - [x] A parameter slot cannot have fitted and derived owners simultaneously.
-- [ ] Editing one fitted slot authors only that slot and preserves sibling authorities and mechanism form.
+- [x] Editing one fitted slot authors only that slot and preserves sibling authorities and mechanism form.
 - [x] Parent-set edits mark a fit recipe stale without silently changing its predictors.
 - [ ] Fit/gate/intensive caches invalidate from complete dependency signatures; cache state cannot change a
   resolution result.
@@ -453,7 +480,7 @@ completed pass is green under `npm run typecheck` and 77 Vitest files / 566 test
   available; detached fits/diagnostics clearly decline, as does a missing empirical source.
 - [x] Stale, unresolved, and failed materializations do not silently execute as the current DGP.
 - [x] Missing or replaced data never erases attachments, recipes, authorities, constraints, or stored values.
-- [ ] Hydration, share decode, localStorage restore, example load, and undo/redo do not refit or change a valid
+- [x] Hydration, share decode, localStorage restore, example load, and undo/redo do not refit or change a valid
   materialization.
 - [ ] Residual diagnostic outputs and verdicts remain stable on canonical resolved examples.
 - [ ] No internal consumer imports the legacy mode/provenance/reconciliation APIs at the deletion boundary.

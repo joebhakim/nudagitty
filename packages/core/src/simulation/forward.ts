@@ -2,7 +2,7 @@ import type { GraphModel, SimulationSpec, VariableModel } from "../types";
 import { evaluatePreparedNode } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 
 export interface ForwardInterventionContext {
@@ -40,7 +40,7 @@ export function runInterpretedForward(
   intervention?: ForwardIntervention
 ): ForwardSamples {
   return runPreparedInterpretedForward(
-    prepareDgp(graph, spec, order, { retainDisabledParentShape: true }),
+    prepareLegacyDgp(graph, spec, order, { retainDisabledParentShape: true }),
     rng,
     sampleCount,
     intervention

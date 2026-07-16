@@ -2,6 +2,7 @@ import type { CovariateDataset } from "../data/dataset";
 import { lookupDataset } from "../datasets";
 import { datasetFingerprint, type DatasetAccess } from "../fit/datasetAccess";
 import { projectLegacyData } from "../resolution/legacyData";
+import type { ResolvedDgp } from "../resolution/resolvedDgp";
 import type { EmpiricalSourceBlock } from "../resolution/schemaV3";
 import type { GraphModel, SimulationSpec } from "../types";
 import type { RootValueProvider } from "./evaluator";
@@ -27,6 +28,26 @@ export interface PreparedEmpiricalSources {
   blockIdByNode: Map<string, string>;
   diagnostics: string[];
   valid: boolean;
+}
+
+/** Lower already-resolved empirical sources without consulting a registry or reconstructing authoring intent. */
+export function prepareResolvedEmpiricalSources(dgp: ResolvedDgp): PreparedEmpiricalSources {
+  const blocks: PreparedEmpiricalBlock[] = [];
+  const blockIdByNode = new Map<string, string>();
+  for (const block of Object.values(dgp.empiricalBlocks)) {
+    const prepared: PreparedEmpiricalBlock = {
+      id: block.id,
+      datasetId: block.datasetId,
+      sourceFingerprint: block.sourceFingerprint!,
+      rows: block.dataset.rows,
+      members: block.members.map(({ nodeId, column, dataColumn }) => ({ nodeId, column, dataColumn })),
+      sampling: block.sampling,
+      ...(block.sourceNodeId ? { sourceNodeId: block.sourceNodeId } : {})
+    };
+    blocks.push(prepared);
+    for (const member of prepared.members) blockIdByNode.set(member.nodeId, block.id);
+  }
+  return { blocks, blockIdByNode, diagnostics: [], valid: true };
 }
 
 /** Convert compatibility v2 lookups into executable attachment-backed source blocks exactly once. */

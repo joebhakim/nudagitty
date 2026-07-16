@@ -8,7 +8,7 @@ import { compilePreparedModel, runPreparedCompiledForward } from "./compiled";
 import { evaluatePreparedNode } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { runPreparedCanonicalForward } from "./forward";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp as prepareDgp } from "./prepare";
 import { runSimulation } from "./core";
 
 function precedenceFixture() {

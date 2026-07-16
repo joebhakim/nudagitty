@@ -5,6 +5,9 @@ import { addPlasmodeCovariates, layoutExampleDocument, setBinaryVariable, setCon
 import { registerRuntimeDataset } from "./datasets";
 import { dataFrameToDataset } from "./dataframe";
 import { documentObservedData } from "./data/observedData";
+import { migrateGraphDocumentV2 } from "./resolution/migrateV2";
+import { resolveDgp } from "./resolution/resolveDgp";
+import type { GraphDocumentV3 } from "./resolution/schemaV3";
 
 // Turn a column name into a valid, unique node id (keep the original as the label).
 function sanitizeId(name: string, taken: Set<string>): string {
@@ -58,6 +61,17 @@ export function documentFromDataFrame(df: DataFrame, options?: { title?: string;
   const laidOut = layoutExampleDocument(document); // proper pixel-scale layout (raw positions are logical units)
   laidOut.simulation.datasets = { [datasetName]: dataset }; // travels with the doc → reaches the sim worker
   return laidOut;
+}
+
+/** Native persistence boundary for new imports; the v2 builder above is a temporary B2g construction adapter. */
+export function documentFromDataFrameV3(df: DataFrame, options?: { title?: string; datasetName?: string }): GraphDocumentV3 {
+  const document = migrateGraphDocumentV2(documentFromDataFrame(df, options)).document;
+  const resolution = resolveDgp(document);
+  document.materialization = resolution.materialization;
+  if (!resolution.execution.ok) {
+    throw new Error(`Imported data document did not resolve: ${resolution.execution.diagnostics.map((item) => item.message).join(" | ")}`);
+  }
+  return document;
 }
 
 // Switch how a dataset's plasmode covariates share their resample source — the empirical mechanism knob,

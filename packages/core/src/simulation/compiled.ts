@@ -9,12 +9,12 @@ import type {
 } from "../types";
 import { capabilityFailure, capabilitySuccess } from "./capabilities";
 import type { CapabilityResult } from "./capabilities";
-import { clamp01, coerceBinary, edgeContribution, sigmoid } from "./interpreter";
+import { clamp01, coerceBinary, sigmoid } from "./interpreter";
 import { resolveExternalNodeValue } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
 import type { PreparedEmpiricalBlock } from "./empiricalSources";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
 import { applyResponseCombiner, realizePreparedResponse } from "./response";
 import type { PreparedResponseOperator } from "./response";
@@ -42,10 +42,6 @@ function compileDistributionSampler(dist: NodeDistribution): FastSampler {
     }
     default: return (rng) => sampleDistribution(dist, rng);
   }
-}
-
-function compileEdgeFn(mechanism: EdgeMechanism): (parentValue: number) => number {
-  return (parentValue) => edgeContribution(parentValue, mechanism);
 }
 
 function compileInteractionFn(interaction: NodeInteraction, index: Map<string, number>): (vals: Float64Array) => number {
@@ -100,7 +96,7 @@ interface LoweredCompiledModel extends CompiledModel {
 const NO_REGULAR_CONTRIBUTIONS: readonly number[] = [];
 
 export function compileModel(graph: GraphModel, spec: SimulationSpec, order: string[]): CompiledModel | null {
-  return compilePreparedModel(prepareDgp(graph, spec, order, { retainDisabledParentShape: true }));
+  return compilePreparedModel(prepareLegacyDgp(graph, spec, order, { retainDisabledParentShape: true }));
 }
 
 /** Internal lowering entry point; deliberately omitted from the package barrel. */
@@ -137,7 +133,7 @@ export function compilePreparedModelResult(prepared: PreparedDgp): CapabilityRes
     const absorbParents: number[] = []; const absorbFns: Array<(x: number) => number> = [];
     for (const preparedEdge of preparedNode.activeIncoming) {
       const edgeMechanism = preparedEdge.mechanism;
-      const fn = compileEdgeFn(edgeMechanism);
+      const fn = preparedEdge.contribute;
       const pIdx = preparedEdge.sourceIndex;
       if (edgeMechanism.kind === "absorbing") { absorbParents.push(pIdx); absorbFns.push(fn); }
       else { edgeParents.push(pIdx); edgeFns.push(fn); }

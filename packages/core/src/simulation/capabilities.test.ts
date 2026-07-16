@@ -9,7 +9,7 @@ import {
 import { compilePreparedModelResult } from "./compiled";
 import { runSimulation } from "./core";
 import { simulatePreparedLinearGaussianImportanceResult } from "./empirical";
-import { prepareDgp } from "./prepare";
+import { prepareLegacyDgp as prepareDgp } from "./prepare";
 
 describe("prepared simulation capabilities", () => {
   it("returns an explicit optimized-backend decline instead of an unexplained null", () => {
