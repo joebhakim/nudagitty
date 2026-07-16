@@ -1,8 +1,8 @@
 import type { GraphDocument } from "../types";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { datasetRows } from "../datasets";
 import { edgeBasis, edgeContribution } from "../simulation/interpreter";
 import { drawnDataParents, nodeColumn } from "./dataBinding";
+import { documentDatasetAccess } from "./datasetAccess";
 import { applyLink, linkForValueType } from "./links";
 import type { FitLink } from "./links";
 import { nodeGenerates } from "./provenance";
@@ -140,7 +140,8 @@ export function residualDiagnostics(document: GraphDocument, nodeId: string, cap
   if (!nodeGenerates(document, nodeId)) return empty; // only meaningful once a model is fit/authored
   const drawn = drawnDataParents(document, nodeId);
   if (drawn.length === 0) return empty;
-  const rows = datasetRows(col.dataset);
+  const resolved = documentDatasetAccess(document).resolve(col.dataset);
+  const rows = resolved?.dataset.rows ?? [];
   if (rows.length < 20) return empty;
   const mech = normalizeNodeMechanism(document.simulation.nodes[nodeId]);
   const parentCols = drawn
@@ -158,7 +159,7 @@ export function residualDiagnostics(document: GraphDocument, nodeId: string, cap
     .filter((p): p is typeof p & { col: NonNullable<typeof p.col> } => Boolean(p.col));
   if (parentCols.length === 0) return empty;
 
-  const sig = `${col.dataset}|${rows.length}|${col.dataColumn}|${mech.intercept}|${normalizeVariableModel(node.variable).valueType}|cap${cap}|p${perms}|s${seed}|` +
+  const sig = `${col.dataset}|${resolved?.fingerprint ?? "missing"}|${col.dataColumn}|${mech.intercept}|${normalizeVariableModel(node.variable).valueType}|cap${cap}|p${perms}|s${seed}|` +
     parentCols.map((p) => `${p.col.dataColumn}:${JSON.stringify(p.mech)}`).join(",") +
     (mech.gate ? `|g${mech.gate.intercept}:${parentCols.map((p) => mech.gate!.coefficients[p.edge.source] ?? 0).join(",")}` : "");
   const cached = residCache.get(sig);

@@ -3,6 +3,7 @@ import { lookupDataset, registerRuntimeDataset } from "../datasets";
 import { exampleDocument } from "../examples";
 import { imposedEffectContext, imposedEffectContextWithDatasets } from "../imposedEffect/solver";
 import { datasetFingerprint, documentDatasetAccess } from "./datasetAccess";
+import { residualDiagnostics } from "./diagnostics";
 
 describe("explicit fit dataset access", () => {
   it("fingerprints every row value, not only dataset shape or sampled cells", () => {
@@ -29,5 +30,16 @@ describe("explicit fit dataset access", () => {
     } finally {
       registerRuntimeDataset("lalonde-obs", canonical);
     }
+  });
+
+  it("invalidates residual diagnostics after an in-place data edit", () => {
+    const dataset = structuredClone(lookupDataset("lalonde-obs")!);
+    const document = exampleDocument("lalonde-fit-recover")!;
+    document.simulation.datasets = { "lalonde-obs": dataset };
+    const first = residualDiagnostics(document, "Earnings_78", 40, 1, 7);
+    const row = dataset.rows[dataset.rows.length - 1]!;
+    row[row.length - 1] = (row[row.length - 1] ?? 0) + 1;
+    const second = residualDiagnostics(document, "Earnings_78", 40, 1, 7);
+    expect(second).not.toBe(first);
   });
 });
