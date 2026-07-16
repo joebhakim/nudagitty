@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "dev": "vite --config apps/web/vite.config.ts --host 0.0.0.0",
+    "start": "npm --workspace @nudagitty/web run preview",
     "build": "npm --workspace @nudagitty/core run build && npm --workspace @nudagitty/analysis-worker run build && npm --workspace @nudagitty/sim-worker run build && npm --workspace @nudagitty/web run build",
     "test": "vitest run",
     "test:watch": "vitest",
