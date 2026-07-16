@@ -1,7 +1,9 @@
 import type { GraphDocument, VariableValueType } from "./types";
 import { normalizeVariableModel } from "./graph";
 import { datasetRows } from "./datasets";
-import { categoryIndicatorCandidate, nodeColumn, nodeGenerates, pointMassCandidate } from "./fitDgp";
+import { categoryIndicatorCandidate, pointMassCandidate } from "./data/derivedNodes";
+import { nodeColumn } from "./fit/dataBinding";
+import { nodeGenerates } from "./fitDgp";
 
 /**
  * Guardrails: does the declared response FAMILY match the variable it claims to model?

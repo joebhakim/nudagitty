@@ -1,6 +1,7 @@
 import { parseModel } from "../parser";
 import { analyzeGraph } from "../analysis";
-import { addPointMassIndicator, authorNumber, pinKeys, pinNodeEquation, reconcilePins } from "../fitDgp";
+import { addPointMassIndicator } from "../data/derivedNodes";
+import { authorNumber, pinKeys, pinNodeEquation, reconcilePins } from "../fitDgp";
 import { fitJointFromDataset } from "../fitJoint";
 import { datasetColumnIndex, datasetRows } from "../datasets";
 import { addEdge, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";

@@ -233,7 +233,7 @@ Recorded app observations at `4d0f67b`:
 - [x] Remove the inverted dependency on `examples/builders`: move generic mechanism-editing helpers
   (`ZERO_NOISE`, `setNode`, and `setLinearCoefficient`) to a neutral module, then re-export them from the
   examples layer so the public surface does not move.
-- [ ] Extract point-mass and categorical-node document authoring to `data/derivedNodes.ts`; keep
+- [x] Extract point-mass and categorical-node document authoring to `data/derivedNodes.ts`; keep
   `data/pointMass.ts` as the lower-level dataset transformation layer.
 - [ ] Extract read-only provenance to `fit/provenance.ts`: `nodeProvenance`, `edgeProvenance`,
   `nodeGenerates`, `nodeDataMode`, and their public types. Do not mix commands into this module.
