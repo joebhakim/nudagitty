@@ -261,24 +261,30 @@ Recorded app observations at `4d0f67b`:
 
 ### B1. Remove the reconciliation knot
 
-- [ ] Extract a pure `fitPinnedNode(document, nodeId, policy) -> FitPatch | null`.
-- [ ] Give pure fit/solve functions explicit resolved dataset access; do not let correctness depend on the
+- [x] Extract a pure `fitPinnedNode(document, nodeId, policy) -> FitPatch | null`.
+- [x] Give pure fit/solve functions explicit resolved dataset access; do not let correctness depend on the
   process-global runtime dataset registry having been populated by an earlier simulation.
-- [ ] Represent fitted edge coefficients, intercept, noise, gate, signatures, and changed keys explicitly in
+- [x] Represent fitted edge coefficients, intercept, noise, gate, signatures, and changed keys explicitly in
   the patch rather than mutating during design construction.
-- [ ] Add `applyFitPatches` as the only fit-patch mutation point.
-- [ ] Extract pure `solveImposedPatch(document) -> EffectPatch | null`.
-- [ ] Replace recursive reconciliation with an explicit bounded fixed-point loop:
+- [x] Add `applyFitPatches` as the only fit-patch mutation point.
+- [x] Extract pure `solveImposedPatch(document, datasets) -> EffectPatch | null`.
+- [x] Replace recursive reconciliation with an explicit bounded fixed-point loop:
   fit pinned equations → apply → solve imposed effect → apply → stop when unchanged.
-- [ ] Preserve no-op object identity and stable `changed` key reporting.
-- [ ] Preserve authored-offset, mechanism-form, gate/intensive, and fit-versus-author precedence.
-- [ ] Keep cache hits as performance only; correctness must follow from signatures and patches.
-- [ ] Make fit, gate, and residual cache invalidation depend on a real dataset identity/version or complete
+- [x] Preserve no-op object identity and stable `changed` key reporting.
+- [x] Preserve authored-offset, mechanism-form, gate/intensive, and fit-versus-author precedence.
+- [x] Keep cache hits as performance only; correctness must follow from signatures and patches.
+- [x] Make fit, gate, and residual cache invalidation depend on a real dataset identity/version or complete
   fingerprint, not only dataset name, row count, selected cells, and column indices.
-- [ ] Return or internally retain convergence metadata so hitting the iteration guard is observable.
-- [ ] Apply imposed-effect coefficient patches by the resolved `edgeId`; do not re-find an edge from only its
+- [x] Return convergence metadata so hitting the iteration guard is observable.
+- [x] Apply imposed-effect coefficient patches by the resolved `edgeId`; do not re-find an edge from only its
   source/target pair when parallel or mixed-kind edges may exist.
-- [ ] Keep `reconcilePins` as the public compatibility name until the later public-API pass.
+- [x] Keep `reconcilePins` as the public compatibility name until the later public-API pass.
+
+B1 landed as `b512b95`, `250bdbd`, and `ec4260a`. Document-carried data now wins over the legacy runtime
+registry, cache signatures include a full-content dataset fingerprint, and cache hits reuse solved values but
+still apply/compare patches against the current document. Characterization tests cover in-place data edits,
+cached-patch self-repair, no-op identity, mixed-kind parallel effect edges, and observable guard exhaustion.
+The completed pass is green under `npx tsc -b` and 72 Vitest files / 534 tests, with no golden changes.
 
 ### B2. Make the document lifecycle explicit
 
