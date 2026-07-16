@@ -6,7 +6,8 @@ export default defineConfig({
     ...(process.env.NUDAGITTY_SCREENSHOTS === "1" ? [] : ["**/example-screenshots.spec.ts"]),
     ...(process.env.NUDAGITTY_RESPONSIVE === "1" ? [] : ["**/responsive-screenshots.spec.ts"]),
     ...(process.env.NUDAGITTY_GALLERY === "1" ? [] : ["**/gallery.spec.ts"]),
-    ...(process.env.NUDAGITTY_APPSTATES === "1" ? [] : ["**/app-states.spec.ts"])
+    ...(process.env.NUDAGITTY_APPSTATES === "1" ? [] : ["**/app-states.spec.ts"]),
+    ...(process.env.NUDAGITTY_A6 === "1" ? [] : ["**/simulation-oracle.spec.ts"])
   ],
   fullyParallel: true,
   use: {

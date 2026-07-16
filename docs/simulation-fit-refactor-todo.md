@@ -148,7 +148,7 @@ layouts, batching, caching, workers, RNG/kernel changes, or WASM only with measu
 For each item, record `commit / example or setup / pass-fail / surprising detail`. These are shape and
 direction checks, not substitutes for numerical tests.
 
-- [ ] **Normal root:** `N(10, 2)` is bell-shaped around 10 with spread about 2; changing only the seed changes
+- [x] **Normal root:** `N(10, 2)` is bell-shaped around 10 with spread about 2; changing only the seed changes
   the draw, not the empirical shape.
 - [ ] **Binary root:** `Bernoulli(.25)` has only 0/1 bars with roughly 25% ones; representative expected-value
   mode displays `.25`, while stochastic mode displays 0 or 1.
@@ -170,7 +170,7 @@ direction checks, not substitutes for numerical tests.
   changes; it must not look like two unrelated main effects.
 - [ ] **Nonlinear edges:** threshold, smooth threshold, saturation, piecewise, Hill/Emax, log-linear, power,
   and spline scatterplots have the authored qualitative shape.
-- [ ] **Hard `do()`:** the intervened node becomes a point mass; ancestors do not move; descendants move in
+- [x] **Hard `do()`:** the intervened node becomes a point mass; ancestors do not move; descendants move in
   the authored direction.
 - [ ] **Selection versus intervention:** conditioning changes the observed selected population; `do()` cuts
   the target's incoming mechanism. A collider-selection example should look different from intervention.
@@ -182,6 +182,24 @@ direction checks, not substitutes for numerical tests.
   histograms, visible joint shape/tail behavior, and intervention behavior.
 - [ ] **Representative-value sanity:** where nonlinear propagation makes the representative trajectory differ
   from the empirical mean, the UI does not imply they are the same quantity.
+
+Reusable app pass: run `cd apps/web && npm run oracle:simulation` (set
+`PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium` when using a system Chromium). It records numerical UI checks,
+manual shape prompts, and screenshots under `apps/web/screenshots/a6/`. The first pass covers an authored
+Normal root plus resampling, a Poisson response, Bernoulli support, crossover signs, categorical support,
+semicontinuous support, hard intervention, and an actually replayed outcome. It deliberately uses
+“recover the RCT” for replay: the superficially tempting “real LaLonde rows, plasmode” replays covariates
+but generates its outcome.
+
+Recorded app observations at `4d0f67b`:
+
+- `Normal(10,2)` root — pass: means 9.99 and 10.00 across resamples; both saved histograms retain the
+  authored bell shape.
+- `do(Program=0/1)` — pass: Program becomes a point mass, the Illness law stays `Normal(0,1)`, and mean
+  ER visits moves 4.46 → 2.56 in the authored direction.
+- Partial coverage (not enough to close the broader checklist rows): `Bernoulli(.25)` displays only 0/1;
+  crossover subgroup effects are +0.95/−0.96; categorical ids are 0/1/2; generated two-part earnings has
+  an 11% zero spike; replayed observed earnings has a 12% zero spike and its recognizable long tail.
 
 ## Track B — split `fitDgp`
 

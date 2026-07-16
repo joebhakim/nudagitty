@@ -11,6 +11,7 @@
     "screenshots:responsive": "NUDAGITTY_RESPONSIVE=1 playwright test tests/responsive-screenshots.spec.ts --workers=1",
     "gallery:check": "NUDAGITTY_GALLERY=1 playwright test tests/gallery.spec.ts --workers=1",
     "app-states:check": "NUDAGITTY_APPSTATES=1 playwright test tests/app-states.spec.ts --workers=1",
+    "oracle:simulation": "NUDAGITTY_A6=1 playwright test tests/simulation-oracle.spec.ts --workers=1",
     "test:e2e": "playwright test"
   },
   "dependencies": {
