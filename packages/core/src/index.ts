@@ -3,6 +3,7 @@ export * from "./stats";
 export * from "./graph";
 export * from "./parser";
 export * from "./analysis";
+export * from "./analysisPlan";
 export * from "./simulation";
 export * from "./examples";
 export * from "./longitudinal";

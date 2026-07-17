@@ -77,7 +77,7 @@ test("Poisson response and hard do intervention", async ({ page }) => {
 
   await selectNode(page, "care program");
   const programEditor = page.getByLabel("Variable Program");
-  await programEditor.locator(".operation-selector").getByRole("button", { name: "Intervene" }).click();
+  await programEditor.locator("summary").filter({ hasText: "Scenario" }).click();
   const doInput = programEditor.getByLabel("hard do value");
   await doInput.fill("0");
   await expect(programEditor.locator(".hard-do-editor")).toContainText("active");
@@ -274,7 +274,7 @@ test("collider selection is visibly distinct from intervention", async ({ page }
 
   await selectNode(page, "worth visiting");
   const editor = page.getByLabel("Variable Worth_visiting");
-  await editor.locator(".operation-selector").getByRole("button", { name: "Intervene" }).click();
+  await editor.locator("summary").filter({ hasText: "Scenario" }).click();
   await editor.getByLabel("hard do value").fill("1");
   await expect(page.getByLabel("Analysis sample")).toHaveCount(0);
   await expect.poll(async () => plotTitle(page, "worth visiting")).toContain("binary P(1)=100%");

@@ -271,6 +271,35 @@ describe("schema-v3 authoring commands", () => {
     if (!result.ok) expect(result.conflict.code).toBe("ownership_conflict");
     expect(JSON.stringify(result.document)).toBe(before);
   });
+
+  it("writes validated analysis intent without putting analysis flags back on authoring nodes", () => {
+    const document = createGraphDocumentV3({
+      nodes: [
+        createNode("X", { x: 0, y: 0 }, { exposure: true }),
+        createNode("C", { x: 50, y: 0 }),
+        createNode("Y", { x: 100, y: 0 }, { outcome: true })
+      ]
+    });
+    const result = applyDgpCommand(document, {
+      kind: "update_analysis",
+      analysis: {
+        ...document.analysis,
+        plans: [{
+          treatments: ["X"],
+          outcome: "Y",
+          view: {
+            kind: "adjusted",
+            covariates: [{ nodeId: "C", encoding: { kind: "native" } }],
+            estimator: { covariateBasis: "linear", outcomeModel: "ols" }
+          }
+        }]
+      }
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.analysis.plans[0]?.view.kind).toBe("adjusted");
+    expect(result.document.graph.nodes.some((node) => node.roles.exposure || node.roles.outcome || node.roles.adjusted)).toBe(false);
+  });
 });
 
 function migrated(id: string) {

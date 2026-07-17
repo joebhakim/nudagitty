@@ -33,6 +33,7 @@ import type {
   ResolutionStatus,
   ResolutionUnitMaterialization
 } from "./schemaV3";
+import { analysisIntentFromLegacyGraph, stripLegacyAnalysisRoles } from "../analysisPlan";
 import { parameterRefKey } from "./schemaV3";
 import { projectLegacyData, type LegacyLookupBinding } from "./legacyData";
 import { constraintDependencySignature, fitDependencySignature } from "./dependencies";
@@ -130,7 +131,7 @@ export function migrateGraphDocumentV2(
       schemaVersion: 3,
       id: input.id,
       title: input.title,
-      graph: cloneGraph(input.graph),
+      graph: stripLegacyAnalysisRoles(cloneGraph(input.graph)),
       data: projectedData.data,
       dgp: {
         nodeSources,
@@ -153,6 +154,7 @@ export function migrateGraphDocumentV2(
           { ...normalizeVariableModel(node.variable).simulation }
         ]))
       },
+      analysis: analysisIntentFromLegacyGraph(input.graph),
       materialization: { status: "current", parameters: [], artifacts: [], fits: {}, constraints: {} },
       metadata: {
         longitudinal: deepClone(input.metadata.longitudinal),

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import {
   applyDgpCommand,
+  projectQuestionSpaceToGraph,
   resolveDgp,
   serializeModel
 } from "@nudagitty/core";
@@ -75,9 +76,9 @@ function commitState(state: WorkbenchStore, next: GraphDocumentV3): Partial<Work
     history: [...state.history.slice(-80), structuredClone(state.document)],
     future: [],
     document,
-    modelText: serializeModel(document.graph),
+    modelText: serializeModel(projectQuestionSpaceToGraph(document.graph, document.analysis)),
     modelDirty: false,
-    scatterPair: reconcileScatterPair(document.graph, state.scatterPair),
+    scatterPair: reconcileScatterPair(document.graph, state.scatterPair, document.analysis),
   };
 }
 
@@ -99,9 +100,9 @@ export async function hydrateWorkbenchState(): Promise<void> {
   useWorkbenchStore.setState({
     document: loaded.document,
     activeExampleId: loaded.activeExampleId,
-    modelText: serializeModel(loaded.document.graph),
+    modelText: serializeModel(projectQuestionSpaceToGraph(loaded.document.graph, loaded.document.analysis)),
     modelDirty: false,
-    scatterPair: defaultScatterPair(loaded.document.graph),
+    scatterPair: defaultScatterPair(loaded.document.graph, loaded.document.analysis),
     history: [],
     future: []
   });
@@ -125,9 +126,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   workbenchMode: "pro",
   basicResultsOpen: true,
   activeExampleId: initialState.activeExampleId,
-  modelText: serializeModel(initialDocument.graph),
+  modelText: serializeModel(projectQuestionSpaceToGraph(initialDocument.graph, initialDocument.analysis)),
   modelDirty: false,
-  scatterPair: defaultScatterPair(initialDocument.graph),
+  scatterPair: defaultScatterPair(initialDocument.graph, initialDocument.analysis),
   showProvenance: false,
   toggleProvenance: () => set((state) => ({ showProvenance: !state.showProvenance })),
   focusResidual: null,
@@ -140,9 +141,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       history: state.history.slice(0, -1),
       future: [structuredClone(state.document), ...state.future],
       document: previous,
-      modelText: serializeModel(previous.graph),
+      modelText: serializeModel(projectQuestionSpaceToGraph(previous.graph, previous.analysis)),
       modelDirty: false,
-      scatterPair: reconcileScatterPair(previous.graph, state.scatterPair)
+      scatterPair: reconcileScatterPair(previous.graph, state.scatterPair, previous.analysis)
     };
   }),
   redo: () => set((state) => {
@@ -152,9 +153,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       history: [...state.history, structuredClone(state.document)],
       future: state.future.slice(1),
       document: next,
-      modelText: serializeModel(next.graph),
+      modelText: serializeModel(projectQuestionSpaceToGraph(next.graph, next.analysis)),
       modelDirty: false,
-      scatterPair: reconcileScatterPair(next.graph, state.scatterPair)
+      scatterPair: reconcileScatterPair(next.graph, state.scatterPair, next.analysis)
     };
   }),
   replaceGraph: (graph) => {

@@ -1,11 +1,10 @@
 import { useMemo } from "react";
-import type { ExampleModel, GraphDocument } from "@nudagitty/core";
+import type { AnalysisPlan, ExampleModel, GraphDocument } from "@nudagitty/core";
 import type { OutputContext } from "../outputs/types";
 import type { ScatterPair } from "../shared/pairs";
 import { computeCompletedOutput, computeStructuralDiagnosis, observedSurvivalView } from "../outputs/modules";
 import { defaultScatterPair, reconcileScatterPair } from "../shared/pairs";
 import { computeBinaryAdjustmentOutput, computeBinaryContinuousAdjustmentOutput } from "../compute/adjustmentOutput";
-import { deriveOperation } from "../shared/operations";
 import type { buildSimulationDerivedCache } from "../compute/scatterStats";
 
 type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
@@ -20,7 +19,8 @@ export function useOutputComputations(
   activeExample: ExampleModel | null,
   computationDocument: GraphDocument,
   scatterPair: ScatterPair,
-  document: GraphDocument
+  document: GraphDocument,
+  plan: AnalysisPlan
 ) {
   const completedOutput = useMemo(() => computeCompletedOutput(outputContext, activeExample?.outputModule ?? null), [activeExample?.outputModule, outputContext]);
   // The generic structural diagnosis, computed for EVERY example so its Estimand/Structure cards can be
@@ -32,11 +32,10 @@ export function useOutputComputations(
   // valid when the adjustment actually identifies the effect — otherwise (front-door's mediator, M-bias's
   // collider) it would assert a wrong target, so we suppress it there rather than mislead.
   const auxEstimandTrustworthy = useMemo(() => {
-    const primary = outputContext.analysis.conditioningRoles[0];
-    if (!primary) return false;
-    if (primary.operation !== "adjust") return true;
-    return outputContext.analysis.totalEffect.valid;
-  }, [outputContext]);
+    if (plan.view.kind === "stratified") return true;
+    if (plan.view.kind === "adjusted") return outputContext.analysis.totalEffect.valid;
+    return false;
+  }, [outputContext, plan.view.kind]);
   // For survival examples the observed-association card shows the crude (naive) survival
   // curves — the same view as the adjusted estimate, before adjustment.
   const observedSurvival = useMemo(() => observedSurvivalView(completedOutput), [completedOutput]);
@@ -49,14 +48,11 @@ export function useOutputComputations(
   // not all "adjustment". With no conditioning operation it is a structural diagnosis of the
   // DAG, not an "adjustment target".
   const frameOperation = useMemo(() => {
-    const operations = document.graph.nodes
-      .filter((node) => node.roles.adjusted || node.roles.selected)
-      .map((node) => deriveOperation(document, node.id));
-    if (operations.includes("select")) return "select" as const;
-    if (operations.includes("adjust")) return "adjust" as const;
-    if (operations.includes("condition")) return "condition" as const;
+    if (Object.keys(document.simulation.selections).length > 0) return "select" as const;
+    if (plan.view.kind === "adjusted") return "adjust" as const;
+    if (plan.view.kind === "stratified") return "condition" as const;
     return "none" as const;
-  }, [document]);
+  }, [document.simulation.selections, plan.view.kind]);
   return {
     completedOutput,
     structuralAux,

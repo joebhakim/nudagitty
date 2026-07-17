@@ -69,7 +69,7 @@ async function prepare(page: Page) {
     for (let i = 0; i < count; i += 1) {
       await nodes.nth(i).click({ force: true }).catch(() => {});
       await page.waitForTimeout(120);
-      if (await page.locator(".operation-estimand, .completed-output-card").first().isVisible().catch(() => false)) break;
+      if (await page.locator(".analysis-question-editor, .completed-output-card").first().isVisible().catch(() => false)) break;
     }
     await page.waitForTimeout(300);
   }

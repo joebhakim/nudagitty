@@ -1,5 +1,7 @@
 import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph";
 import type { GraphDocument, TreatmentStrategy } from "../types";
+import type { AnalysisPlan } from "../analysisPlan";
+import { analysisViewCovariateIds } from "../analysisPlan";
 import type {
   AdjustmentSpec,
   GMethodsComparison,
@@ -37,8 +39,8 @@ export function deriveAdjustmentSpec(
   };
   const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
 
-  // The adjustment set is exactly the nodes the operation marks as adjusted — uniform
-  // for classic and longitudinal graphs (their covariates are all [adjusted]).
+  // Compatibility path for projected v2 documents. Canonical v3 callers use
+  // deriveAdjustmentSpecFromPlan below and supply the controls explicitly.
   let covariates = document.graph.nodes
     .filter((node) => node.roles.adjusted)
     .map((node) => node.id)
@@ -79,6 +81,24 @@ export function deriveAdjustmentSpec(
     : synthesizeBinaryStrategies(treatments);
 
   return { treatments, covariates, outcome: outcomeId, standardize, censoring, outcomeScale, strategies };
+}
+
+/** Compile canonical pair-level analysis intent into the estimator's existing execution contract. */
+export function deriveAdjustmentSpecFromPlan(document: GraphDocument, plan: AnalysisPlan): AdjustmentSpec | null {
+  const base = deriveAdjustmentSpec(document, { exposure: plan.treatments[0], outcome: plan.outcome });
+  if (!base) return null;
+  const estimator = plan.view.kind === "adjusted" ? plan.view.estimator : null;
+  return {
+    ...base,
+    treatments: [...plan.treatments],
+    outcome: plan.outcome,
+    covariates: analysisViewCovariateIds(plan.view),
+    standardize: estimator !== null,
+    ...(estimator ? {
+      covariateBasis: estimator.covariateBasis,
+      outcomeModel: estimator.outcomeModel
+    } : {})
+  };
 }
 
 export function analyzeAdjustment(document: GraphDocument, spec: AdjustmentSpec): GMethodsComparison | null {

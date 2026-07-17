@@ -6,14 +6,20 @@ import { resolveDgp } from "./resolveDgp";
 import type { GraphDocumentV3, ParameterRef } from "./schemaV3";
 import { lowerResolvedDgp } from "./lowerResolvedDgp";
 import { parameterRefKey } from "./schemaV3";
+import {
+  defaultAnalysisQuestion,
+  normalizeAnalysisIntent,
+  projectAnalysisIntentToGraph
+} from "../analysisPlan";
+import type { AnalysisQuestion } from "../analysisPlan";
 
 /**
  * Narrow compatibility view for estimator/output modules whose public types still name GraphDocument.
  * It carries resolved execution plus scenario/analysis metadata, but deliberately projects no v2 authority:
  * live authoring and UI queries must read v3 sources/attachments/parameters directly.
  */
-export function legacyComputationDocumentV3(document: GraphDocumentV3): GraphDocument {
-  return project(document, false);
+export function legacyComputationDocumentV3(document: GraphDocumentV3, question?: AnalysisQuestion): GraphDocument {
+  return project(document, false, question);
 }
 
 /** Deprecated public compatibility projection. Never use it as authoring input. */
@@ -21,7 +27,7 @@ export function projectGraphDocumentV3ToV2(document: GraphDocumentV3): GraphDocu
   return project(document, true);
 }
 
-function project(document: GraphDocumentV3, includeLegacyAuthority: boolean): GraphDocument {
+function project(document: GraphDocumentV3, includeLegacyAuthority: boolean, requestedQuestion?: AnalysisQuestion): GraphDocument {
   const resolution = resolveDgp(document);
   const lowered = resolution.execution.ok
     ? lowerResolvedDgp(resolution.execution.dgp, document.scenario)
@@ -43,11 +49,16 @@ function project(document: GraphDocumentV3, includeLegacyAuthority: boolean): Gr
       }
     } : {})
   };
+  const analysis = normalizeAnalysisIntent(document.analysis, lowered.graph);
+  const question = requestedQuestion ?? defaultAnalysisQuestion(analysis, lowered.graph);
+  const graph = question
+    ? projectAnalysisIntentToGraph(lowered.graph, analysis, question, Object.keys(document.scenario.selections))
+    : lowered.graph;
   return {
     schemaVersion: 2,
     id: document.id,
     title: document.title,
-    graph: lowered.graph,
+    graph,
     simulation: lowered.spec,
     metadata,
     updatedAt: document.updatedAt

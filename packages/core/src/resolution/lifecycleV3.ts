@@ -4,6 +4,7 @@ import { migrateGraphDocumentV2 } from "./migrateV2";
 import { resolveDgp } from "./resolveDgp";
 import type { ResolutionResult } from "./resolvedDgp";
 import type { GraphDocumentV3 } from "./schemaV3";
+import { normalizeAnalysisIntent, stripLegacyAnalysisRoles } from "../analysisPlan";
 
 export interface HydratedGraphDocumentV3 {
   document: GraphDocumentV3;
@@ -21,6 +22,8 @@ export function hydrateGraphDocumentV3(raw: unknown): HydratedGraphDocumentV3 | 
     document = migrateGraphDocumentV2(raw).document;
     migrated = true;
   } else return null;
+  document.analysis = normalizeAnalysisIntent(document.analysis, document.graph);
+  document.graph = stripLegacyAnalysisRoles(document.graph);
   const resolution = resolveDgp(document, documentDatasetAssets(document), document.materialization, { mode: "validate" });
   document.materialization = resolution.materialization;
   return { document, resolution, migrated };

@@ -55,12 +55,13 @@ import {
   replayState,
   addCategoryDummiesV3,
   addPointMassIndicatorV3,
+  analysisIntentFromLegacyGraph,
+  analysisPlanForQuestion,
   withCoupling,
   withoutCoupling,
   simpleEdge,
   directedParents,
   analyzeGraph,
-  classifyConditioned,
   coerceVariableValue,
   createNewNodeId,
   createNode,
@@ -75,6 +76,7 @@ import {
   findNode,
   normalizeVariableModel,
   parseModel,
+  renameAnalysisNode,
   renameNode,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
@@ -86,10 +88,12 @@ import {
   setNodeRole,
   updateNode,
   upsertEdge,
+  withAnalysisPlan,
+  withQuestionMembership,
   withGraph
 } from "@nudagitty/core";
 import type {
-  AnalysisOperation,
+  AnalysisPlan,
   AnalysisReport,
   CopulaBlock,
   EdgeMechanism,
@@ -122,8 +126,7 @@ import {
 } from "./charts/CategoryOutcomePlot";
 import type { RiskBin, ScatterPoint } from "./charts/CategoryOutcomePlot";
 import { chartFrame, niceTicks, paddedDomain } from "./charts/chartFrame";
-import { startEngagementMilestones, trackAnalyticsEvent, trackDenouementViewed, trackEditCommitted, trackInfoOverlayOpened, trackOperationSet } from "./analytics";
-import { applyOperation, deriveOperation } from "./shared/operations";
+import { startEngagementMilestones, trackAnalyticsEvent, trackDenouementViewed, trackEditCommitted, trackInfoOverlayOpened } from "./analytics";
 import { DataTablePanel } from "./data/DataTablePanel";
 import { PlasmodeSourcePanel } from "./data/PlasmodeSourcePanel";
 import { ImportDataModal } from "./data/ImportDataModal";
@@ -188,7 +191,6 @@ import { useAppTelemetry } from "./hooks/useAppTelemetry";
 import { useComputationWorkers } from "./hooks/useComputationWorkers";
 import { useUnifiedAdjustment } from "./hooks/useUnifiedAdjustment";
 import { useContinuousEffect } from "./hooks/useContinuousEffect";
-import { outcomeModelForAnalysis, withOutcomeModelForAnalysis } from "./outputs/outcomeModelState";
 import { useBasicOutputs } from "./hooks/useBasicOutputs";
 import { useOverlapDiagnostic } from "./hooks/useOverlapDiagnostic";
 import {
@@ -246,6 +248,7 @@ import { useMediaQuery } from "./app/useMediaQuery";
 import { BibliographyPanel, EffectPanel, ImplicationPanel, SummaryPanel } from "./panels/analysis";
 import { AnalysisSampleBanner, DesignModulePanel, RoadmapTodoPanel, ScenarioPanel, SimulationDiagnosticsPanel, clampDrawCount } from "./panels/diagnostics";
 import { ScatterplotPanel } from "./panels/ScatterplotPanel";
+import { AnalysisQuestionEditor } from "./panels/AnalysisPlanEditor";
 import { ChecksPanel } from "./panels/ChecksPanel";
 import { AdjustedOutputPanel } from "./panels/output";
 import { BasicExampleTabs, DemoResultPanel } from "./panels/demo";
@@ -324,9 +327,21 @@ function fittableDgpIntent(intent: GraphDocumentV3): boolean {
 
 export function App() {
   const authoringDocument = useWorkbenchStore((state) => state.document);
+  const scatterPair = useWorkbenchStore((state) => state.scatterPair);
+  const focusedPair = useMemo(
+    () => reconcileScatterPair(authoringDocument.graph, scatterPair, authoringDocument.analysis),
+    [authoringDocument.analysis, authoringDocument.graph, scatterPair]
+  );
+  const focusedQuestion = useMemo(
+    () => ({ treatments: [focusedPair.x], outcome: focusedPair.y }),
+    [focusedPair.x, focusedPair.y]
+  );
   // Temporary public-type bridge for estimator/output modules. It contains resolved execution, never v2
   // pins/authored authority; all live authoring and provenance queries read authoringDocument directly.
-  const document = useMemo(() => legacyComputationDocumentV3(authoringDocument), [authoringDocument]);
+  const document = useMemo(
+    () => legacyComputationDocumentV3(authoringDocument, focusedQuestion),
+    [authoringDocument, focusedQuestion]
+  );
   const history = useWorkbenchStore((state) => state.history);
   const future = useWorkbenchStore((state) => state.future);
   const selection = useWorkbenchStore((state) => state.selection);
@@ -346,7 +361,6 @@ export function App() {
   const activeExampleId = useWorkbenchStore((state) => state.activeExampleId);
   const modelText = useWorkbenchStore((state) => state.modelText);
   const modelDirty = useWorkbenchStore((state) => state.modelDirty);
-  const scatterPair = useWorkbenchStore((state) => state.scatterPair);
   const commitAuthoring = useWorkbenchStore((state) => state.commit);
   const commitCommands = useCallback((commands: DgpAuthoringCommand[]) => {
     let next = authoringDocument;
@@ -363,6 +377,16 @@ export function App() {
   const commitCopulaBlock = useCallback((block: CopulaBlock | null) => {
     commitCommands([{ kind: "set_copula_block", block }]);
   }, [commitCommands]);
+  const focusedPlan = useMemo(
+    () => analysisPlanForQuestion(authoringDocument.analysis, focusedQuestion),
+    [authoringDocument.analysis, focusedQuestion]
+  );
+  const updateFocusedPlan = useCallback((plan: AnalysisPlan) => {
+    commitCommands([{
+      kind: "update_analysis",
+      analysis: withAnalysisPlan(authoringDocument.analysis, plan)
+    }]);
+  }, [authoringDocument.analysis, commitCommands]);
   const undo = useWorkbenchStore((state) => state.undo);
   const redo = useWorkbenchStore((state) => state.redo);
   const replaceGraph = useWorkbenchStore((state) => state.replaceGraph);
@@ -420,17 +444,17 @@ export function App() {
     pairwisePending,
     computationDocument
   } = useDerivedGraphs(document, viewMode);
-  // How flexibly continuous confounders enter the parametric estimators (outcome
-  // regression, AIPW). Drives the basis selector on the methods panel.
-  const [covariateBasis, setCovariateBasis] = useState<CovariateBasis>("linear");
-  // Estimator learners belong to an analysis target, not to the DGP and not to the whole app. Scope them by
-  // document + active X→Y pair so a graph with multiple outcomes cannot leak Y1's learner into Y2.
-  const estimatorPair = useMemo(() => reconcileScatterPair(computationDocument.graph, scatterPair), [computationDocument.graph, scatterPair]);
-  const [outcomeModels, setOutcomeModels] = useState<Record<string, OutcomeLearnerId>>({});
-  const outcomeModel = outcomeModelForAnalysis(outcomeModels, authoringDocument.id, estimatorPair);
+  const estimatorPair = useMemo(() => reconcileScatterPair(computationDocument.graph, scatterPair, authoringDocument.analysis), [authoringDocument.analysis, computationDocument.graph, scatterPair]);
+  const covariateBasis: CovariateBasis = focusedPlan.view.kind === "adjusted" ? focusedPlan.view.estimator.covariateBasis : "linear";
+  const outcomeModel: OutcomeLearnerId = focusedPlan.view.kind === "adjusted" ? focusedPlan.view.estimator.outcomeModel : "ols";
+  const setCovariateBasis = useCallback((basis: CovariateBasis) => {
+    if (focusedPlan.view.kind !== "adjusted") return;
+    updateFocusedPlan({ ...focusedPlan, view: { ...focusedPlan.view, estimator: { ...focusedPlan.view.estimator, covariateBasis: basis } } });
+  }, [focusedPlan, updateFocusedPlan]);
   const setOutcomeModel = useCallback((model: OutcomeLearnerId) => {
-    setOutcomeModels((current) => withOutcomeModelForAnalysis(current, authoringDocument.id, estimatorPair, model));
-  }, [authoringDocument.id, estimatorPair]);
+    if (focusedPlan.view.kind !== "adjusted") return;
+    updateFocusedPlan({ ...focusedPlan, view: { ...focusedPlan.view, estimator: { ...focusedPlan.view.estimator, outcomeModel: model } } });
+  }, [focusedPlan, updateFocusedPlan]);
   const outputContext = useMemo<OutputContext>(() => ({
     analysis,
     document: computationDocument,
@@ -462,7 +486,7 @@ export function App() {
     binaryContinuousAdjustmentOutput,
     completedOutputActive,
     frameOperation
-  } = useOutputComputations(outputContext, simulationDerived, activeExample, computationDocument, scatterPair, document);
+  } = useOutputComputations(outputContext, simulationDerived, activeExample, computationDocument, scatterPair, document, focusedPlan);
 
   useEffect(() => startEngagementMilestones(), []);
   const adjustedFrameTitle = completedOutputActive ? "Effect estimate"
@@ -484,7 +508,7 @@ export function App() {
   const exposureBinaryForLayout = exposureNodeForLayout ? normalizeVariableModel(exposureNodeForLayout.variable).valueType === "binary" : true;
   const showPairwiseScatter = !showAdjustedOutputColumn || !exposureBinaryForLayout;
 
-  const { unifiedAdjustment, demoUnifiedAdjustment } = useUnifiedAdjustment(activeExample, computationDocument, covariateBasis, outcomeModel, simulationDerived, activeOutputPair, defaultOutputPair);
+  const { unifiedAdjustment, demoUnifiedAdjustment } = useUnifiedAdjustment(activeExample, computationDocument, covariateBasis, outcomeModel, simulationDerived, activeOutputPair, defaultOutputPair, focusedPlan);
   const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, simulation, activeOutputPair);
   // Copula couplings (Tree-1 direct pairs) surfaced as bidirected arcs on the canvas.
   const copulaCouplings = useMemo<CopulaCoupling[]>(() => {
@@ -611,13 +635,31 @@ export function App() {
     replaceGraph(graph);
   }, [document.graph, replaceGraph]);
   const adjustMany = useCallback((ids: string[]) => {
-    let graph = document.graph;
-    for (const id of ids) {
-      const node = graph.nodes.find((candidate) => candidate.id === id);
-      if (node && !node.roles.adjusted) graph = setNodeRole(graph, id, "adjusted", true);
-    }
-    replaceGraph(graph);
-  }, [document.graph, replaceGraph]);
+    const eligible = ids.filter((id) => {
+      const node = authoringDocument.graph.nodes.find((candidate) => candidate.id === id);
+      return node && !node.roles.latent && !focusedQuestion.treatments.includes(id) && focusedQuestion.outcome !== id;
+    });
+    if (eligible.length === 0) return;
+    const existing = focusedPlan.view.kind === "adjusted" ? focusedPlan.view.covariates : [];
+    const present = new Set(existing.map((covariate) => covariate.nodeId));
+    const covariates = [
+      ...existing,
+      ...eligible.filter((id) => !present.has(id)).map((nodeId) => ({
+        nodeId,
+        encoding: { kind: "native" as const }
+      }))
+    ];
+    updateFocusedPlan({
+      ...focusedPlan,
+      view: {
+        kind: "adjusted",
+        covariates,
+        estimator: focusedPlan.view.kind === "adjusted"
+          ? focusedPlan.view.estimator
+          : { covariateBasis: "linear", outcomeModel: "ols" }
+      }
+    });
+  }, [authoringDocument.graph.nodes, focusedPlan, focusedQuestion, updateFocusedPlan]);
   const deleteMany = useCallback((ids: string[]) => {
     let graph = document.graph;
     for (const id of ids) graph = deleteNode(graph, id);
@@ -663,7 +705,7 @@ export function App() {
   const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument);
   const basicRecommendedAdjustmentId = basicDemoRecommendedAdjustmentId(activeExample?.outputModule ?? null, document.graph);
 
-  useAppTelemetry(activeExample, analysis, completedOutput, document, selection, simulation, activeOutputPair);
+  useAppTelemetry(activeExample, analysis, completedOutput, document, selection, simulation, activeOutputPair, focusedPlan);
 
   useComputationWorkers({
     analysisSignature,
@@ -744,10 +786,54 @@ export function App() {
   }, [deleteCouplingById, deleteEdgeById, deleteNodeById, selection]);
 
   const toggleRole = useCallback((nodeId: string, role: keyof NodeRoleFlags) => {
-    const node = findNode(document.graph, nodeId);
+    const node = findNode(authoringDocument.graph, nodeId);
     if (!node) return;
-    replaceGraph(setNodeRole(document.graph, nodeId, role, !node.roles[role]));
-  }, [document.graph, replaceGraph]);
+    if (role === "exposure" || role === "outcome") {
+      const field = role === "exposure" ? "exposureCandidates" : "outcomeCandidates";
+      const included = authoringDocument.analysis.questionSpace[field].includes(nodeId);
+      commitCommands([{
+        kind: "update_analysis",
+        analysis: withQuestionMembership(authoringDocument.analysis, nodeId, role, !included)
+      }]);
+      return;
+    }
+    if (role === "adjusted") {
+      if (node.roles.latent || focusedQuestion.treatments.includes(nodeId) || focusedQuestion.outcome === nodeId) return;
+      const current = focusedPlan.view.kind === "adjusted" ? focusedPlan.view.covariates : [];
+      const present = current.some((item) => item.nodeId === nodeId);
+      const covariates = present
+        ? current.filter((item) => item.nodeId !== nodeId)
+        : [...current, {
+          nodeId,
+          encoding: node.variable.adjustment.method === "bins"
+            ? { kind: "bins" as const, cutpoints: [...node.variable.adjustment.cutpoints] }
+            : { kind: "native" as const }
+        }];
+      updateFocusedPlan({
+        ...focusedPlan,
+        view: covariates.length > 0
+          ? {
+            kind: "adjusted",
+            covariates,
+            estimator: focusedPlan.view.kind === "adjusted"
+              ? focusedPlan.view.estimator
+              : { covariateBasis: "linear", outcomeModel: "ols" }
+          }
+          : { kind: "crude" }
+      });
+      return;
+    }
+    if (role === "instrument") {
+      updateFocusedPlan({
+        ...focusedPlan,
+        view: focusedPlan.view.kind === "instrumental" && focusedPlan.view.instrument === nodeId
+          ? { kind: "crude" }
+          : { kind: "instrumental", instrument: nodeId }
+      });
+      return;
+    }
+    replaceGraph(setNodeRole(authoringDocument.graph, nodeId, role, !node.roles[role]));
+  }, [authoringDocument.analysis, authoringDocument.graph, commitCommands, focusedPlan, focusedQuestion, replaceGraph, updateFocusedPlan]);
 
   const renameNodeById = useCallback((nodeId: string) => {
     const nextId = window.prompt("Rename variable", nodeId);
@@ -755,8 +841,13 @@ export function App() {
     const graph = renameNode(document.graph, nodeId, nextId);
     const renamed = graph.nodes.find((node) => node.label === nextId || node.id === nextId);
     setSelection((current) => current?.kind === "node" && current.id === nodeId ? (renamed ? { kind: "node", id: renamed.id } : null) : current);
-    replaceGraph(graph);
-  }, [document.graph, replaceGraph]);
+    const nextIdResolved = renamed?.id;
+    if (!nextIdResolved) return;
+    commitCommands([
+      { kind: "replace_graph", graph },
+      { kind: "update_analysis", analysis: renameAnalysisNode(authoringDocument.analysis, nodeId, nextIdResolved) }
+    ]);
+  }, [authoringDocument.analysis, commitCommands, document.graph]);
 
   const renameSelectedNode = useCallback(() => {
     if (selection?.kind !== "node") return;
@@ -809,7 +900,10 @@ export function App() {
 
   const updateModelFromText = useCallback(() => {
     const parsed = parseModel(modelText, document.title);
-    commitCommands([{ kind: "replace_graph", graph: parsed.document.graph }]);
+    commitCommands([
+      { kind: "replace_graph", graph: parsed.document.graph },
+      { kind: "update_analysis", analysis: analysisIntentFromLegacyGraph(parsed.document.graph) }
+    ]);
   }, [commitCommands, document.title, modelText]);
 
   const loadExample = useCallback((id: string) => {
@@ -1232,31 +1326,6 @@ export function App() {
     }]);
   }, [authoringDocument, commitCommands, document.simulation.nodes]);
 
-  const setOperation = useCallback((nodeId: string, operation: AnalysisOperation) => {
-    trackAnalyticsEvent("graph_action", { action: "set_operation", operation });
-    // Pair the operation with the node's structural classification so the funnel can
-    // tell "adjust a confounder" (valid) from "adjust a collider" (the teachable bug).
-    const classification = operation === "none" || operation === "intervene"
-      ? "na"
-      : analysis.exposures.length > 0 && analysis.outcomes.length > 0
-        ? classifyConditioned(document.graph, nodeId).classification
-        : "na";
-    trackOperationSet(operation, classification);
-    const next = applyOperation(document, nodeId, operation);
-    commitCommands([
-      { kind: "replace_graph", graph: next.graph },
-      {
-        kind: "update_scenario",
-        scenario: {
-          ...authoringDocument.scenario,
-          overrides: next.simulation.overrides,
-          selections: next.simulation.selections,
-          nodeViews: Object.fromEntries(next.graph.nodes.map((node) => [node.id, node.variable.simulation]))
-        }
-      }
-    ]);
-  }, [analysis, authoringDocument.scenario, commitCommands, document]);
-
   const changeWorkbenchMode = useCallback((mode: WorkbenchMode) => {
     trackAnalyticsEvent("mode_changed", { mode });
     setWorkbenchMode(mode);
@@ -1326,7 +1395,6 @@ export function App() {
             onVariableChange={updateVariableModel}
             onOverride={setOverride}
             onSelectionCondition={setSelectionCondition}
-            onSetOperation={setOperation}
             onCoefficient={updateEdgeCoefficient}
             onEdgeMechanism={updateEdgeMechanism}
             onDeleteEdge={deleteEdgeById}
@@ -1562,6 +1630,17 @@ export function App() {
                   detail={adjustedFrameDetail}
                   pending={resultPendingActive(resultsPending)}
                 >
+                  {!observedSurvival && (
+                    <AnalysisQuestionEditor
+                      graph={document.graph}
+                      analysis={authoringDocument.analysis}
+                      plan={focusedPlan}
+                      pair={activeOutputPair}
+                      simulation={simulation}
+                      onPair={setScatterPair}
+                      onPlanChange={updateFocusedPlan}
+                    />
+                  )}
                   <AdjustedOutputPanel
                     moduleId={activeExample?.outputModule ?? null}
                     exampleId={activeExample?.id ?? null}
@@ -1606,16 +1685,30 @@ export function App() {
             >
               {observedSurvival
                 ? <WhatIfStrategySurvivalCurve summary={observedSurvival.summary} survivalTime={observedSurvival.survivalTime} denominatorsOpen={false} methodId="naive" methodLabel="Observed (crude)" />
-                : <ScatterplotPanel
+                : <>
+                  {!showAdjustedOutputColumn && (
+                    <AnalysisQuestionEditor
+                      graph={document.graph}
+                      analysis={authoringDocument.analysis}
+                      plan={focusedPlan}
+                      pair={activeOutputPair}
+                      simulation={simulation}
+                      onPair={setScatterPair}
+                      onPlanChange={updateFocusedPlan}
+                    />
+                  )}
+                  <ScatterplotPanel
                     graph={document.graph}
+                    analysis={authoringDocument.analysis}
+                    plan={focusedPlan}
                     simulation={simulation}
                     derived={simulationDerived}
                     pair={activeOutputPair}
                     pending={pairwisePending}
                     simulationSpec={document.simulation}
-                    onPair={setScatterPair}
                     onSelectNode={selectNode}
-                  />}
+                  />
+                </>}
             </ModuleFrame>
           </aside>
           </Panel>

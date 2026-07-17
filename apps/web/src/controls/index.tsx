@@ -92,7 +92,6 @@ export function RoleToggle({ label, checked, onChange, disabled }: { label: stri
   return (
     <label
       className={`role-toggle${checked ? " active" : ""}${disabled ? " disabled" : ""}`}
-      title={disabled ? "Offered only on a structural instrument candidate (feeds the exposure, no other path to the outcome)." : undefined}
     >
       <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
       <span>{label}</span>

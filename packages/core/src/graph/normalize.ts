@@ -18,7 +18,6 @@ import { clamp01 } from "../stats/util";
 import {
   ADJUSTMENT_METHOD_KINDS,
   EDGE_MECHANISM_KINDS,
-  INTERVENTION_KINDS,
   LONGITUDINAL_ESTIMAND_TYPES,
   LONGITUDINAL_VARIABLE_ROLES,
   MEASUREMENT_MODEL_KINDS,
@@ -277,7 +276,6 @@ export function normalizeVariableModel(model: Partial<VariableModel> | undefined
   const base = defaultVariableModel();
   const raw = (model ?? {}) as Record<string, unknown>;
   const measurement = (raw.measurement ?? {}) as Record<string, unknown>;
-  const intervention = (raw.intervention ?? {}) as Record<string, unknown>;
   const simulation = (raw.simulation ?? {}) as Record<string, unknown>;
   const adjustment = (raw.adjustment ?? {}) as Record<string, unknown>;
   const categories = stringListOr(raw.categories);
@@ -295,12 +293,6 @@ export function normalizeVariableModel(model: Partial<VariableModel> | undefined
       missingRate: clamp01(numberOr(measurement.missingRate, base.measurement.missingRate)),
       lowerLimit: nullableNumber(measurement.lowerLimit),
       upperLimit: nullableNumber(measurement.upperLimit)
-    },
-    intervention: {
-      kind: isMember(intervention.kind, INTERVENTION_KINDS) ? intervention.kind : base.intervention.kind,
-      value: numberOr(intervention.value, base.intervention.value),
-      shift: numberOr(intervention.shift, base.intervention.shift),
-      probability: clamp01(numberOr(intervention.probability, base.intervention.probability))
     },
     simulation: {
       mode: isMember(simulation.mode, SIMULATION_DISPLAY_MODES) ? simulation.mode : base.simulation.mode,

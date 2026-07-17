@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import { findNode, structuralRoleOf } from "@nudagitty/core";
-import type { AnalysisReport, GraphDocument, SimulationResult } from "@nudagitty/core";
+import type { AnalysisPlan, AnalysisReport, GraphDocument, SimulationResult } from "@nudagitty/core";
 import { useAnalyticsTelemetry, type TelemetrySignals } from "../analyticsTelemetry";
 import type { ChartKind, EmptyReason, FunnelRole, OutputKind } from "../analytics";
-import { deriveOperation } from "../shared/operations";
 import { isBinaryGraphNode } from "../compute/scatterStats";
 import type { ComputedCompletedOutput } from "../outputs/modules";
 import type { Selection } from "../shared/appState";
@@ -22,18 +21,18 @@ export function useAppTelemetry(
   document: GraphDocument,
   selection: Selection | null,
   simulation: SimulationResult,
-  activeOutputPair: ScatterPair
+  activeOutputPair: ScatterPair,
+  plan: AnalysisPlan
 ): void {
   const telemetrySignals = useMemo<TelemetrySignals>(() => {
     const hasEstimand = analysis.exposures.length > 0 && analysis.outcomes.length > 0;
     const selectedNodeId = selection?.kind === "node" ? selection.id : null;
-    const conditionedOps = analysis.adjusted.map((id) => deriveOperation(document, id));
     const conditioningActive = simulation.conditioning.activeConditions.length > 0;
     const acceptedSamples = simulation.conditioning.acceptedSamples;
 
     const outputKind: OutputKind | null = !hasEstimand ? null
-      : conditionedOps.includes("adjust") ? "standardized"
-      : conditionedOps.includes("condition") ? "stratified"
+      : plan.view.kind === "adjusted" ? "standardized"
+      : plan.view.kind === "stratified" ? "stratified"
       : completedOutput?.result ? "completed"
       : activeExample && !activeExample.outputModule ? "diagnosis"
       : "crude";
@@ -70,6 +69,6 @@ export function useAppTelemetry(
       samplingMethod: simulation.conditioning.empiricalMethod,
       acceptedSamples
     };
-  }, [activeExample, analysis, completedOutput, document, selection, simulation, activeOutputPair]);
+  }, [activeExample, analysis, completedOutput, document, selection, simulation, activeOutputPair, plan.view.kind]);
   useAnalyticsTelemetry(telemetrySignals);
 }

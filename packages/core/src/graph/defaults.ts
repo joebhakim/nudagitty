@@ -34,12 +34,6 @@ export function defaultVariableModel(): VariableModel {
       lowerLimit: null,
       upperLimit: null
     },
-    intervention: {
-      kind: "none",
-      value: 0,
-      shift: 0,
-      probability: 0.5
-    },
     simulation: {
       mode: "single_draw",
       sampleSize: 320

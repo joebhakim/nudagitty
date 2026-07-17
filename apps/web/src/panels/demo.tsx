@@ -104,7 +104,6 @@ export function DemoResultPanel(props: {
         pending={props.pending}
         pendingLabel="Updating result"
         variant="demo"
-        onPair={props.onPair}
         onSelectNode={props.onSelectNode}
       />
 

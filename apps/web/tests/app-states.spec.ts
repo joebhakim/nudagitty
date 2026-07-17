@@ -26,7 +26,7 @@ const SIZES = [
 // risky ones), across confounding / collider / selection / continuous examples.
 const SCENARIOS: Array<{ id: string; example: string; node?: string; op?: string }> = [
   { id: "cats-adjust", example: "Falling-cats", node: "vet", op: "Adjust" },
-  { id: "cats-condition", example: "Falling-cats", node: "vet", op: "Condition" },
+  { id: "cats-condition", example: "Falling-cats", node: "vet", op: "Stratify" },
   { id: "cats-baseline", example: "Falling-cats" },
   { id: "simpson-adjust", example: "Simpson", node: "everity", op: "Adjust" },
   { id: "obesity-select", example: "Obesity" },
@@ -114,7 +114,9 @@ test("app-state sample: invariants + screenshots", async ({ browser }: { browser
         if (sc.node) {
           const ok = await selectNode(page, sc.node);
           if (ok && sc.op) {
-            await page.locator(".operation-selector button", { hasText: sc.op }).first().click().catch(() => {});
+            const question = page.getByLabel("Analysis question");
+            await question.getByRole("button", { name: sc.op, exact: true }).click().catch(() => {});
+            await question.locator(".analysis-control-picker button").filter({ hasText: sc.node }).first().click().catch(() => {});
             await page.waitForTimeout(700);
           }
         }

@@ -627,19 +627,18 @@ test("selected variables populate the editor column", async ({ page }) => {
 
   await expect(variableEditor).toContainText("Variable");
   await expect(variableEditor).toContainText("academic need");
-  await expect(variableEditor).toContainText("Use this variable");
-  await expect(variableEditor).toContainText("Intervene");
-  await expect(variableEditor).toContainText("Analysis sample filter");
-  await expect(variableEditor).toContainText("Adjustment method");
+  await expect(variableEditor).toContainText("Question space");
+  await expect(variableEditor).toContainText("Scenario");
+  await expect(variableEditor).not.toContainText("Analysis operation");
+  await expect(variableEditor).not.toContainText("Adjustment methodology");
   await expect(variableEditor.getByLabel("type")).toHaveCount(0);
   await expect(variableEditor.getByLabel("unit")).toHaveCount(0);
-  await variableEditor.locator("summary").filter({ hasText: "Intervene" }).click();
+  await variableEditor.locator("summary").filter({ hasText: "Scenario" }).click();
   await expect(variableEditor.locator(".hard-do-editor")).toContainText("Hard do intervention");
+  await expect(variableEditor.locator(".conditioning-editor")).toContainText("Analysis sample filter");
   await expect(page.locator("body")).not.toContainText("Model Inspector");
   await expect(page.locator("body")).not.toContainText("Connection Functions");
   await expect(variableEditor).not.toContainText("Measurement");
-  await variableEditor.locator("summary").filter({ hasText: "Analysis sample filter" }).click();
-  await expect(variableEditor.locator(".conditioning-editor")).toContainText("Analysis sample filter");
   await expect(scenario.locator(".hard-do-editor")).toHaveCount(0);
   await expect(scenario.locator(".conditioning-editor")).toHaveCount(0);
   await expect(scenario.locator(".planned-module-list")).toHaveCount(0);
@@ -651,7 +650,7 @@ test("hard do controls share one override state", async ({ page }) => {
   await page.locator("text.node-label").filter({ hasText: "Severity" }).click({ force: true });
 
   const editor = page.locator(".editor-column");
-  await editor.locator("summary").filter({ hasText: "Intervene" }).click();
+  await editor.locator("summary").filter({ hasText: "Scenario" }).click();
   const hardDo = editor.locator(".hard-do-editor");
   await expect(hardDo).toContainText("available");
   await hardDo.getByLabel("hard do value").fill("2");
@@ -710,8 +709,9 @@ test("Simpson example reports neutral raw and adjusted output grammar", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Pro" }).click();
   await loadExample(page, "Simpson's paradox: treatment by severity");
-  await page.locator("text.node-label").filter({ hasText: "Severity" }).click({ force: true });
-  await page.locator(".editor-column").getByLabel("adjusted").click();
+  const question = page.getByLabel("Analysis question");
+  await question.getByRole("button", { name: "Adjust", exact: true }).click();
+  await question.getByRole("button", { name: "Severity", exact: true }).click();
   const adjustedOutput = page.locator(".adjusted-output-column");
   const output = adjustedOutput.locator(".completed-output-card");
   const binaryOutput = adjustedOutput.locator(".binary-adjustment-output");
@@ -792,39 +792,21 @@ test("three-variable adjusted strata labels stay readable", async ({ page }) => 
   expect(Math.min(...metrics.map((metric) => metric.height))).toBeGreaterThan(0);
 });
 
-test("adjusted continuous variables expose draggable bin methodology and positivity warnings", async ({ page }) => {
+test("a pair plan can bin one continuous control without changing the variable model", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "2 Simpson" }).click();
-  await page.locator("text.node-label").filter({ hasText: "Severity" }).click({ force: true });
-  const editor = page.locator(".editor-column");
-  await editor.getByLabel("adjust for").click();
-
-  await editor.locator("summary").filter({ hasText: "Adjustment method" }).click();
-  await expect(editor).toContainText("Adjustment methodology");
-  await expect(editor).toContainText("Binned standardization");
-  await editor.getByRole("button", { name: "Binned standardization" }).click();
-  await expect(editor.locator(".adjustment-bin-histogram")).toBeVisible();
-  await expect(editor).toContainText("Click the histogram to add a split");
-
-  await editor.getByRole("button", { name: "quartile splits" }).click();
-  await expect(editor.locator(".adjustment-cut-line")).toHaveCount(3);
+  const question = page.getByLabel("Analysis question");
+  await question.getByRole("button", { name: "Adjust", exact: true }).click();
+  await question.getByRole("button", { name: "Severity", exact: true }).click();
+  const representation = question.locator(".analysis-covariate-representation");
+  await representation.locator("summary").click();
+  await representation.getByRole("button", { name: "Bins", exact: true }).click();
+  await expect(representation.locator("input[type=number]")).toHaveCount(3);
   const binaryOutput = page.locator(".binary-adjustment-output");
   await expect(binaryOutput).toContainText("Severity: 4 bins");
   await expect(binaryOutput).toContainText("Severity bin 1");
   await expect(binaryOutput).not.toContainText("Needs a different adjustment display");
   await expect(binaryOutput.locator(".binary-output-matrix-card")).toHaveCount(4);
-  await expect(editor).toContainText("Positivity by bin");
-  await expect(editor).toContainText("exposed");
-  await expect(editor).toContainText("unexposed");
-
-  await editor.getByRole("button", { name: "Stabilized IPW" }).click();
-  await expect(editor).toContainText("Stabilized inverse probability weighting");
-  await expect(editor).toContainText("logistic propensity");
-  await expect(editor).toContainText("weighted contrast");
-  await expect(binaryOutput).toContainText("Stabilized IPW");
-  await expect(binaryOutput).toContainText("Adjusted comparison: clipped IPW");
-  await expect(binaryOutput).toContainText("Severity balance");
-  await expect(binaryOutput).not.toContainText("Needs a different adjustment display");
 });
 
 test.skip("ICU example reports severity confounding and triage collider warning", async ({ page }) => {

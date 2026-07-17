@@ -125,7 +125,10 @@ function buildConditioningRoles(graph: GraphModel, adjustedIds: string[], select
   };
   // selection takes precedence in the label when a node carries both legacy flags
   for (const id of selectedIds) add(id, "select");
-  for (const id of adjustedIds) add(id, "adjust");
+  for (const id of adjustedIds) {
+    const node = graph.nodes.find((candidate) => candidate.id === id);
+    add(id, node?.variable.adjustment.standardize === false ? "condition" : "adjust");
+  }
   return roles;
 }
 

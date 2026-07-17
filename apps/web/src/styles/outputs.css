@@ -1410,27 +1410,13 @@
   background: #fff;
 }
 
-.module-set {
-  display: grid;
-  gap: 8px;
-  padding-top: 3px;
-}
-
-.module-set-title {
-  font-size: 12px;
-  line-height: 16px;
-  text-transform: uppercase;
-  color: #3d464e;
-}
-
 .module-card {
   display: grid;
   gap: 8px;
   min-width: 0;
 }
 
-.module-card-header,
-.module-card.planned {
+.module-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1440,21 +1426,6 @@
 .module-card.active {
   border-color: var(--accent);
   background: #f6fbfa;
-}
-
-.module-card.planned {
-  min-height: 30px;
-  padding: 7px 8px;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-  background: #fafbfb;
-  color: #4f5b65;
-  font-size: 13px;
-}
-
-.planned-module-list {
-  display: grid;
-  gap: 5px;
 }
 
 .module-badge {

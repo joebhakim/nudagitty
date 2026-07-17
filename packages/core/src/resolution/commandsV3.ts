@@ -28,12 +28,14 @@ import type {
   ParameterRef
 } from "./schemaV3";
 import { parameterRefKey } from "./schemaV3";
+import { normalizeAnalysisIntent, stripLegacyAnalysisRoles, validateAnalysisIntent } from "../analysisPlan";
 
 export type DgpAuthoringCommand =
   | { kind: "replace_graph"; graph: GraphModel }
   | { kind: "set_node_equation"; nodeId: string; template: NodeMechanism; authoredRefs?: ParameterRef[] }
   | { kind: "set_edge_equation"; edgeId: string; template: EdgeMechanism; authorCoefficient?: boolean }
   | { kind: "update_scenario"; scenario: GraphDocumentV3["scenario"] }
+  | { kind: "update_analysis"; analysis: GraphDocumentV3["analysis"] }
   | { kind: "set_copula_block"; block: CopulaBlock | null }
   | { kind: "set_empirical_sampling"; datasetId: string; sampling: EmpiricalSourceBlock["sampling"] }
   | { kind: "attach_observed_data"; dataset: DatasetDescriptor; attachment: ColumnAttachment; rebind?: boolean }
@@ -147,6 +149,12 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
     case "update_scenario":
       document.scenario = clone(command.scenario);
       return null;
+    case "update_analysis": {
+      const diagnostics = validateAnalysisIntent(command.analysis, document.graph);
+      if (diagnostics.length > 0) return { code: "invalid_command", message: diagnostics[0]!.message };
+      document.analysis = normalizeAnalysisIntent(command.analysis, document.graph);
+      return null;
+    }
     case "set_copula_block": {
       const block = command.block;
       if (!block) {
@@ -454,7 +462,8 @@ function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void 
   const nextNodes = new Set(graph.nodes.map((node) => node.id));
   const previousEdges = new Set(document.graph.edges.map((edge) => edge.id));
   const nextEdges = new Set(graph.edges.map((edge) => edge.id));
-  document.graph = clone(graph);
+  document.graph = stripLegacyAnalysisRoles(clone(graph));
+  document.analysis = normalizeAnalysisIntent(document.analysis, document.graph);
   for (const node of graph.nodes) {
     document.scenario.nodeViews[node.id] = clone(node.variable.simulation);
     if (previousNodes.has(node.id)) continue;
