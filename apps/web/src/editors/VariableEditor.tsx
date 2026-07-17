@@ -356,18 +356,13 @@ export function BasicSelectionEditor(props: Parameters<typeof SelectionEditor>[0
           </div>
         </div>
         <div className="selection-editor-body">
-          <div className="selection-editor-block basic-causal-roles">
-            <strong>Include in questions</strong>
-            <div className="role-toggle-grid">
-              <RoleToggle label="as exposure" checked={exposureCandidate} disabled={node.roles.latent} onChange={() => props.onToggleRole(node.id, "exposure")} />
-              <RoleToggle label="as outcome" checked={outcomeCandidate} disabled={node.roles.latent} onChange={() => props.onToggleRole(node.id, "outcome")} />
-            </div>
-          </div>
-
-          <div className="selection-editor-block">
-            <strong>Observability</strong>
-            <RoleToggle label="unobserved" checked={node.roles.latent} onChange={() => props.onToggleRole(node.id, "latent")} />
-          </div>
+          <CausalQuestionStrip
+            nodeId={node.id}
+            exposureCandidate={exposureCandidate}
+            outcomeCandidate={outcomeCandidate}
+            observed={!node.roles.latent}
+            onToggleRole={props.onToggleRole}
+          />
 
           <div className="basic-causal-module-stack">
             <details className="basic-causal-module" open={activeIntervention}>
@@ -883,19 +878,13 @@ export function VariableEditor(props: {
             </div>
           );
         })()}
-        <details className="output-box editor-section node-question-section">
-          <summary>
-            <strong>Question space</strong>
-            <span>{[exposureCandidate ? "exposure" : null, outcomeCandidate ? "outcome" : null].filter(Boolean).join(" · ") || "not an endpoint"}</span>
-          </summary>
-          <div className="editor-section-body">
-            <p className="muted">Include this variable in every causal question where it can be the exposure or outcome.</p>
-            <div className="role-toggle-row">
-              <RoleToggle label="as exposure" checked={exposureCandidate} disabled={node.roles.latent} onChange={() => props.onToggleRole(node.id, "exposure")} />
-              <RoleToggle label="as outcome" checked={outcomeCandidate} disabled={node.roles.latent} onChange={() => props.onToggleRole(node.id, "outcome")} />
-            </div>
-          </div>
-        </details>
+        <CausalQuestionStrip
+          nodeId={node.id}
+          exposureCandidate={exposureCandidate}
+          outcomeCandidate={outcomeCandidate}
+          observed={!node.roles.latent}
+          onToggleRole={props.onToggleRole}
+        />
 
         <details className="output-box editor-section node-scenario-section">
           <summary><strong>Scenario</strong><span>interventions and sample inclusion</span></summary>
@@ -906,11 +895,6 @@ export function VariableEditor(props: {
         </details>
 
         <div className="variable-tab-panel" role="group" aria-label="Model and structure">
-          <div className="selection-editor-block">
-            <strong>Observability</strong>
-            <RoleToggle label="unobserved" checked={node.roles.latent} onChange={() => props.onToggleRole(node.id, "latent")} />
-          </div>
-
           {!isRoot && parentIds.length >= 2 && <details className="output-box editor-section">
             <summary><strong>Interactions</strong></summary>
             <div className="editor-section-body">
@@ -943,6 +927,39 @@ export function VariableEditor(props: {
           <button type="button" onClick={() => props.onDelete(node.id)}>delete</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function CausalQuestionStrip(props: {
+  nodeId: string;
+  exposureCandidate: boolean;
+  outcomeCandidate: boolean;
+  observed: boolean;
+  onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
+}) {
+  return (
+    <div className="causal-question-strip">
+      <div className={`causal-question-role-group${props.observed ? "" : " unavailable"}`}>
+        <span className="causal-question-strip-label">Causal question</span>
+        <div className="causal-question-role-buttons" role="group" aria-label="Causal question roles">
+          <RoleToggle label="exposure" checked={props.exposureCandidate} disabled={!props.observed} onChange={() => props.onToggleRole(props.nodeId, "exposure")} />
+          <RoleToggle label="outcome" checked={props.outcomeCandidate} disabled={!props.observed} onChange={() => props.onToggleRole(props.nodeId, "outcome")} />
+        </div>
+      </div>
+      <label className="observed-switch">
+        <span className="causal-question-strip-label">Observed</span>
+        <span className="observed-switch-control">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Observed"
+            checked={props.observed}
+            onChange={() => props.onToggleRole(props.nodeId, "latent")}
+          />
+          <span className="observed-switch-track" aria-hidden="true"><i /></span>
+        </span>
+      </label>
     </div>
   );
 }

@@ -627,7 +627,8 @@ test("selected variables populate the editor column", async ({ page }) => {
 
   await expect(variableEditor).toContainText("Variable");
   await expect(variableEditor).toContainText("academic need");
-  await expect(variableEditor).toContainText("Question space");
+  await expect(variableEditor).toContainText("Causal question");
+  await expect(variableEditor.getByRole("switch", { name: "Observed" })).toBeChecked();
   await expect(variableEditor).toContainText("Scenario");
   await expect(variableEditor).not.toContainText("Analysis operation");
   await expect(variableEditor).not.toContainText("Adjustment methodology");

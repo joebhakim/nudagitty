@@ -366,10 +366,6 @@
   color: var(--bias);
 }
 
-.basic-causal-roles .role-toggle-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .basic-causal-module-stack {
   display: grid;
   gap: 7px;
@@ -891,13 +887,98 @@
 
 .points-editor { display: grid; gap: 6px; }
 
-/* Node-editor restructure: roles as a horizontal toggle row; collapsible .output-box sections. */
-.role-toggle-row {
+/* Causal-question eligibility and observability are one lightweight strip. */
+.causal-question-strip {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 8px 0 0;
+  padding: 9px 2px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+}
+
+.basic-selection-editor .causal-question-strip { margin-top: 0; }
+
+.causal-question-role-group,
+.observed-switch {
+  display: grid;
+  gap: 5px;
+}
+
+.causal-question-role-group { min-width: 0; }
+.causal-question-role-group.unavailable .causal-question-strip-label { opacity: 0.55; }
+
+.causal-question-strip-label {
+  color: #68747d;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 12px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.causal-question-role-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
-.role-toggle-row > * { flex: 0 0 auto; }
+
+.causal-question-role-buttons .role-toggle {
+  min-height: 25px;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.observed-switch {
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.observed-switch-control {
+  position: relative;
+  display: inline-flex;
+  width: 35px;
+  height: 21px;
+}
+
+.observed-switch-control input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.observed-switch-track {
+  display: block;
+  width: 35px;
+  height: 21px;
+  padding: 2px;
+  border: 1px solid #c4cecb;
+  border-radius: 999px;
+  background: #e5ebe9;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.observed-switch-track i {
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(32, 48, 44, 0.2);
+  transition: transform 120ms ease;
+}
+
+.observed-switch-control input:checked + .observed-switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.observed-switch-control input:checked + .observed-switch-track i { transform: translateX(14px); }
+.observed-switch-control input:focus-visible + .observed-switch-track { outline: 2px solid rgba(42, 116, 105, 0.3); outline-offset: 2px; }
 
 .editor-section { margin: 8px 0 0; }
 .editor-section > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px; padding: 8px 11px; background: #f7faf9; }
