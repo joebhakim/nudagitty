@@ -1668,7 +1668,7 @@ export function App() {
             <IconButton label="Glossary" pressed={showGlossary} onClick={() => setShowGlossary((open) => !open)}><BookOpen size={18} /></IconButton>
             <IconButton label="Overlap / positivity" pressed={showOverlap} badge={positivity === "ok" ? null : positivity} onClick={() => setShowOverlap((open) => !open)}><Blend size={18} /></IconButton>
             <IconButton label="Data — the current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => setShowData((open) => !open)}><Table size={18} /></IconButton>
-            <IconButton label="Provenance — nodes show observed-column attachment; edges show fitted / authored parameters" pressed={showProvenance} onClick={toggleProvenance}><Palette size={18} /></IconButton>
+            <IconButton label="Provenance" pressed={showProvenance} onClick={toggleProvenance}><Palette size={18} /></IconButton>
             <input
               ref={snapshotInputRef}
               type="file"
