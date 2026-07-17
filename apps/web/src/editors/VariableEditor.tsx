@@ -707,13 +707,6 @@ export function VariableEditor(props: {
     ? classifyConditioned(props.document.graph, node.id)
     : null;
   const badControl = conditionVerdict ? badControlWarning(node.id, conditionVerdict.classification) : null;
-  const analysisSummary = [
-    node.roles.exposure ? "exposure" : null,
-    node.roles.outcome ? "outcome" : null,
-    node.roles.latent ? "unobserved" : null,
-    node.roles.instrument ? "instrument" : null,
-    currentOperation !== "none" ? OPERATION_LABELS[currentOperation].toLowerCase() : null
-  ].filter(Boolean).join(" · ") || "no analysis role";
 
   return (
     <div className="selection-editor" aria-label={`Variable ${node.id}`}>
@@ -925,71 +918,64 @@ export function VariableEditor(props: {
             </div>
           );
         })()}
-        <details className="output-box editor-section node-analysis-section">
-          <summary><strong>Analysis</strong><span>{analysisSummary}</span></summary>
-          <div className="editor-section-body">
-            <div className="selection-editor-block">
-              <strong>Causal roles</strong>
-              <div className="role-toggle-row">
-                <RoleToggle label="exposure" checked={node.roles.exposure} onChange={() => props.onToggleRole(node.id, "exposure")} />
-                <RoleToggle label="outcome" checked={node.roles.outcome} onChange={() => props.onToggleRole(node.id, "outcome")} />
-                <RoleToggle label="unobserved" checked={node.roles.latent} onChange={() => props.onToggleRole(node.id, "latent")} />
-                <RoleToggle label="instrument" checked={node.roles.instrument} disabled={!isInstrumentCandidate && !node.roles.instrument} onChange={() => props.onToggleRole(node.id, "instrument")} />
-              </div>
-            </div>
-
-            <div className="operation-panel">
-              <strong>Operation on this variable</strong>
-              <div className="operation-selector" role="group" aria-label="Analysis operation">
-                {(["none", "intervene", "select", "condition", "adjust"] as AnalysisOperation[]).map((operation) => (
-                  <button
-                    type="button"
-                    key={operation}
-                    className={currentOperation === operation ? "active" : ""}
-                    aria-pressed={currentOperation === operation}
-                    title={OPERATION_BLURBS[operation]}
-                    onClick={() => props.onSetOperation(node.id, operation)}
-                  >{OPERATION_LABELS[operation]}</button>
-                ))}
-              </div>
-              {currentOperation !== "none" && <p className="operation-blurb">{OPERATION_BLURBS[currentOperation]}</p>}
-              {currentOperation !== "none" && (
-                <details className="operation-estimand-disclosure">
-                  <summary>Estimand preview</summary>
-                  <div className="operation-estimand">
-                    <EstimandFormula tokens={estimand.formalTokens} />
-                    <span>{estimand.plain}</span>
-                  </div>
-                </details>
-              )}
-            </div>
-
-            {/* Contextual parameters for the chosen analysis operation. The operation selector
-                above is the single control — adjusted/selected are implied by Adjust/Select. */}
-            {currentOperation === "intervene" && <div className="variable-op-params intervention-tab-panel">
-              <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
-              <PlannedModuleSet />
-            </div>}
-
-            {currentOperation === "select" && <div className="variable-op-params selection-tab-panel">
-              <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
-            </div>}
-
-            {(currentOperation === "condition" || currentOperation === "adjust") && <div className="variable-op-params adjustment-tab-panel">
-              <AdjustmentMethodEditor
-                node={node}
-                document={props.document}
-                simulation={props.simulation}
-                derived={props.derived}
-                outputPair={props.outputPair}
-                onVariableChange={props.onVariableChange}
-              />
-            </div>}
+        <div className="operation-panel">
+          <div className="operation-panel-head">
+            <strong>Analysis operation</strong>
+            <span className="variable-pill">{OPERATION_LABELS[currentOperation]}</span>
           </div>
-        </details>
-        {badControl && <p className="operation-bad-control">⚠ {badControl}</p>}
+          <div className="operation-selector" role="group" aria-label="Analysis operation">
+            {(["none", "intervene", "select", "condition", "adjust"] as AnalysisOperation[]).map((operation) => (
+              <button
+                type="button"
+                key={operation}
+                className={currentOperation === operation ? "active" : ""}
+                aria-pressed={currentOperation === operation}
+                title={OPERATION_BLURBS[operation]}
+                onClick={() => props.onSetOperation(node.id, operation)}
+              >{OPERATION_LABELS[operation]}</button>
+            ))}
+          </div>
+          <p className="operation-blurb">{OPERATION_BLURBS[currentOperation]}</p>
+          <div className="operation-estimand">
+            <EstimandFormula tokens={estimand.formalTokens} />
+            <span>{estimand.plain}</span>
+          </div>
+          {badControl && <p className="operation-bad-control">⚠ {badControl}</p>}
+        </div>
+
+        {/* Contextual parameters for the chosen analysis operation. The operation selector
+            above is the single control — there is no separate tab strip, and adjusted/selected
+            are no longer free-standing role toggles (they are implied by Adjust/Select). */}
+        {currentOperation === "intervene" && <div className="variable-op-params intervention-tab-panel">
+          <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
+          <PlannedModuleSet />
+        </div>}
+
+        {currentOperation === "select" && <div className="variable-op-params selection-tab-panel">
+          <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
+        </div>}
+
+        {(currentOperation === "condition" || currentOperation === "adjust") && <div className="variable-op-params adjustment-tab-panel">
+          <AdjustmentMethodEditor
+            node={node}
+            document={props.document}
+            simulation={props.simulation}
+            derived={props.derived}
+            outputPair={props.outputPair}
+            onVariableChange={props.onVariableChange}
+          />
+        </div>}
 
         <div className="variable-tab-panel" role="group" aria-label="Model and structure">
+          <div className="selection-editor-block">
+            <strong>Roles</strong>
+            <div className="role-toggle-row">
+              <RoleToggle label="exposure" checked={node.roles.exposure} onChange={() => props.onToggleRole(node.id, "exposure")} />
+              <RoleToggle label="outcome" checked={node.roles.outcome} onChange={() => props.onToggleRole(node.id, "outcome")} />
+              <RoleToggle label="unobserved" checked={node.roles.latent} onChange={() => props.onToggleRole(node.id, "latent")} />
+              <RoleToggle label="instrument" checked={node.roles.instrument} disabled={!isInstrumentCandidate && !node.roles.instrument} onChange={() => props.onToggleRole(node.id, "instrument")} />
+            </div>
+          </div>
 
           {!isRoot && parentIds.length >= 2 && <details className="output-box editor-section">
             <summary><strong>Interactions</strong></summary>
