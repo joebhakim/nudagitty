@@ -10,7 +10,11 @@ describe("response-law catalogue", () => {
 
   it("uses the complete response equation as the selectable value", () => {
     expect(RESPONSE_LAW_OPTIONS.find((option) => option.id === "bernoulli_logit")?.equation)
-      .toBe("Y ~ Bernoulli(σ(η))");
+      .toBe("Y ~ Bernoulli(p = logistic(η))");
+    expect(RESPONSE_LAW_OPTIONS.find((option) => option.id === "normal")?.equation)
+      .toBe("Y ~ Normal(mean = η, sd = σ)");
+    expect(RESPONSE_LAW_OPTIONS.find((option) => option.id === "two_part_gamma")?.equation)
+      .toContain("Gamma(shape = k, scale = m)");
     expect(responseLawId({ kind: "bernoulli", probability: "noisy_or" })).toBe("bernoulli_noisy_or");
     expect(responseLawOption({ kind: "normal", sd: 3 })?.family).toBe("continuous");
   });

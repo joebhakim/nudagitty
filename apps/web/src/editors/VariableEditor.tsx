@@ -777,17 +777,19 @@ export function VariableEditor(props: {
                   {generates && <div ref={residualRef}><ResidualCheck d={residual} /></div>}
                 </div>
               )}
-              {(() => {
-                const samples = props.simulation.nodeStates[node.id]?.empirical.samples ?? [];
-                if (samples.length < 2) return null;
-                return (
-                  <details className="marginal-dist">
-                    <summary>resulting simulated distribution</summary>
-                    <MarginalPlot samples={samples} unit={variable.unit} />
-                  </details>
-                );
-              })()}
             </div>
+          );
+        })()}
+        {(() => {
+          const samples = state?.empirical.samples ?? [];
+          if (samples.length < 2) return null;
+          return (
+            <details className="output-box editor-section node-distribution-section marginal-dist">
+              <summary><strong>Distribution</strong><span>simulated marginal</span></summary>
+              <div className="editor-section-body">
+                <MarginalPlot samples={samples} unit={variable.unit} />
+              </div>
+            </details>
           );
         })()}
         <CausalQuestionStrip

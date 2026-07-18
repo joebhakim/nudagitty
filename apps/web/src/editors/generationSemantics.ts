@@ -13,23 +13,23 @@ export interface ResponseLawOption {
 
 export const RESPONSE_LAW_OPTIONS: readonly ResponseLawOption[] = [
   { id: "deterministic", family: "continuous", label: "Deterministic", equation: "Y = η", law: { kind: "deterministic" } },
-  { id: "normal", family: "continuous", label: "Normal", equation: "Y ~ Normal(η, σ)", law: { kind: "normal", sd: 1 } },
-  { id: "student_t", family: "continuous", label: "Student t", equation: "Y ~ t(η, s, ν)", law: { kind: "student_t", scale: 1, df: 5 } },
-  { id: "laplace", family: "continuous", label: "Laplace", equation: "Y ~ Laplace(η, b)", law: { kind: "laplace", scale: 1 } },
+  { id: "normal", family: "continuous", label: "Normal", equation: "Y ~ Normal(mean = η, sd = σ)", law: { kind: "normal", sd: 1 } },
+  { id: "student_t", family: "continuous", label: "Student t", equation: "Y ~ Student-t(location = η, scale = s, df = ν)", law: { kind: "student_t", scale: 1, df: 5 } },
+  { id: "laplace", family: "continuous", label: "Laplace", equation: "Y ~ Laplace(location = η, scale = b)", law: { kind: "laplace", scale: 1 } },
   { id: "uniform", family: "continuous", label: "Uniform", equation: "Y ~ Uniform(η − h, η + h)", law: { kind: "uniform", halfWidth: 0.5 } },
-  { id: "bernoulli_logit", family: "binary", label: "Bernoulli · logistic", equation: "Y ~ Bernoulli(σ(η))", law: { kind: "bernoulli", probability: "logit" } },
-  { id: "bernoulli_noisy_or", family: "binary", label: "Bernoulli · noisy-OR", equation: "Y ~ Bernoulli(1 − ∏(1 − pᵢ))", law: { kind: "bernoulli", probability: "noisy_or" } },
-  { id: "poisson", family: "count", label: "Poisson", equation: "Y ~ Poisson(exp(η))", law: { kind: "poisson" } },
-  { id: "lognormal", family: "positive", label: "Lognormal", equation: "Y ~ LogNormal(η, σlog)", law: { kind: "lognormal", logSd: 1 } },
+  { id: "bernoulli_logit", family: "binary", label: "Bernoulli · logistic", equation: "Y ~ Bernoulli(p = logistic(η))", law: { kind: "bernoulli", probability: "logit" } },
+  { id: "bernoulli_noisy_or", family: "binary", label: "Bernoulli · noisy-OR", equation: "Y ~ Bernoulli(p = 1 − ∏(1 − pᵢ))", law: { kind: "bernoulli", probability: "noisy_or" } },
+  { id: "poisson", family: "count", label: "Poisson", equation: "Y ~ Poisson(mean = exp(η))", law: { kind: "poisson" } },
+  { id: "lognormal", family: "positive", label: "Lognormal", equation: "Y ~ LogNormal(log-location = η, log-sd = σlog)", law: { kind: "lognormal", logSd: 1 } },
   { id: "gamma", family: "positive", label: "Gamma · log mean", equation: "Y ~ Gamma(mean = exp(η), shape = k)", law: { kind: "gamma", shape: 2 } },
   { id: "exponential", family: "positive", label: "Exponential · log mean", equation: "Y ~ Exponential(mean = exp(η))", law: { kind: "exponential" } },
-  { id: "softplus_normal", family: "positive", label: "Softplus-normal", equation: "Y = softplus(Normal(η, σ))", law: { kind: "softplus_normal", latentSd: 1 } },
-  { id: "beta", family: "proportion", label: "Beta · logit mean", equation: "Y ~ Beta(mean = σ(η), precision = φ)", law: { kind: "beta", precision: 4 } },
-  { id: "logistic_normal", family: "proportion", label: "Logistic-normal", equation: "Y = σ(Normal(η, σ))", law: { kind: "logistic_normal", latentSd: 1 } },
-  { id: "ordinal_logit", family: "ordinal", label: "Ordered logistic", equation: "P(Y ≤ k) = σ(τₖ − η)", law: defaultResponseLaw("ordinal") },
+  { id: "softplus_normal", family: "positive", label: "Softplus-normal", equation: "Y = softplus(Z), Z ~ Normal(mean = η, sd = σ)", law: { kind: "softplus_normal", latentSd: 1 } },
+  { id: "beta", family: "proportion", label: "Beta · logit mean", equation: "Y ~ Beta(mean = logistic(η), precision = φ)", law: { kind: "beta", precision: 4 } },
+  { id: "logistic_normal", family: "proportion", label: "Logistic-normal", equation: "Y = logistic(Z), Z ~ Normal(mean = η, sd = σ)", law: { kind: "logistic_normal", latentSd: 1 } },
+  { id: "ordinal_logit", family: "ordinal", label: "Ordered logistic", equation: "P(Y ≤ k) = logistic(τₖ − η)", law: defaultResponseLaw("ordinal") },
   { id: "categorical_softmax", family: "categorical", label: "Categorical softmax", equation: "Y ~ Categorical(softmax(a + ηw))", law: defaultResponseLaw("categorical") },
-  { id: "two_part_lognormal", family: "semicontinuous", label: "Two-part · lognormal amount", equation: "Y = gate × LogNormal(η, σlog)", law: defaultResponseLaw("semicontinuous") },
-  { id: "two_part_gamma", family: "semicontinuous", label: "Two-part · gamma amount", equation: "Y = gate × Gamma(softplus(η), k)", law: { kind: "two_part", gate: { intercept: 0, coefficients: {} }, amount: { kind: "gamma_softplus", shape: 2, multiplierScale: 0.5 } } }
+  { id: "two_part_lognormal", family: "semicontinuous", label: "Two-part · lognormal amount", equation: "Y = G × A; A ~ LogNormal(log-location = η, log-sd = σlog)", law: defaultResponseLaw("semicontinuous") },
+  { id: "two_part_gamma", family: "semicontinuous", label: "Two-part · gamma amount", equation: "Y = G × softplus(η) × U; U ~ Gamma(shape = k, scale = m)", law: { kind: "two_part", gate: { intercept: 0, coefficients: {} }, amount: { kind: "gamma_softplus", shape: 2, multiplierScale: 0.5 } } }
 ];
 
 export function responseLawId(law: NodeResponseLaw | undefined): string {

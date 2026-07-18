@@ -1174,10 +1174,8 @@ button.prov-chip { cursor: pointer; }
 .imposed-readout b { font-variant-numeric: tabular-nums; }
 .imposed-foot { font-size: 10.5px !important; opacity: 0.9; margin-top: 5px !important; line-height: 1.45; }
 
-.marginal-dist { margin: 4px 0 2px; }
-.marginal-dist > summary { cursor: pointer; font-size: 11px; color: var(--muted, #667); list-style: revert; }
-.marginal-dist > summary:hover { color: var(--text, #222); }
 .marginal-plot { display: block; margin: 4px 0; border: 1px solid var(--border, #ececf2); border-radius: 5px; background: var(--surface-0, #fff); }
+.node-distribution-section .marginal-plot { margin: 0; }
 /* Distribution body in the primary chart teal; the point-mass-at-0 spike in the secondary ochre — a
    distinct sub-population, NOT an error (so deliberately not the fail-red used by the residual verdict). */
 .marg-bar { fill: var(--chart-series-1, #23716f); opacity: 0.5; }
@@ -1260,6 +1258,7 @@ button.prov-chip { cursor: pointer; }
 .eq-shape-row { position: relative; justify-content: space-between; padding-bottom: 3px; margin-bottom: 2px; border-bottom: 1px solid #eceef1; }
 .response-law-select { flex: 1 1 auto; min-width: 0; min-height: 25px; padding: 2px 22px 2px 6px; border: 1px solid var(--line-strong, #cbd1d6); border-radius: 5px; background: var(--surface-0, #fff); color: var(--text, #222); font: 10.5px/1.25 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .eq-parameter { border-top: 1px dotted var(--line, #e2e5e8); }
+.eq-parameter-meaning { min-width: 0; overflow: hidden; color: var(--muted, #65717d); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
 .eq-shape { min-width: 0; overflow: hidden; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; color: #2b3640; text-overflow: ellipsis; white-space: nowrap; }
 .response-rule-picker { position: relative; flex: 0 1 142px; min-width: 92px; }
 .response-rule-trigger,

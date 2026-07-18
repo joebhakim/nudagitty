@@ -49,7 +49,10 @@ test("a hand-built two-node graph keeps simulating after its first arrow", async
   await nodes.nth(1).click({ force: true });
   const editor = page.locator(".editor-column");
   await expect(editor.getByLabel("Response law")).toBeVisible();
-  await expect(editor.getByText("resulting simulated distribution", { exact: true })).toBeVisible();
+  const distribution = editor.locator("details.node-distribution-section");
+  await expect(distribution.getByText("Distribution", { exact: true })).toBeVisible();
+  await expect(distribution).toContainText("simulated marginal");
+  await expect(distribution).not.toHaveAttribute("open", "");
 });
 
 test("generation controls use one response-law equation for every outcome family", async ({ page }) => {
@@ -60,19 +63,20 @@ test("generation controls use one response-law equation for every outcome family
   const editor = page.getByLabel("Variable Visits");
   const law = editor.getByLabel("Response law");
   await expect(law).toHaveValue("poisson");
-  await expect(law.locator("option:checked")).toContainText("Poisson(exp(η))");
+  await expect(law.locator("option:checked")).toContainText("Poisson(mean = exp(η))");
   await expect(editor.locator(".response-stochasticity, .response-rule-trigger")).toHaveCount(0);
 
   await law.selectOption("normal");
   await expect(law).toHaveValue("normal");
-  await expect(editor.locator(".eq-parameter")).toContainText("sd =");
+  await expect(editor.locator(".eq-parameter")).toContainText("σ =");
+  await expect(editor.locator(".eq-parameter")).toContainText("standard deviation");
   await expect(editor).not.toContainText("ε");
 
   await law.selectOption("two_part_gamma");
   await expect(law).toHaveValue("two_part_gamma");
   await expect(editor).toContainText("η_gate");
-  await expect(editor.locator(".eq-parameter").filter({ hasText: "amount shape =" })).toBeVisible();
-  await expect(editor.locator(".eq-parameter").filter({ hasText: "amount scale =" })).toBeVisible();
+  await expect(editor.locator(".eq-parameter").filter({ hasText: "amount shape" })).toContainText("k =");
+  await expect(editor.locator(".eq-parameter").filter({ hasText: "amount Gamma scale" })).toContainText("m =");
 });
 
 test("provenance labels distinguish node attachment from edge authority", async ({ page }) => {

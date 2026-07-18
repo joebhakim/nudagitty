@@ -114,26 +114,27 @@ function ResponseParameters(props: {
   setState: (ref: ParameterRef) => (state: DepState) => void;
   onLaw: (law: NodeResponseLaw) => void;
 }) {
-  const fitted = (label: string, value: number, parameter: NodeResponseParameter, update: (value: number) => NodeResponseLaw) => {
+  const fitted = (symbol: string, meaning: string, value: number, parameter: NodeResponseParameter, update: (value: number) => NodeResponseLaw) => {
     const ref: ParameterRef = { kind: "node_response", nodeId: props.nodeId, parameter };
-    return <div className="eq-term eq-parameter"><span className="eq-lead">{label} =</span>
+    return <div className="eq-term eq-parameter"><span className="eq-lead">{symbol} =</span>
       <NumberCell value={value} state={props.stateOf(ref)} editable isData={props.isData}
         onValue={(next) => props.onLaw(update(next))} onState={props.setState(ref)} />
+      <span className="eq-parameter-meaning">{meaning}</span>
     </div>;
   };
   const law = props.law;
-  if (law.kind === "normal") return fitted("sd", law.sd, "sd", (sd) => ({ ...law, sd }));
-  if (law.kind === "student_t") return <>{fitted("scale", law.scale, "scale", (scale) => ({ ...law, scale }))}{fitted("df", law.df, "df", (df) => ({ ...law, df }))}</>;
-  if (law.kind === "laplace") return fitted("scale", law.scale, "scale", (scale) => ({ ...law, scale }));
-  if (law.kind === "uniform") return fitted("half-width", law.halfWidth, "halfWidth", (halfWidth) => ({ ...law, halfWidth }));
-  if (law.kind === "lognormal") return fitted("log sd", law.logSd, "logSd", (logSd) => ({ ...law, logSd }));
-  if (law.kind === "gamma") return fitted("shape", law.shape, "shape", (shape) => ({ ...law, shape }));
-  if (law.kind === "softplus_normal" || law.kind === "logistic_normal") return fitted("latent sd", law.latentSd, "latentSd", (latentSd) => ({ ...law, latentSd }));
-  if (law.kind === "beta") return fitted("precision", law.precision, "precision", (precision) => ({ ...law, precision }));
-  if (law.kind === "two_part" && law.amount.kind === "lognormal") return fitted("amount log sd", law.amount.logSd, "logSd", (logSd) => ({ ...law, amount: { ...law.amount, logSd } }));
+  if (law.kind === "normal") return fitted("σ", "standard deviation", law.sd, "sd", (sd) => ({ ...law, sd }));
+  if (law.kind === "student_t") return <>{fitted("s", "scale", law.scale, "scale", (scale) => ({ ...law, scale }))}{fitted("ν", "degrees of freedom", law.df, "df", (df) => ({ ...law, df }))}</>;
+  if (law.kind === "laplace") return fitted("b", "scale", law.scale, "scale", (scale) => ({ ...law, scale }));
+  if (law.kind === "uniform") return fitted("h", "half-width", law.halfWidth, "halfWidth", (halfWidth) => ({ ...law, halfWidth }));
+  if (law.kind === "lognormal") return fitted("σlog", "log standard deviation", law.logSd, "logSd", (logSd) => ({ ...law, logSd }));
+  if (law.kind === "gamma") return fitted("k", "shape", law.shape, "shape", (shape) => ({ ...law, shape }));
+  if (law.kind === "softplus_normal" || law.kind === "logistic_normal") return fitted("σ", "latent standard deviation", law.latentSd, "latentSd", (latentSd) => ({ ...law, latentSd }));
+  if (law.kind === "beta") return fitted("φ", "precision", law.precision, "precision", (precision) => ({ ...law, precision }));
+  if (law.kind === "two_part" && law.amount.kind === "lognormal") return fitted("σlog", "amount log standard deviation", law.amount.logSd, "logSd", (logSd) => ({ ...law, amount: { ...law.amount, logSd } }));
   if (law.kind === "two_part" && law.amount.kind === "gamma_softplus") return <>
-    {fitted("amount shape", law.amount.shape, "shape", (shape) => ({ ...law, amount: { ...law.amount, shape } }))}
-    {fitted("amount scale", law.amount.multiplierScale, "multiplierScale", (multiplierScale) => ({ ...law, amount: { ...law.amount, multiplierScale } }))}
+    {fitted("k", "amount shape", law.amount.shape, "shape", (shape) => ({ ...law, amount: { ...law.amount, shape } }))}
+    {fitted("m", "amount Gamma scale", law.amount.multiplierScale, "multiplierScale", (multiplierScale) => ({ ...law, amount: { ...law.amount, multiplierScale } }))}
   </>;
   return null;
 }
@@ -280,9 +281,11 @@ export function EquationBlock(props: {
 
       {law.kind === "two_part" && gate && (
         <>
-          <div className="eq-term eq-sub"><code>works? ~ Bernoulli( σ(η_gate) )</code><span className="eq-tail" /><span className="eq-margin-tag">ext</span></div>
+          <div className="eq-term eq-sub"><code>G ~ Bernoulli(p = logistic(η_gate))</code><span className="eq-tail" /><span className="eq-margin-tag">ext</span></div>
           {terms("η_gate", true)}
-          <div className="eq-term eq-sub"><code>{law.amount.kind === "gamma_softplus" ? "amount ~ Gamma(mean = softplus(η), k)" : "amount ~ LogNormal(η, σlog)"}</code><span className="eq-tail" /><span className="eq-margin-tag">int</span></div>
+          <div className="eq-term eq-sub"><code>{law.amount.kind === "gamma_softplus"
+            ? "A = softplus(η) × U; U ~ Gamma(shape = k, scale = m)"
+            : "A ~ LogNormal(log-location = η, log-sd = σlog)"}</code><span className="eq-tail" /><span className="eq-margin-tag">int</span></div>
         </>
       )}
 
