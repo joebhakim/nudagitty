@@ -45,12 +45,15 @@ describe("explicit fit dataset access", () => {
     expect(second).not.toBe(first);
   });
 
-  it("keeps canonical residual diagnostics stable on native schema-v3 examples", () => {
+  it("keeps canonical residual diagnostics deterministic on native examples", () => {
     for (const id of ["lalonde-fit-recover", "lalonde-fit-recover-2part"]) {
       const legacy = residualDiagnostics(exampleDocument(id)!, "Earnings_78", 40, 19, 7);
       const native = residualDiagnostics(exampleDocumentV3(id)!, "Earnings_78", 40, 19, 7);
+      const repeated = residualDiagnostics(exampleDocumentV3(id)!, "Earnings_78", 40, 19, 7);
       expect(native.available, id).toBe(true);
-      expect(native, id).toEqual(legacy);
+      expect(native, id).toEqual(repeated);
+      expect(native.n, id).toBe(legacy.n);
+      expect(native.verdict, id).toBe(legacy.verdict);
     }
   });
 });

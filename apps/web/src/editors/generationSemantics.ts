@@ -1,85 +1,56 @@
-import type { NodeCombinerKind, NodeDistribution, VariableModel } from "@nudagitty/core";
+import { defaultResponseLaw } from "@nudagitty/core";
+import type { NodeResponseLaw, VariableModel } from "@nudagitty/core";
 
-type Family = VariableModel["valueType"];
+export type ResponseFamily = VariableModel["valueType"];
 
-export interface ResponseFormOption {
-  kind: NodeCombinerKind;
+export interface ResponseLawOption {
+  id: string;
+  family: ResponseFamily;
   label: string;
   equation: string;
-  description: string;
+  law: NodeResponseLaw;
 }
 
-const DISCRETE_RESPONSE_FAMILIES = new Set<Family>(["binary", "count", "ordinal", "categorical"]);
+export const RESPONSE_LAW_OPTIONS: readonly ResponseLawOption[] = [
+  { id: "deterministic", family: "continuous", label: "Deterministic", equation: "Y = η", law: { kind: "deterministic" } },
+  { id: "normal", family: "continuous", label: "Normal", equation: "Y ~ Normal(η, σ)", law: { kind: "normal", sd: 1 } },
+  { id: "student_t", family: "continuous", label: "Student t", equation: "Y ~ t(η, s, ν)", law: { kind: "student_t", scale: 1, df: 5 } },
+  { id: "laplace", family: "continuous", label: "Laplace", equation: "Y ~ Laplace(η, b)", law: { kind: "laplace", scale: 1 } },
+  { id: "uniform", family: "continuous", label: "Uniform", equation: "Y ~ Uniform(η − h, η + h)", law: { kind: "uniform", halfWidth: 0.5 } },
+  { id: "bernoulli_logit", family: "binary", label: "Bernoulli · logistic", equation: "Y ~ Bernoulli(σ(η))", law: { kind: "bernoulli", probability: "logit" } },
+  { id: "bernoulli_noisy_or", family: "binary", label: "Bernoulli · noisy-OR", equation: "Y ~ Bernoulli(1 − ∏(1 − pᵢ))", law: { kind: "bernoulli", probability: "noisy_or" } },
+  { id: "poisson", family: "count", label: "Poisson", equation: "Y ~ Poisson(exp(η))", law: { kind: "poisson" } },
+  { id: "lognormal", family: "positive", label: "Lognormal", equation: "Y ~ LogNormal(η, σlog)", law: { kind: "lognormal", logSd: 1 } },
+  { id: "gamma", family: "positive", label: "Gamma · log mean", equation: "Y ~ Gamma(mean = exp(η), shape = k)", law: { kind: "gamma", shape: 2 } },
+  { id: "exponential", family: "positive", label: "Exponential · log mean", equation: "Y ~ Exponential(mean = exp(η))", law: { kind: "exponential" } },
+  { id: "softplus_normal", family: "positive", label: "Softplus-normal", equation: "Y = softplus(Normal(η, σ))", law: { kind: "softplus_normal", latentSd: 1 } },
+  { id: "beta", family: "proportion", label: "Beta · logit mean", equation: "Y ~ Beta(mean = σ(η), precision = φ)", law: { kind: "beta", precision: 4 } },
+  { id: "logistic_normal", family: "proportion", label: "Logistic-normal", equation: "Y = σ(Normal(η, σ))", law: { kind: "logistic_normal", latentSd: 1 } },
+  { id: "ordinal_logit", family: "ordinal", label: "Ordered logistic", equation: "P(Y ≤ k) = σ(τₖ − η)", law: defaultResponseLaw("ordinal") },
+  { id: "categorical_softmax", family: "categorical", label: "Categorical softmax", equation: "Y ~ Categorical(softmax(a + ηw))", law: defaultResponseLaw("categorical") },
+  { id: "two_part_lognormal", family: "semicontinuous", label: "Two-part · lognormal amount", equation: "Y = gate × LogNormal(η, σlog)", law: defaultResponseLaw("semicontinuous") },
+  { id: "two_part_gamma", family: "semicontinuous", label: "Two-part · gamma amount", equation: "Y = gate × Gamma(softplus(η), k)", law: { kind: "two_part", gate: { intercept: 0, coefficients: {} }, amount: { kind: "gamma_softplus", shape: 2, multiplierScale: 0.5 } } }
+];
 
-export function responseFormOptions(family: Family): ResponseFormOption[] {
-  if (family === "binary") return [
-    { kind: "bernoulli_logit", label: "logistic", equation: "P(Y = 1) = σ(η)", description: "σ(η) is the probability of a Bernoulli response draw" },
-    { kind: "noisy_or", label: "noisy-OR", equation: "P(Y = 1) = 1 − ∏ᵢ(1 − pᵢ)", description: "parent activation probabilities combine through a noisy-OR" }
-  ];
-  if (family === "positive") return [
-    { kind: "gamma_log", label: "log link", equation: "Y = exp(η + ε)", description: "exp(η + ε) keeps the response strictly positive" },
-    { kind: "positive_softplus", label: "levels / softplus", equation: "Y = softplus(η + ε)", description: "softplus(η + ε) keeps the response strictly positive without a log link" }
-  ];
-  if (family === "semicontinuous") return [
-    { kind: "gamma_log", label: "log-scale amount", equation: "Y = gate × exp(η + ε)", description: "a Bernoulli participation gate × exp(η + ε)" },
-    { kind: "positive_softplus", label: "levels amount", equation: "Y = gate × softplus(η) × ε₊", description: "a Bernoulli participation gate × softplus(η) with Gamma amount noise" }
-  ];
-  return [];
+export function responseLawId(law: NodeResponseLaw | undefined): string {
+  if (!law) return "deterministic";
+  if (law.kind === "bernoulli") return law.probability === "noisy_or" ? "bernoulli_noisy_or" : "bernoulli_logit";
+  if (law.kind === "two_part") return law.amount.kind === "gamma_softplus" ? "two_part_gamma" : "two_part_lognormal";
+  return law.kind;
 }
 
-export function canonicalCombiner(family: Family): NodeCombinerKind {
-  if (family === "binary") return "bernoulli_logit";
-  if (family === "count") return "poisson_log";
-  if (family === "positive" || family === "semicontinuous") return "gamma_log";
-  if (family === "proportion") return "bounded_logistic";
-  return "additive";
+export function responseLawOption(law: NodeResponseLaw | undefined): ResponseLawOption | undefined {
+  return RESPONSE_LAW_OPTIONS.find((option) => option.id === responseLawId(law));
 }
 
-export function selectedResponseForm(family: Family, current: NodeCombinerKind): NodeCombinerKind {
-  const options = responseFormOptions(family);
-  return options.some((option) => option.kind === current) ? current : canonicalCombiner(family);
-}
-
-export function responseFormSummary(family: Family, combiner: NodeCombinerKind): string {
-  const selected = responseFormOptions(family).find((option) => option.kind === selectedResponseForm(family, combiner));
-  if (selected) return selected.description;
-  if (family === "count") return "log rate: Y ~ Poisson(exp(η)); the response draw supplies the count variation";
-  if (family === "ordinal") return "ordered-logit thresholds turn η into probabilities over the ordered levels";
-  if (family === "categorical") return "softmax utilities turn η into probabilities over the unordered levels";
-  if (family === "proportion") return "logit link: Y = σ(η + ε), constrained to [0,1]";
-  return "identity link: Y = η + ε";
-}
-
-export function responseDrawNote(family: Family): string | null {
-  if (!DISCRETE_RESPONSE_FAMILIES.has(family)) return null;
-  const draw = family === "binary" ? "Bernoulli"
-    : family === "count" ? "Poisson"
-      : family === "ordinal" ? "ordered-category"
-        : "categorical";
-  return `No separate ε distribution: the ${draw} response draw supplies this variable's stochasticity.`;
-}
-
-export function allowedNoiseKinds(family: Family, combiner: NodeCombinerKind): NodeDistribution["kind"][] {
-  if (DISCRETE_RESPONSE_FAMILIES.has(family)) return [];
-  if (family === "semicontinuous" && combiner === "positive_softplus") {
-    return ["gamma", "constant"];
-  }
-  return ["normal", "constant"];
-}
-
-export function defaultNoiseForModel(family: Family, combiner: NodeCombinerKind): NodeDistribution {
-  const kinds = allowedNoiseKinds(family, combiner);
-  return defaultNoiseForKind(kinds[0] ?? "constant");
-}
-
-export function defaultNoiseForKind(kind: NodeDistribution["kind"]): NodeDistribution {
-  if (kind === "gamma") return { kind: "gamma", shape: 2, scale: 0.5 };
-  if (kind === "normal") return { kind: "normal", mean: 0, sd: 1 };
-  return { kind: "constant", value: 0 };
-}
-
-export function noiseLabel(family: Family, combiner: NodeCombinerKind): string {
-  return family === "semicontinuous" && combiner === "positive_softplus"
-    ? "positive amount noise"
-    : "disturbance ε";
+export function responseLawOptionsByFamily(): Array<{ family: ResponseFamily; label: string; options: ResponseLawOption[] }> {
+  const labels: Partial<Record<ResponseFamily, string>> = {
+    continuous: "Continuous", binary: "Binary", count: "Count", positive: "Positive",
+    proportion: "Proportion", ordinal: "Ordinal", categorical: "Categorical", semicontinuous: "Two-part"
+  };
+  return Object.entries(labels).map(([family, label]) => ({
+    family: family as ResponseFamily,
+    label: label!,
+    options: RESPONSE_LAW_OPTIONS.filter((option) => option.family === family)
+  })).filter((group) => group.options.length > 0);
 }

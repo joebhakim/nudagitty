@@ -87,7 +87,7 @@ describe("prepared empirical source blocks", () => {
       interactions: [{ id: "legacy", kind: "product", left: sourceId, right: sourceId, coefficient: 1 }]
     });
     const prepared = prepareDgp(document.graph, document.simulation);
-    expect(prepared.nodeById.get("x")?.source).toBe("structural");
+    expect(prepared.nodeById.get("x")?.source).toBe("equation");
     expect(prepared.nodeById.get("x")?.empiricalBlockId).toBeNull();
     expect(prepared.diagnostics).toContainEqual(expect.stringContaining("lookup plus interactions"));
     const rows = runPreparedCanonicalForward(prepared, createSeededRandomSource(72), 16);

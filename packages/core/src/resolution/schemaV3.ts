@@ -12,7 +12,7 @@ import type {
 } from "../types";
 
 /**
- * Canonical persisted/application schema-v3 model used while the public GraphDocument name remains v2.
+ * Transitional public type name for the canonical schema-v4 document, retained until the public-type cleanup.
  *
  * Unlike the v2 compatibility document, this schema gives every persisted fact one owner. Resolution and
  * execution consume these types directly; legacy names and lookup facts are retained only as migration audit
@@ -108,7 +108,7 @@ export interface SourceRelationEdgeIntent {
 }
 
 /**
- * Migration-only representation of the old lookup-plus-interaction hybrid. Native v3 authoring never creates
+ * Migration-only representation of the old lookup-plus-interaction hybrid. Native v4 authoring never creates
  * one; it exists so decoding a v2 document does not silently change its seeded equation.
  */
 export interface LegacyObservedTermEdgeIntent {
@@ -117,7 +117,7 @@ export interface LegacyObservedTermEdgeIntent {
   attachmentId: string;
 }
 
-/** A v2 edge deliberately omitted from generation. Native v3 uses unset parameters instead. */
+/** A v2 edge deliberately omitted from generation. Native v4 uses unset parameters instead. */
 export interface LegacyNoopEdgeIntent {
   kind: "legacy_noop";
   edgeId: string;
@@ -130,27 +130,21 @@ export type EdgeRealizationIntent =
   | LegacyObservedTermEdgeIntent
   | LegacyNoopEdgeIntent;
 
-export type NodeNoiseParameter =
-  | "value"
-  | "mean"
+export type NodeResponseParameter =
   | "sd"
-  | "meanLog"
-  | "sdLog"
-  | "min"
-  | "max"
-  | "p"
-  | "lambda"
-  | "alpha"
-  | "beta"
   | "scale"
   | "df"
   | "shape"
-  | "rate";
+  | "halfWidth"
+  | "logSd"
+  | "latentSd"
+  | "precision"
+  | "multiplierScale";
 
 export type ParameterRef =
   | { kind: "edge_coefficient"; edgeId: string }
   | { kind: "node_intercept"; nodeId: string }
-  | { kind: "node_noise"; nodeId: string; parameter: NodeNoiseParameter }
+  | { kind: "node_response"; nodeId: string; parameter: NodeResponseParameter }
   | { kind: "gate_intercept"; nodeId: string }
   | { kind: "gate_coefficient"; nodeId: string; sourceId: string }
   | { kind: "interaction_coefficient"; nodeId: string; interactionId: string };
@@ -326,10 +320,12 @@ export interface ResolutionMaterialization {
 export interface DocumentMetadataV3 {
   longitudinal: LongitudinalMetadata;
   sources: SourceCitation[];
+  migrationNotices?: string[];
 }
 
 export interface GraphDocumentV3 {
-  schemaVersion: 3;
+  /** Schema 4 is canonical; 3 remains accepted only at the hydration boundary. */
+  schemaVersion: 3 | 4;
   id: string;
   title: string;
   graph: GraphModel;
@@ -347,7 +343,7 @@ export function parameterRefKey(ref: ParameterRef): string {
   switch (ref.kind) {
     case "edge_coefficient": return `edge:${ref.edgeId}:coefficient`;
     case "node_intercept": return `node:${ref.nodeId}:intercept`;
-    case "node_noise": return `node:${ref.nodeId}:noise:${ref.parameter}`;
+    case "node_response": return `node:${ref.nodeId}:response:${ref.parameter}`;
     case "gate_intercept": return `node:${ref.nodeId}:gate:intercept`;
     case "gate_coefficient": return `node:${ref.nodeId}:gate:${ref.sourceId}`;
     case "interaction_coefficient": return `node:${ref.nodeId}:interaction:${ref.interactionId}`;

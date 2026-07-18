@@ -105,6 +105,6 @@ function keyForRef(ref: ParameterRef, kind: "fitted" | "authored"): string[] {
   void kind;
   if (ref.kind === "edge_coefficient") return [edgeKey(ref.edgeId)];
   if (ref.kind === "node_intercept") return [interceptKey(ref.nodeId)];
-  if (ref.kind === "node_noise") return [noiseKey(ref.nodeId)];
+  if (ref.kind === "node_response") return [noiseKey(ref.nodeId)];
   return [];
 }

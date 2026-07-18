@@ -15,7 +15,8 @@ import type {
   EdgeMechanism,
   GraphDocument,
   NodeDistribution,
-  NodeMechanism
+  NodeMechanism,
+  NodeResponseLaw
 } from "../types";
 import type {
   DatasetDescriptor,
@@ -352,15 +353,22 @@ function collectParameterCandidates(
     });
     for (const [parameter, value] of ownableNoiseValues(mechanism.noise)) {
       out.push({
-        ref: { kind: "node_noise", nodeId: node.id, parameter },
+        ref: { kind: "node_response", nodeId: node.id, parameter: parameter === "scale" ? "multiplierScale" : parameter },
         value,
         nodeId: node.id,
         legacyKey: noiseKey(node.id)
       });
     }
-    if (mechanism.gate) {
-      out.push({ ref: { kind: "gate_intercept", nodeId: node.id }, value: mechanism.gate.intercept, nodeId: node.id });
-      for (const [sourceId, value] of Object.entries(mechanism.gate.coefficients)) {
+    const existingResponseParameters = new Set(out.filter((candidate) => candidate.nodeId === node.id && candidate.ref.kind === "node_response")
+      .map((candidate) => candidate.ref.kind === "node_response" ? candidate.ref.parameter : ""));
+    for (const [parameter, value] of ownableLawValues(mechanism.response)) {
+      if (existingResponseParameters.has(parameter)) continue;
+      out.push({ ref: { kind: "node_response", nodeId: node.id, parameter }, value, nodeId: node.id, legacyKey: noiseKey(node.id) });
+    }
+    const gate = mechanism.response?.kind === "two_part" ? mechanism.response.gate : mechanism.gate;
+    if (gate) {
+      out.push({ ref: { kind: "gate_intercept", nodeId: node.id }, value: gate.intercept, nodeId: node.id });
+      for (const [sourceId, value] of Object.entries(gate.coefficients)) {
         const edge = document.graph.edges.find((candidate) =>
           candidate.kind === "directed" && candidate.source === sourceId && candidate.target === node.id);
         out.push({
@@ -396,6 +404,22 @@ function collectParameterCandidates(
 function ownableNoiseValues(noise: NodeDistribution): Array<["sd" | "shape" | "scale", number]> {
   if (noise.kind === "normal") return [["sd", noise.sd]];
   if (noise.kind === "gamma") return [["shape", noise.shape], ["scale", noise.scale]];
+  return [];
+}
+
+function ownableLawValues(law: NodeResponseLaw | undefined): Array<[Extract<ParameterRef, { kind: "node_response" }>["parameter"], number]> {
+  if (!law) return [];
+  if (law.kind === "normal") return [["sd", law.sd]];
+  if (law.kind === "student_t") return [["scale", law.scale], ["df", law.df]];
+  if (law.kind === "laplace") return [["scale", law.scale]];
+  if (law.kind === "uniform") return [["halfWidth", law.halfWidth]];
+  if (law.kind === "lognormal") return [["logSd", law.logSd]];
+  if (law.kind === "gamma") return [["shape", law.shape]];
+  if (law.kind === "softplus_normal" || law.kind === "logistic_normal") return [["latentSd", law.latentSd]];
+  if (law.kind === "beta") return [["precision", law.precision]];
+  if (law.kind === "two_part") return law.amount.kind === "lognormal"
+    ? [["logSd", law.amount.logSd]]
+    : [["shape", law.amount.shape], ["multiplierScale", law.amount.multiplierScale]];
   return [];
 }
 
@@ -469,10 +493,11 @@ function reconstructFits(
 
     // A semicontinuous legacy fit also solves its extensive-margin intercept and pinned parent slopes.
     if (node && normalizeVariableModel(node.variable).valueType === "semicontinuous" && refs.length) {
+      const gate = mechanism.response?.kind === "two_part" ? mechanism.response.gate : mechanism.gate;
       const gateIntercept: ParameterRef = { kind: "gate_intercept", nodeId };
-      if (mechanism.gate) refs.push(gateIntercept);
+      if (gate) refs.push(gateIntercept);
       for (const edge of drawn) {
-        if (!pins.has(edgeKey(edge.id)) || !mechanism.gate || !Object.hasOwn(mechanism.gate.coefficients, edge.source)) continue;
+        if (!pins.has(edgeKey(edge.id)) || !gate || !Object.hasOwn(gate.coefficients, edge.source)) continue;
         refs.push({ kind: "gate_coefficient", nodeId, sourceId: edge.source });
       }
     }

@@ -136,7 +136,7 @@ export function solveEquationFit(input: EquationFitKernelInput): EquationFitKern
   });
 
   if (outputNoise(input, "sd")) {
-    assignments.set(parameterRefKey({ kind: "node_noise", nodeId: input.nodeId, parameter: "sd" }), regression.residualSd);
+    assignments.set(parameterRefKey({ kind: "node_response", nodeId: input.nodeId, parameter: "sd" }), regression.residualSd);
   }
   if (outputNoise(input, "shape") || outputNoise(input, "scale")) {
     let mean = 0;
@@ -151,16 +151,17 @@ export function solveEquationFit(input: EquationFitKernelInput): EquationFitKern
     const cv = regression.residualSd / Math.max(1e-9, Math.abs(mean));
     const shape = Math.min(200, Math.max(0.2, 1 / Math.max(1e-6, cv * cv)));
     if (outputNoise(input, "shape")) {
-      assignments.set(parameterRefKey({ kind: "node_noise", nodeId: input.nodeId, parameter: "shape" }), shape);
+      assignments.set(parameterRefKey({ kind: "node_response", nodeId: input.nodeId, parameter: "shape" }), shape);
     }
     if (outputNoise(input, "scale")) {
-      assignments.set(parameterRefKey({ kind: "node_noise", nodeId: input.nodeId, parameter: "scale" }), 1 / shape);
+      assignments.set(parameterRefKey({ kind: "node_response", nodeId: input.nodeId, parameter: "multiplierScale" }), 1 / shape);
     }
   }
 
   const gateOutputs = input.outputs.filter((ref) => ref.kind === "gate_intercept" || ref.kind === "gate_coefficient");
   if (gateOutputs.length > 0) {
-    if (!input.mechanism.gate) return { ok: false, diagnostic: "The fit requests gate outputs from a node with no gate." };
+    const responseGate = input.mechanism.response?.kind === "two_part" ? input.mechanism.response.gate : input.mechanism.gate ?? null;
+    if (!responseGate) return { ok: false, diagnostic: "The fit requests gate outputs from a node with no gate." };
     const gatePredictors = gateOutputs.flatMap((ref) => {
       if (ref.kind !== "gate_coefficient") return [];
       const predictor = input.predictors.find((candidate) => candidate.nodeId === ref.sourceId);
@@ -172,14 +173,14 @@ export function solveEquationFit(input: EquationFitKernelInput): EquationFitKern
       return { ok: false, diagnostic: "At least one fitted gate coefficient has no compatible observed predictor." };
     }
     const fittedGateSources = new Set(gatePredictors.map((item) => item.ref.sourceId));
-    const fixedGatePredictors = Object.entries(input.mechanism.gate.coefficients).flatMap(([sourceId, coefficient]) => {
+    const fixedGatePredictors = Object.entries(responseGate.coefficients).flatMap(([sourceId, coefficient]) => {
       if (fittedGateSources.has(sourceId)) return [];
       const predictor = input.predictors.find((candidate) => candidate.nodeId === sourceId);
       const edge = predictor?.edges[0];
       const basis = edge ? edgeBasis(edge.mechanism) : null;
       return predictor && basis ? [{ sourceId, coefficient, predictor, basis }] : [];
     });
-    const expectedFixedGateCount = Object.keys(input.mechanism.gate.coefficients)
+    const expectedFixedGateCount = Object.keys(responseGate.coefficients)
       .filter((sourceId) => !fittedGateSources.has(sourceId)).length;
     if (fixedGatePredictors.length !== expectedFixedGateCount) {
       return { ok: false, diagnostic: "At least one fixed gate coefficient has no compatible observed predictor." };
@@ -188,7 +189,7 @@ export function solveEquationFit(input: EquationFitKernelInput): EquationFitKern
     const fitGateIntercept = outputs.has(parameterRefKey(gateInterceptRef));
     const gateX = input.rows.map((row) => gatePredictors.map((item) => item.basis(row[item.predictor.column] ?? 0)));
     const gateOffset = input.rows.map((row) => {
-      let value = fitGateIntercept ? 0 : input.mechanism.gate!.intercept;
+      let value = fitGateIntercept ? 0 : responseGate.intercept;
       for (const item of fixedGatePredictors) value += item.coefficient * item.basis(row[item.predictor.column] ?? 0);
       return value;
     });
@@ -227,5 +228,5 @@ function familyFacts(family: EquationFitFamily): { link: FitLink; binary: boolea
 
 function outputNoise(input: EquationFitKernelInput, parameter: "sd" | "shape" | "scale"): boolean {
   return input.outputs.some((ref) =>
-    ref.kind === "node_noise" && ref.nodeId === input.nodeId && ref.parameter === parameter);
+    ref.kind === "node_response" && ref.nodeId === input.nodeId && (ref.parameter === parameter || (parameter === "scale" && ref.parameter === "multiplierScale")));
 }

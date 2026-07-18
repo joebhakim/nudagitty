@@ -18,7 +18,7 @@ import { formatSelectionCondition, selectionBounds, selectionConditionUsesRef } 
 import { coerceVariableValue } from "./interpreter";
 import { bivariateRectangleMoments, clampProbability, inverseStandardNormalCdf, standardNormalCdf, standardNormalPdf } from "./math";
 import { prepareLegacyDgp } from "./prepare";
-import type { PreparedDgp } from "./prepare";
+import type { PreparedDgp, PreparedNode } from "./prepare";
 
 export interface LinearGaussianJoint {
   ids: string[];
@@ -86,13 +86,12 @@ function buildPreparedLinearGaussianJointValue(prepared: PreparedDgp): LinearGau
     if (!preparedNode) return null;
     const { variable, mechanism } = preparedNode;
     // The copula marginal transform is non-linear/non-Gaussian — no analytic joint.
-    if (mechanism.combiner === "copula_marginal") return null;
+    if (preparedNode.response.law.kind === "copula_marginal") return null;
     const row = covariance[index];
     if (!row) return null;
     const parents = preparedNode.incoming.map((preparedEdge) => preparedEdge.edge.source);
-    const isRoot = preparedNode.source === "root";
     const continuous = isLinearGaussianValueType(variable);
-    const binaryLatent = continuous ? null : binaryLatentNoise(variable, mechanism, isRoot);
+    const binaryLatent = continuous ? null : binaryLatentNoise(preparedNode);
     if (!continuous && !binaryLatent) return null;
     if (parents.some((parent) => binaryLatents.has(parent))) return null;
 
@@ -104,24 +103,11 @@ function buildPreparedLinearGaussianJointValue(prepared: PreparedDgp): LinearGau
       continue;
     }
 
-    if (isRoot) {
-      if (binaryLatent) {
-        mean[index] = binaryLatent.meanShift;
-        row[index] = binaryLatent.noiseVariance;
-        binaryLatents.set(id, { approximate: binaryLatent.approximate });
-        continue;
-      }
-      const moments = linearGaussianDistributionMoments(mechanism.distribution);
-      if (!moments) return null;
-      mean[index] = moments.mean;
-      row[index] = moments.variance;
-      continue;
-    }
-
     if (mechanism.interactions.length > 0) return null;
-    if (!binaryLatent && mechanism.combiner !== "additive") return null;
-    const noiseMoments = linearGaussianDistributionMoments(mechanism.noise);
-    if (!noiseMoments) return null;
+    const responseVariance = preparedNode.response.law.kind === "normal"
+      ? preparedNode.response.law.sd * preparedNode.response.law.sd
+      : preparedNode.response.law.kind === "deterministic" ? 0 : null;
+    if (!binaryLatent && responseVariance === null) return null;
 
     const parentTerms: Array<{ index: number; coefficient: number }> = [];
     for (const preparedEdge of preparedNode.activeIncoming) {
@@ -132,7 +118,7 @@ function buildPreparedLinearGaussianJointValue(prepared: PreparedDgp): LinearGau
       parentTerms.push({ index: parentIndex, coefficient: edgeMechanism.coefficient });
     }
 
-    mean[index] = mechanism.intercept + noiseMoments.mean + parentTerms.reduce((sum, term) => sum + term.coefficient * (mean[term.index] ?? 0), 0);
+    mean[index] = preparedNode.response.intercept + (binaryLatent?.meanShift ?? 0) + parentTerms.reduce((sum, term) => sum + term.coefficient * (mean[term.index] ?? 0), 0);
     for (let previous = 0; previous < index; previous += 1) {
       const previousRow = covariance[previous];
       if (!previousRow) return null;
@@ -146,7 +132,7 @@ function buildPreparedLinearGaussianJointValue(prepared: PreparedDgp): LinearGau
       }, 0);
     }, 0);
     const latentNoise = binaryLatent?.noiseVariance ?? 0;
-    row[index] = Math.max(0, structuralVariance + noiseMoments.variance + latentNoise);
+    row[index] = Math.max(0, structuralVariance + (responseVariance ?? 0) + latentNoise);
     if (binaryLatent) binaryLatents.set(id, { approximate: binaryLatent.approximate });
   }
 
@@ -176,17 +162,16 @@ export function conditionPreparedLinearGaussianJointResult(
     ]);
 }
 
-function binaryLatentNoise(variable: VariableModel, mechanism: NodeMechanism, isRoot: boolean): BinaryLatentNoise | null {
-  if (variable.valueType !== "binary") return null;
-  if (mechanism.interactions.length > 0) return null;
-  if (isRoot) {
-    if (mechanism.distribution.kind === "bernoulli") {
-      const p = clampProbability(mechanism.distribution.p);
-      return { meanShift: inverseStandardNormalCdf(p), noiseVariance: 1, approximate: false };
+function binaryLatentNoise(node: PreparedNode): BinaryLatentNoise | null {
+  if (node.variable.valueType !== "binary" || node.mechanism.interactions.length > 0) return null;
+  if (node.response.law.kind === "bernoulli" && node.response.law.probability === "logit") {
+    if (node.activeIncoming.length === 0) {
+      return {
+        meanShift: inverseStandardNormalCdf(clampProbability(1 / (1 + Math.exp(-node.response.intercept)))) - node.response.intercept,
+        noiseVariance: 1,
+        approximate: false
+      };
     }
-    return null;
-  }
-  if (mechanism.combiner === "bernoulli_logit" || mechanism.combiner === "bounded_logistic") {
     return { meanShift: 0, noiseVariance: LOGIT_LATENT_VARIANCE, approximate: true };
   }
   return null;

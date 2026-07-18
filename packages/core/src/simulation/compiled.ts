@@ -1,22 +1,20 @@
-import { sampleDistribution } from "../distributions";
 import type {
   EdgeMechanism,
   GraphModel,
-  NodeDistribution,
   NodeInteraction,
   SimulationSpec,
   VariableModel
 } from "../types";
 import { capabilityFailure, capabilitySuccess } from "./capabilities";
 import type { CapabilityResult } from "./capabilities";
-import { clamp01, coerceBinary, sigmoid } from "./interpreter";
+import { clamp01, sigmoid } from "./interpreter";
 import { resolveExternalNodeValue } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
 import type { PreparedEmpiricalBlock } from "./empiricalSources";
 import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
-import { applyResponseCombiner, realizePreparedResponse } from "./response";
+import { realizePreparedResponse } from "./response";
 import type { PreparedResponseOperator } from "./response";
 
 // === Compiled forward-sampling fast path =====================================
@@ -26,23 +24,8 @@ import type { PreparedResponseOperator } from "./response";
 // interpreted path (returns null) for distributional nodes or noisy_or combiners,
 // and is only used when there are no active selection conditions.
 
+/** @deprecated Response-law lowering no longer exposes per-distribution samplers. */
 export type FastSampler = (rng: () => number) => number;
-
-// Replicates each d3-random sampler exactly as the interpreted path uses it (a
-// fresh closure per call, so normal always takes the polar branch / discards the
-// Box-Muller spare). Rare distributions defer to the d3 path (still bit-identical).
-function compileDistributionSampler(dist: NodeDistribution): FastSampler {
-  switch (dist.kind) {
-    case "constant": { const v = dist.value; return () => v; }
-    case "bernoulli": { const p = dist.p; return (rng) => Math.floor(rng() + p); }
-    case "uniform": { const min = dist.min; const span = dist.max - dist.min; return (rng) => rng() * span + min; }
-    case "normal": {
-      const mu = dist.mean; const sd = dist.sd;
-      return (rng) => { let x: number, y: number, r: number; do { x = rng() * 2 - 1; y = rng() * 2 - 1; r = x * x + y * y; } while (!r || r > 1); return mu + sd * y * Math.sqrt(-2 * Math.log(r) / r); };
-    }
-    default: return (rng) => sampleDistribution(dist, rng);
-  }
-}
 
 function compileInteractionFn(interaction: NodeInteraction, index: Map<string, number>): (vals: Float64Array) => number {
   const c = interaction.coefficient;
@@ -64,18 +47,12 @@ export interface CompiledNodePlan {
   categorical: boolean;
   catLevels: number;
   empirical: boolean;
-  isRoot: boolean;
-  rootSampler: FastSampler;
-  binaryNonBernoulliRoot: boolean;
   intercept: number;
   edgeParents: number[];
   edgeFns: Array<(x: number) => number>;
   absorbParents: number[];
   absorbFns: Array<(x: number) => number>;
   interactions: Array<(vals: Float64Array) => number>;
-  noiseSampler: FastSampler;
-  riskFn: (eta: number) => number;
-  combineFn: (eta: number) => number;
   variable: VariableModel;
 }
 
@@ -111,7 +88,6 @@ export function compilePreparedModelResult(prepared: PreparedDgp): CapabilityRes
     return capabilityFailure(prepared.capabilities.optimizedForward.reasons);
   }
   const index = prepared.indexById;
-  const identity: FastSampler = () => 0;
   const plan: LoweredCompiledNodePlan[] = [];
   for (const preparedNode of prepared.nodes) {
     const { id, variable, mechanism } = preparedNode;
@@ -122,13 +98,6 @@ export function compilePreparedModelResult(prepared: PreparedDgp): CapabilityRes
     const ordinalThr = preparedNode.response.thresholds;
     const categorical = variable.valueType === "categorical";
     const catLevels = preparedNode.response.levels;
-    const link = (eta: number) => applyResponseCombiner(eta, preparedNode.response.combiner);
-    const riskFn = (eta: number) => clamp01(link(eta));
-    if (preparedNode.source === "root") {
-      const binaryNonBernoulliRoot = binary && mechanism.distribution.kind !== "bernoulli";
-      plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, empirical: false, isRoot: true, rootSampler: compileDistributionSampler(mechanism.distribution), binaryNonBernoulliRoot, intercept: 0, edgeParents: [], edgeFns: [], absorbParents: [], absorbFns: [], interactions: [], noiseSampler: identity, riskFn, combineFn: link, variable, response: preparedNode.response });
-      continue;
-    }
     const edgeParents: number[] = []; const edgeFns: Array<(x: number) => number> = [];
     const absorbParents: number[] = []; const absorbFns: Array<(x: number) => number> = [];
     for (const preparedEdge of preparedNode.activeIncoming) {
@@ -138,7 +107,7 @@ export function compilePreparedModelResult(prepared: PreparedDgp): CapabilityRes
       if (edgeMechanism.kind === "absorbing") { absorbParents.push(pIdx); absorbFns.push(fn); }
       else { edgeParents.push(pIdx); edgeFns.push(fn); }
     }
-    plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, empirical: preparedNode.source === "empirical", isRoot: false, rootSampler: identity, binaryNonBernoulliRoot: false, intercept: mechanism.intercept, edgeParents, edgeFns, absorbParents, absorbFns, interactions: mechanism.interactions.map((interaction) => compileInteractionFn(interaction, index)), noiseSampler: compileDistributionSampler(mechanism.noise), riskFn, combineFn: link, variable, response: preparedNode.response });
+    plan.push({ id, out, binary, count, ordinal, ordinalThr, categorical, catLevels, empirical: preparedNode.source === "empirical", intercept: preparedNode.response.intercept, edgeParents, edgeFns, absorbParents, absorbFns, interactions: mechanism.interactions.map((interaction) => compileInteractionFn(interaction, index)), variable, response: preparedNode.response });
   }
   return capabilitySuccess({ plan, index, empiricalBlocks: prepared.empiricalBlocks });
 }
@@ -189,22 +158,17 @@ export function runPreparedCompiledForward(
       });
       if (external) {
         v = external.value;
-      } else if (n.isRoot) {
-        v = n.rootSampler(rng);
-        if (n.binaryNonBernoulliRoot) v = coerceBinary(v);
       } else {
         if (n.empirical) {
           throw new Error(`Compiled empirical node ${n.id} has no value from its empirical source block.`);
         }
         let eta = n.intercept;
         let interactionSum = 0;
-        let noise = 0;
         const ep = n.edgeParents; const ef = n.edgeFns;
         for (let k = 0; k < ep.length; k += 1) eta += ef[k]!(vals[ep[k]!]!);
         const ix = n.interactions;
         for (let j = 0; j < ix.length; j += 1) interactionSum += ix[j]!(vals);
-        noise = n.noiseSampler(rng);
-        eta = eta + (interactionSum + noise);
+        eta += interactionSum;
         let probabilityOfNoPriorEvent = 1;
         const ap = n.absorbParents; const af = n.absorbFns;
         for (let a = 0; a < ap.length; a += 1) {
@@ -215,15 +179,15 @@ export function runPreparedCompiledForward(
           eta,
           NO_REGULAR_CONTRIBUTIONS,
           probabilityOfNoPriorEvent,
-          n.intercept + interactionSum + noise,
+          n.intercept + interactionSum,
           rng,
           true,
           1,
-          noise
+          0
         );
         v = realized;
       }
-      vals[i] = v; out[i]![s] = v; valuesRecord[n.id] = v;
+      vals[n.out] = v; out[i]![s] = v; valuesRecord[n.id] = v;
     }
   }
   const samples: Record<string, number[]> = {};

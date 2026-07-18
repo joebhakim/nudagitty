@@ -1,5 +1,5 @@
 import { defaultEdgeMechanism, normalizeVariableModel } from "../graph";
-import type { GraphModel, SimulationSpec } from "../types";
+import type { GraphModel, NodeMechanism, SimulationSpec } from "../types";
 import type { ResolvedDgp } from "./resolvedDgp";
 import type { ScenarioSpec } from "./schemaV3";
 
@@ -57,7 +57,7 @@ export function lowerResolvedDgp(resolved: ResolvedDgp, scenario: ScenarioSpec):
     graph,
     spec: {
       seed: scenario.seed,
-      nodes: Object.fromEntries(Object.entries(resolved.nodeMechanisms).map(([id, mechanism]) => [id, structuredClone(mechanism)])),
+      nodes: Object.fromEntries(Object.entries(resolved.nodeMechanisms).map(([id, mechanism]) => [id, legacyResponseAliases(mechanism)])),
       edges,
       overrides: { ...scenario.overrides },
       selections: structuredClone(scenario.selections),
@@ -65,4 +65,37 @@ export function lowerResolvedDgp(resolved: ResolvedDgp, scenario: ScenarioSpec):
       ...(Object.keys(datasets).length ? { datasets } : {})
     }
   };
+}
+
+/** Keep deprecated v2 readers coherent without making these fields executable again. */
+function legacyResponseAliases(input: NodeMechanism): NodeMechanism {
+  const mechanism = structuredClone(input);
+  const law = mechanism.response;
+  if (!law) return mechanism;
+  if (law.kind === "two_part") {
+    mechanism.gate = structuredClone(law.gate);
+    if (law.amount.kind === "gamma_softplus") {
+      mechanism.combiner = "positive_softplus";
+      mechanism.noise = { kind: "gamma", shape: law.amount.shape, scale: law.amount.multiplierScale };
+    } else {
+      mechanism.combiner = "gamma_log";
+      mechanism.noise = { kind: "normal", mean: 0, sd: law.amount.logSd };
+    }
+    return mechanism;
+  }
+  delete mechanism.gate;
+  if (law.kind === "bernoulli") mechanism.combiner = law.probability === "noisy_or" ? "noisy_or" : "bernoulli_logit";
+  else if (law.kind === "poisson") mechanism.combiner = "poisson_log";
+  else if (law.kind === "lognormal" || law.kind === "gamma" || law.kind === "exponential") mechanism.combiner = "gamma_log";
+  else if (law.kind === "softplus_normal") mechanism.combiner = "positive_softplus";
+  else if (law.kind === "beta" || law.kind === "logistic_normal") mechanism.combiner = "bounded_logistic";
+  else mechanism.combiner = "additive";
+  if (law.kind === "normal") mechanism.noise = { kind: "normal", mean: 0, sd: law.sd };
+  else if (law.kind === "student_t") mechanism.noise = { kind: "student_t", mean: 0, scale: law.scale, df: law.df };
+  else if (law.kind === "laplace") mechanism.noise = { kind: "laplace", mean: 0, scale: law.scale };
+  else if (law.kind === "uniform") mechanism.noise = { kind: "uniform", min: -law.halfWidth, max: law.halfWidth };
+  else if (law.kind === "lognormal") mechanism.noise = { kind: "normal", mean: 0, sd: law.logSd };
+  else if (law.kind === "softplus_normal" || law.kind === "logistic_normal") mechanism.noise = { kind: "normal", mean: 0, sd: law.latentSd };
+  else mechanism.noise = { kind: "constant", value: 0 };
+  return mechanism;
 }

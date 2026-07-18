@@ -756,9 +756,9 @@ export function configureBirthweightParadox(document: GraphDocument): GraphDocum
   setNode(document, "Frailty", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
   setNode(document, "Birthweight", { intercept: 3300, noise: { kind: "normal", mean: 0, sd: 150 } });
   setLogitNode(document, "Infant_mortality", -0.2);
-  setLinearCoefficient(document, "Smoking", "Birthweight", -260);
+  setLinearCoefficient(document, "Smoking", "Birthweight", -350);
   setLinearCoefficient(document, "Frailty", "Birthweight", -420);
-  setLinearCoefficient(document, "Smoking", "Infant_mortality", 0.45);
+  setLinearCoefficient(document, "Smoking", "Infant_mortality", 0.1);
   setLinearCoefficient(document, "Frailty", "Infant_mortality", 1.55);
   setLinearCoefficient(document, "Birthweight", "Infant_mortality", -0.0011);
   setSelection(document, "Birthweight", {

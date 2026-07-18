@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useWorkbenchStore } from "../store/workbenchStore";
-import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, residualDiagnostics } from "@nudagitty/core";
+import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, ownableResponseParameters, residualDiagnostics } from "@nudagitty/core";
 import type { ResidualDiagnostic } from "@nudagitty/core";
 import type {
   EdgeMechanism,
@@ -12,6 +12,7 @@ import type {
   NodeDistribution,
   NodeInteraction,
   NodeMechanism,
+  NodeResponseLaw,
   NodeRoleFlags,
   ParameterRef,
   SimulationResult,
@@ -19,7 +20,6 @@ import type {
   VariableModel
 } from "@nudagitty/core";
 import type { SimulationDerivedCache } from "../app/types";
-import { VARIABLE_TYPES } from "../app/constants";
 import type { ScatterPair } from "../shared/pairs";
 import type { WorkbenchMode } from "../shared/workbench";
 import { clamp, coerceBinary, formatInputNumber, formatSignedValue, formatValue } from "../shared/formatting";
@@ -34,14 +34,6 @@ import { depStateOf, EquationBlock } from "./EquationBlock";
 import { EdgeEditor, EdgePanel } from "./EdgeEditor";
 import { DistributionEditor } from "./DistributionEditor";
 import { nodeGenerationMode } from "./generationMode";
-import {
-  allowedNoiseKinds,
-  defaultNoiseForKind,
-  defaultNoiseForModel,
-  noiseLabel,
-  responseDrawNote,
-  selectedResponseForm
-} from "./generationSemantics";
 
 export function HardDoEditor(props: {
   node: GraphNode;
@@ -274,6 +266,7 @@ export function SelectionEditor(props: {
   onRename: (id: string) => void;
   onDeleteNode: (id: string) => void;
   onNodeMechanism: (id: string, patch: Partial<NodeMechanism>) => void;
+  onNodeResponseLaw: (id: string, family: VariableModel["valueType"], law: NodeResponseLaw) => void;
   onVariableChange: (nodeId: string, variable: VariableModel) => void;
   onOverride: (id: string, value: number | null) => void;
   onSelectionCondition: (nodeId: string, condition: SimulationSelectionCondition | null) => void;
@@ -305,6 +298,7 @@ export function SelectionEditor(props: {
     onRename={props.onRename}
     onDelete={props.onDeleteNode}
     onMechanism={props.onNodeMechanism}
+    onResponseLaw={props.onNodeResponseLaw}
     onVariableChange={props.onVariableChange}
     onOverride={props.onOverride}
     onSelectionCondition={props.onSelectionCondition}
@@ -597,6 +591,7 @@ export function VariableEditor(props: {
   onRename: (id: string) => void;
   onDelete: (id: string) => void;
   onMechanism: (id: string, patch: Partial<NodeMechanism>) => void;
+  onResponseLaw: (id: string, family: VariableModel["valueType"], law: NodeResponseLaw) => void;
   onVariableChange: (nodeId: string, variable: VariableModel) => void;
   onOverride: (id: string, value: number | null) => void;
   onSelectionCondition: (nodeId: string, condition: SimulationSelectionCondition | null) => void;
@@ -705,33 +700,17 @@ export function VariableEditor(props: {
               };
             });
           const dep = (ref: ParameterRef) => depStateOf(props.intent, ref);
-          const noiseRefs: ParameterRef[] = mechanism.noise.kind === "normal"
-            ? [{ kind: "node_noise", nodeId: node.id, parameter: "sd" }]
-            : mechanism.noise.kind === "gamma"
-              ? [
-                  { kind: "node_noise", nodeId: node.id, parameter: "shape" },
-                  { kind: "node_noise", nodeId: node.id, parameter: "scale" }
-                ]
-              : [];
+          const responseRefs: ParameterRef[] = ownableResponseParameters(mechanism.response)
+            .map((parameter) => ({ kind: "node_response" as const, nodeId: node.id, parameter }));
           const learnedRefs: ParameterRef[] = [
             { kind: "node_intercept", nodeId: node.id },
-            ...noiseRefs,
+            ...responseRefs,
             ...parentEdges.map((p) => p.ref)
           ];
           const allFitted = learnedRefs.every((ref) => dep(ref) === "fitted");
           const equationFit = props.intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === node.id);
           const fitStatus = equationFit ? props.intent.materialization.fits[equationFit.id]?.status ?? "unresolved" : null;
           const needsRefit = fitStatus === "stale" || fitStatus === "unresolved" || fitStatus === "failed";
-          const responseForm = selectedResponseForm(variable.valueType, mechanism.combiner);
-          const noiseKinds = allowedNoiseKinds(variable.valueType, responseForm);
-          const visibleNoiseKinds = noiseKinds.includes(mechanism.noise.kind)
-            ? noiseKinds
-            : [mechanism.noise.kind, ...noiseKinds];
-          const drawNote = responseDrawNote(variable.valueType);
-          const setResponseForm = (combiner: NodeMechanism["combiner"]) => props.onMechanism(node.id, {
-            combiner,
-            noise: defaultNoiseForModel(variable.valueType, combiner)
-          });
           const copulaBlock = source.kind === "copula"
             ? props.intent.dgp.copulaBlocks.find((block) => block.id === source.blockId)
             : undefined;
@@ -745,96 +724,18 @@ export function VariableEditor(props: {
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
-              {/* Observation and generation are separate axes. This badge says only that an observed column
-                  is attached; the source chooser immediately below says whether simulation replays it. */}
-              {isData && (
-                <div className="marginal-row" title={`${node.label} has an observed column attached. This does not say how simulated values are generated; see generation source below.`}>
-                  <span className="prov-badge data">observed column</span>
-                  <span className="muted">{usesObservedRows
-                    ? "replayed for generation"
-                    : generationMode === "copula"
-                      ? "available for fitting and diagnostics · joint block generates"
-                      : "available for fitting and diagnostics · equation generates"}</span>
-                </div>
+              {(isData || generationMode === "copula") && (
+                <label className="generation-source compact-source-row">
+                  <span>source</span>
+                  <select aria-label={`${node.id} generation source`} value={generationMode === "empirical" ? "empirical" : generationMode === "copula" ? "copula" : "equation"}
+                    onChange={(event) => props.onSetDataMode(node.id, event.target.value === "empirical" ? "read" : "author")}>
+                    {isData && <option value="empirical">Observed rows · attached column</option>}
+                    {generationMode === "copula" && <option value="copula">Joint copula block</option>}
+                    <option value="equation">Equation</option>
+                  </select>
+                </label>
               )}
-              {isData && (
-                <div className="generation-source">
-                  <span>generation source</span>
-                  <div className="source-choice" role="group" aria-label={`${node.id} generation source`}>
-                    <button
-                      type="button"
-                      className={usesObservedRows ? "selected" : ""}
-                      aria-pressed={usesObservedRows}
-                      onClick={() => props.onSetDataMode(node.id, "read")}
-                    >
-                      <b>Observed rows</b>
-                      <span>replay the attached empirical cell</span>
-                    </button>
-                    {generationMode === "copula" && (
-                      <button type="button" className="selected" aria-pressed={true} disabled>
-                        <b>Joint block</b>
-                        <span>draw this marginal with its coupled members</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={generates ? "selected" : ""}
-                      aria-pressed={generates}
-                      onClick={() => props.onSetDataMode(node.id, "author")}
-                    >
-                      <b>Equation</b>
-                      <span>generate from the displayed mechanism</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className={`generation-mode-head ${generationMode}`}>
-                <span className="generation-mode-badge">{
-                  generationMode === "empirical" ? "Observed replay"
-                    : generationMode === "copula" ? "Joint draw"
-                      : generationMode === "conditional" ? "Conditional response"
-                        : "Independent draw"
-                }</span>
-                <span>{
-                  generationMode === "empirical" ? "values come from rows in the attached dataset"
-                    : generationMode === "copula" ? "this marginal is drawn together with its block members"
-                      : generationMode === "conditional" ? `${parentEdges.length} equation parent${parentEdges.length === 1 ? "" : "s"} contribute below`
-                        : "no equation parents; this node is drawn from its marginal law"
-                }</span>
-              </div>
-              {generationMode === "conditional" && (
-                <div className="response-model" aria-label={`${node.id} response model`}>
-                  <label className="field">
-                    <span>response family{variable.valueType === "semicontinuous" && <InfoDot tip={TWO_PART_FAMILY_TIP} href="/effects.html#two-margins" />}</span>
-                    <select aria-label={`${node.id} response family`} value={variable.valueType} onChange={(event) => changeFamily(event.target.value as VariableModel["valueType"])}>
-                      {VARIABLE_TYPES.map(([kind, label]) => (<option value={kind} key={kind} disabled={!REALIZED_FAMILIES.has(kind) && kind !== variable.valueType}>{label}{REALIZED_FAMILIES.has(kind) ? "" : " (planned)"}</option>))}
-                    </select>
-                  </label>
-
-                  {noiseKinds.length > 0 ? (
-                    <label className="field generation-noise">
-                      <span>{noiseLabel(variable.valueType, responseForm)}</span>
-                      <select
-                        aria-label={`${node.id} noise distribution`}
-                        value={mechanism.noise.kind}
-                        onChange={(event) => props.onMechanism(node.id, { noise: defaultNoiseForKind(event.target.value as NodeDistribution["kind"]) })}
-                      >
-                        {visibleNoiseKinds.map((kind) => <option value={kind} key={kind}>{kind === "constant" ? "none — deterministic" : kind === "gamma" ? "Gamma" : "Normal"}</option>)}
-                      </select>
-                      <small>{variable.valueType === "semicontinuous" && responseForm === "positive_softplus"
-                        ? "Positive multiplicative variation in the amount margin; shape and scale are editable in the equation."
-                        : "Additive on the model's link scale; its parameters are editable in the equation."}</small>
-                    </label>
-                  ) : drawNote ? (
-                    <p className="response-stochasticity">{drawNote}</p>
-                  ) : null}
-                </div>
-              )}
-              {generationMode === "independent" ? (
-                <div className="generation-regime-card">
-                  <DistributionEditor label="distribution" distribution={mechanism.distribution} allowedKinds={FAMILY_DISTRIBUTIONS[variable.valueType]} onChange={onRootDistributionChange} />
-                </div>
-              ) : generationMode === "copula" ? (
+              {generationMode === "copula" ? (
                 <div className="generation-regime-card copula-regime">
                   <div className="generation-regime-summary">
                     <strong>{copulaMembers.join(" · ") || "Joint source block"}</strong>
@@ -866,7 +767,7 @@ export function VariableEditor(props: {
                     onPinNumber={props.onPinNumber}
                     onUnpinKey={props.onUnpinKey}
                     onUnlearnNumber={props.onUnlearnNumber}
-                    onResponseForm={setResponseForm}
+                    onResponseLaw={(family, law) => props.onResponseLaw(node.id, family, law)}
                   />
                   {isData && generates && parentEdges.length > 0 && (!allFitted || needsRefit) && (
                     <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>

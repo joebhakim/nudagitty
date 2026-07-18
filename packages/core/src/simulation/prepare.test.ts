@@ -92,7 +92,7 @@ describe("prepareDgp", () => {
       );
       const legacyRawLookup = legacyMechanisms.some((edge) => edge.kind === "table_lookup") && mechanism.interactions.length === 0;
       expect(node.empiricalBlockId !== null).toBe(legacyRawLookup);
-      expect(node.source).toBe(legacyParents.length === 0 ? "root" : legacyRawLookup ? "empirical" : "structural");
+      expect(node.source).toBe(legacyRawLookup ? "empirical" : "equation");
     }
   });
 
@@ -199,11 +199,11 @@ describe("prepareDgp", () => {
     const replay = prepared.nodeById.get("Replay")!;
     const mixed = prepared.nodeById.get("Mixed")!;
 
-    expect(prepared.nodeById.get("Row")?.source).toBe("root");
+    expect(prepared.nodeById.get("Row")?.source).toBe("equation");
     expect(replay.source).toBe("empirical");
     expect(replay.empiricalBlockId).not.toBeNull();
     expect(replay.absorbingIncoming).toHaveLength(1);
-    expect(mixed.source).toBe("structural");
+    expect(mixed.source).toBe("equation");
     expect(mixed.empiricalBlockId).toBeNull();
   });
 

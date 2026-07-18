@@ -7,6 +7,7 @@ import type {
   NodeGate,
   NodeInteraction,
   NodeMechanism,
+  NodeResponseLaw,
   ResponseFamily,
   SimulationSelectionCondition,
   TreatmentStrategyKind,
@@ -185,6 +186,9 @@ export function cloneNodeMechanism(mechanism: NodeMechanism): NodeMechanism {
 export function normalizeNodeMechanism(mechanism: Partial<NodeMechanism> | undefined): NodeMechanism {
   const gate = normalizeNodeGate(mechanism?.gate);
   return {
+    response: mechanism?.response === undefined
+      ? undefined
+      : normalizeNodeResponseLaw(mechanism.response, mechanism),
     distribution: normalizeNodeDistribution(mechanism?.distribution),
     intercept: mechanism?.intercept ?? 0,
     noise: normalizeNodeDistribution(mechanism?.noise, "constant"),
@@ -193,6 +197,53 @@ export function normalizeNodeMechanism(mechanism: Partial<NodeMechanism> | undef
     // Emit `gate` only when present, so a single-part mechanism is byte-identical to before.
     ...(gate !== null ? { gate } : {})
   };
+}
+
+export function normalizeNodeResponseLaw(
+  law: NodeResponseLaw | undefined,
+  legacy: Partial<NodeMechanism> | undefined = undefined
+): NodeResponseLaw {
+  if (!law) return legacyResponseLaw(legacy);
+  const positive = (value: number | undefined, fallback: number) =>
+    typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+  switch (law.kind) {
+    case "deterministic": case "exponential": case "poisson": return { kind: law.kind };
+    case "normal": return { kind: law.kind, sd: positive(law.sd, 1) };
+    case "student_t": return { kind: law.kind, scale: positive(law.scale, 1), df: positive(law.df, 5) };
+    case "laplace": return { kind: law.kind, scale: positive(law.scale, 1) };
+    case "uniform": return { kind: law.kind, halfWidth: positive(law.halfWidth, 0.5) };
+    case "lognormal": return { kind: law.kind, logSd: positive(law.logSd, 1) };
+    case "gamma": return { kind: law.kind, shape: positive(law.shape, 2) };
+    case "softplus_normal": case "logistic_normal": return { kind: law.kind, latentSd: positive(law.latentSd, 1) };
+    case "bernoulli": return { kind: law.kind, probability: law.probability === "noisy_or" ? "noisy_or" : "logit" };
+    case "beta": return { kind: law.kind, precision: positive(law.precision, 4) };
+    case "ordinal_logit": return { kind: law.kind, thresholds: law.thresholds.filter(Number.isFinite).sort((a, b) => a - b) };
+    case "categorical_softmax": return { kind: law.kind, baselines: law.baselines.filter(Number.isFinite) };
+    case "two_part": return {
+      kind: law.kind,
+      gate: normalizeNodeGate(law.gate) ?? { intercept: 0, coefficients: {} },
+      amount: law.amount.kind === "gamma_softplus"
+        ? { kind: "gamma_softplus", shape: positive(law.amount.shape, 2), multiplierScale: positive(law.amount.multiplierScale, 0.5) }
+        : { kind: "lognormal", logSd: positive(law.amount.logSd, 1) }
+    };
+    case "copula_marginal": return { kind: law.kind, marginal: normalizeNodeDistribution(law.marginal) };
+  }
+}
+
+function legacyResponseLaw(mechanism: Partial<NodeMechanism> | undefined): NodeResponseLaw {
+  const noise = normalizeNodeDistribution(mechanism?.noise, "constant");
+  const distribution = normalizeNodeDistribution(mechanism?.distribution);
+  switch (mechanism?.combiner) {
+    case "bernoulli_logit": return { kind: "bernoulli", probability: "logit" };
+    case "noisy_or": return { kind: "bernoulli", probability: "noisy_or" };
+    case "poisson_log": return { kind: "poisson" };
+    case "gamma_log": return { kind: "lognormal", logSd: noise.kind === "normal" ? noise.sd : 0.000001 };
+    case "positive_softplus": return { kind: "softplus_normal", latentSd: noise.kind === "normal" ? noise.sd : 0.000001 };
+    case "bounded_logistic": return { kind: "logistic_normal", latentSd: noise.kind === "normal" ? noise.sd : 0.000001 };
+    case "copula_marginal": return { kind: "copula_marginal", marginal: distribution };
+  }
+  if (noise.kind === "normal") return { kind: "normal", sd: noise.sd };
+  return { kind: "deterministic" };
 }
 
 function normalizeNodeGate(gate: unknown): NodeGate | null {

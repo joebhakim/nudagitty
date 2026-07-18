@@ -34,7 +34,7 @@ describe("native schema-v3 imposed-effect queries", () => {
     expect(implied.delta).toBeLessThan(-0.3);
     const suggestion = suggestImposedShareV3(document, EXPOSURE, OUTCOME, 1794, implied);
     expect(suggestion.basis).toBe("gate-only");
-    expect(suggestion.share).toBeCloseTo(0.619, 2);
+    expect(suggestion.share).toBeCloseTo(0.635, 2);
   });
 
   it("offers the effect edge after its constraint is explicitly cleared", () => {

@@ -120,13 +120,13 @@ describe("schema-v3 compact share codec", () => {
     for (const byte of bytes) binary += String.fromCharCode(byte);
     const encoded = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
     const decoded = await decodeCompactShareDocument(encoded);
-    expect(decoded?.document.schemaVersion).toBe(3);
+    expect(decoded?.document.schemaVersion).toBe(4);
     expect(decoded?.document.graph.nodes.map((node) => node.id)).toEqual(["A", "B"]);
   });
 
   it("decodes schema-v2 documents and snapshot-v1 files through migration", () => {
     const legacy = exampleDocument("simpson-severity")!;
-    expect(normalizeGraphDocument(legacy)?.schemaVersion).toBe(3);
+    expect(normalizeGraphDocument(legacy)?.schemaVersion).toBe(4);
     const loaded = parseWorkbenchSnapshotText(JSON.stringify({
       kind: "nudagitty.snapshot",
       version: 1,
@@ -134,7 +134,7 @@ describe("schema-v3 compact share codec", () => {
       activeExampleId: null,
       document: legacy
     }));
-    expect(loaded?.document.schemaVersion).toBe(3);
+    expect(loaded?.document.schemaVersion).toBe(4);
   });
 
   it("compresses schema-v3 and preserves the exact seed and compatibility projection", async () => {

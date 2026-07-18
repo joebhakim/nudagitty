@@ -10,7 +10,7 @@ test("canonical example route becomes an attributed workspace on first edit and 
   await expect(page.getByLabel("Examples")).not.toContainText("Modified");
 
   await page.locator(".react-flow__node").filter({ hasText: "Severity" }).click({ force: true });
-  await page.locator(".editor-column").getByRole("button", { name: "Adjust", exact: true }).click();
+  await page.getByLabel("Variable Severity").getByLabel("Response law").selectOption("student_t");
 
   await expect(page).toHaveURL(/\/workbench$/);
   await expect(page.getByLabel("Examples")).toContainText("Workspace");
@@ -34,7 +34,7 @@ test("canonical example route becomes an attributed workspace on first edit and 
 test("browsing a canonical example does not overwrite the mutable workspace", async ({ page }) => {
   await page.goto("/examples/simpson-severity");
   await page.locator(".react-flow__node").filter({ hasText: "Severity" }).click({ force: true });
-  await page.locator(".editor-column").getByRole("button", { name: "Adjust", exact: true }).click();
+  await page.getByLabel("Variable Severity").getByLabel("Response law").selectOption("student_t");
   await expect(page).toHaveURL(/\/workbench$/);
 
   await page.goto("/examples/tutoring-scores");

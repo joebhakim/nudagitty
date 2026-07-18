@@ -1,11 +1,9 @@
-import { sampleDistribution } from "../distributions";
 import type { EdgeMechanism, NodeDistribution, VariableModel } from "../types";
 import {
   clamp01,
   coerceVariableValue,
-  gateProbability,
-  interactionContribution,
-  sampleRootValue
+  gateProbabilityForGate,
+  interactionContribution
 } from "./interpreter";
 import type { PreparedNode } from "./prepare";
 import { realizePreparedResponse } from "./response";
@@ -18,8 +16,7 @@ export type EvaluatedValueSource =
   | "hard_override"
   | "root_provider"
   | "empirical"
-  | "root"
-  | "structural";
+  | "equation";
 
 export interface NodeProviderContext {
   nodeId: string;
@@ -32,7 +29,7 @@ export type DynamicIntervention = (context: NodeProviderContext) => number | nul
 export type RootValueProvider = (context: NodeProviderContext) => number | null | undefined;
 
 export interface ProposedDraw {
-  /** A root value, or a raw noise value when `stage === "noise"`. */
+  /** An innovation draw for a response law that has an additive innovation form. */
   value: number;
   logWeight: number;
   guided: boolean;
@@ -40,10 +37,10 @@ export interface ProposedDraw {
 }
 
 export interface ProposalContext {
-  stage: "root" | "noise";
+  stage: "response";
   node: PreparedNode;
   distribution: NodeDistribution;
-  /** Structural predictor before noise; zero for a root proposal. */
+  /** The response law's location/predictor. */
   shift: number;
   sampleIndex: number;
   values: Readonly<Record<string, number>>;
@@ -116,9 +113,9 @@ export function resolveExternalNodeValue(
 /**
  * Canonical scalar node evaluator.
  *
- * It owns source precedence, root/replay/structural evaluation, predictor construction,
+ * It owns source precedence, replay/equation evaluation, predictor construction,
  * response realization, and optional contribution tracing. Sampling policies may adapt
- * the root/noise draw, but do not get a second structural evaluator.
+ * an eligible response draw, but do not get a second equation evaluator.
  */
 export function evaluatePreparedNode(
   node: PreparedNode,
@@ -143,33 +140,11 @@ export function evaluatePreparedNode(
   }
 
   const forceDraw = options.realization === "stochastic";
-  if (node.source === "root") {
-    const proposal = options.proposal?.({
-      stage: "root",
-      node,
-      distribution: node.mechanism.distribution,
-      shift: 0,
-      sampleIndex: options.sampleIndex,
-      values,
-      rng: options.rng
-    }) ?? null;
-    const value = proposal
-      ? proposal.value
-      : sampleRootValue(node.mechanism.distribution, node.variable, options.rng, forceDraw);
-    return {
-      value,
-      source: "root",
-      predictor: null,
-      noise: null,
-      proposal
-    };
-  }
-
   const regularContributions: number[] = [];
   let probabilityOfNoPriorEvent = 1;
   const tracedContributions = options.traceContributions ? [] as EvaluatedEdgeContribution[] : undefined;
   const parentMechanisms = Object.create(null) as Record<string, EdgeMechanism>;
-  let predictor = node.mechanism.intercept;
+  let predictor = node.response.intercept;
   for (const preparedEdge of node.activeIncoming) {
     const sourceId = preparedEdge.edge.source;
     const contribution = preparedEdge.contribute(values[sourceId] ?? 0);
@@ -184,41 +159,43 @@ export function evaluatePreparedNode(
   }
 
   const interaction = interactionContribution(values as Record<string, number>, node.mechanism);
-  const shift = predictor + interaction;
-  const proposal = options.proposal?.({
-    stage: "noise",
+  predictor += interaction;
+  const innovationDistribution = responseInnovationDistribution(node.response.law);
+  const proposal = innovationDistribution ? options.proposal?.({
+    stage: "response",
     node,
-    distribution: node.mechanism.noise,
-    shift,
+    distribution: innovationDistribution,
+    shift: predictor,
     sampleIndex: options.sampleIndex,
     values,
     rng: options.rng
-  }) ?? null;
-  const noise = proposal?.value ?? sampleDistribution(node.mechanism.noise, options.rng);
-  // Preserve both legacy arithmetic groupings exactly: ordinary execution used
-  // `predictor + (interaction + noise)`, while a guided-noise proposal returned
-  // `(predictor + interaction) + noise`.
-  predictor = proposal ? shift + noise : predictor + (interaction + noise);
-  const gateProb = node.variable.valueType === "semicontinuous"
-    ? gateProbability(node.mechanism, values as Record<string, number>, parentMechanisms)
+  }) ?? null : null;
+  const gateProb = node.response.law.kind === "two_part"
+    ? gateProbabilityForGate(node.response.law.gate, values as Record<string, number>, parentMechanisms)
     : 1;
   const realized = realizePreparedResponse(
     node.response,
     predictor,
     regularContributions,
     probabilityOfNoPriorEvent,
-    node.mechanism.intercept + interaction + noise,
+    node.response.intercept + interaction,
     options.rng,
     forceDraw,
     gateProb,
-    noise
+    0
   );
   return {
-    value: realized,
-    source: "structural",
+    value: proposal ? coerceVariableValue(predictor + proposal.value, node.variable) : realized,
+    source: "equation",
     predictor,
-    noise,
+    noise: null,
     proposal,
     ...(tracedContributions ? { contributions: tracedContributions } : {})
   };
+}
+
+function responseInnovationDistribution(law: PreparedNode["response"]["law"]): NodeDistribution | null {
+  if (law.kind === "deterministic") return { kind: "constant", value: 0 };
+  if (law.kind === "normal") return { kind: "normal", mean: 0, sd: law.sd };
+  return null;
 }

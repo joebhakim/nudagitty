@@ -1048,6 +1048,8 @@ button.prov-chip { cursor: pointer; }
 .marginal-row { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; font-size: 12px; line-height: 1.4; flex-wrap: wrap; }
 .generation-source { display: grid; gap: 4px; margin: 2px 0 10px; }
 .generation-source > span { font-size: 11px; color: var(--muted, #667); }
+.compact-source-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 7px; margin-bottom: 5px; }
+.compact-source-row > select { min-width: 0; min-height: 26px; padding: 2px 24px 2px 7px; font-size: 11px; }
 .source-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 5px; }
 .source-choice > button { display: grid; justify-content: start; min-height: 0; gap: 1px; padding: 6px 8px; border: 1px solid var(--line, #d8d8e0); border-radius: 6px; background: var(--surface-0, #fff); text-align: left; cursor: pointer; font: inherit; }
 .source-choice > button:hover { border-color: var(--accent, #23716f); }
@@ -1256,6 +1258,8 @@ button.prov-chip { cursor: pointer; }
 
 /* Line 1 — the shape. The variable uses the house .node-name chip. */
 .eq-shape-row { position: relative; justify-content: space-between; padding-bottom: 3px; margin-bottom: 2px; border-bottom: 1px solid #eceef1; }
+.response-law-select { flex: 1 1 auto; min-width: 0; min-height: 25px; padding: 2px 22px 2px 6px; border: 1px solid var(--line-strong, #cbd1d6); border-radius: 5px; background: var(--surface-0, #fff); color: var(--text, #222); font: 10.5px/1.25 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.eq-parameter { border-top: 1px dotted var(--line, #e2e5e8); }
 .eq-shape { min-width: 0; overflow: hidden; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; color: #2b3640; text-overflow: ellipsis; white-space: nowrap; }
 .response-rule-picker { position: relative; flex: 0 1 142px; min-width: 92px; }
 .response-rule-trigger,

@@ -31,7 +31,7 @@ import { edgeContribution } from "./interpreter";
 import { prepareResponseOperator } from "./response";
 import type { PreparedResponseOperator } from "./response";
 
-export type PreparedNodeSource = "root" | "empirical" | "structural";
+export type PreparedNodeSource = "equation" | "empirical";
 
 /**
  * A normalized active edge as consumed by the simulation engines.
@@ -125,7 +125,13 @@ export function prepareLegacyDgp(
   }
 
   const normalizedEdgesById = new Map<string, EdgeMechanism>();
-  for (const edge of graph.edges) normalizedEdgesById.set(edge.id, normalizeEdgeMechanism(spec.edges[edge.id]));
+  const copulaRelationEdges = new Set((spec.copulaBlocks ?? []).flatMap((block) => block.source
+    ? graph.edges.filter((edge) => edge.source === block.source && block.nodes.includes(edge.target)).map((edge) => edge.id)
+    : []));
+  for (const edge of graph.edges) {
+    const mechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
+    normalizedEdgesById.set(edge.id, copulaRelationEdges.has(edge.id) ? { ...mechanism, kind: "copula_draw" } : mechanism);
+  }
 
   const diagnostics: string[] = [];
   if (graph.kind !== "dag" && graph.kind !== "digraph") diagnostics.push("Simulation is only enabled for DAG-like graphs.");
@@ -186,7 +192,8 @@ export function prepareLegacyDgp(
       });
     }
 
-    const mechanism = normalizeNodeMechanism(spec.nodes[id]);
+    const authoredMechanism = spec.nodes[id];
+    const mechanism = normalizeNodeMechanism(authoredMechanism);
     const activeIncoming = incoming.filter((preparedEdge) => preparedEdge.mechanism.enabled);
     const empiricalBlockId = empiricalSources.blockIdByNode.get(id) ?? null;
     const variable = normalizeVariableModel(node.variable);
@@ -196,12 +203,14 @@ export function prepareLegacyDgp(
       node,
       variable,
       mechanism,
-      response: prepareResponseOperator(variable, mechanism, false),
+      response: prepareResponseOperator(variable, mechanism, false, {
+        legacyRoot: incoming.length === 0 && authoredMechanism?.response === undefined
+      }),
       incoming,
       activeIncoming,
       regularIncoming: activeIncoming.filter((preparedEdge) => preparedEdge.mechanism.kind !== "absorbing"),
       absorbingIncoming: activeIncoming.filter((preparedEdge) => preparedEdge.mechanism.kind === "absorbing"),
-      source: empiricalBlockId ? "empirical" : incoming.length === 0 ? "root" : "structural",
+      source: empiricalBlockId ? "empirical" : "equation",
       empiricalBlockId,
       copulaMember: copulaNodeIds.has(id)
     };
@@ -312,16 +321,16 @@ export function prepareDgp(dgp: ResolvedDgp, requestedOrder?: string[]): Prepare
       ? dgp.nodeSources[id].blockId
       : null;
     const variable = normalizeVariableModel(node.variable);
-    const source = dgp.nodeSources[id]?.kind === "empirical"
-      ? "empirical"
-      : incoming.length === 0 ? "root" : "structural";
+    const source = dgp.nodeSources[id]?.kind === "empirical" ? "empirical" : "equation";
     const preparedNode: PreparedNode = {
       id,
       index,
       node,
       variable,
       mechanism,
-      response: prepareResponseOperator(variable, mechanism, false),
+      response: prepareResponseOperator(variable, mechanism, false, {
+        legacyRoot: incoming.length === 0 && mechanism.response === undefined
+      }),
       incoming,
       activeIncoming: incoming,
       regularIncoming: incoming.filter((preparedEdge) => preparedEdge.mechanism.kind !== "absorbing"),

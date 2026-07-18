@@ -134,10 +134,10 @@ function jarqueBera(v: number[]): NormalityCheck {
 // cap/perms are generous because the result is CACHED by fit signature — it only recomputes when a fit
 // actually changes, so power matters more than per-call speed here.
 export function residualDiagnostics(input: GraphDocument | GraphDocumentV3, nodeId: string, cap = 240, perms = 199, seed = 0): ResidualDiagnostic {
-  const intent = input.schemaVersion === 3 ? input : null;
+  const intent = input.schemaVersion !== 2 ? input : null;
   const empty: ResidualDiagnostic = { available: false, n: 0, perms, parents: [], points: [], independence: { dcor: 0, pValue: 1 }, heteroskedasticity: { dcor: 0, pValue: 1 }, normality: { skewness: 0, excessKurtosis: 0, jarqueBera: 0, pValue: 1 }, linear: true, identifiabilityWarning: false, worst: null, verdict: "ok", severity: "ok", scale: "identity", gate: null };
   const node = input.graph.nodes.find((n) => n.id === nodeId);
-  const observed = input.schemaVersion === 3 ? documentObservedDataV3(input) : documentObservedData(input);
+  const observed = input.schemaVersion !== 2 ? documentObservedDataV3(input) : documentObservedData(input);
   const col = observed.column(nodeId);
   if (!node || !col || col.dataColumn < 0) return empty;
   if (normalizeVariableModel(node.variable).valueType === "binary") return empty;
@@ -146,7 +146,7 @@ export function residualDiagnostics(input: GraphDocument | GraphDocumentV3, node
   } else if (!nodeGeneratesFromObserved(observed as DocumentObservedData, nodeId)) return empty;
   // The compatibility view materializes concrete mechanisms. Build it only after the cheap native
   // attachment/source gates above; the app asks for every node and most nodes have no residual diagnostic.
-  const document: GraphDocument = input.schemaVersion === 3 ? legacyComputationDocumentV3(input) : input;
+  const document: GraphDocument = input.schemaVersion !== 2 ? legacyComputationDocumentV3(input) : input;
   const drawn = intent
     ? document.graph.edges.filter((edge) => edge.kind === "directed" && edge.target === nodeId &&
       intent.dgp.edgeRealizations[edge.id]?.kind === "equation" && Boolean(observed.column(edge.source)))

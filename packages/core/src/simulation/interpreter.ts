@@ -115,7 +115,10 @@ export function edgeBaseline(mech: EdgeMechanism): number {
  * parameter is optional only so that a caller with no edges in hand still degrades to the identity basis.
  */
 export function gateProbability(mechanism: NodeMechanism, values: Record<string, number>, parentMechanisms?: Record<string, EdgeMechanism>): number {
-  const gate = mechanism.gate;
+  return gateProbabilityForGate(mechanism.gate, values, parentMechanisms);
+}
+
+export function gateProbabilityForGate(gate: NodeMechanism["gate"], values: Record<string, number>, parentMechanisms?: Record<string, EdgeMechanism>): number {
   if (!gate) return 1;
   let eta = gate.intercept;
   for (const source in gate.coefficients) {

@@ -114,10 +114,13 @@ export function buildImposedEffectContext(input: ImposedEffectKernelInput): Impo
   if (input.observations.length < 4) {
     return { ok: false, diagnostic: "The nonlinear imposed effect has fewer than four usable observed rows." };
   }
-  const identityAmount = mechanism.combiner === "positive_softplus";
-  const sd = mechanism.noise.kind === "normal" ? mechanism.noise.sd : 0;
+  const twoPart = mechanism.response?.kind === "two_part" ? mechanism.response : null;
+  const identityAmount = twoPart ? twoPart.amount.kind === "gamma_softplus" : mechanism.combiner === "positive_softplus";
+  const sd = twoPart?.amount.kind === "lognormal"
+    ? twoPart.amount.logSd
+    : mechanism.noise.kind === "normal" ? mechanism.noise.sd : 0;
   const halfVariance = (sd * sd) / 2;
-  const gate = mechanism.gate;
+  const gate = twoPart?.gate ?? mechanism.gate;
   const etaGate: number[] = [];
   const etaAmount: number[] = [];
   const amount: number[] = [];

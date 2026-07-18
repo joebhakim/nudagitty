@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { normalizeVariableModel, parameterAuthorityForRef } from "@nudagitty/core";
-import type { GraphDocumentV3, GraphEdge, GraphNode, NodeMechanism, ParameterRef, VariableModel } from "@nudagitty/core";
-import { responseFormOptions, selectedResponseForm } from "./generationSemantics";
+import type { GraphDocumentV3, GraphEdge, GraphNode, NodeMechanism, NodeResponseLaw, NodeResponseParameter, ParameterRef, VariableModel } from "@nudagitty/core";
+import { responseLawId, responseLawOptionsByFamily } from "./generationSemantics";
+import type { ResponseLawOption } from "./generationSemantics";
 
 // The generation block rendered as the node's REAL structural equation. The generative form is the thing
 // worth teaching (a binary node is a logistic; a two-part outcome is a gate × an exp()), so we show it
@@ -105,71 +106,55 @@ export interface ParentTerm {
   ref: ParameterRef;
 }
 
-function ResponseGlyph({ kind }: { kind: NodeMechanism["combiner"] }) {
-  const path = kind === "bernoulli_logit" || kind === "positive_softplus" || kind === "bounded_logistic"
-    ? "M3 17 C8 17 8 4 15 10 S23 3 29 3"
-    : kind === "noisy_or"
-      ? "M3 17 C8 8 14 4 29 3"
-      : kind === "gamma_log" || kind === "poisson_log"
-        ? "M3 17 C15 17 22 14 29 3"
-        : "M3 17 L29 3";
-  return (
-    <svg className="response-glyph" viewBox="0 0 32 20" aria-hidden="true">
-      <path className="function-glyph-axis" d="M 3 17 H 29 M 4 18 V 3" />
-      <path className="function-glyph-curve" d={path} />
-    </svg>
-  );
-}
-
-function ResponseFormPicker(props: {
-  family: VariableModel["valueType"];
-  value: NodeMechanism["combiner"];
-  onChange?: (kind: NodeMechanism["combiner"]) => void;
+function ResponseParameters(props: {
+  law: NodeResponseLaw;
+  nodeId: string;
+  isData: boolean;
+  stateOf: (ref: ParameterRef) => DepState;
+  setState: (ref: ParameterRef) => (state: DepState) => void;
+  onLaw: (law: NodeResponseLaw) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const options = responseFormOptions(props.family);
-  const selectedKind = selectedResponseForm(props.family, props.value);
-  const selected = options.find((option) => option.kind === selectedKind);
-  if (options.length < 2 || !selected || !props.onChange) {
-    return null;
-  }
-  return (
-    <span className="response-rule-picker" onBlur={(event) => {
-      const next = event.relatedTarget;
-      if (!(next instanceof Node) || !event.currentTarget.contains(next)) setOpen(false);
-    }}>
-      <button type="button" className="response-rule-trigger" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <ResponseGlyph kind={selected.kind} />
-        <span><b>{selected.label}</b><code>{selected.equation}</code></span>
-      </button>
-      {open && (
-        <span className="response-rule-menu" role="listbox" aria-label="Response rule options">
-          {options.map((option) => (
-            <button key={option.kind} type="button" role="option" aria-selected={option.kind === selected.kind}
-              className={option.kind === selected.kind ? "selected" : ""}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => { props.onChange?.(option.kind); setOpen(false); }}>
-              <ResponseGlyph kind={option.kind} />
-              <span><b>{option.label}</b><code>{option.equation}</code><small>{option.description}</small></span>
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
-  );
+  const fitted = (label: string, value: number, parameter: NodeResponseParameter, update: (value: number) => NodeResponseLaw) => {
+    const ref: ParameterRef = { kind: "node_response", nodeId: props.nodeId, parameter };
+    return <div className="eq-term eq-parameter"><span className="eq-lead">{label} =</span>
+      <NumberCell value={value} state={props.stateOf(ref)} editable isData={props.isData}
+        onValue={(next) => props.onLaw(update(next))} onState={props.setState(ref)} />
+    </div>;
+  };
+  const law = props.law;
+  if (law.kind === "normal") return fitted("sd", law.sd, "sd", (sd) => ({ ...law, sd }));
+  if (law.kind === "student_t") return <>{fitted("scale", law.scale, "scale", (scale) => ({ ...law, scale }))}{fitted("df", law.df, "df", (df) => ({ ...law, df }))}</>;
+  if (law.kind === "laplace") return fitted("scale", law.scale, "scale", (scale) => ({ ...law, scale }));
+  if (law.kind === "uniform") return fitted("half-width", law.halfWidth, "halfWidth", (halfWidth) => ({ ...law, halfWidth }));
+  if (law.kind === "lognormal") return fitted("log sd", law.logSd, "logSd", (logSd) => ({ ...law, logSd }));
+  if (law.kind === "gamma") return fitted("shape", law.shape, "shape", (shape) => ({ ...law, shape }));
+  if (law.kind === "softplus_normal" || law.kind === "logistic_normal") return fitted("latent sd", law.latentSd, "latentSd", (latentSd) => ({ ...law, latentSd }));
+  if (law.kind === "beta") return fitted("precision", law.precision, "precision", (precision) => ({ ...law, precision }));
+  if (law.kind === "two_part" && law.amount.kind === "lognormal") return fitted("amount log sd", law.amount.logSd, "logSd", (logSd) => ({ ...law, amount: { ...law.amount, logSd } }));
+  if (law.kind === "two_part" && law.amount.kind === "gamma_softplus") return <>
+    {fitted("amount shape", law.amount.shape, "shape", (shape) => ({ ...law, amount: { ...law.amount, shape } }))}
+    {fitted("amount scale", law.amount.multiplierScale, "multiplierScale", (multiplierScale) => ({ ...law, amount: { ...law.amount, multiplierScale } }))}
+  </>;
+  return null;
 }
 
-/** How this node's family renders as an equation. */
-function shapeFor(variable: VariableModel, mechanism: NodeMechanism, chip: React.ReactNode) {
-  const vt = variable.valueType;
-  const c = mechanism.combiner;
-  if (vt === "semicontinuous") return { rhs: <>{chip} = works? × amount</>, noise: true, twoPart: true };
-  if (vt === "binary" || c === "bernoulli_logit") return { rhs: <>P( {chip} = 1 ) = σ(η)</>, noise: false, twoPart: false };
-  if (vt === "count" || c === "poisson_log") return { rhs: <>{chip} ~ Poisson( exp(η) )</>, noise: false, twoPart: false };
-  if (c === "gamma_log") return { rhs: <>{chip} = exp( η + ε )</>, noise: true, twoPart: false };
-  if (c === "bounded_logistic") return { rhs: <>{chip} = σ( η + ε )</>, noise: true, twoPart: false };
-  if (c === "positive_softplus") return { rhs: <>{chip} = softplus( η + ε )</>, noise: true, twoPart: false };
-  return { rhs: <>{chip} = η + ε</>, noise: true, twoPart: false };
+function ResponseLawPicker(props: { value: NodeResponseLaw; onChange: (option: ResponseLawOption) => void }) {
+  const rhs = (equation: string) => equation
+    .replace(/^Y\s*/, "")
+    .replace(/^P\(Y\s*/, "P(· ");
+  return (
+    <select className="response-law-select" aria-label="Response law" value={responseLawId(props.value)}
+      onChange={(event) => {
+        const option = responseLawOptionsByFamily().flatMap((group) => group.options).find((candidate) => candidate.id === event.target.value);
+        if (option) props.onChange(option);
+      }}>
+      {responseLawOptionsByFamily().map((group) => (
+        <optgroup label={group.label} key={group.family}>
+          {group.options.map((option) => <option value={option.id} key={option.id}>{rhs(option.equation)}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
 }
 
 export function EquationBlock(props: {
@@ -183,7 +168,7 @@ export function EquationBlock(props: {
   onPinNumber: (ref: ParameterRef) => void;
   onUnpinKey: (ref: ParameterRef) => void;
   onUnlearnNumber: (ref: ParameterRef) => void;
-  onResponseForm?: (combiner: NodeMechanism["combiner"]) => void;
+  onResponseLaw: (family: VariableModel["valueType"], law: NodeResponseLaw) => void;
   /** Jump to the edge carrying the imposed effect — where a DERIVED γ is legitimately changed. */
   onSelectEdge?: (edgeId: string) => void;
 }) {
@@ -198,20 +183,13 @@ export function EquationBlock(props: {
     else props.onUnlearnNumber(ref);
   };
 
-  const chip = <span className="node-name">{node.label || node.id}</span>;
-  const { rhs, noise: hasNoise, twoPart } = shapeFor(variable, mechanism, chip);
-  const gate = mechanism.gate ?? null;
-  const noiseSd = mechanism.noise.kind === "normal" ? mechanism.noise.sd : null;
-  const gammaNoise = mechanism.noise.kind === "gamma" ? mechanism.noise : null;
+  const law = mechanism.response ?? { kind: "deterministic" as const };
+  const gate = law.kind === "two_part" ? law.gate : null;
 
   const interceptRef: ParameterRef = { kind: "node_intercept", nodeId: node.id };
-  const noiseRef: ParameterRef = { kind: "node_noise", nodeId: node.id, parameter: "sd" };
-  const noiseShapeRef: ParameterRef = { kind: "node_noise", nodeId: node.id, parameter: "shape" };
-  const noiseScaleRef: ParameterRef = { kind: "node_noise", nodeId: node.id, parameter: "scale" };
-
   const setGateCoef = (source: string, v: number) => {
     if (!gate) return;
-    props.onMechanism(node.id, { gate: { intercept: gate.intercept, coefficients: { ...gate.coefficients, [source]: v } } });
+    props.onMechanism(node.id, { response: { ...law, gate: { intercept: gate.intercept, coefficients: { ...gate.coefficients, [source]: v } } } as NodeResponseLaw });
   };
 
   const terms = (lead: string, forGate: boolean) => (
@@ -225,7 +203,7 @@ export function EquationBlock(props: {
             const fitted = authority?.kind === "fitted";
             const derived = authority?.kind === "derived";
             return <NumberCell value={gate.intercept} state={stateOf(ref)} editable={!fitted && !derived} isData={false}
-              onValue={(v) => props.onMechanism(node.id, { gate: { intercept: v, coefficients: gate.coefficients } })}
+              onValue={(v) => props.onMechanism(node.id, { response: { ...law, gate: { intercept: v, coefficients: gate.coefficients } } as NodeResponseLaw })}
               onState={() => {}} />;
           })()
           : <NumberCell value={mechanism.intercept} state={stateOf(interceptRef)} editable isData={isData}
@@ -295,50 +273,22 @@ export function EquationBlock(props: {
 
   return (
     <div className="eq-body">
-      {/* The response rule belongs to the equation it changes. Families with one rule simply render it;
-          families with a legitimate alternative expose the compact equation-and-glyph picker here. */}
       <div className="eq-term eq-shape-row">
-        <code className="eq-shape">{rhs}</code>
-        <ResponseFormPicker family={variable.valueType} value={mechanism.combiner} onChange={props.onResponseForm} />
+        <span className="node-name">{node.label || node.id}</span>
+        <ResponseLawPicker value={law} onChange={(option) => props.onResponseLaw(option.family, option.law)} />
       </div>
 
-      {twoPart && gate && (
+      {law.kind === "two_part" && gate && (
         <>
           <div className="eq-term eq-sub"><code>works? ~ Bernoulli( σ(η_gate) )</code><span className="eq-tail" /><span className="eq-margin-tag">ext</span></div>
           {terms("η_gate", true)}
-          <div className="eq-term eq-sub"><code>{mechanism.combiner === "positive_softplus" ? "amount = softplus(η) × ε_amount" : "amount = exp( η + ε )"}</code><span className="eq-tail" /><span className="eq-margin-tag">int</span></div>
+          <div className="eq-term eq-sub"><code>{law.amount.kind === "gamma_softplus" ? "amount ~ Gamma(mean = softplus(η), k)" : "amount ~ LogNormal(η, σlog)"}</code><span className="eq-tail" /><span className="eq-margin-tag">int</span></div>
         </>
       )}
 
       {terms("η", false)}
-
-      {hasNoise && noiseSd !== null && (
-        <div className="eq-term">
-          <span className="eq-lead">ε ~</span>
-          <span className="eq-dist">N(0,</span>
-          <NumberCell value={noiseSd} state={stateOf(noiseRef)} editable isData={isData}
-            onValue={(v) => props.onMechanism(node.id, { noise: { kind: "normal", mean: 0, sd: v } })}
-            onState={setState(noiseRef)} />
-          <span className="eq-dist">)</span>
-        </div>
-      )}
-      {hasNoise && gammaNoise !== null && (
-        <div className="eq-term">
-          <span className="eq-lead">ε_amount ~</span>
-          <span className="eq-dist">Gamma(shape</span>
-          <NumberCell value={gammaNoise.shape} state={stateOf(noiseShapeRef)} editable isData={isData}
-            onValue={(shape) => props.onMechanism(node.id, { noise: { ...gammaNoise, shape } })}
-            onState={setState(noiseShapeRef)} />
-          <span className="eq-dist">, scale</span>
-          <NumberCell value={gammaNoise.scale} state={stateOf(noiseScaleRef)} editable isData={isData}
-            onValue={(scale) => props.onMechanism(node.id, { noise: { ...gammaNoise, scale } })}
-            onState={setState(noiseScaleRef)} />
-          <span className="eq-dist">)</span>
-        </div>
-      )}
-      {hasNoise && mechanism.noise.kind === "constant" && (
-        <div className="eq-term"><span className="eq-lead">ε =</span><span className="eq-dist">{mechanism.noise.value} (deterministic)</span></div>
-      )}
+      <ResponseParameters law={law} nodeId={node.id} isData={isData} stateOf={stateOf} setState={setState}
+        onLaw={(response) => props.onMechanism(node.id, { response })} />
     </div>
   );
 }

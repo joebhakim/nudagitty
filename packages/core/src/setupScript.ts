@@ -195,8 +195,8 @@ function structureOf(doc: GraphDocument): Map<string, { glyph: string; why: stri
 }
 
 export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScript {
-  const intent = input.schemaVersion === 3 ? input : null;
-  const doc: GraphDocument = input.schemaVersion === 3 ? legacyComputationDocumentV3(input) : input;
+  const intent = input.schemaVersion !== 2 ? input : null;
+  const doc: GraphDocument = input.schemaVersion !== 2 ? legacyComputationDocumentV3(input) : input;
   const G = SETUP_GLYPHS;
   const g = doc.graph;
   const struct = structureOf(doc);
@@ -259,11 +259,11 @@ export function analyzeSetup(input: GraphDocument | GraphDocumentV3): SetupScrip
       // MAX ink: show the darkest authority among the node's incoming coefficients, including the effect.
       const noiseRefs = intent?.dgp.parameters
         .map((parameter) => parameter.ref)
-        .filter((ref): ref is Extract<ParameterRef, { kind: "node_noise" }> =>
-          ref.kind === "node_noise" && ref.nodeId === n.id) ?? [];
+        .filter((ref): ref is Extract<ParameterRef, { kind: "node_response" }> =>
+          ref.kind === "node_response" && ref.nodeId === n.id) ?? [];
       const noiseInk = intent
         ? noiseRefs.length === 0 ? G.blank : darkestInk(noiseRefs.map((ref) => ownerOf("", ref)))
-        : ownerOf(`nn:${n.id}`, { kind: "node_noise", nodeId: n.id, parameter: "sd" });
+        : ownerOf(`nn:${n.id}`, { kind: "node_response", nodeId: n.id, parameter: "sd" });
 
       // A WARNING is a CONTRADICTION or a bias you are actively creating — never merely an observation.
       // A precision covariate is GOOD (it buys variance). An unadjusted collider is FINE. Only the pairing

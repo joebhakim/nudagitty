@@ -1,6 +1,6 @@
 import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
-import type { EdgeMechanism, NodeDistribution, NodeMechanism } from "../types";
-import type { DgpIntent, NodeNoiseParameter, ParameterRef } from "./schemaV3";
+import type { EdgeMechanism, NodeMechanism, NodeResponseLaw } from "../types";
+import type { DgpIntent, NodeResponseParameter, ParameterRef } from "./schemaV3";
 import { parameterRefKey } from "./schemaV3";
 
 const COEFFICIENT_FORMS = new Set<EdgeMechanism["kind"]>(["linear", "log_linear", "power_law"]);
@@ -11,12 +11,15 @@ export function enumerateOwnableParameterRefs(dgp: DgpIntent): ParameterRef[] {
   for (const equation of Object.values(dgp.nodeEquations)) {
     const mechanism = normalizeNodeMechanism(equation.template);
     refs.push({ kind: "node_intercept", nodeId: equation.nodeId });
-    for (const parameter of ownableNoiseParameters(mechanism.noise)) {
-      refs.push({ kind: "node_noise", nodeId: equation.nodeId, parameter });
+    for (const parameter of mechanism.response
+      ? ownableResponseParameters(mechanism.response)
+      : legacyOwnableResponseParameters(mechanism)) {
+      refs.push({ kind: "node_response", nodeId: equation.nodeId, parameter });
     }
-    if (mechanism.gate) {
+    const gate = mechanism.response?.kind === "two_part" ? mechanism.response.gate : mechanism.gate ?? null;
+    if (gate) {
       refs.push({ kind: "gate_intercept", nodeId: equation.nodeId });
-      for (const sourceId of Object.keys(mechanism.gate.coefficients)) {
+      for (const sourceId of Object.keys(gate.coefficients)) {
         refs.push({ kind: "gate_coefficient", nodeId: equation.nodeId, sourceId });
       }
     }
@@ -32,9 +35,23 @@ export function enumerateOwnableParameterRefs(dgp: DgpIntent): ParameterRef[] {
   return dedupeParameterRefs(refs);
 }
 
-export function ownableNoiseParameters(noise: NodeDistribution): NodeNoiseParameter[] {
-  if (noise.kind === "normal") return ["sd"];
-  if (noise.kind === "gamma") return ["shape", "scale"];
+export function ownableResponseParameters(law: NodeResponseLaw | undefined): NodeResponseParameter[] {
+  if (!law) return [];
+  if (law.kind === "normal") return ["sd"];
+  if (law.kind === "student_t") return ["scale", "df"];
+  if (law.kind === "laplace") return ["scale"];
+  if (law.kind === "uniform") return ["halfWidth"];
+  if (law.kind === "lognormal") return ["logSd"];
+  if (law.kind === "gamma") return ["shape"];
+  if (law.kind === "softplus_normal" || law.kind === "logistic_normal") return ["latentSd"];
+  if (law.kind === "beta") return ["precision"];
+  if (law.kind === "two_part") return law.amount.kind === "lognormal" ? ["logSd"] : ["shape", "multiplierScale"];
+  return [];
+}
+
+function legacyOwnableResponseParameters(mechanism: NodeMechanism): NodeResponseParameter[] {
+  if (mechanism.noise.kind === "normal") return ["sd"];
+  if (mechanism.noise.kind === "gamma") return ["shape", "multiplierScale"];
   return [];
 }
 
@@ -51,9 +68,11 @@ export function readTemplateParameter(dgp: DgpIntent, ref: ParameterRef): number
   const mechanism = normalizeNodeMechanism(equation.template);
   switch (ref.kind) {
     case "node_intercept": return mechanism.intercept;
-    case "node_noise": return numericDistributionParameter(mechanism.noise, ref.parameter);
-    case "gate_intercept": return mechanism.gate?.intercept ?? null;
-    case "gate_coefficient": return mechanism.gate?.coefficients[ref.sourceId] ?? null;
+    case "node_response": return mechanism.response
+      ? numericResponseParameter(mechanism.response, ref.parameter)
+      : numericLegacyResponseParameter(mechanism, ref.parameter);
+    case "gate_intercept": return mechanism.response?.kind === "two_part" ? mechanism.response.gate.intercept : mechanism.gate?.intercept ?? null;
+    case "gate_coefficient": return mechanism.response?.kind === "two_part" ? mechanism.response.gate.coefficients[ref.sourceId] ?? null : mechanism.gate?.coefficients[ref.sourceId] ?? null;
     case "interaction_coefficient":
       return mechanism.interactions.find((interaction) => interaction.id === ref.interactionId)?.coefficient ?? null;
   }
@@ -102,9 +121,18 @@ function keys(refs: readonly ParameterRef[]): string[] {
   return refs.map(parameterRefKey).sort();
 }
 
-function numericDistributionParameter(distribution: NodeDistribution, parameter: NodeNoiseParameter): number | null {
-  const value = (distribution as unknown as Record<string, unknown>)[parameter];
+function numericResponseParameter(law: NodeResponseLaw | undefined, parameter: NodeResponseParameter): number | null {
+  if (!law) return null;
+  const source = law.kind === "two_part" ? law.amount : law;
+  const value = (source as unknown as Record<string, unknown>)[parameter];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function numericLegacyResponseParameter(mechanism: NodeMechanism, parameter: NodeResponseParameter): number | null {
+  if (mechanism.noise.kind === "normal" && parameter === "sd") return mechanism.noise.sd;
+  if (mechanism.noise.kind === "gamma" && parameter === "shape") return mechanism.noise.shape;
+  if (mechanism.noise.kind === "gamma" && parameter === "multiplierScale") return mechanism.noise.scale;
+  return null;
 }
 
 function applyParameter(
@@ -124,22 +152,30 @@ function applyParameter(
     case "node_intercept":
       nodes[ref.nodeId] = { ...mechanism, intercept: value };
       return;
-    case "node_noise":
-      nodes[ref.nodeId] = {
-        ...mechanism,
-        noise: { ...mechanism.noise, [ref.parameter]: value } as NodeDistribution
-      };
+    case "node_response": {
+      const law = mechanism.response;
+      if (!law) {
+        if (mechanism.noise.kind === "normal" && ref.parameter === "sd") nodes[ref.nodeId] = { ...mechanism, noise: { ...mechanism.noise, sd: value } };
+        else if (mechanism.noise.kind === "gamma" && ref.parameter === "shape") nodes[ref.nodeId] = { ...mechanism, noise: { ...mechanism.noise, shape: value } };
+        else if (mechanism.noise.kind === "gamma" && ref.parameter === "multiplierScale") nodes[ref.nodeId] = { ...mechanism, noise: { ...mechanism.noise, scale: value } };
+        return;
+      }
+      nodes[ref.nodeId] = { ...mechanism, response: law.kind === "two_part"
+        ? { ...law, amount: { ...law.amount, [ref.parameter]: value } as typeof law.amount }
+        : { ...law, [ref.parameter]: value } as NodeResponseLaw };
       return;
+    }
     case "gate_intercept":
-      if (mechanism.gate) nodes[ref.nodeId] = { ...mechanism, gate: { ...mechanism.gate, intercept: value } };
+      if (mechanism.response?.kind === "two_part") nodes[ref.nodeId] = { ...mechanism, response: { ...mechanism.response, gate: { ...mechanism.response.gate, intercept: value } } };
+      else if (mechanism.gate) nodes[ref.nodeId] = { ...mechanism, gate: { ...mechanism.gate, intercept: value } };
       return;
     case "gate_coefficient":
-      if (mechanism.gate) {
+      if (mechanism.response?.kind === "two_part") {
         nodes[ref.nodeId] = {
           ...mechanism,
-          gate: { ...mechanism.gate, coefficients: { ...mechanism.gate.coefficients, [ref.sourceId]: value } }
+          response: { ...mechanism.response, gate: { ...mechanism.response.gate, coefficients: { ...mechanism.response.gate.coefficients, [ref.sourceId]: value } } }
         };
-      }
+      } else if (mechanism.gate) nodes[ref.nodeId] = { ...mechanism, gate: { ...mechanism.gate, coefficients: { ...mechanism.gate.coefficients, [ref.sourceId]: value } } };
       return;
     case "interaction_coefficient":
       nodes[ref.nodeId] = {

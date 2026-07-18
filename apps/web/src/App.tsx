@@ -78,10 +78,12 @@ import {
   normalizeVariableModel,
   parseModel,
   reconcileAnalysisOutcomeModel,
+  readTemplateParameter,
   renameAnalysisNode,
   renameNode,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
+  ownableResponseParameters,
   runSimulation,
   runResolvedSimulation,
   resolveDgp,
@@ -109,6 +111,7 @@ import type {
   GraphEdge,
   GraphModel,
   NodeMechanism,
+  NodeResponseLaw,
   NodeRoleFlags,
   Point,
   SimulationResult,
@@ -369,6 +372,7 @@ export function App() {
   const activeExampleId = useWorkbenchStore((state) => state.activeExampleId);
   const workspaceModified = useWorkbenchStore((state) => state.workspaceModified);
   const restoredWorkspace = useWorkbenchStore((state) => state.restoredWorkspace);
+  const [migrationNoticeDismissed, setMigrationNoticeDismissed] = useState(false);
   const modelText = useWorkbenchStore((state) => state.modelText);
   const modelDirty = useWorkbenchStore((state) => state.modelDirty);
   const commitAuthoring = useWorkbenchStore((state) => state.commit);
@@ -1100,11 +1104,9 @@ export function App() {
     if (Object.hasOwn(overrides, nodeId)) overrides[nodeId] = coerceVariableValue(overrides[nodeId] ?? 0, nextVariable);
     const authoredRefs = [] as import("@nudagitty/core").ParameterRef[];
     if ("intercept" in patch) authoredRefs.push({ kind: "node_intercept", nodeId });
-    if ("noise" in patch) {
-      if (nextMechanism.noise.kind === "normal") authoredRefs.push({ kind: "node_noise", nodeId, parameter: "sd" });
-      if (nextMechanism.noise.kind === "gamma") {
-        authoredRefs.push({ kind: "node_noise", nodeId, parameter: "shape" });
-        authoredRefs.push({ kind: "node_noise", nodeId, parameter: "scale" });
+    if ("response" in patch) {
+      for (const parameter of ownableResponseParameters(nextMechanism.response)) {
+        authoredRefs.push({ kind: "node_response", nodeId, parameter });
       }
     }
     const commands: DgpAuthoringCommand[] = [];
@@ -1167,7 +1169,38 @@ export function App() {
     if (!template) return;
     commitCommands([
       { kind: "replace_graph", graph: next.graph },
-      { kind: "set_node_equation", nodeId, template }
+      {
+        kind: "set_node_equation",
+        nodeId,
+        template,
+        authoredRefs: ownableResponseParameters(template.response).map((parameter) => ({ kind: "node_response" as const, nodeId, parameter }))
+      }
+    ]);
+  }, [commitCommands, document]);
+
+  const changeNodeResponseLaw = useCallback((nodeId: string, family: VariableModel["valueType"], response: NodeResponseLaw) => {
+    const currentNode = findNode(document.graph, nodeId);
+    if (!currentNode) return;
+    const variable = normalizeVariableModel(currentNode.variable);
+    const patch: Partial<VariableModel> = { valueType: family };
+    if ((family === "ordinal" || family === "categorical") && variable.categories.length < 2) {
+      patch.categories = ["level 1", "level 2", "level 3"];
+    }
+    const graph = updateNode(document.graph, nodeId, {
+      variable: normalizeVariableModel({ ...variable, ...patch })
+    });
+    const template = normalizeNodeMechanism({
+      ...document.simulation.nodes[nodeId],
+      response
+    });
+    commitCommands([
+      { kind: "replace_graph", graph },
+      {
+        kind: "set_node_equation",
+        nodeId,
+        template,
+        authoredRefs: ownableResponseParameters(response).map((parameter) => ({ kind: "node_response" as const, nodeId, parameter }))
+      }
     ]);
   }, [commitCommands, document]);
 
@@ -1312,8 +1345,8 @@ export function App() {
       ? normalizeEdgeMechanism(document.simulation.edges[ref.edgeId]).coefficient
       : ref.kind === "node_intercept"
         ? nodeMechanism!.intercept
-        : ref.kind === "node_noise" && nodeMechanism!.noise.kind === "normal"
-          ? nodeMechanism!.noise.sd
+        : ref.kind === "node_response"
+          ? readTemplateParameter(authoringDocument.dgp, ref)
           : null;
     if (value !== null) commitCommands([{ kind: "set_parameter", ref, value }]);
   }, [commitCommands, document.simulation]);
@@ -1455,6 +1488,7 @@ export function App() {
             onRename={renameNodeById}
             onDeleteNode={deleteNodeById}
             onNodeMechanism={updateNodeMechanism}
+            onNodeResponseLaw={changeNodeResponseLaw}
             onVariableChange={updateVariableModel}
             onOverride={setOverride}
             onSelectionCondition={setSelectionCondition}
@@ -1854,6 +1888,13 @@ export function App() {
           <strong>Restored your autosaved workspace.</strong>
           <span>{activeExample ? `Based on ${activeExample.title}.` : "This is your previous local draft."}</span>
           <button type="button" onClick={dismissRestoredWorkspace}>Dismiss</button>
+        </div>
+      )}
+      {!migrationNoticeDismissed && (authoringDocument.metadata.migrationNotices?.length ?? 0) > 0 && (
+        <div className="workspace-status-banner" role="status">
+          <strong>Simulation model updated.</strong>
+          <span>{authoringDocument.metadata.migrationNotices!.at(-1)}</span>
+          <button type="button" onClick={() => setMigrationNoticeDismissed(true)}>Dismiss</button>
         </div>
       )}
       {showExplanation && (

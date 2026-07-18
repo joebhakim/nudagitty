@@ -4,12 +4,13 @@ import {
   addEdge,
   createNode,
   defaultEdgeMechanism,
-  defaultNodeMechanism,
+  defaultResponseNodeMechanism,
   deleteNode,
   edgeId,
   ensureUniqueNodeId,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
+  normalizeVariableModel,
   updateNode
 } from "../graph";
 import type { CopulaBlock, EdgeMechanism, GraphModel, NodeDistribution, NodeMechanism } from "../types";
@@ -29,6 +30,7 @@ import type {
 } from "./schemaV3";
 import { parameterRefKey } from "./schemaV3";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles, validateAnalysisIntent } from "../analysisPlan";
+import { responseLawFromDistribution } from "../simulation/response";
 
 export type DgpAuthoringCommand =
   | { kind: "replace_graph"; graph: GraphModel }
@@ -468,7 +470,7 @@ function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void 
     document.scenario.nodeViews[node.id] = clone(node.variable.simulation);
     if (previousNodes.has(node.id)) continue;
     document.dgp.nodeSources[node.id] = { kind: "equation" };
-    document.dgp.nodeEquations[node.id] = { nodeId: node.id, template: defaultNodeMechanism(node) };
+    document.dgp.nodeEquations[node.id] = { nodeId: node.id, template: defaultResponseNodeMechanism(node) };
   }
   for (const nodeId of previousNodes) {
     if (nextNodes.has(nodeId)) continue;
@@ -507,14 +509,16 @@ function addNodeAtCentroid(graph: GraphModel, id: string, memberIds: readonly st
 function setSourceNodeEquation(document: GraphDocumentV3, nodeId: string, distribution: NodeDistribution): void {
   const node = document.graph.nodes.find((candidate) => candidate.id === nodeId);
   if (!node) return;
-  const current = document.dgp.nodeEquations[nodeId]?.template ?? defaultNodeMechanism(node);
+  const current = document.dgp.nodeEquations[nodeId]?.template ?? defaultResponseNodeMechanism(node);
+  const response = responseLawFromDistribution(distribution, normalizeVariableModel(node.variable));
   document.dgp.nodeSources[nodeId] = { kind: "equation" };
   document.dgp.nodeEquations[nodeId] = {
     nodeId,
     template: normalizeNodeMechanism({
       ...current,
       distribution,
-      intercept: 0,
+      response: response.law,
+      intercept: response.intercept,
       noise: { kind: "constant", value: 0 }
     })
   };

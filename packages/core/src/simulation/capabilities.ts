@@ -1,4 +1,4 @@
-import type { NodeDistribution, SimulationSelectionCondition } from "../types";
+import type { SimulationSelectionCondition } from "../types";
 import type { PreparedNode } from "./prepare";
 
 export type SimulationBackend =
@@ -81,10 +81,10 @@ function optimizedForwardDecision(nodes: PreparedNode[]): CapabilityDecision {
     if (node.variable.valueType === "semicontinuous") {
       reasons.push(capabilityReason(backend, "semicontinuous_node", `Node ${node.id} uses a two-part response and gate.`, { nodeId: node.id }));
     }
-    if (node.mechanism.combiner === "noisy_or") {
+    if (node.response.law.kind === "bernoulli" && node.response.law.probability === "noisy_or") {
       reasons.push(capabilityReason(backend, "noisy_or", `Node ${node.id} uses the noisy-or combiner.`, { nodeId: node.id }));
     }
-    if (node.mechanism.combiner === "copula_marginal") {
+    if (node.response.law.kind === "copula_marginal") {
       reasons.push(capabilityReason(backend, "copula_marginal", `Node ${node.id} uses a copula marginal transform.`, { nodeId: node.id }));
     }
   }
@@ -105,8 +105,7 @@ function linearGaussianJointDecision(facts: CapabilityFacts): CapabilityDecision
   const binaryLatents = new Set<string>();
   for (const node of facts.nodes) {
     const { id, variable, mechanism } = node;
-    const isRoot = node.source === "root";
-    if (mechanism.combiner === "copula_marginal") {
+    if (node.response.law.kind === "copula_marginal") {
       reasons.push(capabilityReason(backend, "copula_marginal", `Node ${id} uses a nonlinear copula marginal transform.`, { nodeId: id }));
       continue;
     }
@@ -129,25 +128,12 @@ function linearGaussianJointDecision(facts: CapabilityFacts): CapabilityDecision
       continue;
     }
 
-    if (isRoot) {
-      if (!binaryLatent && !linearGaussianDistributionMoments(mechanism.distribution)) {
-        reasons.push(capabilityReason(backend, "root_distribution", `Root ${id} is not constant or Gaussian.`, { nodeId: id }));
-        continue;
-      }
-      if (binaryLatent) binaryLatents.add(id);
-      continue;
-    }
-
     if (mechanism.interactions.length > 0) {
       reasons.push(capabilityReason(backend, "interaction", `Node ${id} has a nonlinear interaction.`, { nodeId: id }));
       continue;
     }
-    if (!binaryLatent && mechanism.combiner !== "additive") {
-      reasons.push(capabilityReason(backend, "nonlinear_combiner", `Node ${id} does not use an additive response.`, { nodeId: id }));
-      continue;
-    }
-    if (!linearGaussianDistributionMoments(mechanism.noise)) {
-      reasons.push(capabilityReason(backend, "noise_distribution", `Node ${id} does not have constant or Gaussian noise.`, { nodeId: id }));
+    if (!binaryLatent && node.response.law.kind !== "deterministic" && node.response.law.kind !== "normal") {
+      reasons.push(capabilityReason(backend, "response_law", `Node ${id} does not use a deterministic or Gaussian response law.`, { nodeId: id }));
       continue;
     }
 
@@ -226,16 +212,9 @@ function conditionShapeReasons(
 
 function binaryLatentKind(node: PreparedNode): "probit" | "logit_approximation" | null {
   if (node.variable.valueType !== "binary" || node.mechanism.interactions.length > 0) return null;
-  if (node.source === "root") return node.mechanism.distribution.kind === "bernoulli" ? "probit" : null;
-  return node.mechanism.combiner === "bernoulli_logit" || node.mechanism.combiner === "bounded_logistic"
-    ? "logit_approximation"
+  return node.response.law.kind === "bernoulli" && node.response.law.probability === "logit"
+    ? node.activeIncoming.length === 0 ? "probit" : "logit_approximation"
     : null;
-}
-
-function linearGaussianDistributionMoments(distribution: NodeDistribution): { mean: number; variance: number } | null {
-  if (distribution.kind === "constant") return { mean: distribution.value, variance: 0 };
-  if (distribution.kind === "normal") return { mean: distribution.mean, variance: distribution.sd * distribution.sd };
-  return null;
 }
 
 function translateBinaryCondition(condition: SimulationSelectionCondition): "high" | "low" | "trivial" | "impossible" {

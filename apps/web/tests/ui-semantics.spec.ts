@@ -26,37 +26,36 @@ test("the model toolbar wraps instead of overflowing", async ({ page }) => {
   await expect(topbar).toBeVisible();
 });
 
-test("generation controls put the response rule on the equation and keep noise explicit", async ({ page }) => {
+test("generation controls use one response-law equation for every outcome family", async ({ page }) => {
   test.setTimeout(120_000);
   await loadExample(page, "Count outcome: a care program and ER visits");
   await page.locator("text.node-label").filter({ hasText: "ER visits (count)" }).click({ force: true });
 
   const editor = page.getByLabel("Variable Visits");
-  const family = editor.getByLabel("Visits response family");
-  await expect(family).toHaveValue("count");
-  await expect(editor.locator(".eq-shape")).toContainText("Poisson");
-  await expect(editor.locator(".response-stochasticity")).toContainText("No separate ε distribution");
-  await expect(editor.locator(".eq-link")).toHaveCount(0);
+  const law = editor.getByLabel("Response law");
+  await expect(law).toHaveValue("poisson");
+  await expect(law.locator("option:checked")).toContainText("Poisson(exp(η))");
+  await expect(editor.locator(".response-stochasticity, .response-rule-trigger")).toHaveCount(0);
 
-  await family.selectOption("continuous");
-  const noise = editor.getByLabel("Visits noise distribution");
-  await expect(noise).toHaveValue("normal");
-  await expect(editor.locator(".eq-term").filter({ hasText: "ε ~" })).toContainText("N(0");
+  await law.selectOption("normal");
+  await expect(law).toHaveValue("normal");
+  await expect(editor.locator(".eq-parameter")).toContainText("sd =");
+  await expect(editor).not.toContainText("ε");
 
-  await family.selectOption("semicontinuous");
-  await editor.locator(".response-rule-trigger").click();
-  await editor.locator(".response-rule-menu").getByRole("option", { name: /levels amount/i }).click();
-  await expect(noise).toHaveValue("gamma");
-  await expect(editor.locator(".eq-term").filter({ hasText: "ε_amount ~" })).toContainText("Gamma");
+  await law.selectOption("two_part_gamma");
+  await expect(law).toHaveValue("two_part_gamma");
+  await expect(editor).toContainText("η_gate");
+  await expect(editor.locator(".eq-parameter").filter({ hasText: "amount shape =" })).toBeVisible();
+  await expect(editor.locator(".eq-parameter").filter({ hasText: "amount scale =" })).toBeVisible();
 });
 
 test("provenance labels distinguish node attachment from edge authority", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Provenance — nodes show observed-column attachment/ }).click();
-  const legend = page.locator(".provenance-legend");
-  await expect(legend).toContainText("node observation");
-  await expect(legend).toContainText("observed column attached");
-  await expect(legend).toContainText("edge parameter");
+  await page.getByRole("button", { name: "Provenance", exact: true }).click();
+  const legend = page.getByRole("region", { name: "Provenance overlay" });
+  await expect(legend).toContainText("Node observation");
+  await expect(legend).toContainText("observed column");
+  await expect(legend).toContainText("Edge parameter");
   await expect(legend).toContainText("fitted");
 });
 

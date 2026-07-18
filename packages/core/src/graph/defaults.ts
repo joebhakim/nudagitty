@@ -8,6 +8,7 @@ import type {
   GraphNode,
   NodeDistribution,
   NodeMechanism,
+  NodeResponseLaw,
   NodeRoleFlags,
   Point,
   VariableModel
@@ -99,6 +100,34 @@ export function defaultNodeMechanism(node: GraphNode): NodeMechanism {
     combiner: "additive",
     interactions: []
   };
+}
+
+/** Canonical equation default for schema-v4 authoring. The older helper remains the v2 compatibility default. */
+export function defaultResponseNodeMechanism(node: GraphNode): NodeMechanism {
+  const value = node.roles.exposure ? 1 : 0;
+  return {
+    response: defaultResponseLaw(node.variable.valueType),
+    distribution: { kind: "constant", value },
+    intercept: value,
+    noise: defaultNoise(),
+    combiner: "additive",
+    interactions: []
+  };
+}
+
+export function defaultResponseLaw(kind: VariableModel["valueType"]): NodeResponseLaw {
+  if (kind === "binary") return { kind: "bernoulli", probability: "logit" };
+  if (kind === "count") return { kind: "poisson" };
+  if (kind === "positive") return { kind: "lognormal", logSd: 1 };
+  if (kind === "semicontinuous") return {
+    kind: "two_part",
+    gate: { intercept: 0, coefficients: {} },
+    amount: { kind: "lognormal", logSd: 1 }
+  };
+  if (kind === "proportion") return { kind: "beta", precision: 4 };
+  if (kind === "ordinal") return { kind: "ordinal_logit", thresholds: [-0.69314718056, 0.69314718056] };
+  if (kind === "categorical") return { kind: "categorical_softmax", baselines: [0, 0, 0] };
+  return { kind: "normal", sd: 1 };
 }
 
 export function defaultEdgeMechanism(kind: EdgeMechanismKind = "linear"): EdgeMechanism {

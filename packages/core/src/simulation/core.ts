@@ -111,10 +111,8 @@ function runPreparedSimulation(prepared: PreparedDgp, spec: SimulationSpec, prev
       ? analyticConstant(evaluated.value, "hard do intervention")
       : evaluated.source === "root_provider" || evaluated.source === "empirical"
         ? null
-        : evaluated.source === "root"
-          ? analyticDistribution(mechanism.distribution, "root distribution")
-          : analyticForStructuralNode(preparedNode, mechanism, analyticByNode);
-    const authored = evaluated.source === "root" || evaluated.source === "structural";
+        : analyticForEquationNode(preparedNode, analyticByNode);
+    const authored = evaluated.source === "equation";
     values[id] = authored && variable.valueType === "distributional"
       ? distributionProjection(analytic, evaluated.value)
       : evaluated.value;
@@ -248,18 +246,16 @@ export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: Simula
   };
 }
 
-function analyticForStructuralNode(
+function analyticForEquationNode(
   preparedNode: PreparedNode,
-  mechanism: NodeMechanism,
   analyticByNode: Map<string, SimulatedAnalyticDistribution | null>
 ): SimulatedAnalyticDistribution | null {
-  if (mechanism.combiner !== "additive" || mechanism.interactions.length > 0) return null;
-  const noiseMoments = distributionMoments(mechanism.noise);
-  if (!noiseMoments) return null;
-  if (!Number.isFinite(noiseMoments.mean) || !Number.isFinite(noiseMoments.variance)) return null;
-  let mean = mechanism.intercept + noiseMoments.mean;
-  let variance = noiseMoments.variance;
-  let exactNormal = isNormalLike(mechanism.noise);
+  const { mechanism, response } = preparedNode;
+  if (mechanism.interactions.length > 0) return null;
+  if (response.law.kind !== "deterministic" && response.law.kind !== "normal") return null;
+  let mean = response.intercept;
+  let variance = response.law.kind === "normal" ? response.law.sd * response.law.sd : 0;
+  let exactNormal = true;
   for (const preparedEdge of preparedNode.activeIncoming) {
     const parent = preparedEdge.edge.source;
     const edgeMechanism = preparedEdge.mechanism;

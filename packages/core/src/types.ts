@@ -322,10 +322,42 @@ export interface NodeGate {
   coefficients: Record<string, number>; // keyed by source node id
 }
 
+export type PositiveAmountLaw =
+  | { kind: "lognormal"; logSd: number }
+  | { kind: "gamma_softplus"; shape: number; multiplierScale: number };
+
+/**
+ * Canonical stochastic response for an equation node. The linear predictor η is always
+ * `intercept + edge contributions + interactions`; an empty parent set is not a different model.
+ */
+export type NodeResponseLaw =
+  | { kind: "deterministic" }
+  | { kind: "normal"; sd: number }
+  | { kind: "student_t"; scale: number; df: number }
+  | { kind: "laplace"; scale: number }
+  | { kind: "uniform"; halfWidth: number }
+  | { kind: "lognormal"; logSd: number }
+  | { kind: "gamma"; shape: number }
+  | { kind: "exponential" }
+  | { kind: "softplus_normal"; latentSd: number }
+  | { kind: "bernoulli"; probability: "logit" | "noisy_or" }
+  | { kind: "poisson" }
+  | { kind: "beta"; precision: number }
+  | { kind: "logistic_normal"; latentSd: number }
+  | { kind: "ordinal_logit"; thresholds: number[] }
+  | { kind: "categorical_softmax"; baselines: number[] }
+  | { kind: "two_part"; gate: NodeGate; amount: PositiveAmountLaw }
+  | { kind: "copula_marginal"; marginal: NodeDistribution };
+
 export interface NodeMechanism {
+  /** Canonical in schema v4; absent only while decoding schema-v2/v3 documents. */
+  response?: NodeResponseLaw;
+  /** @deprecated Schema-v2/v3 compatibility input. */
   distribution: NodeDistribution;
   intercept: number;
+  /** @deprecated Schema-v2/v3 compatibility input. */
   noise: NodeDistribution;
+  /** @deprecated Schema-v2/v3 compatibility input. */
   combiner: NodeCombinerKind;
   interactions: NodeInteraction[];
   // Two-part gate. Present only on `semicontinuous` nodes; absent/undefined ⇒ single-part (the

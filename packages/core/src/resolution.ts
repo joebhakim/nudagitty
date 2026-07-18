@@ -5,6 +5,8 @@ export * from "./resolution/resolveDgp";
 export * from "./resolution/commandsV3";
 export * from "./resolution/provenanceV3";
 export * from "./resolution/lifecycleV3";
+export * from "./resolution/migrateV3";
 export * from "./resolution/projectionV2";
 export * from "./resolution/examplesV3";
+export * from "./resolution/parameterSlots";
 export { migrateGraphDocumentV2 } from "./resolution/migrateV2";

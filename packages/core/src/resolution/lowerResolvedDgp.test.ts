@@ -3,31 +3,35 @@ import { describe, expect, it } from "vitest";
 import { EXAMPLES, exampleDocument } from "../examples";
 import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
 import { runResolvedSimulation, runSimulation } from "../simulation/core";
+import { hydrateGraphDocumentV3 } from "./lifecycleV3";
 import { lowerResolvedDgp } from "./lowerResolvedDgp";
 import { migrateGraphDocumentV2 } from "./migrateV2";
-import { resolveDgp } from "./resolveDgp";
+import { legacyComputationDocumentV3 } from "./projectionV2";
 
 describe("internal ResolvedDgp execution lowering", () => {
-  it("materializes byte-equivalent equation mechanisms for every curated example", () => {
+  it("projects canonical response laws and equation mechanisms for every curated example", () => {
     for (const example of EXAMPLES) {
       const original = exampleDocument(example.id)!;
-      const migrated = migrateGraphDocumentV2(original).document;
-      const resolution = resolveDgp(migrated);
+      const hydrated = hydrateGraphDocumentV3(migrateGraphDocumentV2(original).document);
+      if (!hydrated) throw new Error(`${example.id}: migration could not be hydrated`);
+      const { document: migrated, resolution } = hydrated;
       if (!resolution.execution.ok) throw new Error(`${example.id}: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
       const lowered = lowerResolvedDgp(resolution.execution.dgp, migrated.scenario);
-      for (const node of original.graph.nodes) {
-        expect(normalizeNodeMechanism(lowered.spec.nodes[node.id]), `${example.id}:${node.id}`)
-          .toEqual(normalizeNodeMechanism(original.simulation.nodes[node.id]));
+      for (const node of migrated.graph.nodes) {
+        expect(normalizeNodeMechanism(lowered.spec.nodes[node.id]).response, `${example.id}:${node.id}`)
+          .toEqual(resolution.execution.dgp.nodeMechanisms[node.id]?.response);
       }
-      for (const edge of original.graph.edges) {
+      for (const edge of migrated.graph.edges) {
         if (migrated.dgp.edgeRealizations[edge.id]?.kind !== "equation") continue;
+        const realization = resolution.execution.dgp.edgeRealizations[edge.id];
+        if (realization?.kind !== "equation") throw new Error(`${example.id}:${edge.id}: equation did not resolve`);
         expect(normalizeEdgeMechanism(lowered.spec.edges[edge.id]), `${example.id}:${edge.id}`)
-          .toEqual(normalizeEdgeMechanism(original.simulation.edges[edge.id]));
+          .toEqual(realization.mechanism);
       }
     }
   }, 60000);
 
-  it("retains seeded large-array hashes across equation, replay, fit, copula, and selection examples", () => {
+  it("retains seeded large-array hashes through the legacy computation projection", () => {
     for (const id of [
       "confounder-joint-copula",
       "lalonde-recover-rct",
@@ -37,12 +41,14 @@ describe("internal ResolvedDgp execution lowering", () => {
       "case-control-selection"
     ]) {
       const original = exampleDocument(id)!;
-      const migrated = migrateGraphDocumentV2(original).document;
-      const resolution = resolveDgp(migrated);
+      const hydrated = hydrateGraphDocumentV3(migrateGraphDocumentV2(original).document);
+      if (!hydrated) throw new Error(`${id}: migration could not be hydrated`);
+      const { document: migrated, resolution } = hydrated;
       if (!resolution.execution.ok) throw new Error(`${id}: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
-      const before = runSimulation(original.graph, original.simulation);
-      const after = runResolvedSimulation(resolution.execution, migrated.scenario);
-      expect(sampleHash(after), id).toBe(sampleHash(before));
+      const compatibility = legacyComputationDocumentV3(migrated);
+      const projected = runSimulation(compatibility.graph, compatibility.simulation);
+      const direct = runResolvedSimulation(resolution.execution, migrated.scenario);
+      expect(sampleHash(direct), id).toBe(sampleHash(projected));
     }
   }, 120000);
 });

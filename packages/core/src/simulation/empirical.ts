@@ -304,7 +304,7 @@ function sampleResidual(factor: number[][], rng: () => number): number[] {
 function importanceProposal(condition: SimulationSelectionCondition): NodeProposal {
   return ({ stage, node, distribution, shift, rng }) => {
     if (!isImportanceSamplingValueType(node.variable)) return null;
-    if (stage === "noise" && node.mechanism.combiner !== "additive") return null;
+    if (stage !== "response") return null;
     return guidedDistributionSample(distribution, condition, shift, rng);
   };
 }

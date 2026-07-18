@@ -83,16 +83,16 @@ describe("canonical node evaluator", () => {
     expect(calls).toEqual([]);
   });
 
-  it("lets a root provider supply a structurally classified node", () => {
+  it("lets a source provider supply an equation node", () => {
     const { prepared } = precedenceFixture();
-    expect(prepared.nodeById.get("Y")?.source).toBe("structural");
+    expect(prepared.nodeById.get("Y")?.source).toBe("equation");
     const row = runPreparedCanonicalForward(prepared, createSeededRandomSource(2), 2, {
       rootProvider: ({ nodeId }) => nodeId === "Y" ? 17 : undefined
     });
     expect(row.samples.Y).toEqual([17, 17]);
   });
 
-  it("returns optional edge traces and accepts a noise proposal without duplicating structure", () => {
+  it("returns optional edge traces and accepts a response proposal without duplicating structure", () => {
     const { prepared } = precedenceFixture();
     const x = prepared.nodeById.get("X")!;
     const y = prepared.nodeById.get("Y")!;
@@ -116,11 +116,11 @@ describe("canonical node evaluator", () => {
       }
     });
 
-    expect(stages).toEqual([{ stage: "noise", shift: 2 }]);
+    expect(stages).toEqual([{ stage: "response", shift: 2 }]);
     expect(evaluated).toMatchObject({
       value: 6,
-      source: "structural",
-      noise: 4,
+      source: "equation",
+      noise: null,
       proposal: { logWeight: -0.25, guided: true, possible: true }
     });
     expect(evaluated.contributions).toEqual([
