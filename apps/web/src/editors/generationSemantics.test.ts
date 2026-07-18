@@ -9,6 +9,8 @@ describe("response-law catalogue", () => {
   });
 
   it("uses the complete response equation as the selectable value", () => {
+    expect(RESPONSE_LAW_OPTIONS.find((option) => option.id === "deterministic")?.equation)
+      .toBe("Y = η (deterministic)");
     expect(RESPONSE_LAW_OPTIONS.find((option) => option.id === "bernoulli_logit")?.equation)
       .toBe("Y ~ Bernoulli(p = logistic(η))");
     expect(RESPONSE_LAW_OPTIONS.find((option) => option.id === "normal")?.equation)

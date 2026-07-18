@@ -12,7 +12,7 @@ export interface ResponseLawOption {
 }
 
 export const RESPONSE_LAW_OPTIONS: readonly ResponseLawOption[] = [
-  { id: "deterministic", family: "continuous", label: "Deterministic", equation: "Y = η", law: { kind: "deterministic" } },
+  { id: "deterministic", family: "continuous", label: "Deterministic", equation: "Y = η (deterministic)", law: { kind: "deterministic" } },
   { id: "normal", family: "continuous", label: "Normal", equation: "Y ~ Normal(mean = η, sd = σ)", law: { kind: "normal", sd: 1 } },
   { id: "student_t", family: "continuous", label: "Student t", equation: "Y ~ Student-t(location = η, scale = s, df = ν)", law: { kind: "student_t", scale: 1, df: 5 } },
   { id: "laplace", family: "continuous", label: "Laplace", equation: "Y ~ Laplace(location = η, scale = b)", law: { kind: "laplace", scale: 1 } },
