@@ -6,7 +6,7 @@ import {
   normalizeVariableModel
 } from "@nudagitty/core";
 import type {
-  AnalysisQuestionSpace,
+  AtomicAnalysisQuestionSpace,
   AtomicPairAnalysis,
   GMethodsComparison,
   GraphDocument,
@@ -27,7 +27,7 @@ type StrategyQuestion = {
 
 export function QuestionSpacePanel(props: {
   document: GraphDocument;
-  space: AnalysisQuestionSpace;
+  space: AtomicAnalysisQuestionSpace;
   derived: SimulationDerivedCache;
   pair: ScatterPair;
   onPair: (pair: ScatterPair) => void;

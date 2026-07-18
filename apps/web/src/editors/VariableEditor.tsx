@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useWorkbenchStore } from "../store/workbenchStore";
-import { candidateInstruments, classifyConditioned, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, residualDiagnostics } from "@nudagitty/core";
+import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, residualDiagnostics } from "@nudagitty/core";
 import type { ResidualDiagnostic } from "@nudagitty/core";
 import type {
-  AnalysisOperation,
   EdgeMechanism,
   GraphDocument,
   GraphDocumentV3,
@@ -20,23 +19,20 @@ import type {
   VariableModel
 } from "@nudagitty/core";
 import type { SimulationDerivedCache } from "../app/types";
-import { PLANNED_CAUSAL_MODULES, VARIABLE_TYPES } from "../app/constants";
+import { VARIABLE_TYPES } from "../app/constants";
 import type { ScatterPair } from "../shared/pairs";
 import type { WorkbenchMode } from "../shared/workbench";
-import { OPERATION_BLURBS, OPERATION_LABELS, deriveOperation } from "../shared/operations";
 import { clamp, coerceBinary, formatInputNumber, formatSignedValue, formatValue } from "../shared/formatting";
-import { badControlWarning, describeEstimand } from "../outputs/estimand";
 import type { ImposeSpec } from "./ImposedEffectPad";
 import { FamilyGuardrail } from "./FamilyGuardrail";
-import { EstimandFormula, NodeName } from "../outputs/EstimandFormula";
-import { nodeDisplayName, nodeOutputLabel } from "../compute/format";
+import { NodeName } from "../outputs/EstimandFormula";
+import { nodeDisplayName } from "../compute/format";
 import { analyticDistributionLabel, defaultDistribution, valueTypeFromDistribution, valueTypeLabel } from "../compute/distributionPlot";
 import { conditioningSliderBounds, conditioningSliderStep, roundToStep } from "../compute/conditioning";
 import { Checkbox, InfoDot, NumberField, RoleToggle, TactileNumberField } from "../controls";
 import { depStateOf, EquationBlock } from "./EquationBlock";
 import { EdgeEditor, EdgePanel } from "./EdgeEditor";
 import { DistributionEditor } from "./DistributionEditor";
-import { AdjustmentMethodEditor } from "./adjustment";
 import {
   allowedNoiseKinds,
   defaultNoiseForKind,
@@ -282,7 +278,6 @@ export function SelectionEditor(props: {
   onVariableChange: (nodeId: string, variable: VariableModel) => void;
   onOverride: (id: string, value: number | null) => void;
   onSelectionCondition: (nodeId: string, condition: SimulationSelectionCondition | null) => void;
-  onSetOperation: (nodeId: string, operation: AnalysisOperation) => void;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
   onEdgeMechanism: (edge: GraphEdge, patch: Partial<EdgeMechanism>) => void;
   onImposedEffect: (patch: Partial<ImposedEffect>) => void;
@@ -314,7 +309,6 @@ export function SelectionEditor(props: {
     onVariableChange={props.onVariableChange}
     onOverride={props.onOverride}
     onSelectionCondition={props.onSelectionCondition}
-    onSetOperation={props.onSetOperation}
     onSetDataMode={props.onSetDataMode}
     onCoefficient={props.onCoefficient}
     onPinNumber={props.onPinNumber}
@@ -351,7 +345,8 @@ export function BasicSelectionEditor(props: Parameters<typeof SelectionEditor>[0
     const node = props.node;
     const activeIntervention = Object.hasOwn(props.document.simulation.overrides ?? {}, node.id);
     const activeSelection = Object.hasOwn(props.document.simulation.selections ?? {}, node.id);
-    const isInstrumentCandidate = candidateInstruments(props.document.graph).includes(node.id);
+    const exposureCandidate = props.intent.analysis.questionSpace.exposureCandidates.includes(node.id);
+    const outcomeCandidate = props.intent.analysis.questionSpace.outcomeCandidates.includes(node.id);
     return (
       <div className="selection-editor basic-selection-editor" aria-label={`Variable ${node.id}`}>
         <div className="selection-editor-header">
@@ -361,17 +356,13 @@ export function BasicSelectionEditor(props: Parameters<typeof SelectionEditor>[0
           </div>
         </div>
         <div className="selection-editor-body">
-          <div className="selection-editor-block basic-causal-roles">
-            <strong>Use this variable</strong>
-            <p className="muted">Adjusting for the common cause should change the result.</p>
-            <div className="role-toggle-grid">
-              <RoleToggle label="exposure" checked={node.roles.exposure} onChange={() => props.onToggleRole(node.id, "exposure")} />
-              <RoleToggle label="outcome" checked={node.roles.outcome} onChange={() => props.onToggleRole(node.id, "outcome")} />
-              <RoleToggle label="adjust for" checked={node.roles.adjusted} onChange={() => props.onToggleRole(node.id, "adjusted")} />
-              <RoleToggle label="unobserved" checked={node.roles.latent} onChange={() => props.onToggleRole(node.id, "latent")} />
-              <RoleToggle label="instrument" checked={node.roles.instrument} disabled={!isInstrumentCandidate && !node.roles.instrument} onChange={() => props.onToggleRole(node.id, "instrument")} />
-            </div>
-          </div>
+          <CausalQuestionStrip
+            nodeId={node.id}
+            exposureCandidate={exposureCandidate}
+            outcomeCandidate={outcomeCandidate}
+            observed={!node.roles.latent}
+            onToggleRole={props.onToggleRole}
+          />
 
           <div className="basic-causal-module-stack">
             <details className="basic-causal-module" open={activeIntervention}>
@@ -387,20 +378,6 @@ export function BasicSelectionEditor(props: Parameters<typeof SelectionEditor>[0
                 {activeSelection && <strong>active</strong>}
               </summary>
               <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
-            </details>
-            <details className="basic-causal-module">
-              <summary>
-                <span>Adjustment method</span>
-                {node.roles.adjusted && <strong>used</strong>}
-              </summary>
-              <AdjustmentMethodEditor
-                node={node}
-                document={props.document}
-                simulation={props.simulation}
-                derived={props.derived}
-                outputPair={props.outputPair}
-                onVariableChange={props.onVariableChange}
-              />
             </details>
           </div>
         </div>
@@ -627,7 +604,6 @@ export function VariableEditor(props: {
   onVariableChange: (nodeId: string, variable: VariableModel) => void;
   onOverride: (id: string, value: number | null) => void;
   onSelectionCondition: (nodeId: string, condition: SimulationSelectionCondition | null) => void;
-  onSetOperation: (nodeId: string, operation: AnalysisOperation) => void;
   onSetDataMode: (nodeId: string, mode: "read" | "fit" | "author") => void;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
   onPinNumber: (ref: ParameterRef) => void;
@@ -645,7 +621,6 @@ export function VariableEditor(props: {
   const parentIds = props.document.graph.edges.filter((edge) => edge.kind === "directed" && edge.target === node.id).map((edge) => edge.source);
   const isRoot = parentIds.length === 0;
   // The instrument role is contextual: offerable only on a structural candidate (or to un-assign one).
-  const isInstrumentCandidate = useMemo(() => candidateInstruments(props.document.graph).includes(node.id), [props.document.graph, node.id]);
   const residual = useMemo(() => residualDiagnostics(props.intent, node.id), [props.intent, node.id]);
   // Clicking a node's ε satellite requests a jump to its residual-test panel (nonce re-fires on re-click).
   const residualRef = useRef<HTMLDivElement | null>(null);
@@ -690,23 +665,8 @@ export function VariableEditor(props: {
     }
   };
 
-  const currentOperation = deriveOperation(props.document, node.id);
-  const exposureNode = props.document.graph.nodes.find((candidate) => candidate.id === props.outputPair.x)
-    ?? props.document.graph.nodes.find((candidate) => candidate.roles.exposure);
-  const outcomeNode = props.document.graph.nodes.find((candidate) => candidate.id === props.outputPair.y)
-    ?? props.document.graph.nodes.find((candidate) => candidate.roles.outcome);
-  const isBinaryVariable = variable.valueType === "binary";
-  const estimand = describeEstimand({
-    operation: currentOperation,
-    exposureLabel: exposureNode ? nodeOutputLabel(exposureNode) : props.outputPair.x,
-    outcomeLabel: outcomeNode ? nodeOutputLabel(outcomeNode) : props.outputPair.y,
-    nodeLabel: node.id,
-    value: isBinaryVariable ? 1 : undefined
-  });
-  const conditionVerdict = currentOperation === "select" || currentOperation === "condition" || currentOperation === "adjust"
-    ? classifyConditioned(props.document.graph, node.id, { exposures: [props.outputPair.x], outcomes: [props.outputPair.y] })
-    : null;
-  const badControl = conditionVerdict ? badControlWarning(node.id, conditionVerdict.classification) : null;
+  const exposureCandidate = props.intent.analysis.questionSpace.exposureCandidates.includes(node.id);
+  const outcomeCandidate = props.intent.analysis.questionSpace.outcomeCandidates.includes(node.id);
 
   return (
     <div className="selection-editor" aria-label={`Variable ${node.id}`}>
@@ -918,65 +878,23 @@ export function VariableEditor(props: {
             </div>
           );
         })()}
-        <div className="operation-panel">
-          <div className="operation-panel-head">
-            <strong>Analysis operation</strong>
-            <span className="variable-pill">{OPERATION_LABELS[currentOperation]}</span>
-          </div>
-          <div className="operation-selector" role="group" aria-label="Analysis operation">
-            {(["none", "intervene", "select", "condition", "adjust"] as AnalysisOperation[]).map((operation) => (
-              <button
-                type="button"
-                key={operation}
-                className={currentOperation === operation ? "active" : ""}
-                aria-pressed={currentOperation === operation}
-                title={OPERATION_BLURBS[operation]}
-                onClick={() => props.onSetOperation(node.id, operation)}
-              >{OPERATION_LABELS[operation]}</button>
-            ))}
-          </div>
-          <p className="operation-blurb">{OPERATION_BLURBS[currentOperation]}</p>
-          <div className="operation-estimand">
-            <EstimandFormula tokens={estimand.formalTokens} />
-            <span>{estimand.plain}</span>
-          </div>
-          {badControl && <p className="operation-bad-control">⚠ {badControl}</p>}
-        </div>
+        <CausalQuestionStrip
+          nodeId={node.id}
+          exposureCandidate={exposureCandidate}
+          outcomeCandidate={outcomeCandidate}
+          observed={!node.roles.latent}
+          onToggleRole={props.onToggleRole}
+        />
 
-        {/* Contextual parameters for the chosen analysis operation. The operation selector
-            above is the single control — there is no separate tab strip, and adjusted/selected
-            are no longer free-standing role toggles (they are implied by Adjust/Select). */}
-        {currentOperation === "intervene" && <div className="variable-op-params intervention-tab-panel">
-          <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
-          <PlannedModuleSet />
-        </div>}
-
-        {currentOperation === "select" && <div className="variable-op-params selection-tab-panel">
-          <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
-        </div>}
-
-        {(currentOperation === "condition" || currentOperation === "adjust") && <div className="variable-op-params adjustment-tab-panel">
-          <AdjustmentMethodEditor
-            node={node}
-            document={props.document}
-            simulation={props.simulation}
-            derived={props.derived}
-            outputPair={props.outputPair}
-            onVariableChange={props.onVariableChange}
-          />
-        </div>}
+        <details className="output-box editor-section node-scenario-section">
+          <summary><strong>Scenario</strong><span>interventions and sample inclusion</span></summary>
+          <div className="editor-section-body">
+            <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
+            <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
+          </div>
+        </details>
 
         <div className="variable-tab-panel" role="group" aria-label="Model and structure">
-          <div className="selection-editor-block">
-            <strong>Roles</strong>
-            <div className="role-toggle-row">
-              <RoleToggle label="exposure" checked={node.roles.exposure} onChange={() => props.onToggleRole(node.id, "exposure")} />
-              <RoleToggle label="outcome" checked={node.roles.outcome} onChange={() => props.onToggleRole(node.id, "outcome")} />
-              <RoleToggle label="unobserved" checked={node.roles.latent} onChange={() => props.onToggleRole(node.id, "latent")} />
-              <RoleToggle label="instrument" checked={node.roles.instrument} disabled={!isInstrumentCandidate && !node.roles.instrument} onChange={() => props.onToggleRole(node.id, "instrument")} />
-            </div>
-          </div>
-
           {!isRoot && parentIds.length >= 2 && <details className="output-box editor-section">
             <summary><strong>Interactions</strong></summary>
             <div className="editor-section-body">
@@ -1013,18 +931,35 @@ export function VariableEditor(props: {
   );
 }
 
-export function PlannedModuleSet() {
+export function CausalQuestionStrip(props: {
+  nodeId: string;
+  exposureCandidate: boolean;
+  outcomeCandidate: boolean;
+  observed: boolean;
+  onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
+}) {
   return (
-    <div className="module-set">
-      <strong className="module-set-title">Planned intervention modules</strong>
-      <div className="planned-module-list">
-        {PLANNED_CAUSAL_MODULES.map((module) => (
-          <div className="module-card planned" aria-disabled="true" key={module.id} title="Planned module">
-            <span>{module.label}</span>
-            <span className="module-badge planned">planned</span>
-          </div>
-        ))}
+    <div className="causal-question-strip">
+      <div className={`causal-question-role-group${props.observed ? "" : " unavailable"}`}>
+        <span className="causal-question-strip-label">Causal question</span>
+        <div className="causal-question-role-buttons" role="group" aria-label="Causal question roles">
+          <RoleToggle label="exposure" checked={props.exposureCandidate} disabled={!props.observed} onChange={() => props.onToggleRole(props.nodeId, "exposure")} />
+          <RoleToggle label="outcome" checked={props.outcomeCandidate} disabled={!props.observed} onChange={() => props.onToggleRole(props.nodeId, "outcome")} />
+        </div>
       </div>
+      <label className="observed-switch">
+        <span className="causal-question-strip-label">Observed</span>
+        <span className="observed-switch-control">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Observed"
+            checked={props.observed}
+            onChange={() => props.onToggleRole(props.nodeId, "latent")}
+          />
+          <span className="observed-switch-track" aria-hidden="true"><i /></span>
+        </span>
+      </label>
     </div>
   );
 }

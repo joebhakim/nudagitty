@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzeGraph, analyzeQuestionSpace } from "./analysis";
+import { analysisIntentFromLegacyGraph, createDefaultAnalysisPlan, withAnalysisPlan } from "./analysisPlan";
 import { parseModel } from "./parser";
 
 describe("causal analysis", () => {
@@ -63,6 +64,33 @@ describe("causal analysis", () => {
     expect(pair("X2", "Y1").totalEffect.valid).toBe(true);
     expect(pair("X2", "Y2").totalEffect.valid).toBe(true);
     expect(doc.graph.nodes.filter((node) => node.roles.outcome).map((node) => node.id)).toEqual(["Y1", "Y2"]);
+  });
+
+  it("evaluates every pair with that pair's own analysis plan", () => {
+    const doc = parseModel(`dag {
+      X1 [exposure]
+      X2 [exposure]
+      Y [outcome]
+      Z
+      Z -> X1
+      Z -> X2
+      Z -> Y
+      X1 -> Y
+      X2 -> Y
+    }`).document;
+    const intent = withAnalysisPlan(
+      analysisIntentFromLegacyGraph(doc.graph),
+      createDefaultAnalysisPlan(doc.graph, { treatments: ["X1"], outcome: "Y" }, {
+        kind: "adjusted",
+        covariates: [{ nodeId: "Z", encoding: { kind: "native" } }]
+      })
+    );
+    const space = analyzeQuestionSpace(doc.graph, intent);
+    const pair = (exposure: string) => space.pairs.find((item) => item.exposure === exposure)!.analysis;
+    expect(pair("X1").totalEffect.valid).toBe(true);
+    expect(pair("X1").adjusted).toEqual(["Z"]);
+    expect(pair("X2").totalEffect.valid).toBe(false);
+    expect(pair("X2").adjusted).toEqual([]);
   });
 
   it("accepts a set-valued query for a grouped exposure regimen", () => {

@@ -59,14 +59,6 @@ export type MeasurementModelKind =
   | "rounded"
   | "missing_prone";
 
-export type InterventionKind =
-  | "none"
-  | "hard_do"
-  | "soft_shift"
-  | "stochastic"
-  | "policy"
-  | "manual_override";
-
 export type SimulationDisplayMode =
   | "single_draw"
   | "expected_value"
@@ -86,13 +78,6 @@ export interface VariableMeasurementModel {
   missingRate: number;
   lowerLimit: number | null;
   upperLimit: number | null;
-}
-
-export interface VariableInterventionModel {
-  kind: InterventionKind;
-  value: number;
-  shift: number;
-  probability: number;
 }
 
 export interface VariableSimulationView {
@@ -127,7 +112,6 @@ export interface VariableModel {
   unit: string;
   categories: string[];
   measurement: VariableMeasurementModel;
-  intervention: VariableInterventionModel;
   simulation: VariableSimulationView;
   adjustment: VariableAdjustmentModel;
   tags: string[];
@@ -595,7 +579,7 @@ export interface AtomicPairAnalysis {
 }
 
 /** The complete atomic Cartesian product implied by the graph's declared roles. */
-export interface AnalysisQuestionSpace {
+export interface AtomicAnalysisQuestionSpace {
   exposures: string[];
   outcomes: string[];
   pairs: AtomicPairAnalysis[];

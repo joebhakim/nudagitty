@@ -1,8 +1,6 @@
 import { serializeTikz } from "@nudagitty/core";
 import type { GraphDocumentV3, GraphModel } from "@nudagitty/core";
 import type { ShareStatus } from "../app/types";
-import type { OutcomeModelSpecByAnalysis } from "../outputs/outcomeModelState";
-import { attachAnalysisModels } from "../outputs/outcomeModelPersistence";
 import {
   SHARE_COMPACT_HASH_KEY,
   SHARE_DOCUMENT_HASH_KEY,
@@ -14,7 +12,7 @@ import {
   exampleRoutePath
 } from "../shared/appState";
 
-export async function compactShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null, analysisModels: OutcomeModelSpecByAnalysis = {}): Promise<string> {
+export async function compactShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
   const url = new URL(window.location.href);
   // A document identical to a curated example needs no payload at all — just name it (~60 chars).
   const exampleId = canonicalShareExampleId(document, activeExampleId);
@@ -22,20 +20,20 @@ export async function compactShareUrlForDocument(document: GraphDocumentV3, acti
     url.pathname = exampleRoutePath(exampleId);
     url.search = "";
     url.hash = "";
-    return attachAnalysisModels(url.toString(), analysisModels);
+    return url.toString();
   }
   const encoded = await encodeCompactShareDocument(document, activeExampleId);
   url.pathname = WORKBENCH_ROUTE_PATH;
   url.hash = `${SHARE_COMPACT_HASH_KEY}=${encoded}`;
-  return attachAnalysisModels(url.toString(), analysisModels);
+  return url.toString();
 }
 
-export async function fullShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null, analysisModels: OutcomeModelSpecByAnalysis = {}): Promise<string> {
+export async function fullShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
   const url = new URL(window.location.href);
   const encoded = await encodeWorkbenchSnapshot(createWorkbenchSnapshot(document, activeExampleId));
   url.pathname = WORKBENCH_ROUTE_PATH;
   url.hash = `${SHARE_DOCUMENT_HASH_KEY}=${encoded}`;
-  return attachAnalysisModels(url.toString(), analysisModels);
+  return url.toString();
 }
 
 export function hashMatchesPaperNetwork(hash: string): boolean {

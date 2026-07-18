@@ -9,10 +9,9 @@ import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge
 
 export { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
 
-type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "intervention" | "adjustment">> & {
+type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "adjustment">> & {
   measurement?: Partial<VariableModel["measurement"]>;
   simulation?: Partial<VariableModel["simulation"]>;
-  intervention?: Partial<VariableModel["intervention"]>;
   adjustment?: Partial<VariableModel["adjustment"]>;
 };
 
@@ -436,7 +435,6 @@ export function setVariable(document: GraphDocument, id: string, patch: Variable
         ...patch,
         measurement: patch.measurement ? { ...variable.measurement, ...patch.measurement } : variable.measurement,
         simulation: patch.simulation ? { ...variable.simulation, ...patch.simulation } : variable.simulation,
-        intervention: patch.intervention ? { ...variable.intervention, ...patch.intervention } : variable.intervention,
         adjustment: patch.adjustment ? { ...variable.adjustment, ...patch.adjustment } : variable.adjustment
       })
     };

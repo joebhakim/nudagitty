@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import {
   applyDgpCommand,
+  projectQuestionSpaceToGraph,
   resolveDgp,
   serializeModel
 } from "@nudagitty/core";
@@ -79,9 +80,9 @@ function commitState(state: WorkbenchStore, next: GraphDocumentV3): Partial<Work
     history: [...state.history.slice(-80), structuredClone(state.document)],
     future: [],
     document,
-    modelText: serializeModel(document.graph),
+    modelText: serializeModel(projectQuestionSpaceToGraph(document.graph, document.analysis)),
     modelDirty: false,
-    scatterPair: reconcileScatterPair(document.graph, state.scatterPair),
+    scatterPair: reconcileScatterPair(document.graph, state.scatterPair, document.analysis),
     workspaceModified: !documentMatchesExample(document, state.activeExampleId),
     restoredWorkspace: false,
   };
@@ -107,9 +108,9 @@ export async function hydrateWorkbenchState(): Promise<void> {
     activeExampleId: loaded.activeExampleId,
     workspaceModified: loaded.workspaceModified,
     restoredWorkspace: loaded.source === "local" && loaded.workspaceModified,
-    modelText: serializeModel(loaded.document.graph),
+    modelText: serializeModel(projectQuestionSpaceToGraph(loaded.document.graph, loaded.document.analysis)),
     modelDirty: false,
-    scatterPair: defaultScatterPair(loaded.document.graph),
+    scatterPair: defaultScatterPair(loaded.document.graph, loaded.document.analysis),
     history: [],
     future: []
   });
@@ -135,9 +136,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   activeExampleId: initialState.activeExampleId,
   workspaceModified: initialState.workspaceModified,
   restoredWorkspace: false,
-  modelText: serializeModel(initialDocument.graph),
+  modelText: serializeModel(projectQuestionSpaceToGraph(initialDocument.graph, initialDocument.analysis)),
   modelDirty: false,
-  scatterPair: defaultScatterPair(initialDocument.graph),
+  scatterPair: defaultScatterPair(initialDocument.graph, initialDocument.analysis),
   showProvenance: false,
   toggleProvenance: () => set((state) => ({ showProvenance: !state.showProvenance })),
   focusResidual: null,
@@ -150,9 +151,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       history: state.history.slice(0, -1),
       future: [structuredClone(state.document), ...state.future],
       document: previous,
-      modelText: serializeModel(previous.graph),
+      modelText: serializeModel(projectQuestionSpaceToGraph(previous.graph, previous.analysis)),
       modelDirty: false,
-      scatterPair: reconcileScatterPair(previous.graph, state.scatterPair),
+      scatterPair: reconcileScatterPair(previous.graph, state.scatterPair, previous.analysis),
       workspaceModified: !documentMatchesExample(previous, state.activeExampleId),
       restoredWorkspace: false
     };
@@ -164,9 +165,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       history: [...state.history, structuredClone(state.document)],
       future: state.future.slice(1),
       document: next,
-      modelText: serializeModel(next.graph),
+      modelText: serializeModel(projectQuestionSpaceToGraph(next.graph, next.analysis)),
       modelDirty: false,
-      scatterPair: reconcileScatterPair(next.graph, state.scatterPair),
+      scatterPair: reconcileScatterPair(next.graph, state.scatterPair, next.analysis),
       workspaceModified: !documentMatchesExample(next, state.activeExampleId),
       restoredWorkspace: false
     };
@@ -199,9 +200,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     history: [],
     future: [],
     selection: null,
-    modelText: serializeModel(document.graph),
+    modelText: serializeModel(projectQuestionSpaceToGraph(document.graph, document.analysis)),
     modelDirty: false,
-    scatterPair: defaultScatterPair(document.graph)
+    scatterPair: defaultScatterPair(document.graph, document.analysis)
   }),
   dismissRestoredWorkspace: () => set({ restoredWorkspace: false }),
   setModelText: (modelText) => set({ modelText }),

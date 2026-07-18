@@ -1,4 +1,5 @@
 import { cloneGraph, defaultEdgeMechanism, defaultNodeMechanism, nowIso } from "../graph";
+import { analysisIntentFromLegacyGraph, normalizeAnalysisIntent, stripLegacyAnalysisRoles } from "../analysisPlan";
 import generatedExamples from "../examples/generated-v3.json";
 import type { GraphModel } from "../types";
 import { resolveDgp } from "./resolveDgp";
@@ -7,7 +8,11 @@ import type { GraphDocumentV3 } from "./schemaV3";
 
 export function exampleDocumentV3(id: string): GraphDocumentV3 | null {
   const fixture = (generatedExamples as unknown as Record<string, GraphDocumentV3>)[id];
-  return fixture ? structuredClone(fixture) : null;
+  if (!fixture) return null;
+  const document = structuredClone(fixture);
+  document.analysis = normalizeAnalysisIntent(document.analysis, document.graph);
+  document.graph = stripLegacyAnalysisRoles(document.graph);
+  return document;
 }
 
 export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Untitled model"): GraphDocumentV3 {
@@ -28,7 +33,7 @@ export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Unti
     schemaVersion: 3,
     id: `model-${Math.random().toString(36).slice(2, 10)}`,
     title,
-    graph: model,
+    graph: stripLegacyAnalysisRoles(model),
     data: { datasets: {}, attachments: [], derivations: [] },
     dgp: {
       nodeSources: Object.fromEntries(model.nodes.map((node) => [node.id, { kind: "equation" as const }])),
@@ -46,6 +51,7 @@ export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Unti
       selections: {},
       nodeViews: Object.fromEntries(model.nodes.map((node) => [node.id, { ...node.variable.simulation }]))
     },
+    analysis: analysisIntentFromLegacyGraph(model),
     materialization: { status: "unresolved", parameters: [], artifacts: [], fits: {}, constraints: {} },
     metadata: {
       longitudinal: {

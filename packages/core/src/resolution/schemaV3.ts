@@ -1,4 +1,5 @@
 import type { CovariateDataset } from "../data/dataset";
+import type { AnalysisIntent } from "../analysisPlan";
 import type {
   CopulaBlock,
   EdgeMechanism,
@@ -335,6 +336,7 @@ export interface GraphDocumentV3 {
   data: DataIntent;
   dgp: DgpIntent;
   scenario: ScenarioSpec;
+  analysis: AnalysisIntent;
   materialization: ResolutionMaterialization;
   metadata: DocumentMetadataV3;
   updatedAt: string;

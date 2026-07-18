@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, exampleDocument, exampleDocumentV3, projectGraphDocumentV3ToV2 } from "@nudagitty/core";
+import { EXAMPLES, exampleDocument, exampleDocumentV3, projectGraphDocumentV3ToV2, withAnalysisPlan } from "@nudagitty/core";
 import {
   createWorkbenchAutosave,
   decodeCompactShareDocument,
@@ -73,6 +73,22 @@ describe("schema-v3 compact share codec", () => {
     const decoded = (await decodeCompactShareDocument(await encodeCompactShareDocument(document, null)))!.document;
     expect(decoded.dgp.copulaBlocks).toEqual(document.dgp.copulaBlocks);
     expect(decoded.materialization.artifacts).toEqual(document.materialization.artifacts);
+  });
+
+  it("carries pair-scoped outcome models inside the canonical analysis plan", async () => {
+    const document = exampleDocumentV3("simpson-severity")!;
+    const plan = document.analysis.plans[0]!;
+    document.analysis = withAnalysisPlan(document.analysis, {
+      ...plan,
+      outcomeModelSpec: {
+        ...plan.outcomeModelSpec,
+        terms: plan.outcomeModelSpec.terms.map((term) => term.role === "exposure"
+          ? { ...term, basis: { kind: "quadratic" as const } }
+          : term)
+      }
+    });
+    const decoded = (await decodeCompactShareDocument(await encodeCompactShareDocument(document, null)))!.document;
+    expect(decoded.analysis).toEqual(document.analysis);
   });
 
   it("detects a dataset omitted from a link without erasing its attachment intent", async () => {

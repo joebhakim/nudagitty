@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { computeDoseResponseCurves, normalizeVariableModel } from "@nudagitty/core";
-import type { ContinuousEffectComparison, DoseResponseCurves, GraphModel, GraphNode, OutcomeModelSpec, SimulationResult, SimulationSpec } from "@nudagitty/core";
+import { cohortFromSimulationResult, computeDoseResponseCurves, estimateInstrument, normalizeVariableModel } from "@nudagitty/core";
+import type { AnalysisIntent, AnalysisPlan, ContinuousEffectComparison, DoseResponseCurves, GraphModel, SimulationResult, SimulationSpec } from "@nudagitty/core";
 import { coerceBinary, formatPercent, formatPercentagePoints, formatSignedValue, formatValue, formatWeightedCount } from "../shared/formatting";
 import {
   CategoryOutcomePlot,
@@ -15,7 +15,6 @@ import type { RiskBin, ScatterPoint } from "../charts/CategoryOutcomePlot";
 import { ScatterChart } from "../charts/ScatterChart";
 import { paddedDomain } from "../charts/chartFrame";
 import { trackInfoOverlayOpened } from "../analytics";
-import { displayNodeName } from "../outputs/estimand";
 import { HighlightNames, SvgAxisName } from "../shared/NodeNames";
 import { stratifyRiskCurves } from "../outputs/stratify";
 import type { StratifiedRiskContrast } from "../outputs/stratify";
@@ -28,6 +27,8 @@ import { resultPendingActive, resultPendingDetail, shortNodeLabel } from "../com
 
 export function ScatterplotPanel(props: {
   graph: GraphModel;
+  analysis?: AnalysisIntent;
+  plan?: AnalysisPlan;
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
   pair: ScatterPair;
@@ -35,24 +36,22 @@ export function ScatterplotPanel(props: {
   pendingLabel?: string;
   variant?: "default" | "demo";
   simulationSpec?: SimulationSpec;
-  outcomeModelSpec?: OutcomeModelSpec;
   continuousEffect?: ContinuousEffectComparison | null;
-  onPair: (pair: ScatterPair) => void;
   onSelectNode: (id: string) => void;
 }) {
   const nodes = [...props.graph.nodes].sort((a, b) => a.id.localeCompare(b.id));
-  const pair = reconcileScatterPair(props.graph, props.pair);
+  const pair = reconcileScatterPair(props.graph, props.pair, props.analysis);
   // User-tunable point opacity (persisted) — replaces the auto/adaptive alpha. Lets the user dial in
   // overplotting for their own data instead of guessing a heuristic.
   const [pointAlpha, setPointAlpha] = useState<number>(() => {
     try { const v = parseFloat(localStorage.getItem("nudagitty.pointAlpha") ?? ""); return Number.isFinite(v) ? v : 0.4; } catch { return 0.4; }
   });
   useEffect(() => { try { localStorage.setItem("nudagitty.pointAlpha", String(pointAlpha)); } catch { /* ignore */ } }, [pointAlpha]);
-  const roleOptions = scatterPairOptions(props.graph);
+  const roleOptions = scatterPairOptions(props.graph, props.analysis);
   const exposureOptionIds = new Set(roleOptions.exposures);
   const outcomeOptionIds = new Set(roleOptions.outcomes);
-  const exposureOptions = nodes.filter((node) => exposureOptionIds.has(node.id));
-  const outcomeOptions = nodes.filter((node) => outcomeOptionIds.has(node.id));
+  const exposureOptions = nodes.filter((node) => exposureOptionIds.has(node.id) && node.id !== pair.y);
+  const outcomeOptions = nodes.filter((node) => outcomeOptionIds.has(node.id) && node.id !== pair.x);
   const hasRolePairOptions = exposureOptions.length > 0 && outcomeOptions.length > 0;
   const xState = props.simulation.nodeStates[pair.x];
   const yState = props.simulation.nodeStates[pair.y];
@@ -92,7 +91,6 @@ export function ScatterplotPanel(props: {
   const stratifiedContrast = continuousBinaryPair && stratifyNode
     ? stratifyRiskCurves(props.simulation, pair.x, pair.y, stratifyNode.id, 7)
     : null;
-  const relationPreposition = "by";
   const detailRows = pairwiseDetailRows({
     summary: pairSummary,
     xLabel,
@@ -122,7 +120,16 @@ export function ScatterplotPanel(props: {
         ? { grid: props.continuousEffect.grid, values: gComputation.curve }
         : undefined
     });
-  }, [props.variant, props.simulationSpec, props.graph, props.simulation, pair.x, pair.y, props.continuousEffect, props.outcomeModelSpec]);
+  }, [props.variant, props.simulationSpec, props.graph, props.simulation, pair.x, pair.y, props.continuousEffect]);
+  const ivEstimate = useMemo(() => {
+    if (props.plan?.view.kind !== "instrumental" || props.plan.treatments.length !== 1 || !props.plan.treatments[0]) return null;
+    const cohort = cohortFromSimulationResult(props.simulation);
+    return estimateInstrument(cohort.rows, cohort.weights, {
+      instrument: props.plan.view.instrument,
+      treatment: props.plan.treatments[0],
+      outcome: props.plan.outcome
+    });
+  }, [props.plan, props.simulation]);
 
   if (nodes.length < 2) return <p className="muted">Add at least two variables to compare simulated observations.</p>;
   const demoVariant = props.variant === "demo";
@@ -133,33 +140,15 @@ export function ScatterplotPanel(props: {
     return (
       <div className={demoVariant ? "scatterplot-panel demo-scatterplot scatter-empty" : "scatterplot-panel scatter-empty"} aria-busy={resultPendingActive(props.pending)}>
         <p className="scatter-empty-title">Mark an exposure and an outcome</p>
-        <p className="scatter-empty-hint muted">Click a variable on the canvas, then turn on <b>exposure</b> — and <b>outcome</b> on another — in its “Use this variable” toggles. Their relationship will appear here.</p>
+        <p className="scatter-empty-hint muted">Click a variable on the canvas, then include it <b>as exposure</b> in the question space. Include another <b>as outcome</b>. Their relationship will appear here.</p>
       </div>
     );
   }
 
   return (
     <div className={demoVariant ? "scatterplot-panel demo-scatterplot" : "scatterplot-panel"} aria-busy={resultPendingActive(props.pending)}>
-      {!demoVariant && <div className="pairwise-relation-header">
-        {hasRolePairOptions ? (
-          <div className="pairwise-relation-title" aria-label={`${yLabel} ${relationPreposition} ${xLabel}`}>
-            <PairVariableSelect
-              axis="y"
-              nodes={outcomeOptions}
-              value={pair.y}
-              onChange={(y) => props.onPair({ ...pair, y })}
-            />
-            <span>{relationPreposition}</span>
-            <PairVariableSelect
-              axis="x"
-              nodes={exposureOptions}
-              value={pair.x}
-              onChange={(x) => props.onPair({ ...pair, x })}
-            />
-          </div>
-        ) : (
-          <p className="pairwise-role-warning muted">Mark at least one exposure and one outcome to choose this output.</p>
-        )}
+      {!demoVariant && <div className="pairwise-relation-header pairwise-plot-tools">
+        <span className="muted">Observed data</span>
         {points.length > 0 && (
           <label className="scatter-alpha-control" title="Point opacity">
             <span aria-hidden="true">α</span>
@@ -173,6 +162,13 @@ export function ScatterplotPanel(props: {
           </div>
         </details>
       </div>}
+      {!demoVariant && props.plan?.view.kind === "instrumental" && (
+        <div className="pairwise-iv-readout" role="status">
+          <span>IV estimate</span>
+          <strong>{ivEstimate?.twoSLS === null || ivEstimate?.twoSLS === undefined ? "unavailable" : formatSignedValue(ivEstimate.twoSLS)}</strong>
+          <small>{ivEstimate ? `first stage ${formatSignedValue(ivEstimate.firstStage)}${ivEstimate.weakInstrument ? " · weak instrument" : ""}` : "No finite instrument contrast is available."}</small>
+        </div>
+      )}
       <ResultsPendingNotice pending={props.pending} label={props.pendingLabel ?? "Updating pairwise output"} />
 
       {binaryPair ? (
@@ -243,26 +239,6 @@ function DoseResponseLegend(props: {
         {hasAdjusted && <span className="dose-key"><span className="dose-swatch adjusted" />adjusted for {adjustForLabel}</span>}
       </div>
     </div>
-  );
-}
-
-function PairVariableSelect(props: {
-  axis: "x" | "y";
-  nodes: GraphNode[];
-  value: string;
-  onChange: (id: string) => void;
-}) {
-  return (
-    <label className="pair-variable-select">
-      <span className="screen-reader-only">{props.axis} variable</span>
-      <select
-        aria-label={`${props.axis} variable`}
-        value={props.value}
-        onChange={(event) => props.onChange(event.target.value)}
-      >
-        {props.nodes.map((node) => <option value={node.id} key={node.id}>{displayNodeName(nodeOutputLabel(node))}</option>)}
-      </select>
-    </label>
   );
 }
 

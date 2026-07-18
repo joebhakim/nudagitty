@@ -275,7 +275,7 @@ Follow-up — unified outcome-model reconstruction (completed 2026-07-17):
 Implemented **`docs/plan-outcome-model-system.md`**: one pair-scoped response/term/modifier grammar,
 independent shapes per predictor, explicit heterogeneity, one fitted prediction contract across binary,
 categorical-exposure, and ordered-dose estimators, exact curve reuse, document+pair persistence in
-autosave/snapshots/share URLs, visible model refusals, and exposure-shape sensitivity. Removed the active
+autosave/snapshots/share URLs through the canonical `AnalysisPlan`, visible model refusals, and exposure-shape sensitivity. Removed the active
 binary ladder, global confounder basis, continuous two-choice prototype, and chart-local fit. GPS/treatment
 modeling and the simulated oracle remain separate and invariant.
 

@@ -65,12 +65,6 @@ export const VARIABLE_TYPES: Array<[VariableModel["valueType"], string]> = [
   ["distributional", "distributional"]
 ];
 
-export const PLANNED_CAUSAL_MODULES = [
-  { id: "soft_shift", label: "Soft intervention" },
-  { id: "stochastic", label: "Stochastic assignment" },
-  { id: "policy", label: "Policy rule" }
-] as const;
-
 export const FRONTLINE_EXAMPLE_IDS = ["tutoring-scores", "simpson-severity"] as const;
 
 export const DESIGN_MODULES: Array<{

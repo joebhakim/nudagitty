@@ -70,8 +70,9 @@ the two terms remain explicit.
 - Explicit modifier terms.
 - Fitting engine and inference requirements.
 
-Analysis state is keyed by document + exposure/outcome pair, included in workspace/share exports,
-and kept out of `GraphModel` and DGP provenance. The UI may visually align a model term with a real
+Analysis state is embedded in the persisted `AnalysisPlan` for each exposure/outcome pair, so ordinary
+workspace, snapshot, and share serialization carry it without a second storage path. It remains out of
+`GraphModel` and DGP provenance. The UI may visually align a model term with a real
 DAG edge when one exists, but it does not mutate or overload that edge. An adjustment term may also
 exist when there is no direct causal `C → Y` edge.
 

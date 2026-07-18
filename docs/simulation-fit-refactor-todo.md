@@ -219,9 +219,8 @@ Recorded app observations at `b7f545bab81304c05acaaface35e4c1f9642a0c2` (`10/10`
   control should expose family, link/combiner, and any legitimate advanced override without a dropdown that
   merely reveals another dropdown.
 - [x] Keep “Estimator setting — outcome model” on the analysis/output side—it changes the estimator, not the
-  DGP—but scope and label it to the active analysis pair/outcome. A single global `outcomeModel` is ambiguous
-  when the graph has multiple outcome variables; consider per-analysis-pair state or at least “Outcome model
-  for Y in X → Y.”
+  DGP—and scope and label it to the active analysis pair/outcome. The complete model now lives on that pair's
+  persisted `AnalysisPlan`; there is no global `outcomeModel` or parallel persistence sidecar.
 - [x] Make split provenance legible in the labels: a node's badge means its *marginal column* comes from data,
   while edge/number badges own the fitted or authored equation. In fitted-DGP examples, “data-derived” nodes
   plus mostly fitted edges and one authored imposed-effect edge are simultaneously correct, but the current

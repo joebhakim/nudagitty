@@ -70,6 +70,7 @@ import { PendingChip } from "../controls";
 import { useMediaQuery } from "../app/useMediaQuery";
 import type { JointSourceCloud, CopulaCoupling, GraphCanvasProps } from "./types";
 import { MultiSelectBar } from "./MultiSelectBar";
+import { GraphLegend } from "./GraphLegend";
 
 const FLOW_NODE_TYPES = { graphNode: FlowGraphNode, copulaCloud: FlowCopulaCloudNode };
 const FLOW_EDGE_TYPES = { graphEdge: FlowGraphEdge };
@@ -180,7 +181,10 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     };
   }), [candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.derived.nodes, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.simulation.nodeStates, props.simulation.values, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
-  const [legendOpen, setLegendOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(props.showProvenance);
+  useEffect(() => {
+    if (props.showProvenance) setLegendOpen(true);
+  }, [props.showProvenance]);
   const [cloudPositions, setCloudPositions] = useState<Record<string, { x: number; y: number }>>({});
   // Forget manual cloud placements when the graph structure changes (e.g. a new example loads).
   useEffect(() => { setCloudPositions({}); }, [viewportSignature]);
@@ -379,24 +383,6 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     <section className="canvas-shell flow-canvas-shell" aria-label="Graph editor">
       <div ref={frameRef} className="flow-canvas-frame" role="application" aria-label="Editable causal graph" onDoubleClick={onCanvasDoubleClick} onPointerDownCapture={onFramePointerDown}>
         {marqueeBox && <div className="canvas-marquee" style={{ left: marqueeBox.left, top: marqueeBox.top, width: marqueeBox.width, height: marqueeBox.height }} />}
-        {props.showProvenance && (
-          <div className="provenance-legend" aria-label="Provenance">
-            <span className="prov-legend-group">node observation</span>
-            <span>
-              <svg className="prov-nodemark" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="9" fill="#1f8a6d" /><g><rect x="-5" y="-4.5" width="10" height="9" rx="1.2" fill="none" stroke="#fff" strokeWidth="1.1" /><line x1="-5" y1="-0.5" x2="5" y2="-0.5" stroke="#fff" strokeWidth="0.9" /><line x1="0" y1="-4.5" x2="0" y2="4.5" stroke="#fff" strokeWidth="0.9" /></g></svg>
-              observed column attached
-            </span>
-            <span>
-              <svg className="prov-nodemark" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="9" fill="#c08a2e" /><text x="0" y="4" textAnchor="middle" fontSize="13" fontStyle="italic" fontWeight="700" fill="#fff">&fnof;</text></svg>
-              no observed column
-            </span>
-            <span className="prov-legend-sep" aria-hidden="true" />
-            <span className="prov-legend-group">edge parameter</span>
-            <span><i className="prov-swatch prov-fitted" />fitted 📌</span>
-            <span><i className="prov-swatch prov-authored" />authored ✎</span>
-            <span><i className="prov-swatch prov-not-learned" />not learned</span>
-          </div>
-        )}
         <ReactFlow<AnyFlowNode, FlowGraphEdge>
           className={`graph-canvas flow-graph-canvas ${denseEdges ? "dense-edges" : ""} ${props.showProvenance ? "show-provenance" : ""}`}
           nodes={allNodes}
@@ -453,7 +439,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       >
         Legend
       </button>
-      {legendOpen && <FlowGraphLegend showNoise={props.showNoiseNodes} />}
+      {legendOpen && <GraphLegend showNoise={props.showNoiseNodes} showProvenance={props.showProvenance} />}
       {props.mode !== "basic" && <div className="canvas-status">
         <span>{props.tool === "edge" ? (props.edgeSource ? `connect from ${props.edgeSource}` : "click a source variable")
           : props.tool === "couple" ? (props.edgeSource ? `couple from ${props.edgeSource} — click another confounder` : "click two confounders to couple")
@@ -465,42 +451,6 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         </div>
       )}
     </section>
-  );
-}
-
-function FlowGraphLegend(props: { showNoise: boolean }) {
-  return (
-    <div className="graph-legend flow-graph-legend" aria-hidden="true">
-      <div className="flow-graph-legend-title">Legend</div>
-      <div className="flow-graph-legend-row">
-        <span className="flow-graph-legend-node exposure" />
-        <span><strong>intervention</strong> — the cause you do()</span>
-      </div>
-      <div className="flow-graph-legend-row">
-        <span className="flow-graph-legend-node outcome" />
-        <span><strong>outcome</strong> — the effect measured</span>
-      </div>
-      <div className="flow-graph-legend-row">
-        <span className="flow-graph-legend-node adjusted" />
-        <span><strong>adjusted</strong> — conditioned on</span>
-      </div>
-      <div className="flow-graph-legend-row">
-        <span className="flow-graph-legend-node selected" />
-        <span><strong>sample marker</strong> — selected sub-population</span>
-      </div>
-      <div className="flow-graph-legend-row">
-        <span className="flow-graph-legend-node latent" />
-        <span><strong>latent</strong> — unobserved</span>
-      </div>
-      <div className="flow-graph-legend-row">
-        <span className="flow-graph-legend-node instrument" />
-        <span><strong>instrument</strong> — an IV</span>
-      </div>
-      {props.showNoise && <div className="flow-graph-legend-row">
-        <span className="flow-graph-legend-node noise" />
-        <span><strong>disturbance (ε)</strong> — a node's own unmodeled causes</span>
-      </div>}
-    </div>
   );
 }
 

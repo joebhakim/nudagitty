@@ -13,7 +13,7 @@ import {
 import type {
   AdjustmentReport,
   AnalysisQuery,
-  AnalysisQuestionSpace,
+  AtomicAnalysisQuestionSpace,
   AnalysisOperation,
   AnalysisReport,
   ConditionalIndependence,
@@ -24,6 +24,8 @@ import type {
   GraphModel,
   InstrumentReport
 } from "./types";
+import { projectAnalysisIntentToGraph } from "./analysisPlan";
+import type { AnalysisIntent, AnalysisQuestionCandidates } from "./analysisPlan";
 
 export function analyzeGraph(graph: GraphModel, query?: AnalysisQuery): AnalysisReport {
   const cycle = findDirectedCycle(graph);
@@ -66,18 +68,27 @@ export function analysisPairKey(exposure: string, outcome: string): string {
   return JSON.stringify([exposure, outcome]);
 }
 
-export function analyzeQuestionSpace(graph: GraphModel): AnalysisQuestionSpace {
-  const sourceIds = exposures(graph);
-  const targetIds = outcomes(graph);
+export function analyzeQuestionSpace(graph: GraphModel, source?: AnalysisQuestionCandidates | AnalysisIntent): AtomicAnalysisQuestionSpace {
+  const intent = source && "questionSpace" in source ? source : undefined;
+  const candidates = intent?.questionSpace ?? (source && "exposureCandidates" in source ? source : undefined);
+  const ids = new Set(graph.nodes.map((node) => node.id));
+  const sourceIds = candidates?.exposureCandidates.filter((id) => ids.has(id)) ?? exposures(graph);
+  const targetIds = candidates?.outcomeCandidates.filter((id) => ids.has(id)) ?? outcomes(graph);
   return {
     exposures: sourceIds,
     outcomes: targetIds,
-    pairs: sourceIds.flatMap((exposure) => targetIds.map((outcome) => ({
-      key: analysisPairKey(exposure, outcome),
-      exposure,
-      outcome,
-      analysis: analyzeGraph(graph, { exposures: [exposure], outcomes: [outcome] })
-    })))
+    pairs: sourceIds.flatMap((exposure) => targetIds.flatMap((outcome) => {
+      if (exposure === outcome) return [];
+      const pairGraph = intent
+        ? projectAnalysisIntentToGraph(graph, intent, { treatments: [exposure], outcome }, selected(graph))
+        : graph;
+      return {
+        key: analysisPairKey(exposure, outcome),
+        exposure,
+        outcome,
+        analysis: analyzeGraph(pairGraph, { exposures: [exposure], outcomes: [outcome] })
+      };
+    }))
   };
 }
 
@@ -150,7 +161,10 @@ function buildConditioningRoles(graph: GraphModel, adjustedIds: string[], select
   };
   // selection takes precedence in the label when a node carries both legacy flags
   for (const id of selectedIds) add(id, "select");
-  for (const id of adjustedIds) add(id, "adjust");
+  for (const id of adjustedIds) {
+    const node = graph.nodes.find((candidate) => candidate.id === id);
+    add(id, node?.variable.adjustment.standardize === false ? "condition" : "adjust");
+  }
   return roles;
 }
 
