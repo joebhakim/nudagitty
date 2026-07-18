@@ -71,7 +71,12 @@ input { font: inherit; }
 }
 
 .setup-summary-example { min-width: 0; }
-.setup-summary-id { display: block; margin-bottom: 4px; color: #8a6652; font: 10px ui-monospace, "DejaVu Sans Mono", monospace; }
+.setup-summary-id-row { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 4px; }
+.setup-summary-id { display: block; min-width: 0; overflow: hidden; color: #8a6652; font: 10px ui-monospace, "DejaVu Sans Mono", monospace; text-overflow: ellipsis; }
+.setup-summary-wip { flex: 0 0 auto; padding: 1px 5px; border-radius: 999px; background: #fbe9c8; color: #80520e; font-size: 8px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; }
+.setup-summary-review { display: grid; gap: 3px; margin: 0 0 7px; padding-left: 8px; border-left: 2px solid #e6bd72; color: #5d625d; font-size: 10px; line-height: 1.35; }
+.setup-summary-review p { margin: 0; }
+.setup-summary-review b { display: inline-block; min-width: 58px; color: #343934; }
 .setup-summary-script {
   max-width: 100%;
   margin: 0;

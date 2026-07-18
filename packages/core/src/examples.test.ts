@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLES, exampleDenouement, exampleDocument } from "./examples";
+import { analyzeQuestionSpace } from "./analysis";
 import { runSimulation } from "./simulation";
 
 describe("example catalog", () => {
@@ -79,12 +80,56 @@ describe("example catalog", () => {
       "education-mediation",
       "chess-intelligence-practice",
       "chess-intelligence-practice-simple-flip",
+      "wip-weight-loss-benefit-risk",
+      "wip-oncology-response-toxicity-survival",
+      "wip-icu-survival-recovery",
+      "wip-school-multilevel-outcomes",
+      "wip-product-funnel-outcomes",
+      "wip-regional-policy-outcomes",
+      "wip-air-pollution-panel",
+      "wip-mental-health-measurement",
+      "wip-healthcare-utilization-events",
+      "wip-agricultural-plot-season",
+      "wip-ecosystem-restoration",
+      "wip-gene-program-outcomes",
+      "wip-household-vaccination-interference",
+      "wip-paired-eye-trial",
+      "wip-n-of-1-wearable-crossover",
+      "wip-multicenter-clinical",
+      "wip-survey-attrition-panel",
+      "wip-diet-composition",
+      "wip-machine-maintenance-events",
+      "wip-linked-health-data",
+      "wip-spatial-neighborhood-policy",
+      "wip-dose-schedule",
+      "wip-factorial-combination-trial",
+      "wip-zero-association-nonzero-effect",
+      "wip-variance-only-effect",
+      "wip-trial-transportability",
+      "wip-survey-nonresponse-selection",
+      "wip-scholarship-cutoff-rdd",
+      "wip-negative-control-design",
+      "wip-weak-encouragement-strata",
       "galton-regression"
     ]);
     expect(EXAMPLES.some((example) => example.id === "confounding-triangle")).toBe(false);
     expect(EXAMPLES.some((example) => example.id === "collider")).toBe(false);
     expect(EXAMPLES.some((example) => example.id === "mediator")).toBe(false);
     expect(EXAMPLES.some((example) => example.id === "selection")).toBe(false);
+  });
+
+  it("keeps every expansion example review-gated and categorized", () => {
+    const drafts = EXAMPLES.filter((example) => example.id.startsWith("wip-"));
+    expect(drafts).toHaveLength(30);
+    expect(drafts.filter((example) => example.domain === "outcomes")).toHaveLength(12);
+    expect(drafts.filter((example) => example.domain === "structured")).toHaveLength(10);
+    expect(drafts.filter((example) => example.domain === "designs")).toHaveLength(8);
+    for (const example of drafts) {
+      expect(example.reviewStatus, example.id).toBe("pending_review");
+      expect(example.draft?.dataShape.length, example.id).toBeGreaterThan(30);
+      expect(example.draft?.logic.length, example.id).toBeGreaterThan(30);
+      expect(example.draft?.userValue.length, example.id).toBeGreaterThan(30);
+    }
   });
 
   it("loads and simulates every example", () => {
@@ -96,6 +141,20 @@ describe("example catalog", () => {
       expect(Object.keys(result.values).length).toBe(document.graph.nodes.length);
     }
   }, 20000); // heavy: full simulation of every example
+
+  it("uses the adaptive dose course to distinguish atomic and regimen questions", () => {
+    const document = exampleDocument("wip-dose-schedule");
+    if (!document) throw new Error("missing wip-dose-schedule");
+    const space = analyzeQuestionSpace(document.graph);
+    expect(space.exposures).toEqual(["Dose_t1", "Dose_t2", "Dose_t3"]);
+    expect(space.outcomes).toEqual(["Final_response", "Quality_of_life", "Severe_toxicity", "Treatment_cost"]);
+    const pair = (exposure: string, outcome: string) => space.pairs.find((item) => item.exposure === exposure && item.outcome === outcome)!.analysis;
+    expect(pair("Dose_t1", "Final_response").totalEffect.valid).toBe(true);
+    expect(pair("Dose_t2", "Final_response").totalEffect.valid).toBe(false);
+    expect(pair("Dose_t2", "Final_response").totalEffect.minimalSets).toContainEqual(["Response_t1", "Toxicity_t1"]);
+    expect(pair("Dose_t3", "Severe_toxicity").totalEffect.minimalSets).toContainEqual(["Response_t2", "Toxicity_t2"]);
+    expect(document.metadata.longitudinal.treatmentStrategies.map((strategy) => strategy.id)).toEqual(["dose-always", "dose-never", "dose-first-only"]);
+  });
 
   it("has denouement output metadata for every example", () => {
     for (const example of EXAMPLES) {

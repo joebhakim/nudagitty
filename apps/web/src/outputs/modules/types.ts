@@ -133,10 +133,6 @@ export type HuhCompletedOutput = {
   metrics: HuhMetric[];
   bullets: Array<{ label: string; text: string }>;
   shift?: HuhShift;
-  // When true, each bullet renders as its own collapsible .output-box (used by the structural
-  // diagnosis so Estimand / Structure / Recommendation match the other adjusted-output cards)
-  // instead of a single narrative bullet list.
-  bulletsAsBoxes?: boolean;
 };
 
 export type WhatIfOutputScale = "risk" | "mean";

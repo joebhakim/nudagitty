@@ -379,38 +379,6 @@
 .dose-swatch.oracle { border-top-color: var(--chart-series-2); }
 .dose-swatch.adjusted { border-top-color: var(--causal); }
 
-.dose-fit-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.dose-fit-label {
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #8a939c;
-}
-
-.dose-fit-toggle button {
-  font: inherit;
-  font-size: 10px;
-  padding: 1px 7px;
-  border: 1px solid var(--border, #d4dae0);
-  border-radius: 999px;
-  background: var(--surface, #fff);
-  color: #56616c;
-  cursor: pointer;
-}
-
-.dose-fit-toggle button.active {
-  border-color: var(--causal);
-  background: color-mix(in srgb, var(--causal) 12%, #fff);
-  color: var(--causal);
-  font-weight: 600;
-}
-
 .category-outcome-plot-wrap {
   width: 100%;
   height: 100%;

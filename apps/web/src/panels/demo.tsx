@@ -123,7 +123,7 @@ export function DemoResultPanel(props: {
             continuousOutput={null}
             unified={props.unified}
             pending={props.pending}
-            hideOracle
+            mode="demo"
           />
         </div>
       )}

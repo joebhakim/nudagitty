@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { outcomeModelForAnalysis, withOutcomeModelForAnalysis } from "./outcomeModelState";
+import { outcomeModelSpecForAnalysis, withOutcomeModelSpecForAnalysis } from "./outcomeModelState";
+import type { OutcomeModelSpec } from "@nudagitty/core";
 
-describe("analysis-scoped outcome learner state", () => {
-  it("keeps distinct outcomes and documents independent", () => {
-    let state = {};
-    state = withOutcomeModelForAnalysis(state, "doc-a", { x: "Treatment", y: "Y1" }, "gamma_log");
-    state = withOutcomeModelForAnalysis(state, "doc-a", { x: "Treatment", y: "Y2" }, "two_part_identity");
+const spec = (outcome: string): OutcomeModelSpec => ({
+  version: 1,
+  exposure: { kind: "node", id: "X" },
+  outcome: { kind: "node", id: outcome },
+  response: { family: "gaussian", link: "identity" },
+  terms: [{ predictor: { kind: "node", id: "X" }, target: { kind: "node", id: outcome }, role: "exposure", basis: { kind: "linear" } }],
+  modifiers: [],
+  engine: "parametric"
+});
 
-    expect(outcomeModelForAnalysis(state, "doc-a", { x: "Treatment", y: "Y1" })).toBe("gamma_log");
-    expect(outcomeModelForAnalysis(state, "doc-a", { x: "Treatment", y: "Y2" })).toBe("two_part_identity");
-    expect(outcomeModelForAnalysis(state, "doc-b", { x: "Treatment", y: "Y1" })).toBe("ols");
-  });
+describe("analysis-scoped outcome-model specifications", () => {
+  it("keeps exposure-outcome pairs independent and reconciles against current defaults", () => {
+    const y1 = { ...spec("Y1"), terms: [{ ...spec("Y1").terms[0]!, basis: { kind: "quadratic" as const } }] };
+    const state = withOutcomeModelSpecForAnalysis({}, "doc", { x: "X", y: "Y1" }, y1);
 
-  it("preserves object identity for a repeated choice", () => {
-    const state = withOutcomeModelForAnalysis({}, "doc", { x: "X", y: "Y" }, "ols");
-    expect(withOutcomeModelForAnalysis(state, "doc", { x: "X", y: "Y" }, "ols")).toBe(state);
+    expect(outcomeModelSpecForAnalysis(state, "doc", { x: "X", y: "Y1" }, spec("Y1")).terms[0]?.basis.kind).toBe("quadratic");
+    expect(outcomeModelSpecForAnalysis(state, "doc", { x: "X", y: "Y2" }, spec("Y2")).terms[0]?.basis.kind).toBe("linear");
   });
 });

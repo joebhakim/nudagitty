@@ -55,7 +55,6 @@
 .conditioning-summary,
 .diagnostic-list,
 .completed-output-card,
-.showcase-guide-card,
 .denouement-panel,
 .design-module-panel,
 .design-module-card,
@@ -72,7 +71,6 @@
 .conditioning-summary strong,
 .diagnostic-list strong,
 .completed-output-card > .module-card-header strong,
-.showcase-guide-card > .module-card-header strong,
 .denouement-panel > .module-card-header strong,
 .design-module-panel > .module-card-header strong,
 .roadmap-todo-card strong {
@@ -229,8 +227,16 @@
   background: #f6fbfa;
 }
 
-/* Flat stack: the lead visual, then the Interpretation box, then the rest — all siblings, all
-   using the same .output-box chrome (no green wrapper). */
+/* Stable semantic blocks are ordered by OutputDocument's two explicit mode manifests. */
+.output-document {
+  display: grid;
+  gap: 10px;
+}
+
+.output-block {
+  display: contents;
+}
+
 .completed-output {
   display: grid;
   gap: 10px;
@@ -243,7 +249,7 @@
 /* Box everything uniformly: the loose blocks (metric grid, bullet list, etc.) get the same bordered
    card as the .output-box ones. Titled blocks (effect graph, Interpretation, methods) are already
    .output-box; details keep their own chrome; the fix-prompt keeps its dashed CTA affordance. */
-.completed-output > *:not(.output-box):not(details):not(.completed-fix-prompt) {
+.completed-output > *:not(.output-box):not(details):not(.completed-fix-prompt):not(.completed-output-heading):not(.completed-verdict) {
   border: 1px solid var(--line, #d7dde2);
   border-radius: 10px;
   background: #fff;
@@ -262,43 +268,97 @@
   background: none;
 }
 
-.completed-interpretation > summary strong {
-  margin-right: auto;
+.completed-output-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.completed-interpretation > .completed-output-body {
-  padding: 10px 13px;
-}
-
-.showcase-guide-card {
-  display: grid;
-  gap: 6px;
-  border-color: #bfd7d3;
-  background: #ffffff;
-}
-
-.showcase-guide-card > .module-card-header span {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 14px;
-}
-
-.showcase-guide-card p,
-.showcase-guide-card li {
-  color: var(--muted);
+.completed-output-heading > strong {
+  color: #26313a;
   font-size: 12px;
   line-height: 16px;
 }
 
-.showcase-guide-card p,
-.showcase-guide-card ul {
+.completed-verdict {
+  margin: 0;
+  padding: 0 2px;
+  color: #334047;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 17px;
+}
+
+.output-facts {
+  display: grid;
+  gap: 8px;
   margin: 0;
 }
 
-.showcase-guide-card ul {
+.output-fact {
   display: grid;
-  gap: 3px;
-  padding-left: 16px;
+  grid-template-columns: minmax(92px, auto) minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+
+.output-fact dt {
+  color: #52616d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.output-fact dd {
+  margin: 0;
+  color: #334047;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.output-fact.warning dd,
+.output-fact.warning dt {
+  color: var(--warn);
+}
+
+.output-fact-card,
+.demo-adjusted-estimate {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.output-fact-card > strong,
+.demo-adjusted-estimate > span {
+  color: #52616d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.output-fact-card > p {
+  margin: 0;
+  color: #334047;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.demo-adjusted-estimate > strong {
+  color: var(--accent);
+  font-size: 22px;
+  line-height: 26px;
+}
+
+.demo-adjusted-estimate > small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 15px;
 }
 
 .completed-output-summary {

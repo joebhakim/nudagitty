@@ -704,7 +704,7 @@ export function VariableEditor(props: {
     value: isBinaryVariable ? 1 : undefined
   });
   const conditionVerdict = currentOperation === "select" || currentOperation === "condition" || currentOperation === "adjust"
-    ? classifyConditioned(props.document.graph, node.id)
+    ? classifyConditioned(props.document.graph, node.id, { exposures: [props.outputPair.x], outcomes: [props.outputPair.y] })
     : null;
   const badControl = conditionVerdict ? badControlWarning(node.id, conditionVerdict.classification) : null;
 

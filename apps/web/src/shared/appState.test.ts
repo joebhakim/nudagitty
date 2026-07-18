@@ -1,10 +1,49 @@
 import { describe, expect, it } from "vitest";
-import { exampleDocument, exampleDocumentV3, projectGraphDocumentV3ToV2 } from "@nudagitty/core";
-import { decodeCompactShareDocument, encodeCompactShareDocument, missingDatasets, normalizeGraphDocument, parseWorkbenchSnapshotText, shareDropsImportedData } from "./appState";
+import { EXAMPLES, exampleDocument, exampleDocumentV3, projectGraphDocumentV3ToV2 } from "@nudagitty/core";
+import {
+  createWorkbenchAutosave,
+  decodeCompactShareDocument,
+  documentMatchesExample,
+  encodeCompactShareDocument,
+  exampleIdFromPath,
+  examplePublicSlug,
+  exampleRoutePath,
+  inferCanonicalExampleId,
+  missingDatasets,
+  normalizeGraphDocument,
+  parseWorkbenchSnapshotText,
+  shareDropsImportedData
+} from "./appState";
 
 const CASES = ["simpson-severity", "lalonde-fit-recover-2part", "confounder-joint-copula"];
 
 describe("schema-v3 compact share codec", () => {
+  it("gives catalog examples stable first-class paths", () => {
+    expect(exampleRoutePath("wip-dose-schedule")).toBe("/examples/dose-schedule");
+    expect(exampleIdFromPath("/examples/dose-schedule")).toBe("wip-dose-schedule");
+    // Accept the catalog-id form as an inbound compatibility alias, but never generate it.
+    expect(exampleIdFromPath("/examples/wip-dose-schedule")).toBe("wip-dose-schedule");
+    expect(exampleIdFromPath("/examples/not-real")).toBeNull();
+    const slugs = EXAMPLES.map((example) => examplePublicSlug(example.id));
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it("distinguishes a pristine example from a workspace based on it", () => {
+    const document = exampleDocumentV3("simpson-severity")!;
+    expect(documentMatchesExample(document, "simpson-severity")).toBe(true);
+    expect(inferCanonicalExampleId(document)).toBe("simpson-severity");
+
+    const edited = structuredClone(document);
+    edited.graph.nodes[0]!.label = "Edited";
+    expect(documentMatchesExample(edited, "simpson-severity")).toBe(false);
+    expect(createWorkbenchAutosave(edited, "simpson-severity")).toMatchObject({
+      kind: "nudagitty.autosave",
+      version: 1,
+      originExampleId: "simpson-severity",
+      document: edited
+    });
+  });
+
   it.each(CASES)("%s survives encode -> decode -> encode unchanged", async (id) => {
     const document = exampleDocumentV3(id)!;
     const once = await encodeCompactShareDocument(document, id);

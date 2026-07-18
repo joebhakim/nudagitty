@@ -560,6 +560,12 @@ export interface ConditioningRole {
   blocksBiasingPath: boolean;
 }
 
+/** Endpoints for one structural question. Arrays preserve set-valued queries for grouped exposures. */
+export interface AnalysisQuery {
+  exposures: string[];
+  outcomes: string[];
+}
+
 export interface AnalysisReport {
   cycle: string[] | null;
   semiCycle: string[] | null;
@@ -579,6 +585,20 @@ export interface AnalysisReport {
   causalOdds: AdjustmentReport;
   instruments: InstrumentReport;
   implications: ConditionalIndependence[];
+}
+
+export interface AtomicPairAnalysis {
+  key: string;
+  exposure: string;
+  outcome: string;
+  analysis: AnalysisReport;
+}
+
+/** The complete atomic Cartesian product implied by the graph's declared roles. */
+export interface AnalysisQuestionSpace {
+  exposures: string[];
+  outcomes: string[];
+  pairs: AtomicPairAnalysis[];
 }
 
 export interface SimulationResult {

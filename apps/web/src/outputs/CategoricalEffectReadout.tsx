@@ -7,7 +7,7 @@ import type { CategoricalEffectComparison } from "@nudagitty/core";
 const signed = (value: number, digits = 2): string => (Number.isFinite(value) ? (value >= 0 ? "+" : "") + value.toFixed(digits) : "n/a");
 const plain = (value: number, digits = 2): string => (Number.isFinite(value) ? value.toFixed(digits) : "n/a");
 
-export function CategoricalEffectReadout(props: { comparison: CategoricalEffectComparison; xLabel: string; yLabel: string }) {
+export function CategoricalEffectReadout(props: { mode?: "demo" | "normal"; identified?: boolean; comparison: CategoricalEffectComparison; xLabel: string; yLabel: string }) {
   const { comparison, xLabel, yLabel } = props;
   const yUnit = comparison.yUnit || "units";
   const ref = comparison.levels.find((level) => level.level === comparison.reference) ?? comparison.levels[0]!;
@@ -17,21 +17,22 @@ export function CategoricalEffectReadout(props: { comparison: CategoricalEffectC
     <>
       <div className="continuous-effect-headline">
         <div className="methods-primary-select-row">
-          <label>Adjusted effect of {xLabel} on {yLabel}</label>
+          <label>{props.identified === false ? "Adjusted association" : "Adjusted effect"} of {xLabel} on {yLabel}</label>
         </div>
         <div className="methods-primary-headline">
           <strong>{contrasts.map((level) => `${level.label} ${signed(level.adjusted - ref.adjusted, 1)}`).join(" · ")}</strong>
           <span>vs {ref.label} (reference) · g-computation, in {yUnit}</span>
         </div>
-        <p className="methods-primary-plain">
-          Each level&rsquo;s do()-effect standardized over the confounders, contrasted against {ref.label}. The crude column is dragged off by {comparison.covariates.join(", ") || "the confounders"}; g-computation and the oracle agree on the truth.
-        </p>
       </div>
 
-      <details className="output-box what-if-method-table-card nested-method-table" open>
+      {props.mode !== "demo" && comparison.outcomeModelRefusal && (
+        <p className="outcome-model-refusal"><strong>Outcome model unavailable.</strong> {comparison.outcomeModelRefusal}</p>
+      )}
+
+      {props.mode !== "demo" && <details className="output-box what-if-method-table-card nested-method-table" open>
         <summary>
           <strong>Effect by level</strong>
-          <span>crude vs adjusted vs truth · adjusting for {comparison.covariates.join(", ") || "nothing"}</span>
+          <span>crude vs adjusted vs simulated oracle · adjusting for {comparison.covariates.join(", ") || "nothing"}</span>
         </summary>
         <table className="what-if-method-table">
           <thead>
@@ -40,7 +41,7 @@ export function CategoricalEffectReadout(props: { comparison: CategoricalEffectC
               <th>n</th>
               <th>crude {yUnit}</th>
               <th>adjusted {yUnit}</th>
-              <th>truth {yUnit}</th>
+              <th>simulated oracle {yUnit}</th>
             </tr>
           </thead>
           <tbody>
@@ -58,7 +59,7 @@ export function CategoricalEffectReadout(props: { comparison: CategoricalEffectC
             })}
           </tbody>
         </table>
-      </details>
+      </details>}
     </>
   );
 }

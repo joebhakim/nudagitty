@@ -255,21 +255,29 @@ Deferred (needs care, not blocking):
 A comprehensive section teaching the conflated vocabulary — roles (confounder / mediator / moderator /
 collider / instrument) AND cross-field/author terminology — built on the node-on-edge moderation
 primitive. Full design in **`docs/plan-term-disambiguation.md`**. DONE: the term registry
-(`apps/web/src/shared/disambiguation.ts`), per-example reference cards
-(`apps/web/src/outputs/DisambiguationCard.tsx`, wired into `AdjustedOutputPanel`), the moderation
-examples + `effect-modification` moderator-CATE output. REMAINING: Phase A standalone glossary map
-(roles grid + interaction strip + pitfalls, toolbar overlay, deep-links to examples); Phase B full-sweep
-examples (gather existing role examples into the `disambiguation` domain + author `mediated-moderation`).
+(`apps/web/src/shared/disambiguation.ts`), the standalone toolbar glossary map, the moderation examples,
+and the `effect-modification` moderator-CATE output. The per-example reference cards were retired in the
+2026-07-17 output cleanup: glossary material now has one canonical, opt-in home instead of interrupting
+every result. REMAINING: full-sweep examples (gather existing role examples into the `disambiguation`
+domain + author `mediated-moderation`).
 
-## Output panel — ground-up redesign (2026-06-24)
+## Output panel — two-mode semantic document (completed 2026-07-17)
 
-Rethink the output from scratch around the five questions people actually ask, graphs-first, with
-progressive disclosure. Replaces the current ~9-module stack (which shows the headline number 3-4×
-under different names, scatters positivity across 3 places, and leads with jargon). Full design +
-old→new mapping + mockup in **`docs/plan-output-redesign.md`**. Five cards: (1) does treatment help?
-(2) do methods uncover the effect? (3) are the methods reliable? (4) how are variables related?
-(5) how does nudagitty know? Prototype on `what-if-hiv-cd4-variants`, then generalize. One new chart
-(Q2 method forest plot); the rest reuse existing panels + the overlap/positivity module.
+Implemented stable semantic output blocks with exactly two manifests: Demo and Normal. Demo is
+evidence-first and hides method tables and simulated oracles; Normal keeps the complete analytical
+surface. Removed injected showcase guides, per-example glossary cards, mandatory Interpretation cards,
+machine-role Structure cards, reveal-plan prose, repeated verdict/readout bullets, the embedded method
+glossary, and the duplicate practitioner-drawer denouement. Estimands are set-valued, and partial
+adjustment can no longer claim identification or label the simulated do() oracle as an estimate.
+
+Follow-up — unified outcome-model reconstruction (completed 2026-07-17):
+
+Implemented **`docs/plan-outcome-model-system.md`**: one pair-scoped response/term/modifier grammar,
+independent shapes per predictor, explicit heterogeneity, one fitted prediction contract across binary,
+categorical-exposure, and ordered-dose estimators, exact curve reuse, document+pair persistence in
+autosave/snapshots/share URLs, visible model refusals, and exposure-shape sensitivity. Removed the active
+binary ladder, global confounder basis, continuous two-choice prototype, and chart-local fit. GPS/treatment
+modeling and the simulated oracle remain separate and invariant.
 
 ## Longitudinal g-methods: ICE vs plug-in + positivity decay (2026-06-24)
 

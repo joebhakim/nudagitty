@@ -11,7 +11,7 @@ const canon = (d: { graph: unknown; simulation: unknown }) => JSON.stringify({ g
 // effect authored at 0, then set the effect afterwards WITHOUT re-reconciling. On load the app refit the
 // confounders holding the real effect as an offset, drifting every coefficient. Two consequences:
 //   1. the example silently changed under the user, and
-//   2. it stopped byte-matching exampleDocument(id), so it fell off the ~60-char `#example=<id>` share link
+//   2. it stopped byte-matching exampleDocument(id), so it fell off the short `/examples/<id>` share link
 //      and serialized a ~10KB `#c=` payload of the whole document instead.
 // Fixed by deriving the effect's coefficients INSIDE reconcile, which converges to a fixed point.
 describe("every example is a fixed point of the commit pipeline", () => {

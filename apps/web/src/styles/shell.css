@@ -61,6 +61,29 @@
   background: #eef2f4;
 }
 
+.workspace-status-banner {
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-bottom: 1px solid #d9a441;
+  background: #fff8e7;
+  color: #4f3c18;
+  font-size: 12px;
+}
+
+.workspace-status-banner button {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 0 8px;
+  border-color: #d9a441;
+  background: #fff;
+  font-size: 11px;
+}
+
 .analysis-sample-banner {
   grid-row: 2;
   display: flex;

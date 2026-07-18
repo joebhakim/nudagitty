@@ -66,6 +66,7 @@ export type CovariateBasis = "linear" | "quadratic" | "cubic";
 /** Which outcome model the model-based estimators use. Absent ⇒ the smallest hypothesis class (`ols`).
  *  See `estimation/learners.ts` — this is the RESPONSE-FAMILY axis, orthogonal to CovariateBasis above. */
 import type { OutcomeLearnerId } from "./estimation/learners";
+import type { OutcomeModelSpec } from "../outcomeModel";
 export type { OutcomeLearnerId };
 
 export interface GMethodsComparisonConfig {
@@ -80,6 +81,8 @@ export interface GMethodsComparisonConfig {
   covariateBasis?: CovariateBasis;
   /** The outcome-model rung. Absent ⇒ `ols`, the smallest hypothesis class — never silently upgraded. */
   outcomeModel?: OutcomeLearnerId;
+  /** Canonical compositional outcome model. Takes precedence over legacy fields above. */
+  outcomeModelSpec?: OutcomeModelSpec;
 }
 
 // A single unit's contribution to an arm mean: its outcome value (observed, predicted,
@@ -163,6 +166,8 @@ export interface AdjustmentSpec {
   covariateBasis?: CovariateBasis;
   /** The outcome-model rung. Absent ⇒ `ols`, the smallest hypothesis class — never silently upgraded. */
   outcomeModel?: OutcomeLearnerId;
+  /** Canonical compositional outcome model. Takes precedence over legacy fields above. */
+  outcomeModelSpec?: OutcomeModelSpec;
 }
 
 // Overlap / positivity diagnostic for a point-treatment adjustment: the per-arm distribution of

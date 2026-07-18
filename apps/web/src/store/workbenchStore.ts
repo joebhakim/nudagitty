@@ -11,7 +11,7 @@ import type {
   ViewMode
 } from "@nudagitty/core";
 import type { WorkbenchMode } from "../shared/workbench";
-import { emptyStateDocument, loadInitialWorkbenchState } from "../shared/appState";
+import { documentMatchesExample, emptyStateDocument, loadInitialWorkbenchState } from "../shared/appState";
 import type { LoadedWorkbenchState } from "../shared/appState";
 import type { BibliographyTopic, Selection, ToolMode } from "../shared/appState";
 import { defaultScatterPair, reconcileScatterPair } from "../shared/pairs";
@@ -36,6 +36,8 @@ type WorkbenchStore = {
   workbenchMode: WorkbenchMode;
   basicResultsOpen: boolean;
   activeExampleId: string | null;
+  workspaceModified: boolean;
+  restoredWorkspace: boolean;
   modelText: string;
   modelDirty: boolean;
   scatterPair: ScatterPair;
@@ -61,6 +63,8 @@ type WorkbenchStore = {
   setWorkbenchMode: (mode: WorkbenchMode) => void;
   setBasicResultsOpen: (open: boolean) => void;
   setActiveExampleId: (id: string | null) => void;
+  openDocument: (document: GraphDocumentV3, activeExampleId: string | null, workspaceModified: boolean, restoredWorkspace?: boolean) => void;
+  dismissRestoredWorkspace: () => void;
   setModelText: (text: string) => void;
   setModelDirty: (dirty: boolean) => void;
   setScatterPair: (pair: ScatterPairUpdater) => void;
@@ -78,6 +82,8 @@ function commitState(state: WorkbenchStore, next: GraphDocumentV3): Partial<Work
     modelText: serializeModel(document.graph),
     modelDirty: false,
     scatterPair: reconcileScatterPair(document.graph, state.scatterPair),
+    workspaceModified: !documentMatchesExample(document, state.activeExampleId),
+    restoredWorkspace: false,
   };
 }
 
@@ -85,7 +91,7 @@ function commitState(state: WorkbenchStore, next: GraphDocumentV3): Partial<Work
 // link is now async (native DecompressionStream is stream-based). So: seed the store with a cheap empty
 // document here, and let main.tsx `await hydrateWorkbenchState()` BEFORE the first render — no flash, no
 // loading state, and every module that imports the store still gets it synchronously.
-const initialState: LoadedWorkbenchState = { document: emptyStateDocument(), activeExampleId: null, source: "default" };
+const initialState: LoadedWorkbenchState = { document: emptyStateDocument(), activeExampleId: null, source: "default", workspaceModified: true };
 const initialDocument = initialState.document;
 
 /** Resolve the real initial state (hash link / localStorage / default example) and install it. */
@@ -99,6 +105,8 @@ export async function hydrateWorkbenchState(): Promise<void> {
   useWorkbenchStore.setState({
     document: loaded.document,
     activeExampleId: loaded.activeExampleId,
+    workspaceModified: loaded.workspaceModified,
+    restoredWorkspace: loaded.source === "local" && loaded.workspaceModified,
     modelText: serializeModel(loaded.document.graph),
     modelDirty: false,
     scatterPair: defaultScatterPair(loaded.document.graph),
@@ -125,6 +133,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   workbenchMode: "pro",
   basicResultsOpen: true,
   activeExampleId: initialState.activeExampleId,
+  workspaceModified: initialState.workspaceModified,
+  restoredWorkspace: false,
   modelText: serializeModel(initialDocument.graph),
   modelDirty: false,
   scatterPair: defaultScatterPair(initialDocument.graph),
@@ -142,7 +152,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       document: previous,
       modelText: serializeModel(previous.graph),
       modelDirty: false,
-      scatterPair: reconcileScatterPair(previous.graph, state.scatterPair)
+      scatterPair: reconcileScatterPair(previous.graph, state.scatterPair),
+      workspaceModified: !documentMatchesExample(previous, state.activeExampleId),
+      restoredWorkspace: false
     };
   }),
   redo: () => set((state) => {
@@ -154,7 +166,9 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       document: next,
       modelText: serializeModel(next.graph),
       modelDirty: false,
-      scatterPair: reconcileScatterPair(next.graph, state.scatterPair)
+      scatterPair: reconcileScatterPair(next.graph, state.scatterPair),
+      workspaceModified: !documentMatchesExample(next, state.activeExampleId),
+      restoredWorkspace: false
     };
   }),
   replaceGraph: (graph) => {
@@ -177,6 +191,19 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   setWorkbenchMode: (workbenchMode) => set({ workbenchMode }),
   setBasicResultsOpen: (basicResultsOpen) => set({ basicResultsOpen }),
   setActiveExampleId: (activeExampleId) => set({ activeExampleId }),
+  openDocument: (document, activeExampleId, workspaceModified, restoredWorkspace = false) => set({
+    document: structuredClone(document),
+    activeExampleId,
+    workspaceModified,
+    restoredWorkspace,
+    history: [],
+    future: [],
+    selection: null,
+    modelText: serializeModel(document.graph),
+    modelDirty: false,
+    scatterPair: defaultScatterPair(document.graph)
+  }),
+  dismissRestoredWorkspace: () => set({ restoredWorkspace: false }),
   setModelText: (modelText) => set({ modelText }),
   setModelDirty: (modelDirty) => set({ modelDirty }),
   setScatterPair: (pair) => set((state) => ({

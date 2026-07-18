@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { analyzeCategoricalEffect, analyzeContinuousEffect } from "@nudagitty/core";
-import type { CategoricalEffectComparison, ContinuousEffectComparison, ExampleModel, GraphModel, SimulationResult, SimulationSpec } from "@nudagitty/core";
+import type { CategoricalEffectComparison, ContinuousEffectComparison, ExampleModel, GraphModel, OutcomeModelSpec, SimulationResult, SimulationSpec } from "@nudagitty/core";
 import type { ScatterPair } from "../shared/pairs";
 
 // The non-binary-exposure analog of useUnifiedAdjustment: for an exposure the binary
@@ -13,16 +13,17 @@ export function useContinuousEffect(
   graph: GraphModel,
   spec: SimulationSpec,
   simulation: SimulationResult,
-  activeOutputPair: ScatterPair
+  activeOutputPair: ScatterPair,
+  outcomeModelSpec: OutcomeModelSpec
 ): { continuousEffect: ContinuousEffectComparison | null; categoricalEffect: CategoricalEffectComparison | null } {
   const suppress = activeExample?.outputModule?.startsWith("what-if-") ?? false;
   const continuousEffect = useMemo(() => {
     if (suppress) return null;
-    return analyzeContinuousEffect(graph, spec, simulation, activeOutputPair);
-  }, [suppress, graph, spec, simulation, activeOutputPair]);
+    return analyzeContinuousEffect(graph, spec, simulation, activeOutputPair, { outcomeModelSpec });
+  }, [suppress, graph, spec, simulation, activeOutputPair, outcomeModelSpec]);
   const categoricalEffect = useMemo(() => {
     if (suppress) return null;
-    return analyzeCategoricalEffect(graph, spec, simulation, activeOutputPair);
-  }, [suppress, graph, spec, simulation, activeOutputPair]);
+    return analyzeCategoricalEffect(graph, spec, simulation, activeOutputPair, { outcomeModelSpec });
+  }, [suppress, graph, spec, simulation, activeOutputPair, outcomeModelSpec]);
   return { continuousEffect, categoricalEffect };
 }

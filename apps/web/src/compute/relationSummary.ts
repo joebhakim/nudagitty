@@ -236,7 +236,9 @@ export function computeInterventionRelationSummary(context: OutputContext & { mo
   if (overrideEntries.length === 0) return null;
   const graph = context.document.graph;
   const pair = defaultScatterPair(graph);
-  const outcomeNode = graph.nodes.find((node) => node.roles.outcome) ?? graph.nodes.find((node) => node.id === pair.y);
+  const outcomeNode = graph.nodes.find((node) => node.id === context.analysis.outcomes[0])
+    ?? graph.nodes.find((node) => node.roles.outcome)
+    ?? graph.nodes.find((node) => node.id === pair.y);
   if (!outcomeNode) return null;
   const outcomeState = context.simulation.nodeStates[outcomeNode.id];
   const currentMean = outcomeState?.empirical.mean;

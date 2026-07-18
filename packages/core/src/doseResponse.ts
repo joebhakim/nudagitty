@@ -1,6 +1,6 @@
 import { normalizeVariableModel } from "./graph";
 import { runSimulation } from "./simulation";
-import { dot, quantileSorted } from "./stats";
+import { quantileSorted } from "./stats";
 import type { GraphModel, SimulationResult, SimulationSpec } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -16,9 +16,9 @@ import type { GraphModel, SimulationResult, SimulationSpec } from "./types";
 //   adjusted  (blue)  — a from-data g-computation that adjusts for confounders
 //
 // The gap between observed and oracle is the confounding bias; a valid
-// adjustment set pulls the blue curve onto the ochre one. The adjusted curve
-// carries an analytic confidence band that *widens where the dose is sparsely
-// observed* — i.e. it doubles as the positivity / overlap cue.
+// adjustment set pulls the blue curve onto the ochre one. The adjusted curve is
+// supplied by the canonical effect analysis so this presentation layer never
+// fits a second, potentially inconsistent outcome model.
 // ---------------------------------------------------------------------------
 
 export interface DoseResponseCurves {
@@ -36,14 +36,23 @@ export interface DoseResponseCurves {
   adjustedUpper: number[] | null;
   /** Adjustment set actually used (node ids). */
   covariates: string[];
-  /** Polynomial degree of the dose term in the adjusted model (1 = straight, 2 = curved). */
-  doseDegree: number;
 }
 
 export interface DoseResponseOptions {
   gridSize?: number;
-  /** Polynomial degree for the dose term of the adjusted curve. */
-  doseDegree?: number;
+  /** Already-standardized curve from the canonical continuous-effect analysis. */
+  adjustedCurve?: { grid: number[]; values: number[] };
+}
+
+function interpolateCurve(grid: number[], values: number[], x: number): number {
+  if (grid.length === 0 || values.length !== grid.length) return Number.NaN;
+  if (x <= grid[0]!) return values[0]!;
+  if (x >= grid[grid.length - 1]!) return values[values.length - 1]!;
+  let upper = 1;
+  while (upper < grid.length && grid[upper]! < x) upper += 1;
+  const lower = upper - 1;
+  const fraction = (x - grid[lower]!) / Math.max(1e-12, grid[upper]! - grid[lower]!);
+  return values[lower]! + fraction * (values[upper]! - values[lower]!);
 }
 
 function isContinuous(graph: GraphModel, id: string): boolean {
@@ -68,124 +77,6 @@ function adjustmentCovariates(graph: GraphModel, xId: string, yId: string): stri
     .filter((edge) => edge.kind === "directed" && edge.target === xId)
     .map((edge) => edge.source);
   return [...new Set(parents)].filter(eligible);
-}
-
-interface ColumnStats { mean: number; sd: number }
-
-function columnStats(values: number[]): ColumnStats {
-  const finite = values.filter((value) => Number.isFinite(value));
-  const mean = finite.reduce((sum, value) => sum + value, 0) / Math.max(1, finite.length);
-  const variance = finite.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, finite.length - 1);
-  return { mean, sd: Math.sqrt(Math.max(1e-9, variance)) };
-}
-
-// Gauss-Jordan inverse of a small symmetric matrix; null if singular.
-function invertMatrix(matrix: number[][]): number[][] | null {
-  const n = matrix.length;
-  const m = matrix.map((row, i) => [...row, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
-  for (let col = 0; col < n; col += 1) {
-    let pivot = col;
-    for (let r = col + 1; r < n; r += 1) if (Math.abs(m[r]![col]!) > Math.abs(m[pivot]![col]!)) pivot = r;
-    [m[col], m[pivot]] = [m[pivot]!, m[col]!];
-    const diag = m[col]![col]!;
-    if (Math.abs(diag) < 1e-12) return null;
-    for (let j = 0; j < 2 * n; j += 1) m[col]![j]! /= diag;
-    for (let r = 0; r < n; r += 1) {
-      if (r === col) continue;
-      const factor = m[r]![col]!;
-      for (let j = 0; j < 2 * n; j += 1) m[r]![j]! -= factor * m[col]![j]!;
-    }
-  }
-  return m.map((row) => row.slice(n));
-}
-
-function matVec(matrix: number[][], vec: number[]): number[] {
-  return matrix.map((row) => row.reduce((sum, value, j) => sum + value * (vec[j] ?? 0), 0));
-}
-
-interface AdjustedFit {
-  predict: (dose: number) => number;
-  se: (dose: number) => number;
-}
-
-// Weighted OLS of Y on a polynomial dose term + linear (standardized) covariates.
-// Because covariates are mean-centered, g-computation (averaging predictions over
-// the empirical covariate distribution) collapses to "predict at the mean
-// covariate", i.e. the intercept + dose terms — so the adjusted curve and its
-// variance use a design vector with zeros in the covariate slots.
-function fitAdjusted(
-  rows: Array<Record<string, number>>,
-  weights: number[],
-  xId: string,
-  yId: string,
-  covariates: string[],
-  doseDegree: number
-): AdjustedFit | null {
-  const xStats = columnStats(rows.map((row) => row[xId] ?? NaN));
-  const covStats = covariates.map((id) => columnStats(rows.map((row) => row[id] ?? NaN)));
-  const zDose = (value: number): number => (value - xStats.mean) / xStats.sd;
-  const designForRow = (xValue: number, row: Record<string, number> | null): number[] => {
-    const terms = [1];
-    let power = 1;
-    const z = zDose(xValue);
-    for (let d = 1; d <= doseDegree; d += 1) { power *= z; terms.push(power); }
-    covariates.forEach((id, index) => {
-      const stats = covStats[index]!;
-      const raw = row ? row[id] : undefined;
-      const value = raw !== undefined && Number.isFinite(raw) ? raw : stats.mean;
-      terms.push((value - stats.mean) / stats.sd);
-    });
-    return terms;
-  };
-
-  const used = rows
-    .map((row, i) => ({ row, weight: weights[i] ?? 1, i }))
-    .filter(({ row }) => Number.isFinite(row[xId]) && Number.isFinite(row[yId]));
-  const p = 1 + doseDegree + covariates.length;
-  if (used.length < p + 2) return null;
-
-  const xtwx = Array.from({ length: p }, () => new Array<number>(p).fill(0));
-  const xtwy = new Array<number>(p).fill(0);
-  let sumW = 0;
-  for (const { row, weight } of used) {
-    const design = designForRow(row[xId]!, row);
-    const y = row[yId]!;
-    sumW += weight;
-    for (let a = 0; a < p; a += 1) {
-      xtwy[a]! += weight * design[a]! * y;
-      for (let b = 0; b < p; b += 1) xtwx[a]![b]! += weight * design[a]! * design[b]!;
-    }
-  }
-  for (let a = 0; a < p; a += 1) xtwx[a]![a]! += 1e-6;
-  const inverse = invertMatrix(xtwx);
-  if (!inverse) return null;
-  const beta = matVec(inverse, xtwy);
-  if (!beta.every((value) => Number.isFinite(value))) return null;
-
-  let rss = 0;
-  for (const { row, weight } of used) {
-    const design = designForRow(row[xId]!, row);
-    const residual = row[yId]! - dot(design, beta);
-    rss += weight * residual * residual;
-  }
-  const sigma2 = rss / Math.max(1, sumW - p);
-  // Design vector for the covariate-averaged prediction: covariate slots are 0
-  // (standardized covariates are mean-centered).
-  const meanDesign = (dose: number): number[] => {
-    const terms = [1];
-    let power = 1;
-    const z = zDose(dose);
-    for (let d = 1; d <= doseDegree; d += 1) { power *= z; terms.push(power); }
-    for (let c = 0; c < covariates.length; c += 1) terms.push(0);
-    return terms;
-  };
-  return {
-    predict: (dose) => dot(meanDesign(dose), beta),
-    se: (dose) => {
-      const a = meanDesign(dose);
-      return Math.sqrt(Math.max(0, sigma2 * dot(a, matVec(inverse, a))));
-    }
-  };
 }
 
 /**
@@ -217,7 +108,6 @@ export function computeDoseResponseCurves(
   if (!(hi > lo)) return null;
 
   const gridSize = Math.max(5, options.gridSize ?? 13);
-  const doseDegree = Math.max(1, Math.min(3, options.doseDegree ?? 1));
   const grid = Array.from({ length: gridSize }, (_, i) => lo + ((hi - lo) * i) / (gridSize - 1));
 
   // Crude observed line: weighted least-squares slope of Y on X over the cohort.
@@ -268,25 +158,8 @@ export function computeDoseResponseCurves(
   let adjusted: number[] | null = null;
   let adjustedLower: number[] | null = null;
   let adjustedUpper: number[] | null = null;
-  if (covariates.length > 0) {
-    const rows: Array<Record<string, number>> = [];
-    const weights: number[] = [];
-    const ids = [pair.x, pair.y, ...covariates];
-    for (let i = 0; i < n; i += 1) {
-      const row: Record<string, number> = {};
-      for (const id of ids) {
-        const value = baseResult.nodeStates[id]?.empirical.samples[i];
-        if (value !== undefined && Number.isFinite(value)) row[id] = value;
-      }
-      rows.push(row);
-      weights.push(xWeights[i] ?? 1);
-    }
-    const fit = fitAdjusted(rows, weights, pair.x, pair.y, covariates, doseDegree);
-    if (fit) {
-      adjusted = grid.map((dose) => fit.predict(dose));
-      adjustedLower = grid.map((dose) => fit.predict(dose) - 1.96 * fit.se(dose));
-      adjustedUpper = grid.map((dose) => fit.predict(dose) + 1.96 * fit.se(dose));
-    }
+  if (options.adjustedCurve && options.adjustedCurve.grid.length === options.adjustedCurve.values.length) {
+    adjusted = grid.map((dose) => interpolateCurve(options.adjustedCurve!.grid, options.adjustedCurve!.values, dose));
   }
 
   return {
@@ -298,7 +171,6 @@ export function computeDoseResponseCurves(
     adjusted,
     adjustedLower,
     adjustedUpper,
-    covariates,
-    doseDegree
+    covariates
   };
 }

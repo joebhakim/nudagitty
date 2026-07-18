@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // Guards the share path end-to-end: the async bootstrap (the store is seeded empty and hydrated BEFORE the
-// first render), the ~60-char #example= link for a pristine example, and back-compat with the UNCOMPRESSED
+// first render), the short /examples/:slug link for a pristine example, and back-compat with the UNCOMPRESSED
 // links shared before deflate was added. A broken bootstrap boots to an empty canvas; a broken sniff kills
 // every link anyone ever shared.
 
@@ -22,7 +22,7 @@ test("app boots and hydrates a deep link (async hydration)", async ({ page }) =>
 });
 
 // The share handler does history.replaceState(url.hash) on success, so the produced link lands in the URL.
-test("a pristine example shares as a ~60-char #example= link", async ({ page, context }) => {
+test("a pristine example shares as a short canonical example path", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/#example=lalonde-fit-recover-2part");
   await page.waitForTimeout(2500); // the two-part configurator iterates a fit to a fixed point
@@ -30,10 +30,11 @@ test("a pristine example shares as a ~60-char #example= link", async ({ page, co
   await page.getByRole("button", { name: "Compact link" }).click();
   await page.waitForTimeout(600);
   const url = page.url();
-  const hash = url.slice(url.indexOf("#"));
-  console.log("SHARE: hash =", hash, "| length =", hash.length);
-  expect(hash).toContain("#example=lalonde-fit-recover-2part");
-  expect(hash.length).toBeLessThan(80); // was a ~9,800-char #c= payload before the fixed-point fix
+  const parsed = new URL(url);
+  console.log("SHARE: path =", parsed.pathname, "| length =", url.length);
+  expect(parsed.pathname).toBe("/examples/lalonde-fit-recover-2part");
+  expect(parsed.hash).toBe("");
+  expect(url.length).toBeLessThan(100); // was a ~9,800-char #c= payload before the fixed-point fix
 });
 
 test("legacy UNCOMPRESSED #c= link still opens", async ({ page }) => {

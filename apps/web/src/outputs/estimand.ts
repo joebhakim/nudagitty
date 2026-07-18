@@ -19,6 +19,8 @@ export type EstimandInputs = {
   outcomeLabel: string;
   // the variable the operation is applied to (for select/condition/adjust/intervene)
   nodeLabel?: string;
+  // set-valued operations use every variable, rather than silently picking the first
+  nodeLabels?: string[];
   // the fixed value for intervene / select, if any
   value?: number | string;
 };
@@ -49,8 +51,12 @@ export function describeEstimand(inputs: EstimandInputs): EstimandDescriptor {
   const { operation, exposureLabel, outcomeLabel, nodeLabel, value } = inputs;
   const x = displayNodeName(exposureLabel);
   const y = displayNodeName(outcomeLabel);
-  const v = nodeLabel !== undefined ? displayNodeName(nodeLabel) : "V";
-  const vName = nodeLabel ?? "V";
+  const rawNodes = inputs.nodeLabels && inputs.nodeLabels.length > 0 ? inputs.nodeLabels : [nodeLabel ?? "V"];
+  const nodeNames = rawNodes.map(displayNodeName);
+  const v = nodeNames.join(", ");
+  const vName = rawNodes[0] ?? "V";
+  const listedSetTokens = rawNodes.flatMap((name, index) => index === 0 ? [nm(name)] : [op(", "), nm(name)]);
+  const setTokens = rawNodes.length > 1 ? [op("("), ...listedSetTokens, op(")")] : listedSetTokens;
   const eqValue: EstimandToken[] = value !== undefined ? [op(" = "), vl(value)] : [];
 
   let formalTokens: EstimandToken[];
@@ -65,13 +71,13 @@ export function describeEstimand(inputs: EstimandInputs): EstimandDescriptor {
       plain = `Associational, restricted to the selected sub-population where ${v}${value !== undefined ? ` = ${value}` : ""}. The complement is unobserved, so this cannot be re-marginalized to the full population.`;
       break;
     case "condition":
-      formalTokens = [op("{ P( "), nm(outcomeLabel), op(" | "), nm(exposureLabel), op(", "), nm(vName), op(" = "), vl("s"), op(" ) }ₛ")];
-      plain = `The ${x}–${y} relationship within each stratum of ${v}, shown side by side and not combined.`;
+      formalTokens = [op("{ P( "), nm(outcomeLabel), op(" | "), nm(exposureLabel), op(", "), ...setTokens, op(" = "), vl("s"), op(" ) }ₛ")];
+      plain = `The ${x}–${y} relationship within each joint stratum of ${v}, shown side by side and not combined.`;
       break;
     case "adjust":
       formalTokens = [
-        op("Σₛ P( "), nm(outcomeLabel), op(" | "), nm(exposureLabel), op(", "), nm(vName), op(" = "), vl("s"),
-        op(" ) · P( "), nm(vName), op(" = "), vl("s"), op(" )")
+        op("Σₛ P( "), nm(outcomeLabel), op(" | "), nm(exposureLabel), op(", "), ...setTokens, op(" = "), vl("s"),
+        op(" ) · P( "), ...setTokens, op(" = "), vl("s"), op(" )")
       ];
       plain = `Backdoor-standardized over ${v}: stratify on every level, then re-weight to the population. Valid only if ${v} blocks all backdoor paths and opens none.`;
       break;

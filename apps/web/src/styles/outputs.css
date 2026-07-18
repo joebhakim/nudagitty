@@ -447,24 +447,6 @@
   font-weight: 700;
 }
 
-.completed-output-list {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.completed-output-list li {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.completed-output-list strong {
-  color: #3d464e;
-}
-
 .what-if-method-table-card,
 .what-if-info,
 .what-if-survival-card,
@@ -584,9 +566,7 @@
 .instrument-verdict-row.truth { border-left: 3px solid var(--chart-series-2); }
 .instrument-verdict-row.truth strong { color: var(--chart-series-2); }
 
-/* Term-disambiguation reference card */
-.disambiguation-card > summary .disambiguation-structure { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--moderator); }
-.disambiguation-card-body { padding: 11px 13px; display: grid; gap: 9px; }
+/* Term-disambiguation glossary */
 .disambiguation-oneliner { margin: 0; font-size: 12.5px; line-height: 1.5; color: #2b3640; }
 .disambiguation-row { display: grid; grid-template-columns: 86px 1fr; gap: 8px; align-items: start; }
 .disambiguation-row-label { font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #94a3b8; padding-top: 3px; }
@@ -668,9 +648,7 @@
   line-height: 14px;
 }
 
-/* The method-table card uses the standard .output-box > summary chrome (▸/▾ marker, Title-case
-   heading) so it reads as a sibling of "Effect by treatment" / "Interpretation", not a differently
-   styled card. */
+/* The method-table card uses the standard .output-box > summary chrome. */
 
 .what-if-method-table {
   width: 100%;
@@ -1562,40 +1540,6 @@
 }
 .adjustment-methods-panel > .nested-method-table > summary { background: #fbfcfc; }
 
-/* ---- the outcome-model LADDER ----
-   Ordered by hypothesis class, smallest first. Planned rungs are RENDERED, greyed — a user has to be able
-   to see the ceiling and say "my model isn't here". */
-.outcome-ladder { display: grid; gap: 3px; margin-top: 10px; padding: 9px 10px; border: 1px solid var(--line, #e2e2ea); border-radius: 7px; background: var(--surface-1, #fbfbfd); }
-.outcome-ladder-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
-.outcome-ladder-head > span:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; min-width: 0; font-size: 11px; font-weight: 700; color: #3d464e; }
-.outcome-ladder-head > span:first-child > small { flex-basis: 100%; color: var(--muted, #8a93a0); font-size: 9px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.04em; }
-.outcome-ladder-head code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent, #23716f); font-size: 10px; }
-.outcome-ladder-axis { font-size: 9.5px; color: var(--muted, #667); text-transform: uppercase; letter-spacing: 0.03em; }
-.outcome-rung { display: flex; align-items: flex-start; gap: 7px; width: 100%; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: none; text-align: left; cursor: pointer; font: inherit; }
-.outcome-rung:hover:not(:disabled) { background: var(--surface-2, #f2f2f6); }
-.outcome-rung.selected { border-color: var(--accent, #23716f); background: var(--accent-soft, #eaf5f4); }
-.outcome-rung.planned { cursor: not-allowed; opacity: 0.5; }
-.outcome-rung-dot { flex: 0 0 auto; font-size: 10px; line-height: 15px; color: var(--accent, #23716f); }
-.outcome-rung-body { display: grid; gap: 1px; min-width: 0; }
-.outcome-rung-body > b { font-size: 11.5px; font-weight: 600; color: #263133; }
-.outcome-rung-planned { font-style: normal; font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: var(--muted, #8a93a0); letter-spacing: 0.03em; }
-.outcome-rung-class { font-size: 10.5px; line-height: 1.4; color: var(--muted, #667); }
-/* The REASON to move, not merely the option to. */
-.outcome-rung-unlock { font-size: 10px; line-height: 1.4; color: var(--muted, #8a93a0); font-style: italic; }
-.outcome-ladder-request { margin-top: 5px; font-size: 10.5px; color: var(--accent, #23716f); text-decoration: underline; }
-
-.methods-estimator-settings {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border-top: 1px solid var(--line, #d7dde2);
-  background: #fbfcfc;
-  font-size: 11.5px;
-  color: #6b7782;
-}
-.methods-estimator-settings label { font-weight: 700; }
-
 /* Per-method estimand formula shown by default in the compare-all rows (prose moves to expansion). */
 .method-row-formula code { font-family: var(--font-mono, ui-monospace, monospace); color: #6b7681; }
 /* Imposed-truth benchmark under the oracle row (analytic value vs the MC-noisy simulated do). */
@@ -1623,6 +1567,63 @@
   font-size: 11.5px;
   font-weight: 700;
   color: #2c3942;
+}
+/* Unified compositional outcome-model editor. Response belongs to Y; shapes belong to
+   predictor→Y terms; modifiers belong to the exposure→Y term. */
+.outcome-model-editor {
+  margin: 8px 0;
+  border: 1px solid var(--line, #dfe4e7);
+  border-radius: 8px;
+  background: var(--surface-1, #fbfcfc);
+  overflow: hidden;
+}
+.outcome-model-refusal {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid #d9a7a0;
+  border-radius: 7px;
+  background: #fff5f3;
+  color: #7b3932;
+  font-size: 11px;
+}
+.outcome-shape-sensitivity td small { display: block; margin-top: 2px; color: #8b4a43; }
+.outcome-model-editor > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.outcome-model-editor > summary::-webkit-details-marker { display: none; }
+.outcome-model-editor > summary > span:first-child { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
+.outcome-model-editor > summary small { flex-basis: 100%; color: var(--muted, #7d8992); font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
+.outcome-model-editor > summary strong { font-size: 12px; color: #26313a; }
+.outcome-model-editor > summary code { color: var(--accent, #23716f); font-size: 10px; }
+.outcome-model-summary { min-width: 0; color: var(--muted, #65717d); font-size: 10.5px; text-align: right; }
+.outcome-model-editor[open] > summary { border-bottom: 1px solid var(--line, #dfe4e7); background: #f4f8f7; }
+.outcome-model-editor-body { display: grid; gap: 0; }
+.outcome-model-editor-body section { display: grid; gap: 5px; padding: 9px 10px; }
+.outcome-model-editor-body section + section { border-top: 1px solid var(--line, #e5e9eb); }
+.outcome-model-editor-body header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.outcome-model-editor-body header strong { color: #344048; font-size: 11px; }
+.outcome-model-editor-body header span { color: var(--muted, #7a858e); font-size: 9.5px; }
+.outcome-model-field { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(140px, 1.3fr); align-items: center; gap: 8px; min-height: 30px; }
+.outcome-model-field.focused { padding: 3px 5px; border-radius: 5px; background: var(--accent-soft, #eaf5f4); outline: 1px solid var(--accent, #23716f); }
+.outcome-model-field > span:first-child { min-width: 0; overflow: hidden; color: #3d4850; font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+.outcome-model-field > span b { font-weight: 650; }
+.outcome-model-field > span small { color: var(--muted, #87919a); }
+.outcome-model-field select,
+.outcome-model-modifier select { min-width: 0; height: 29px; padding: 0 24px 0 7px; border: 1px solid var(--line-strong, #cbd3d8); border-radius: 5px; background: #fff; color: #344048; font: inherit; font-size: 10.5px; }
+.outcome-model-fixed { justify-self: stretch; padding: 5px 7px; border-radius: 5px; background: #f0f3f4; color: var(--muted, #65717d); font-size: 10px; }
+.outcome-model-modifier { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, .7fr); align-items: center; gap: 8px; min-height: 29px; }
+.outcome-model-modifier > label { display: flex; align-items: center; gap: 6px; min-width: 0; color: #3d4850; font-size: 10.5px; }
+.outcome-model-modifier input { margin: 0; }
+@media (max-width: 560px) {
+  .outcome-model-editor > summary { align-items: flex-start; flex-direction: column; }
+  .outcome-model-summary { text-align: left; }
+  .outcome-model-field, .outcome-model-modifier { grid-template-columns: 1fr; }
 }
 .continuous-overlap-card .continuous-overlap-body {
   display: flex;
@@ -1674,10 +1675,90 @@
 .dataprep-foot { margin: 9px 0 0 !important; padding-top: 8px; border-top: 1px solid var(--line, #e6e6ee); font-size: 11px !important; line-height: 1.55; color: var(--muted, #667); }
 .dataprep-foot code { font-family: var(--font-mono, ui-monospace, monospace); }
 
-/* The specification-match WARNING. The ladder is dangerously flattering without it: the rung that matches
-   the DGP recovers the truth by tautology, and read naively that says "this estimator is good". */
-.outcome-specmatch { display: grid; gap: 3px; margin: 4px 0 6px; padding: 7px 9px; border: 1px solid #e0c48f; border-left: 3px solid #c08a2e; border-radius: 6px; background: #fdf6e7; }
-.outcome-specmatch > b { display: flex; align-items: center; gap: 2px; font-size: 11px; color: #8a5a12; }
-.outcome-specmatch > span { font-size: 10.5px; line-height: 1.5; color: var(--text, #333); }
-.outcome-specmatch.soft { border-color: var(--line, #d8d8e0); border-left-color: var(--muted, #8a93a0); background: var(--surface-2, #f2f2f6); }
-.outcome-specmatch.soft > b { color: var(--muted, #667); }
+/* Causal question space: the complete exposure × outcome surface. A selected cell is only
+   the detail-view focus; the matrix deliberately remains visible around it. */
+.question-space-output-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.question-space {
+  margin: 6px 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 94%, var(--accent-soft));
+  overflow: hidden;
+}
+
+.question-space > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.question-space > summary::-webkit-details-marker { display: none; }
+.question-space > summary > span:first-child { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.question-space > summary b { color: var(--ink); font-size: 11px; }
+.question-space > summary small { color: var(--muted); font-size: 10px; }
+.question-space-count { flex: 0 0 auto; color: var(--accent); font: 700 10px ui-monospace, monospace; }
+
+.question-space-scroll { max-height: 220px; overflow: auto; border-top: 1px solid var(--line); }
+.question-space table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 10px; }
+.question-space th,
+.question-space td { min-width: 105px; padding: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: stretch; }
+.question-space th:last-child,
+.question-space td:last-child { border-right: 0; }
+.question-space tbody tr:last-child th,
+.question-space tbody tr:last-child td { border-bottom: 0; }
+.question-space thead th { position: sticky; top: 0; z-index: 1; padding: 6px 7px; background: var(--panel); color: var(--muted); text-align: left; }
+.question-space thead th:first-child,
+.question-space tbody th { position: sticky; left: 0; z-index: 2; min-width: 128px; background: var(--panel); }
+.question-space thead th:first-child { z-index: 3; }
+.question-space tbody th { padding: 7px; color: var(--ink); text-align: left; }
+.question-space tbody th span,
+.question-space tbody th small { display: block; }
+.question-space tbody th small { margin-top: 2px; color: var(--muted); font-weight: 500; }
+.question-strategy-row th { box-shadow: inset 3px 0 #9b72cf; }
+
+.question-cell {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 62px;
+  padding: 6px 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.question-cell:hover { background: var(--accent-soft); }
+.question-cell.focused { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.question-cell.strategy { background: color-mix(in srgb, var(--panel) 88%, #eee5fa); }
+.question-cell strong { font: 750 11px ui-monospace, monospace; }
+.question-cell small { color: var(--muted); font-size: 9px; line-height: 1.25; }
+.question-cell-status { color: var(--muted); font-size: 9px; font-weight: 750; text-transform: uppercase; }
+.question-cell-status.ok { color: #28704f; }
+.question-cell-status.warn { color: #a25c23; }
+
+.question-strategy-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 85%, #eee5fa);
+}
+.question-strategy-detail div { grid-row: 1 / 3; display: grid; gap: 2px; }
+.question-strategy-detail span,
+.question-strategy-detail small { color: var(--muted); font-size: 9px; }
+.question-strategy-detail > strong { color: var(--accent); font: 800 13px ui-monospace, monospace; text-align: right; }
+.question-space-note { margin: 0; padding: 5px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 9px; }

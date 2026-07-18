@@ -108,7 +108,7 @@ function corrColor(r: number): string {
 const LADDER_TIP =
   "The exogenous variables co-vary, and that co-variation — the JOINT — is a modelling choice with its own ladder, ordered by hypothesis class exactly like the outcome model. Smallest first: independent, then one Gaussian ρ, then a per-pair vine, then tail-dependent families, then regime-varying dependence, and finally REPLAY (the real data's joint — nonparametric, exact, and un-tunable). Climbing does not make you more right; it changes the kind of assumption, and a bigger class fit to thin data invents dependence that isn't there. A copula never touches the marginals — it couples the ranks — so you can turn the correlation knob and watch overlap tighten with every histogram fixed. And because a coupling is a real latent node now, the identification layer SEES it: a copula between a treatment-predictor and an outcome-predictor is confounding, and the DAG will say so. Full explainer: /dependence.html.";
 
-export function DgpInspector(props: { document: GraphDocument; intent?: GraphDocumentV3; simulation: SimulationResult; sections?: "all" | "structural" | "dependence" }) {
+export function DgpInspector(props: { document: GraphDocument; intent?: GraphDocumentV3; simulation: SimulationResult; sections?: "all" | "structural" | "dependence"; pair?: { x: string; y: string } }) {
   // The DGP module hosts this across tabs: "structural" = mechanism/equations/marginals/link/truth,
   // "dependence" = the rung ladder + τ control + empirical joint correlation. "all" = the legacy single view.
   const sections = props.sections ?? "all";
@@ -178,8 +178,8 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
   const corr: Array<Array<number | null>> = corrNodes.map((a) => corrNodes.map((b) => a === b ? 1 : pearson(samplesOf(a), samplesOf(b))));
 
   // --- truth: the exposure -> outcome structural coefficient(s) ---
-  const exposure = graph.nodes.find((node) => node.roles.exposure);
-  const outcome = graph.nodes.find((node) => node.roles.outcome);
+  const exposure = graph.nodes.find((node) => node.id === props.pair?.x) ?? graph.nodes.find((node) => node.roles.exposure);
+  const outcome = graph.nodes.find((node) => node.id === props.pair?.y) ?? graph.nodes.find((node) => node.roles.outcome);
   const truthEdge = exposure && outcome
     ? graph.edges.find((edge) => edge.kind === "directed" && edge.source === exposure.id && edge.target === outcome.id)
     : undefined;

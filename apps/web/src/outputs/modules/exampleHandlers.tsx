@@ -10,7 +10,7 @@ import { CategoryOutcomePlot, binaryOutcomeSummaries, continuousOutcomeSummaries
 import type { CategoryOutcomeSummary, ScatterPoint } from "../../charts/CategoryOutcomePlot";
 import { correlation, filteredConditionalMean, filteredMeanDifferenceInterval, intervalDetail, quantile } from "./stats";
 import { formatOutcomeDifference, sharedFacetYDomain } from "./components";
-import type { OutputContext } from "../types";
+import type { CompletedOutputRenderOptions, OutputContext } from "../types";
 import type {
   CollegeBinnedAdjustmentBin, CollegeCompletedOutput, HuhCompletedOutput, IcuCompletedOutput,
   InstrumentOutput, ModeratorEffectOutput, ModeratorFacet, SimpsonCompletedOutput,
@@ -112,8 +112,8 @@ export function renderModeratorEffectOutput(result: ModeratorEffectOutput): Reac
 export function computeInstrumentOutput(context: OutputContext): InstrumentOutput | null {
   const { document, simulation } = context;
   const instrument = document.graph.nodes.find((node) => node.roles.instrument)?.id;
-  const treatment = document.graph.nodes.find((node) => node.roles.exposure)?.id;
-  const outcome = document.graph.nodes.find((node) => node.roles.outcome)?.id;
+  const treatment = context.analysis.exposures[0] ?? document.graph.nodes.find((node) => node.roles.exposure)?.id;
+  const outcome = context.analysis.outcomes[0] ?? document.graph.nodes.find((node) => node.roles.outcome)?.id;
   if (!instrument || !treatment || !outcome) return null;
   const cohort = cohortFromSimulationResult(simulation);
   const iv = estimateInstrument(cohort.rows, cohort.weights, { instrument, treatment, outcome });
@@ -151,8 +151,9 @@ export function computeInstrumentOutput(context: OutputContext): InstrumentOutpu
   };
 }
 
-export function renderInstrumentOutput(result: InstrumentOutput): React.ReactNode {
+export function renderInstrumentOutput(result: InstrumentOutput, options?: CompletedOutputRenderOptions): React.ReactNode {
   const { iv } = result;
+  const demo = options?.mode === "demo";
   const rd = (value: number | null) => formatOutcomeDifference(value, result.binaryOutcome ? "risk" : "mean", "");
   return (
     <>
@@ -173,11 +174,11 @@ export function renderInstrumentOutput(result: InstrumentOutput): React.ReactNod
       </details>
 
       <details className="output-box" open>
-        <summary><strong>Naive · IV · truth</strong></summary>
+        <summary><strong>{demo ? "Naive · IV" : "Naive · IV · oracle"}</strong></summary>
         <div className="instrument-verdict">
           <div className="instrument-verdict-row biased"><span>Naive</span><strong>{rd(iv.naive)}</strong></div>
           <div className="instrument-verdict-row iv"><span>IV — 2SLS = Wald</span><strong>{rd(iv.wald)}</strong><i>{rd(iv.reducedForm)} ÷ {formatOutcomeDifference(iv.firstStage, result.binaryTreatment ? "risk" : "mean", "")}</i></div>
-          {result.oracle !== null && <div className="instrument-verdict-row truth"><span>Truth (oracle)</span><strong>{rd(result.oracle)}</strong></div>}
+          {!demo && result.oracle !== null && <div className="instrument-verdict-row truth"><span>Simulated truth (oracle)</span><strong>{rd(result.oracle)}</strong></div>}
         </div>
         {iv.weakInstrument && <p className="instrument-note warn">Weak instrument: first stage ≈ 0.</p>}
       </details>
@@ -189,7 +190,7 @@ export function fallbackOutput(badge: string, message: string) {
   return (
     <details className="completed-output-card">
       <summary className="module-card-header completed-output-summary">
-        <strong>Interpretation</strong>
+        <strong>Output unavailable</strong>
         <span className="module-badge planned">{badge}</span>
       </summary>
       <div className="completed-output-body">

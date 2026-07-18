@@ -60,13 +60,17 @@ import {
   simpleEdge,
   directedParents,
   analyzeGraph,
+  analyzeQuestionSpace,
   classifyConditioned,
+  compatibleOutcomeResponses,
   coerceVariableValue,
+  createDefaultOutcomeModelSpec,
   createNewNodeId,
   createNode,
   defaultNodeDistribution,
   deleteEdge,
   deleteNode,
+  deriveAdjustmentSpec,
   edgeId,
   exampleDenouement,
   exampleDocument,
@@ -94,8 +98,7 @@ import type {
   CopulaBlock,
   EdgeMechanism,
   EffectKind,
-  CovariateBasis,
-  OutcomeLearnerId,
+  OutcomeModelSpec,
   GraphDocument,
   GraphDocumentV3,
   DgpAuthoringCommand,
@@ -122,7 +125,7 @@ import {
 } from "./charts/CategoryOutcomePlot";
 import type { RiskBin, ScatterPoint } from "./charts/CategoryOutcomePlot";
 import { chartFrame, niceTicks, paddedDomain } from "./charts/chartFrame";
-import { startEngagementMilestones, trackAnalyticsEvent, trackDenouementViewed, trackEditCommitted, trackInfoOverlayOpened, trackOperationSet } from "./analytics";
+import { startEngagementMilestones, trackAnalyticsEvent, trackEditCommitted, trackInfoOverlayOpened, trackOperationSet } from "./analytics";
 import { applyOperation, deriveOperation } from "./shared/operations";
 import { DataTablePanel } from "./data/DataTablePanel";
 import { PlasmodeSourcePanel } from "./data/PlasmodeSourcePanel";
@@ -141,7 +144,7 @@ import { ExampleInsightModal } from "./insights/ExampleInsightModal";
 import { exampleInsight } from "./insights/exampleInsights";
 import { OverlapInspector } from "./outputs/OverlapInspector";
 import type { OutputContext } from "./outputs/types";
-import { DenouementPanel } from "./outputs/DenouementPanel";
+import { QuestionSpacePanel } from "./outputs/QuestionSpacePanel";
 import { ExampleExplanation } from "./examples/ExampleExplanation";
 import { ExampleMenu } from "./examples/ExampleMenu";
 import { PaperNetworkView } from "./papers/PaperNetworkView";
@@ -149,9 +152,16 @@ import { K562_NETWORK_STUDY } from "./papers/k562Study";
 import type { WorkbenchMode } from "./shared/workbench";
 import {
   SHARE_EXAMPLE_HASH_KEY,
-  STORAGE_KEY,
+  WORKBENCH_ROUTE_PATH,
+  WORKSPACE_STORAGE_KEY,
+  createWorkbenchAutosave,
   createWorkbenchSnapshot,
+  documentMatchesExample,
   emptyStateDocument,
+  exampleIdFromPath,
+  exampleRoutePath,
+  hasDocumentShareHash,
+  loadPersistedWorkbenchState,
   missingDatasets,
   parseWorkbenchSnapshotText,
   shareDropsImportedData,
@@ -188,7 +198,14 @@ import { useAppTelemetry } from "./hooks/useAppTelemetry";
 import { useComputationWorkers } from "./hooks/useComputationWorkers";
 import { useUnifiedAdjustment } from "./hooks/useUnifiedAdjustment";
 import { useContinuousEffect } from "./hooks/useContinuousEffect";
-import { outcomeModelForAnalysis, withOutcomeModelForAnalysis } from "./outputs/outcomeModelState";
+import { outcomeModelSpecForAnalysis, withOutcomeModelSpecForAnalysis } from "./outputs/outcomeModelState";
+import {
+  analysisModelsForDocument,
+  analysisModelsFromSnapshot,
+  analysisModelsSnapshot,
+  loadPersistedAnalysisModels,
+  saveAnalysisModels
+} from "./outputs/outcomeModelPersistence";
 import { useBasicOutputs } from "./hooks/useBasicOutputs";
 import { useOverlapDiagnostic } from "./hooks/useOverlapDiagnostic";
 import {
@@ -344,6 +361,8 @@ export function App() {
   const workbenchMode = useWorkbenchStore((state) => state.workbenchMode);
   const basicResultsOpen = useWorkbenchStore((state) => state.basicResultsOpen);
   const activeExampleId = useWorkbenchStore((state) => state.activeExampleId);
+  const workspaceModified = useWorkbenchStore((state) => state.workspaceModified);
+  const restoredWorkspace = useWorkbenchStore((state) => state.restoredWorkspace);
   const modelText = useWorkbenchStore((state) => state.modelText);
   const modelDirty = useWorkbenchStore((state) => state.modelDirty);
   const scatterPair = useWorkbenchStore((state) => state.scatterPair);
@@ -378,7 +397,8 @@ export function App() {
   const setShowAncestors = useWorkbenchStore((state) => state.setShowAncestors);
   const setWorkbenchMode = useWorkbenchStore((state) => state.setWorkbenchMode);
   const setBasicResultsOpen = useWorkbenchStore((state) => state.setBasicResultsOpen);
-  const setActiveExampleId = useWorkbenchStore((state) => state.setActiveExampleId);
+  const openDocument = useWorkbenchStore((state) => state.openDocument);
+  const dismissRestoredWorkspace = useWorkbenchStore((state) => state.dismissRestoredWorkspace);
   const setModelText = useWorkbenchStore((state) => state.setModelText);
   const setModelDirty = useWorkbenchStore((state) => state.setModelDirty);
   const setScatterPair = useWorkbenchStore((state) => state.setScatterPair);
@@ -420,24 +440,35 @@ export function App() {
     pairwisePending,
     computationDocument
   } = useDerivedGraphs(document, viewMode);
-  // How flexibly continuous confounders enter the parametric estimators (outcome
-  // regression, AIPW). Drives the basis selector on the methods panel.
-  const [covariateBasis, setCovariateBasis] = useState<CovariateBasis>("linear");
-  // Estimator learners belong to an analysis target, not to the DGP and not to the whole app. Scope them by
-  // document + active X→Y pair so a graph with multiple outcomes cannot leak Y1's learner into Y2.
+  // Outcome models belong to an analysis target, not to the DGP and not to the whole app.
+  // Scope the full compositional spec by document + X→Y pair so multiple outcomes stay independent.
   const estimatorPair = useMemo(() => reconcileScatterPair(computationDocument.graph, scatterPair), [computationDocument.graph, scatterPair]);
-  const [outcomeModels, setOutcomeModels] = useState<Record<string, OutcomeLearnerId>>({});
-  const outcomeModel = outcomeModelForAnalysis(outcomeModels, authoringDocument.id, estimatorPair);
-  const setOutcomeModel = useCallback((model: OutcomeLearnerId) => {
-    setOutcomeModels((current) => withOutcomeModelForAnalysis(current, authoringDocument.id, estimatorPair, model));
+  const questionSpace = useMemo(() => analyzeQuestionSpace(analysisGraph), [analysisGraph, analysisSignature]);
+  const focusedAnalysis = useMemo(() => questionSpace.pairs.find((pair) => pair.exposure === estimatorPair.x && pair.outcome === estimatorPair.y)?.analysis ?? analysis,
+    [analysis, estimatorPair.x, estimatorPair.y, questionSpace.pairs]);
+  const adjustmentSpecForModel = useMemo(
+    () => deriveAdjustmentSpec(computationDocument, { exposure: estimatorPair.x, outcome: estimatorPair.y }),
+    [computationDocument, estimatorPair.x, estimatorPair.y]
+  );
+  const defaultOutcomeModelSpec = useMemo(() => createDefaultOutcomeModelSpec(computationDocument.graph, {
+    exposure: estimatorPair.x,
+    outcome: estimatorPair.y,
+    covariates: adjustmentSpecForModel?.covariates ?? [],
+    treatments: adjustmentSpecForModel?.treatments
+  }), [computationDocument.graph, estimatorPair.x, estimatorPair.y, adjustmentSpecForModel]);
+  const [outcomeModelSpecs, setOutcomeModelSpecs] = useState<Record<string, OutcomeModelSpec>>(() => loadPersistedAnalysisModels());
+  const outcomeNodeForModel = computationDocument.graph.nodes.find((node) => node.id === estimatorPair.y);
+  const allowedOutcomeResponses = compatibleOutcomeResponses(outcomeNodeForModel ? normalizeVariableModel(outcomeNodeForModel.variable).valueType : "continuous");
+  const outcomeModelSpec = outcomeModelSpecForAnalysis(outcomeModelSpecs, authoringDocument.id, estimatorPair, defaultOutcomeModelSpec, allowedOutcomeResponses);
+  const setOutcomeModelSpec = useCallback((model: OutcomeModelSpec) => {
+    setOutcomeModelSpecs((current) => withOutcomeModelSpecForAnalysis(current, authoringDocument.id, estimatorPair, model));
   }, [authoringDocument.id, estimatorPair]);
   const outputContext = useMemo<OutputContext>(() => ({
-    analysis,
+    analysis: focusedAnalysis,
     document: computationDocument,
     simulation,
-    covariateBasis,
-    outcomeModel
-  }), [analysis, computationDocument, simulation, covariateBasis, outcomeModel]);
+    outcomeModelSpec
+  }), [focusedAnalysis, computationDocument, simulation, outcomeModelSpec]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);
   const selectedNode = selection?.kind === "node" ? findNode(document.graph, selection.id) : undefined;
   const selectedEdge = selection?.kind === "edge" ? findEdge(document.graph, selection.id) : undefined;
@@ -450,7 +481,7 @@ export function App() {
   const presentationActive = presentationMode && !paperNetworkOpen && !isBasicMode;
   const compactWorkspace = useMediaQuery("(max-width: 1120px)");
   const empiricalDraws = graphEmpiricalDraws(document.graph);
-  const { highlightedEdges, ancestorIds, modulations } = useCanvasOverlays(analysisGraph, analysis, showCausal, showBiasing, showAncestors, document);
+  const { highlightedEdges, ancestorIds, modulations } = useCanvasOverlays(analysisGraph, focusedAnalysis, showCausal, showBiasing, showAncestors, document);
   const {
     completedOutput,
     structuralAux,
@@ -465,12 +496,15 @@ export function App() {
   } = useOutputComputations(outputContext, simulationDerived, activeExample, computationDocument, scatterPair, document);
 
   useEffect(() => startEngagementMilestones(), []);
-  const adjustedFrameTitle = completedOutputActive ? "Effect estimate"
+  const focusedPairUnidentified = focusedAnalysis.exposures.length > 0 && focusedAnalysis.outcomes.length > 0 && !focusedAnalysis.totalEffect.valid;
+  const adjustedFrameTitle = focusedPairUnidentified ? "Effect not identified"
+    : completedOutputActive ? "Effect estimate"
     : frameOperation === "adjust" ? "Effect estimate"
       : frameOperation === "condition" ? "Conditioned (stratified) output"
         : frameOperation === "select" ? "Selected-sample output"
           : "Structural diagnosis";
-  const adjustedFrameDetail = completedOutputActive ? "What the methods estimate after adjusting for the confounders"
+  const adjustedFrameDetail = focusedPairUnidentified ? "The current adjustment operations leave a biasing path open for this pair"
+    : completedOutputActive ? "What the methods estimate after adjusting for the confounders"
     : frameOperation === "adjust" ? "Stratify on every level of the adjustment set, then standardize to the population"
       : frameOperation === "condition" ? "Each stratum shown separately — not combined or standardized"
         : frameOperation === "select" ? "Restricted to the selected sub-population; the complement is unobserved"
@@ -484,8 +518,8 @@ export function App() {
   const exposureBinaryForLayout = exposureNodeForLayout ? normalizeVariableModel(exposureNodeForLayout.variable).valueType === "binary" : true;
   const showPairwiseScatter = !showAdjustedOutputColumn || !exposureBinaryForLayout;
 
-  const { unifiedAdjustment, demoUnifiedAdjustment } = useUnifiedAdjustment(activeExample, computationDocument, covariateBasis, outcomeModel, simulationDerived, activeOutputPair, defaultOutputPair);
-  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, simulation, activeOutputPair);
+  const { unifiedAdjustment, demoUnifiedAdjustment } = useUnifiedAdjustment(activeExample, computationDocument, outcomeModelSpec, simulationDerived, activeOutputPair, defaultOutputPair);
+  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, simulation, activeOutputPair, outcomeModelSpec);
   // Copula couplings (Tree-1 direct pairs) surfaced as bidirected arcs on the canvas.
   const copulaCouplings = useMemo<CopulaCoupling[]>(() => {
     const out: CopulaCoupling[] = [];
@@ -663,7 +697,7 @@ export function App() {
   const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument);
   const basicRecommendedAdjustmentId = basicDemoRecommendedAdjustmentId(activeExample?.outputModule ?? null, document.graph);
 
-  useAppTelemetry(activeExample, analysis, completedOutput, document, selection, simulation, activeOutputPair);
+  useAppTelemetry(activeExample, focusedAnalysis, completedOutput, document, selection, simulation, activeOutputPair);
 
   useComputationWorkers({
     analysisSignature,
@@ -681,8 +715,16 @@ export function App() {
   }, [document.graph, setScatterPair]);
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(authoringDocument));
-  }, [authoringDocument]);
+    // Catalog examples are immutable destinations, not autosaved workspaces. Keep the last mutable draft
+    // while the user browses examples so Back can return to it instead of finding that it was overwritten.
+    if (!workspaceModified) return;
+    window.localStorage.setItem(
+      WORKSPACE_STORAGE_KEY,
+      JSON.stringify(createWorkbenchAutosave(authoringDocument, activeExampleId))
+    );
+  }, [activeExampleId, authoringDocument, workspaceModified]);
+
+  useEffect(() => saveAnalysisModels(outcomeModelSpecs), [outcomeModelSpecs]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -812,7 +854,7 @@ export function App() {
     commitCommands([{ kind: "replace_graph", graph: parsed.document.graph }]);
   }, [commitCommands, document.title, modelText]);
 
-  const loadExample = useCallback((id: string) => {
+  const loadExample = useCallback((id: string, navigation: "push" | "none" = "push") => {
     const document = exampleDocumentV3(id);
     if (!document) return;
     const example = EXAMPLES.find((candidate) => candidate.id === id);
@@ -822,42 +864,44 @@ export function App() {
       mode: workbenchMode
     });
     setPaperNetworkOpen(false);
-    commitAuthoring(document);
-    setActiveExampleId(id);
-    setSelection(null);
-  }, [commitAuthoring, setActiveExampleId, setSelection, workbenchMode]);
+    openDocument(document, id, false);
+    if (navigation === "push") window.history.pushState(null, "", exampleRoutePath(id));
+  }, [openDocument, workbenchMode]);
 
   const loadSnapshotState = useCallback((nextDocument: GraphDocumentV3, nextExampleId: string | null) => {
-    commitAuthoring(nextDocument);
-    setActiveExampleId(nextExampleId);
-    setSelection(null);
+    const canonical = documentMatchesExample(nextDocument, nextExampleId);
+    openDocument(nextDocument, nextExampleId, !canonical);
     setTool("select");
     setEdgeSource(null);
     setCompactShareStatus("idle");
     setFullShareStatus("idle");
     setPaperNetworkOpen(false);
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-  }, [commitAuthoring, setActiveExampleId, setEdgeSource, setSelection, setTool]);
+    window.history.replaceState(null, "", canonical && nextExampleId ? exampleRoutePath(nextExampleId) : WORKBENCH_ROUTE_PATH);
+  }, [openDocument, setEdgeSource, setTool]);
 
   const openSnapshotFile = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!file) return;
-    const loaded = parseWorkbenchSnapshotText(await file.text());
+    const text = await file.text();
+    const loaded = parseWorkbenchSnapshotText(text);
     if (!loaded) {
       window.alert("This is not a valid Nudagitty snapshot.");
       return;
     }
     loadSnapshotState(loaded.document, loaded.activeExampleId);
+    try { setOutcomeModelSpecs(analysisModelsFromSnapshot(JSON.parse(text))); }
+    catch { setOutcomeModelSpecs({}); }
   }, [loadSnapshotState]);
 
   const downloadSnapshot = useCallback(() => {
     const snapshot = createWorkbenchSnapshot(authoringDocument, activeExampleId);
-    downloadText(snapshotFilename(authoringDocument), JSON.stringify(snapshot, null, 2), "application/json");
-  }, [activeExampleId, authoringDocument]);
+    const analysisModels = analysisModelsForDocument(outcomeModelSpecs, authoringDocument.id);
+    downloadText(snapshotFilename(authoringDocument), JSON.stringify({ ...snapshot, analysisModels: analysisModelsSnapshot(analysisModels) }, null, 2), "application/json");
+  }, [activeExampleId, authoringDocument, outcomeModelSpecs]);
 
   const copyCompactShareLink = useCallback(async () => {
-    const url = await compactShareUrlForDocument(authoringDocument, activeExampleId);
+    const url = await compactShareUrlForDocument(authoringDocument, activeExampleId, analysisModelsForDocument(outcomeModelSpecs, authoringDocument.id));
     trackAnalyticsEvent("share_clicked", { kind: "compact" });
     if (url.length > MAX_SHARE_URL_LENGTH) {
       setCompactShareStatus("too-large");
@@ -865,17 +909,18 @@ export function App() {
     }
     try {
       await copyTextToClipboard(url);
-      window.history.replaceState(null, "", new URL(url).hash);
+      const shared = new URL(url);
+      window.history.replaceState(null, "", `${shared.pathname}${shared.search}${shared.hash}`);
       // A compact link cannot carry an imported table (it would blow the URL cap), so say so rather than
       // handing over a model whose data columns silently resolve to nothing.
       setCompactShareStatus(shareDropsImportedData(authoringDocument) ? "copied-no-data" : "copied");
     } catch {
       setCompactShareStatus("failed");
     }
-  }, [activeExampleId, authoringDocument]);
+  }, [activeExampleId, authoringDocument, outcomeModelSpecs]);
 
   const copyFullShareLink = useCallback(async () => {
-    const url = await fullShareUrlForDocument(authoringDocument, activeExampleId);
+    const url = await fullShareUrlForDocument(authoringDocument, activeExampleId, analysisModelsForDocument(outcomeModelSpecs, authoringDocument.id));
     trackAnalyticsEvent("share_clicked", { kind: "full" });
     if (url.length > MAX_SHARE_URL_LENGTH) {
       setFullShareStatus("too-large");
@@ -883,12 +928,13 @@ export function App() {
     }
     try {
       await copyTextToClipboard(url);
-      window.history.replaceState(null, "", new URL(url).hash);
+      const shared = new URL(url);
+      window.history.replaceState(null, "", `${shared.pathname}${shared.search}${shared.hash}`);
       setFullShareStatus("copied");
     } catch {
       setFullShareStatus("failed");
     }
-  }, [activeExampleId, authoringDocument]);
+  }, [activeExampleId, authoringDocument, outcomeModelSpecs]);
 
   const closePaperNetwork = useCallback(() => {
     setPaperNetworkOpen(false);
@@ -897,18 +943,52 @@ export function App() {
     }
   }, []);
 
-  // Deep-link: react to #example=<id> changes while the app is already open. loadInitialWorkbenchState
-  // only reads the hash once at startup, so before this, navigating to a new #example=… (same tab,
-  // a shared link, back/forward) did nothing. loadExample no-ops on unknown ids.
+  // Normalize old #example= links and the bare entry URL into the first-class route model. Exact-state
+  // share hashes stay intact: they identify a document payload, whereas the pathname identifies a place.
   useEffect(() => {
-    const applyHash = () => {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const legacyExampleId = params.get(SHARE_EXAMPLE_HASH_KEY);
+    if (legacyExampleId && activeExampleId === legacyExampleId && !workspaceModified) {
+      window.history.replaceState(null, "", exampleRoutePath(legacyExampleId));
+      return;
+    }
+    if (hasDocumentShareHash(window.location.hash)) return;
+    const desired = activeExampleId && !workspaceModified
+      ? exampleRoutePath(activeExampleId)
+      : WORKBENCH_ROUTE_PATH;
+    if (window.location.pathname !== desired || window.location.hash) {
+      const editingCanonicalExample = workspaceModified && Boolean(exampleIdFromPath(window.location.pathname));
+      if (editingCanonicalExample) window.history.pushState(null, "", desired);
+      else window.history.replaceState(null, "", desired);
+    }
+  }, [activeExampleId, workspaceModified]);
+
+  // Path navigation is application navigation: Back/Forward reloads canonical examples, while returning to
+  // /workbench restores the last mutable autosave that browsing examples deliberately did not overwrite.
+  useEffect(() => {
+    const applyLocation = () => {
       const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      const id = params.get(SHARE_EXAMPLE_HASH_KEY);
-      if (id && id !== activeExampleId) loadExample(id);
+      const id = exampleIdFromPath(window.location.pathname) ?? params.get(SHARE_EXAMPLE_HASH_KEY);
+      if (id) {
+        if (id !== activeExampleId || workspaceModified) loadExample(id, "none");
+        return;
+      }
+      if (window.location.pathname !== WORKBENCH_ROUTE_PATH && window.location.pathname !== "/") return;
+      if (hasDocumentShareHash(window.location.hash)) return;
+      const restored = loadPersistedWorkbenchState();
+      if (restored) {
+        openDocument(restored.document, restored.activeExampleId, restored.workspaceModified, true);
+      } else {
+        openDocument(emptyStateDocument(), null, true);
+      }
     };
-    window.addEventListener("hashchange", applyHash);
-    return () => window.removeEventListener("hashchange", applyHash);
-  }, [activeExampleId, loadExample]);
+    window.addEventListener("popstate", applyLocation);
+    window.addEventListener("hashchange", applyLocation);
+    return () => {
+      window.removeEventListener("popstate", applyLocation);
+      window.removeEventListener("hashchange", applyLocation);
+    };
+  }, [activeExampleId, loadExample, openDocument, workspaceModified]);
 
   useEffect(() => {
     if (compactShareStatus === "idle") return undefined;
@@ -1238,8 +1318,8 @@ export function App() {
     // tell "adjust a confounder" (valid) from "adjust a collider" (the teachable bug).
     const classification = operation === "none" || operation === "intervene"
       ? "na"
-      : analysis.exposures.length > 0 && analysis.outcomes.length > 0
-        ? classifyConditioned(document.graph, nodeId).classification
+      : focusedAnalysis.exposures.length > 0 && focusedAnalysis.outcomes.length > 0
+        ? classifyConditioned(document.graph, nodeId, { exposures: focusedAnalysis.exposures, outcomes: focusedAnalysis.outcomes }).classification
         : "na";
     trackOperationSet(operation, classification);
     const next = applyOperation(document, nodeId, operation);
@@ -1255,7 +1335,7 @@ export function App() {
         }
       }
     ]);
-  }, [analysis, authoringDocument.scenario, commitCommands, document]);
+  }, [focusedAnalysis, authoringDocument.scenario, commitCommands, document]);
 
   const changeWorkbenchMode = useCallback((mode: WorkbenchMode) => {
     trackAnalyticsEvent("mode_changed", { mode });
@@ -1265,19 +1345,17 @@ export function App() {
   const createNewDocument = useCallback(() => {
     trackAnalyticsEvent("graph_action", { action: "new_graph" });
     closePaperNetwork();
-    commitAuthoring(emptyStateDocument());
-    setActiveExampleId(null);
-    setSelection(null);
-  }, [closePaperNetwork, commitAuthoring, setActiveExampleId, setSelection]);
+    openDocument(emptyStateDocument(), null, true);
+    window.history.pushState(null, "", WORKBENCH_ROUTE_PATH);
+  }, [closePaperNetwork, openDocument]);
 
   const importDataDocument = useCallback((nextDocument: GraphDocumentV3) => {
     trackAnalyticsEvent("graph_action", { action: "import_csv" });
     closePaperNetwork();
-    commitAuthoring(nextDocument);
-    setActiveExampleId(null);
-    setSelection(null);
+    openDocument(nextDocument, null, true);
+    window.history.pushState(null, "", WORKBENCH_ROUTE_PATH);
     setShowImport(false);
-  }, [closePaperNetwork, commitAuthoring, setActiveExampleId, setSelection]);
+  }, [closePaperNetwork, openDocument]);
 
   const exportGraphSvg = useCallback(() => {
     trackAnalyticsEvent("export_clicked", { format: "svg" });
@@ -1405,7 +1483,7 @@ export function App() {
         selection={selection}
         tool={tool}
         edgeSource={edgeSource}
-        analysis={analysis}
+        analysis={focusedAnalysis}
         simulation={simulation}
         derived={simulationDerived}
         edgeMechanisms={document.simulation.edges}
@@ -1510,6 +1588,7 @@ export function App() {
   const renderDemoResultsPane = (order: number) => (
     <Panel id="demo-results" defaultSize={compactWorkspace ? 28 : 30} minSize={compactWorkspace ? 24 : 22} className="workspace-panel results-pane" key="demo-results">
       <aside className="side-panel module-pane basic-results-column" aria-label="Results">
+        <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
         <ModuleFrame
           tone="output"
           label="Output"
@@ -1547,6 +1626,8 @@ export function App() {
 
   const renderProOutputsPane = (order: number) => (
     <Panel id="outputs" defaultSize={compactWorkspace ? 28 : presentationActive ? 42 : 28} minSize={compactWorkspace ? 24 : 22} className="workspace-panel outputs-panel" key="outputs">
+      <div className="question-space-output-shell">
+      <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
       <PanelGroup orientation="vertical" className="workspace-output-panel-group">
         {showAdjustedOutputColumn && (
           <Panel id="adjusted" defaultSize={showPairwiseScatter ? 58 : 100} minSize={30} className="workspace-panel">
@@ -1564,9 +1645,8 @@ export function App() {
                 >
                   <AdjustedOutputPanel
                     moduleId={activeExample?.outputModule ?? null}
-                    exampleId={activeExample?.id ?? null}
                     computedOutput={completedOutput}
-                    auxDiagnosis={auxEstimandTrustworthy ? structuralAux : null}
+                    auxDiagnosis={!activeExample?.outputModule || auxEstimandTrustworthy ? structuralAux : null}
                     binaryOutput={binaryAdjustmentOutput}
                     continuousOutput={binaryContinuousAdjustmentOutput}
                     unified={unifiedAdjustment}
@@ -1580,13 +1660,13 @@ export function App() {
                       xLabel: document.graph.nodes.find((node) => node.id === categoricalEffect.xId)?.label ?? categoricalEffect.xId,
                       yLabel: document.graph.nodes.find((node) => node.id === categoricalEffect.yId)?.label ?? categoricalEffect.yId
                     } : null}
-                    basis={covariateBasis}
-                    onBasisChange={setCovariateBasis}
-                    outcomeModel={outcomeModel}
-                    onOutcomeModelChange={setOutcomeModel}
+                    outcomeModelSpec={outcomeModelSpec}
+                    onOutcomeModelSpecChange={setOutcomeModelSpec}
                     document={document}
                     pending={resultsPending}
-                    hideOracle={false}
+                    mode="normal"
+                    identificationValid={focusedAnalysis.totalEffect.valid}
+                    focusedPredictorId={selectedNode?.id}
                   />
                 </ModuleFrame>
               </aside>
@@ -1613,6 +1693,8 @@ export function App() {
                     pair={activeOutputPair}
                     pending={pairwisePending}
                     simulationSpec={document.simulation}
+                    outcomeModelSpec={outcomeModelSpec}
+                    continuousEffect={continuousEffect}
                     onPair={setScatterPair}
                     onSelectNode={selectNode}
                   />}
@@ -1621,15 +1703,15 @@ export function App() {
           </Panel>
         )}
       </PanelGroup>
+      </div>
     </Panel>
   );
 
   const renderPractitionerModulesDrawer = () => (
     <section className="advanced-drawer practitioner-modules-drawer">
-      <details onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) trackDenouementViewed(activeExample?.id ?? "custom"); }}>
+      <details>
         <summary>Practitioner modules</summary>
         <div className="practitioner-modules-grid">
-          <DenouementPanel denouement={activeDenouement ?? CUSTOM_DENOUEMENT} title={activeExample?.title ?? document.title} />
           <DesignModulePanel mode={workbenchMode} />
         </div>
       </details>
@@ -1656,12 +1738,12 @@ export function App() {
         {!paperNetworkOpen && <div className="toolbar" aria-label="Model actions">
           {isBasicMode ? <>
             <BasicExampleTabs activeExampleId={activeExampleId} onSelect={loadExample} />
-            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
+            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
           </> : <>
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
-            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
+            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
             {activeInsight && <IconButton label="What's surprising here" pressed={showInsight} onClick={() => setShowInsight((open) => !open)}><Lightbulb size={18} /></IconButton>}
             <IconButton label="Data-generating process" pressed={showDgp} onClick={() => setShowDgp((open) => !open)}><Sigma size={18} /></IconButton>
@@ -1690,6 +1772,13 @@ export function App() {
         </div>}
         {/* Demo/Pro ModeToggle hidden for now — app is pro-only. */}
       </header>
+      {restoredWorkspace && (
+        <div className="workspace-status-banner" role="status">
+          <strong>Restored your autosaved workspace.</strong>
+          <span>{activeExample ? `Based on ${activeExample.title}.` : "This is your previous local draft."}</span>
+          <button type="button" onClick={dismissRestoredWorkspace}>Dismiss</button>
+        </div>
+      )}
       {showExplanation && (
         <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Example explanation" onClick={() => setShowExplanation(false)}>
           <div className="explanation-modal" onClick={(event) => event.stopPropagation()}>
@@ -1737,7 +1826,7 @@ export function App() {
                 Replay{hasPlasmodeSource ? <span className="jointdgm-dot jointdgm-dot--plasmode" aria-hidden="true" /> : null}
               </button>
             </div>
-            {dgpTab === "structural" && <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="structural" />}
+            {dgpTab === "structural" && <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="structural" pair={activeOutputPair} />}
             {dgpTab === "joint" && (
               <>
                 <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="dependence" />
@@ -1904,10 +1993,10 @@ export function App() {
                   <option value="causalOdds">Adjustment (causal odds ratio)</option>
                   <option value="instrument">Instrumental variable</option>
                 </select>
-                <EffectPanel effectKind={effectKind} analysis={analysis} />
+                <EffectPanel effectKind={effectKind} analysis={focusedAnalysis} />
               </Section>
               <Section title="Testable Implications" pending={analysisPending}>
-                <ImplicationPanel analysis={analysis} />
+                <ImplicationPanel analysis={focusedAnalysis} />
               </Section>
               <Section title="Model Code">
                 <CodeMirror
@@ -1922,7 +2011,7 @@ export function App() {
                 {modelDirty && <button type="button" onClick={updateModelFromText}><Braces size={15} /> Update DAG</button>}
               </Section>
               <Section title="Summary" pending={analysisPending}>
-                <SummaryPanel analysis={analysis} />
+                <SummaryPanel analysis={focusedAnalysis} />
               </Section>
               <Section title="Bibliography">
                 <BibliographyPanel topic={bibliographyTopic} onTopic={setBibliographyTopic} />

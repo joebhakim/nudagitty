@@ -1,22 +1,28 @@
-import type { OutcomeLearnerId } from "@nudagitty/core";
+import { reconcileOutcomeModelSpec } from "@nudagitty/core";
+import type { OutcomeModelSpec, OutcomeResponseId } from "@nudagitty/core";
 import type { ScatterPair } from "../shared/pairs";
-
-export type OutcomeModelByAnalysis = Record<string, OutcomeLearnerId>;
 
 export function analysisOutcomeModelKey(documentId: string, pair: ScatterPair): string {
   return JSON.stringify([documentId, pair.x, pair.y]);
 }
 
-export function outcomeModelForAnalysis(models: OutcomeModelByAnalysis, documentId: string, pair: ScatterPair): OutcomeLearnerId {
-  return models[analysisOutcomeModelKey(documentId, pair)] ?? "ols";
-}
+export type OutcomeModelSpecByAnalysis = Record<string, OutcomeModelSpec>;
 
-export function withOutcomeModelForAnalysis(
-  models: OutcomeModelByAnalysis,
+export function outcomeModelSpecForAnalysis(
+  models: OutcomeModelSpecByAnalysis,
   documentId: string,
   pair: ScatterPair,
-  model: OutcomeLearnerId
-): OutcomeModelByAnalysis {
-  const key = analysisOutcomeModelKey(documentId, pair);
-  return models[key] === model ? models : { ...models, [key]: model };
+  defaults: OutcomeModelSpec,
+  allowedResponses?: OutcomeResponseId[]
+): OutcomeModelSpec {
+  return reconcileOutcomeModelSpec(models[analysisOutcomeModelKey(documentId, pair)], defaults, allowedResponses);
+}
+
+export function withOutcomeModelSpecForAnalysis(
+  models: OutcomeModelSpecByAnalysis,
+  documentId: string,
+  pair: ScatterPair,
+  spec: OutcomeModelSpec
+): OutcomeModelSpecByAnalysis {
+  return { ...models, [analysisOutcomeModelKey(documentId, pair)]: spec };
 }

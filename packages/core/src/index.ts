@@ -17,6 +17,7 @@ export * from "./data/pointMass";
 export * from "./data/derivedNodesV3";
 export * from "./doseResponse";
 export * from "./continuousEffect";
+export * from "./outcomeModel";
 export * from "./categoricalEffect";
 export * from "./copulaVine";
 export * from "./copulaBlockEdit";

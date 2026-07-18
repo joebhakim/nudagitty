@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { exampleDocument } from "./examples";
 import { parseModel } from "./parser";
-import { setExampleSampleSize, setLinearCoefficient, setNode, setVariable } from "./examples/builders";
+import { setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setNode, setVariable } from "./examples/builders";
 import { runSimulation } from "./simulation";
 import { analyzeContinuousEffect } from "./continuousEffect";
+import { computeDoseResponseCurves } from "./doseResponse";
+import { createDefaultOutcomeModelSpec } from "./outcomeModel";
 
 // continuous-dose-response: Severity confounds Dose→Recovery.
 //   Severity→Dose +1.6, Severity→Recovery −3.6, Dose→Recovery +0.8 (the truth).
@@ -91,5 +93,69 @@ describe("analyzeContinuousEffect — count exposure", () => {
     expect(oracle.slope).toBeGreaterThan(0.2);                    // truth is positive
     expect(Math.abs(gcomp.slope - oracle.slope)).toBeLessThan(0.15);
     expect(Math.abs(crude.slope - oracle.slope)).toBeGreaterThan(Math.abs(gcomp.slope - oracle.slope)); // crude more biased
+  });
+});
+
+describe("analyzeContinuousEffect — selected dose shape", () => {
+  const document = parseModel(`dag {
+    Severity [adjusted]
+    Dose [exposure]
+    Recovery [outcome]
+    Severity -> Dose
+    Severity -> Recovery
+    Dose -> Recovery
+  }`).document;
+  setExampleSampleSize(document, 8000);
+  setVariable(document, "Severity", { valueType: "continuous", unit: "z" });
+  setVariable(document, "Dose", { valueType: "continuous", unit: "mg" });
+  setVariable(document, "Recovery", { valueType: "continuous", unit: "points" });
+  setNode(document, "Severity", { distribution: { kind: "normal", mean: 0, sd: 1 }, noise: { kind: "constant", value: 0 } });
+  setNode(document, "Dose", { intercept: 1, noise: { kind: "normal", mean: 0, sd: 0.8 } });
+  setNode(document, "Recovery", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
+  setLinearCoefficient(document, "Severity", "Dose", 0.9);
+  setLinearCoefficient(document, "Severity", "Recovery", -1.2);
+  setEdgeMechanism(document, "Dose", "Recovery", "quadratic", { beta1: 0.4, beta2: 1.1 });
+  const result = runSimulation(document.graph, document.simulation);
+  const linearSpec = createDefaultOutcomeModelSpec(document.graph, { exposure: "Dose", outcome: "Recovery", covariates: ["Severity"] });
+  const quadraticSpec = { ...linearSpec, terms: linearSpec.terms.map((term) => term.predictor.id === "Dose" ? { ...term, basis: { kind: "quadratic" as const } } : term) };
+  const linear = analyzeContinuousEffect(document.graph, document.simulation, result, { x: "Dose", y: "Recovery" }, { outcomeModelSpec: linearSpec })!;
+  const quadratic = analyzeContinuousEffect(document.graph, document.simulation, result, { x: "Dose", y: "Recovery" }, { outcomeModelSpec: quadraticSpec })!;
+
+  const rmseAgainstOracle = (comparison: NonNullable<typeof linear>): number => {
+    const estimate = comparison.methods.find((method) => method.id === "g-computation")!.curve;
+    const oracle = comparison.methods.find((method) => method.id === "oracle")!.curve;
+    return Math.sqrt(estimate.reduce((sum, value, index) => sum + (value - oracle[index]!) ** 2, 0) / estimate.length);
+  };
+
+  it("records the selected term shape and changes both g-computation and AIPW", () => {
+    expect(linear.outcomeModelSpec.terms.find((term) => term.predictor.id === "Dose")?.basis.kind).toBe("linear");
+    expect(quadratic.outcomeModelSpec.terms.find((term) => term.predictor.id === "Dose")?.basis.kind).toBe("quadratic");
+    expect(quadratic.methods.find((method) => method.id === "g-computation")!.curve)
+      .not.toEqual(linear.methods.find((method) => method.id === "g-computation")!.curve);
+    expect(quadratic.methods.find((method) => method.id === "aipw")!.curve)
+      .not.toEqual(linear.methods.find((method) => method.id === "aipw")!.curve);
+  });
+
+  it("lets the quadratic model recover a genuinely curved dose-response", () => {
+    expect(rmseAgainstOracle(quadratic)).toBeLessThan(rmseAgainstOracle(linear) * 0.25);
+  });
+
+  it("does not change the GPS-IPW treatment-model estimate", () => {
+    expect(quadratic.methods.find((method) => method.id === "gps-ipw")!.curve)
+      .toEqual(linear.methods.find((method) => method.id === "gps-ipw")!.curve);
+  });
+
+  it("uses the same selected dose shape for the scatter overlay", () => {
+    const linearGcomp = linear.methods.find((method) => method.id === "g-computation")!;
+    const quadraticGcomp = quadratic.methods.find((method) => method.id === "g-computation")!;
+    const linearOverlay = computeDoseResponseCurves(document.graph, document.simulation, result, { x: "Dose", y: "Recovery" }, { adjustedCurve: { grid: linear.grid, values: linearGcomp.curve } })!;
+    const quadraticOverlay = computeDoseResponseCurves(document.graph, document.simulation, result, { x: "Dose", y: "Recovery" }, { adjustedCurve: { grid: quadratic.grid, values: quadraticGcomp.curve } })!;
+    expect(quadraticOverlay.adjusted).not.toEqual(linearOverlay.adjusted);
+
+    const maxDifference = quadraticGcomp.curve.reduce(
+      (largest, value, index) => Math.max(largest, Math.abs(value - quadraticOverlay.adjusted![index]!)),
+      0
+    );
+    expect(maxDifference).toBeLessThan(0.01);
   });
 });

@@ -125,8 +125,7 @@ export function doseCurvesFixture(slope: number, opts: { intercept?: number; xMi
     adjusted,
     adjustedLower: adjusted.map((v, i) => v - spread[i]!),
     adjustedUpper: adjusted.map((v, i) => v + spread[i]!),
-    covariates: ["Obesity"],
-    doseDegree: 1
+    covariates: ["Obesity"]
   };
 }
 

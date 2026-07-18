@@ -1,98 +1,18 @@
-import type { GraphDocument, CategoricalEffectComparison, ContinuousEffectComparison, CovariateBasis, GMethodsComparison, OutcomeLearnerId } from "@nudagitty/core";
+import type { GraphDocument, CategoricalEffectComparison, ContinuousEffectComparison, GMethodsComparison, OutcomeModelSpec } from "@nudagitty/core";
 import { ContinuousEffectReadout } from "../outputs/ContinuousEffectReadout";
 import { CategoricalEffectReadout } from "../outputs/CategoricalEffectReadout";
 import type { ScatterPoint } from "../charts/CategoryOutcomePlot";
-import { AuxEstimandStructure, UnifiedAdjustmentReadout, computeStructuralDiagnosis } from "../outputs/modules";
+import { AuxEstimand, UnifiedAdjustmentReadout, computeStructuralDiagnosis } from "../outputs/modules";
 import type { ComputedCompletedOutput } from "../outputs/modules";
 import { CompletedOutputPanel } from "../outputs/CompletedOutputPanel";
-import { DisambiguationCard } from "../outputs/DisambiguationCard";
-import { disambiguationTermForExample } from "../shared/disambiguation";
+import { OutputDocument, type OutputBlock, type OutputMode } from "../outputs/OutputDocument";
+import { OutcomeModelEditor } from "../outputs/OutcomeModelEditor";
 import { resultPendingActive } from "../compute/relationSummary";
-import type { BinaryAdjustmentOutput, BinaryContinuousAdjustmentOutput, ResultPendingState, ShowcaseGuide } from "../app/types";
+import type { BinaryAdjustmentOutput, BinaryContinuousAdjustmentOutput, ResultPendingState } from "../app/types";
 import { ResultsPendingNotice } from "./ScatterplotPanel";
-
-export function showcaseGuideForExample(exampleId: string | null | undefined): ShowcaseGuide | null {
-  if (exampleId === "what-if-dynamic-g-formula") {
-    return {
-      title: "Sequential dynamic strategy",
-      target: "Look for the rule trace and support by visit.",
-      items: [
-        "The strategy assigns A0/A1/A2 from current risk history before later nodes are drawn.",
-        "Observed match is a support diagnostic, not the estimand."
-      ]
-    };
-  }
-  if (exampleId === "what-if-nhefs-mortality-survival") {
-    return {
-      title: "Strategy survival curves",
-      target: "Look for two curves and the final risk difference.",
-      items: [
-        "Each treatment strategy gets its own simulated follow-up curve.",
-        "The absorbing death edges chain the interval death indicators, so death in one interval carries into every later one."
-      ]
-    };
-  }
-  if (exampleId === "what-if-hazard-selection") {
-    return {
-      title: "Survivor denominators",
-      target: "Open interval denominators under the curve.",
-      items: [
-        "Late hazards are conditional on remaining at risk.",
-        "At-risk counts prevent reading a late interval as the whole-horizon risk."
-      ]
-    };
-  }
-  if (exampleId === "what-if-weight-gain-g-estimation") {
-    return {
-      title: "G-estimation readout",
-      target: "Methods is open; inspect additive g-estimation.",
-      items: [
-        "The top metric uses the additive g-estimation row.",
-        "The diagnostic row reports sequential blip coefficients."
-      ]
-    };
-  }
-  if (exampleId === "what-if-censoring-ipcw") {
-    return {
-      title: "Censoring weights",
-      target: "Methods is open; inspect IPW/IPCW.",
-      items: [
-        "The IPW/IPCW metric weights treatment histories and remaining uncensored.",
-        "Support ESS tells whether the weighted contrast is fragile."
-      ]
-    };
-  }
-  if (exampleId === "what-if-snaft-survival") {
-    return {
-      title: "Structural nested survival time",
-      target: "Separate failure time from observed death.",
-      items: [
-        "The main contrast is on failure time, not only an event indicator.",
-        "Observed-death survival is a follow-up diagnostic."
-      ]
-    };
-  }
-  return null;
-}
-
-export function ShowcaseGuideCard(props: { guide: ShowcaseGuide }) {
-  return (
-    <section className="showcase-guide-card" aria-label="Showcase guide">
-      <div className="module-card-header">
-        <strong>Showcase guide</strong>
-        <span>{props.guide.title}</span>
-      </div>
-      <p>{props.guide.target}</p>
-      <ul>
-        {props.guide.items.map((item) => <li key={item}>{item}</li>)}
-      </ul>
-    </section>
-  );
-}
 
 export function AdjustedOutputPanel(props: {
   moduleId: string | null;
-  exampleId?: string | null;
   computedOutput: ComputedCompletedOutput | null;
   auxDiagnosis?: ReturnType<typeof computeStructuralDiagnosis>;
   binaryOutput: BinaryAdjustmentOutput | null;
@@ -100,93 +20,76 @@ export function AdjustedOutputPanel(props: {
   unified?: { comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; points?: ScatterPoint[]; treatmentId?: string } | null;
   continuousEffect?: { comparison: ContinuousEffectComparison; xLabel: string; yLabel: string } | null;
   categoricalEffect?: { comparison: CategoricalEffectComparison; xLabel: string; yLabel: string } | null;
-  basis?: CovariateBasis;
-  onBasisChange?: (basis: CovariateBasis) => void;
-  outcomeModel?: OutcomeLearnerId;
-  onOutcomeModelChange?: (id: OutcomeLearnerId) => void;
+  outcomeModelSpec?: OutcomeModelSpec;
+  onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void;
   document?: GraphDocument;
   pending?: ResultPendingState;
-  hideOracle?: boolean;
+  mode?: OutputMode;
+  identificationValid?: boolean;
+  focusedPredictorId?: string;
 }) {
+  const mode = props.mode ?? "normal";
   const unifiedPanel = props.unified
-    ? <UnifiedAdjustmentReadout comparison={props.unified.comparison} outcomeScale={props.unified.outcomeScale} outcomeUnit={props.unified.outcomeUnit} points={props.unified.points} treatmentId={props.unified.treatmentId} basis={props.basis} onBasisChange={props.onBasisChange} outcomeModel={props.outcomeModel} onOutcomeModelChange={props.onOutcomeModelChange} document={props.document} />
+    ? <UnifiedAdjustmentReadout mode={mode} identified={props.identificationValid} comparison={props.unified.comparison} outcomeScale={props.unified.outcomeScale} outcomeUnit={props.unified.outcomeUnit} points={props.unified.points} treatmentId={props.unified.treatmentId} outcomeModelSpec={props.outcomeModelSpec} onOutcomeModelSpecChange={props.onOutcomeModelSpecChange} document={props.document} focusedPredictorId={props.focusedPredictorId} />
     : null;
   // Non-binary-exposure analogs of the unified panel: the dose-response method
   // comparison (ordered exposures) or the per-level multi-arm table (categorical).
   const continuousPanel = props.continuousEffect
-    ? <ContinuousEffectReadout comparison={props.continuousEffect.comparison} xLabel={props.continuousEffect.xLabel} yLabel={props.continuousEffect.yLabel} />
+    ? <ContinuousEffectReadout mode={mode} identified={props.identificationValid} comparison={props.continuousEffect.comparison} xLabel={props.continuousEffect.xLabel} yLabel={props.continuousEffect.yLabel} graph={props.document?.graph} outcomeModelSpec={props.outcomeModelSpec} onOutcomeModelSpecChange={props.onOutcomeModelSpecChange} focusedPredictorId={props.focusedPredictorId} />
     : props.categoricalEffect
-      ? <CategoricalEffectReadout comparison={props.categoricalEffect.comparison} xLabel={props.categoricalEffect.xLabel} yLabel={props.categoricalEffect.yLabel} />
+      ? <>
+          {mode !== "demo" && props.document && props.outcomeModelSpec && props.onOutcomeModelSpecChange && <OutcomeModelEditor graph={props.document.graph} spec={props.outcomeModelSpec} onChange={props.onOutcomeModelSpecChange} focusedPredictorId={props.focusedPredictorId} />}
+          <CategoricalEffectReadout mode={mode} identified={props.identificationValid} comparison={props.categoricalEffect.comparison} xLabel={props.categoricalEffect.xLabel} yLabel={props.categoricalEffect.yLabel} />
+        </>
       : null;
   const adjustedNodes = props.binaryOutput?.adjustedNodes ?? props.continuousOutput?.adjustedNodes ?? [];
-  const binaryOutput = props.binaryOutput;
-  const continuousOutput = props.continuousOutput;
   const pendingNotice = <ResultsPendingNotice pending={props.pending} label="Updating adjusted output" />;
-  const showcaseGuide = showcaseGuideForExample(props.exampleId);
-  // Term-disambiguation reference card: shows whenever the active example instantiates a catalogued
-  // phenomenon (its cross-field names, what it's confused with, anchoring papers).
-  const disambiguationTerm = disambiguationTermForExample(props.exampleId);
-  const disambiguationCard = disambiguationTerm ? <DisambiguationCard term={disambiguationTerm} /> : null;
   // Either an example-specific module, or the generic structural diagnosis fallback
   // (computedOutput.moduleId === "structural-diagnosis") when the example has none.
   const effectiveModuleId = props.moduleId ?? props.computedOutput?.moduleId ?? null;
   const showGenericAdjustmentCards = !effectiveModuleId?.startsWith("what-if-");
+  const renderDocument = (blocks: OutputBlock[]) => (
+    <OutputDocument mode={mode} blocks={blocks} busy={resultPendingActive(props.pending)} />
+  );
   if (effectiveModuleId) {
-    return (
-      <div className="adjusted-output-stack" aria-busy={resultPendingActive(props.pending)}>
-        {pendingNotice}
-        {showcaseGuide && <ShowcaseGuideCard guide={showcaseGuide} />}
-        {disambiguationCard}
-        {showGenericAdjustmentCards && (unifiedPanel ?? continuousPanel)}
-        <CompletedOutputPanel moduleId={effectiveModuleId} computedOutput={props.computedOutput} hideOracle={props.hideOracle} />
-        {showGenericAdjustmentCards && effectiveModuleId !== "structural-diagnosis" && <AuxEstimandStructure diagnosis={props.auxDiagnosis ?? null} />}
-      </div>
-    );
+    return renderDocument([
+      { id: "pending", role: "status", content: pendingNotice },
+      { id: "estimate", role: mode === "demo" ? "primary" : "methods", content: showGenericAdjustmentCards ? (unifiedPanel ?? continuousPanel) : null },
+      { id: "module-result", role: "evidence", content: <CompletedOutputPanel moduleId={effectiveModuleId} computedOutput={props.computedOutput} mode={mode} /> },
+      { id: "estimand", role: "target", modes: ["normal"], content: showGenericAdjustmentCards && effectiveModuleId !== "structural-diagnosis" ? <AuxEstimand diagnosis={props.auxDiagnosis ?? null} /> : null }
+    ]);
   }
   if (unifiedPanel) {
-    return (
-      <div className="adjusted-output-stack" aria-busy={resultPendingActive(props.pending)}>
-        {pendingNotice}
-        {disambiguationCard}
-        {unifiedPanel}
-      </div>
-    );
+    return renderDocument([
+      { id: "pending", role: "status", content: pendingNotice },
+      { id: "estimate", role: mode === "demo" ? "primary" : "methods", content: unifiedPanel }
+    ]);
   }
   if (continuousPanel) {
-    return (
-      <div className="adjusted-output-stack" aria-busy={resultPendingActive(props.pending)}>
-        {pendingNotice}
-        {disambiguationCard}
-        {continuousPanel}
-      </div>
-    );
+    return renderDocument([
+      { id: "pending", role: "status", content: pendingNotice },
+      { id: "estimate", role: mode === "demo" ? "primary" : "methods", content: continuousPanel }
+    ]);
   }
   if (adjustedNodes.length === 0) {
-    return (
-      <div className="adjusted-output-stack" aria-busy={resultPendingActive(props.pending)}>
-        {pendingNotice}
-        {disambiguationCard ?? <AdjustedOutputEmptyState />}
-      </div>
-    );
+    return renderDocument([
+      { id: "pending", role: "status", content: pendingNotice },
+      { id: "empty", role: "status", content: <AdjustedOutputEmptyState /> }
+    ]);
   }
   if (!props.moduleId) {
-    return (
-      <div className="adjusted-output-stack" aria-busy={resultPendingActive(props.pending)}>
-        {pendingNotice}
-        <div className="adjusted-output-empty">
+    return renderDocument([
+      { id: "pending", role: "status", content: pendingNotice },
+      { id: "adjusted-without-estimate", role: "status", content: <div className="adjusted-output-empty">
           <strong>Adjusted variables selected</strong>
           <p>{adjustedNodes.map((node) => node.label).join(", ")} marked adjusted. This custom graph does not have a specialized adjusted-output module yet.</p>
-        </div>
-      </div>
-    );
+        </div> }
+    ]);
   }
-  return (
-    <div className="adjusted-output-stack" aria-busy={resultPendingActive(props.pending)}>
-      {pendingNotice}
-      {disambiguationCard}
-      <CompletedOutputPanel moduleId={props.moduleId} computedOutput={props.computedOutput} hideOracle={props.hideOracle} />
-    </div>
-  );
+  return renderDocument([
+    { id: "pending", role: "status", content: pendingNotice },
+    { id: "module-result", role: "evidence", content: <CompletedOutputPanel moduleId={props.moduleId} computedOutput={props.computedOutput} mode={mode} /> }
+  ]);
 }
 
 export function AdjustedOutputEmptyState() {

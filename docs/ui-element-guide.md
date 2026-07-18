@@ -1,5 +1,10 @@
 # UI element guide — expected hierarchy per example
 
+> Historical audit, superseded 2026-07-17. Output hierarchy is now defined by the Demo and Normal
+> manifests in `apps/web/src/outputs/OutputDocument.tsx`. Interpretation, Structure, showcase-guide,
+> and per-example disambiguation cards listed below were intentionally removed. Re-run and rewrite the
+> survey before treating the per-category inventories in this document as current.
+
 The contract for what every example should render, top to bottom, so we can audit end-to-end
 that nothing is missing (the chess "no estimand panel" gap is the kind of thing this catches).
 

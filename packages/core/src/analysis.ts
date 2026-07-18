@@ -12,6 +12,8 @@ import {
 } from "./graph";
 import type {
   AdjustmentReport,
+  AnalysisQuery,
+  AnalysisQuestionSpace,
   AnalysisOperation,
   AnalysisReport,
   ConditionalIndependence,
@@ -23,16 +25,20 @@ import type {
   InstrumentReport
 } from "./types";
 
-export function analyzeGraph(graph: GraphModel): AnalysisReport {
+export function analyzeGraph(graph: GraphModel, query?: AnalysisQuery): AnalysisReport {
   const cycle = findDirectedCycle(graph);
-  const sourceIds = exposures(graph);
-  const targetIds = outcomes(graph);
+  const sourceIds = query?.exposures.filter((id) => graph.nodes.some((node) => node.id === id)) ?? exposures(graph);
+  const targetIds = query?.outcomes.filter((id) => graph.nodes.some((node) => node.id === id)) ?? outcomes(graph);
+  const endpoints: AnalysisQuery = { exposures: sourceIds, outcomes: targetIds };
   const adjustedIds = adjusted(graph);
   const selectedIds = selected(graph);
   const latentIds = latent(graph);
   const allPaths = sourceIds.length > 0 && targetIds.length > 0 ? simplePathsBetweenSets(graph, sourceIds, targetIds, 250) : [];
   const conditioned = [...adjustedIds, ...selectedIds];
-  const causalPaths = allPaths.filter((path) => isDirectedPath(graph, path));
+  // Causal paths must not depend on which undirected simple paths happened to fit under the
+  // general path-search cap. Dense graphs can enumerate hundreds of long zig-zags before a
+  // direct X→Y edge; traverse the directed graph itself for the causal half of the report.
+  const causalPaths = sourceIds.length > 0 && targetIds.length > 0 ? directedPathsBetweenSets(graph, sourceIds, targetIds, 250) : [];
   const biasingPaths = allPaths.filter((path) => !isDirectedPath(graph, path) && isPathOpen(graph, path, conditioned));
   return {
     cycle,
@@ -47,12 +53,31 @@ export function analyzeGraph(graph: GraphModel): AnalysisReport {
     openBiasingPathCount: biasingPaths.length,
     causalPaths,
     biasingPaths,
-    conditioningRoles: buildConditioningRoles(graph, adjustedIds, selectedIds),
-    totalEffect: adjustmentReport(graph, "total"),
-    directEffect: adjustmentReport(graph, "direct"),
-    causalOdds: causalOddsReport(graph),
-    instruments: instrumentReport(graph),
+    conditioningRoles: buildConditioningRoles(graph, adjustedIds, selectedIds, endpoints),
+    totalEffect: adjustmentReport(graph, "total", endpoints),
+    directEffect: adjustmentReport(graph, "direct", endpoints),
+    causalOdds: causalOddsReport(graph, endpoints),
+    instruments: instrumentReport(graph, endpoints),
     implications: listImplications(graph, 12)
+  };
+}
+
+export function analysisPairKey(exposure: string, outcome: string): string {
+  return JSON.stringify([exposure, outcome]);
+}
+
+export function analyzeQuestionSpace(graph: GraphModel): AnalysisQuestionSpace {
+  const sourceIds = exposures(graph);
+  const targetIds = outcomes(graph);
+  return {
+    exposures: sourceIds,
+    outcomes: targetIds,
+    pairs: sourceIds.flatMap((exposure) => targetIds.map((outcome) => ({
+      key: analysisPairKey(exposure, outcome),
+      exposure,
+      outcome,
+      analysis: analyzeGraph(graph, { exposures: [exposure], outcomes: [outcome] })
+    })))
   };
 }
 
@@ -61,13 +86,13 @@ export function analyzeGraph(graph: GraphModel): AnalysisReport {
 // just this node. If conditioning OPENS a path it is a collider / bad control; if it CLOSES
 // one it is a backdoor adjuster; otherwise it is neutral. Opening dominates (the dangerous
 // case), so a node that both opens and closes paths is reported as a collider.
-export function classifyConditioned(graph: GraphModel, nodeId: string): {
+export function classifyConditioned(graph: GraphModel, nodeId: string, query?: AnalysisQuery): {
   classification: ConditionedClassification;
   opensBiasingPath: boolean;
   blocksBiasingPath: boolean;
 } {
-  const sourceIds = exposures(graph);
-  const targetIds = outcomes(graph);
+  const sourceIds = query?.exposures ?? exposures(graph);
+  const targetIds = query?.outcomes ?? outcomes(graph);
   if (sourceIds.length === 0 || targetIds.length === 0) {
     return { classification: "neutral", opensBiasingPath: false, blocksBiasingPath: false };
   }
@@ -109,19 +134,19 @@ export function structuralRoleOf(graph: GraphModel, report: AnalysisReport, node
     (path) => path.length > 2 && path.slice(1, -1).includes(nodeId)
   );
   if (onCausalInterior) return "mediator";
-  const { classification } = classifyConditioned(graph, nodeId);
+  const { classification } = classifyConditioned(graph, nodeId, { exposures: report.exposures, outcomes: report.outcomes });
   if (classification === "collider") return "collider";
   if (classification === "backdoor") return "confounder";
   return "other";
 }
 
-function buildConditioningRoles(graph: GraphModel, adjustedIds: string[], selectedIds: string[]): ConditioningRole[] {
+function buildConditioningRoles(graph: GraphModel, adjustedIds: string[], selectedIds: string[], query: AnalysisQuery): ConditioningRole[] {
   const seen = new Set<string>();
   const roles: ConditioningRole[] = [];
   const add = (nodeId: string, operation: AnalysisOperation) => {
     if (seen.has(nodeId)) return;
     seen.add(nodeId);
-    roles.push({ node: nodeId, operation, ...classifyConditioned(graph, nodeId) });
+    roles.push({ node: nodeId, operation, ...classifyConditioned(graph, nodeId, query) });
   };
   // selection takes precedence in the label when a node carries both legacy flags
   for (const id of selectedIds) add(id, "select");
@@ -211,8 +236,47 @@ export function descendantsOf(graph: GraphModel, ids: string[]): string[] {
 }
 
 export function dSeparated(graph: GraphModel, left: string[], right: string[], conditioned: string[]): boolean {
+  if (graph.edges.every((edge) => edge.kind === "directed")) return dSeparatedDag(graph, left, right, conditioned);
   const paths = simplePathsBetweenSets(graph, left, right, 500);
   return paths.every((path) => !isPathOpen(graph, path, conditioned));
+}
+
+/** Exact DAG d-separation via the ancestral moral graph; mixed-edge graphs retain the path fallback. */
+function dSeparatedDag(graph: GraphModel, left: string[], right: string[], conditioned: string[]): boolean {
+  const conditionedSet = new Set(conditioned);
+  const retained = new Set([...left, ...right, ...conditioned]);
+  for (const id of ancestorsOf(graph, [...retained])) retained.add(id);
+  const adjacency = new Map<string, Set<string>>([...retained].map((id) => [id, new Set<string>()]));
+  const connect = (a: string, b: string) => {
+    if (a === b || !retained.has(a) || !retained.has(b)) return;
+    adjacency.get(a)?.add(b);
+    adjacency.get(b)?.add(a);
+  };
+  for (const edge of graph.edges) connect(edge.source, edge.target);
+  for (const node of graph.nodes) {
+    if (!retained.has(node.id)) continue;
+    const parents = directedParents(graph, node.id).filter((id) => retained.has(id));
+    for (let i = 0; i < parents.length; i += 1) {
+      for (let j = i + 1; j < parents.length; j += 1) {
+        const a = parents[i];
+        const b = parents[j];
+        if (a && b) connect(a, b);
+      }
+    }
+  }
+  const targets = new Set(right.filter((id) => !conditionedSet.has(id)));
+  const seen = new Set<string>();
+  const queue = left.filter((id) => !conditionedSet.has(id));
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current || seen.has(current)) continue;
+    if (targets.has(current)) return false;
+    seen.add(current);
+    for (const next of adjacency.get(current) ?? []) {
+      if (!conditionedSet.has(next) && !seen.has(next)) queue.push(next);
+    }
+  }
+  return true;
 }
 
 export function isPathOpen(graph: GraphModel, path: string[], conditioned: string[]): boolean {
@@ -240,18 +304,41 @@ export function isPathOpen(graph: GraphModel, path: string[], conditioned: strin
 export function simplePathsBetweenSets(graph: GraphModel, starts: string[], ends: string[], limit = 100): string[][] {
   const endSet = new Set(ends);
   const paths: string[][] = [];
+  // Prefer endpoints and their immediate neighbors before long detours. Directed causal paths
+  // are enumerated separately above, so this capped search is now only the general/biasing half.
+  const proximity = (id: string) => endSet.has(id) ? 2 : adjacentIds(graph, id).some((next) => endSet.has(next)) ? 1 : 0;
   const visit = (current: string, path: string[]) => {
     if (paths.length >= limit) return;
     if (endSet.has(current) && path.length > 1) {
-      paths.push([...path]);
+      paths.push(path);
       return;
     }
-    for (const next of adjacentIds(graph, current)) {
-      if (path.includes(next)) continue;
-      visit(next, [...path, next]);
+    const nextIds = adjacentIds(graph, current).sort((a, b) => proximity(b) - proximity(a));
+    for (const next of nextIds) {
+      if (!path.includes(next)) visit(next, [...path, next]);
     }
   };
   for (const start of starts) visit(start, [start]);
+  return paths;
+}
+
+function directedPathsBetweenSets(graph: GraphModel, starts: string[], ends: string[], limit: number): string[][] {
+  const endSet = new Set(ends);
+  const paths: string[][] = [];
+  const queue = starts.map((start) => [start]);
+  while (queue.length > 0 && paths.length < limit) {
+    const path = queue.shift();
+    if (!path) break;
+    const current = path[path.length - 1];
+    if (!current) continue;
+    if (endSet.has(current) && path.length > 1) {
+      paths.push(path);
+      continue;
+    }
+    for (const child of directedChildren(graph, current)) {
+      if (!path.includes(child)) queue.push([...path, child]);
+    }
+  }
   return paths;
 }
 
@@ -331,14 +418,14 @@ export function equivalenceGraph(graph: GraphModel): GraphModel {
   return next;
 }
 
-function adjustmentReport(graph: GraphModel, kind: "total" | "direct"): AdjustmentReport {
-  const sourceIds = exposures(graph);
-  const targetIds = outcomes(graph);
+function adjustmentReport(graph: GraphModel, kind: "total" | "direct", query: AnalysisQuery): AdjustmentReport {
+  const sourceIds = query.exposures;
+  const targetIds = query.outcomes;
   if (sourceIds.length === 0 || targetIds.length === 0) return { valid: false, message: "Exposure and outcome must be defined.", minimalSets: [] };
   if (kind === "direct" && selected(graph).length > 0) return { valid: false, message: "Direct-effect adjustment is disabled with sample-selection nodes.", minimalSets: [] };
   const conditioned = adjusted(graph).concat(selected(graph));
-  const valid = kind === "direct" ? directEffectClosed(graph, conditioned) : dSeparated(backDoorGraph(graph), sourceIds, targetIds, conditioned);
-  const minimalSets = listMinimalAdjustmentSets(graph, kind);
+  const valid = kind === "direct" ? directEffectClosed(graph, conditioned, query) : dSeparated(backDoorGraph(graph, query), sourceIds, targetIds, conditioned);
+  const minimalSets = listMinimalAdjustmentSets(graph, kind, query);
   return {
     valid,
     message: valid ? (conditioned.length > 0 ? "Correctly adjusted." : "No open biasing paths.") : (conditioned.length > 0 ? "Incorrectly adjusted." : "Biasing paths are open."),
@@ -346,19 +433,19 @@ function adjustmentReport(graph: GraphModel, kind: "total" | "direct"): Adjustme
   };
 }
 
-function causalOddsReport(graph: GraphModel): AdjustmentReport {
-  const sourceIds = exposures(graph);
-  const targetIds = outcomes(graph);
+function causalOddsReport(graph: GraphModel, query: AnalysisQuery): AdjustmentReport {
+  const sourceIds = query.exposures;
+  const targetIds = query.outcomes;
   const selectedIds = selected(graph);
   if (sourceIds.length !== 1 || targetIds.length !== 1) return { valid: false, message: "Causal odds ratio requires one exposure and one outcome.", minimalSets: [] };
   if (selectedIds.length !== 1) return { valid: false, message: "Causal odds ratio requires exactly one sample-selection node.", minimalSets: [] };
-  const valid = dSeparated(graph, sourceIds, selectedIds, targetIds.concat(adjusted(graph))) && adjustmentReport(graph, "total").valid;
+  const valid = dSeparated(graph, sourceIds, selectedIds, targetIds.concat(adjusted(graph))) && adjustmentReport(graph, "total", query).valid;
   return { valid, message: valid ? "Causal odds ratio adjustment conditions hold." : "Causal odds ratio adjustment conditions fail.", minimalSets: [] };
 }
 
-function instrumentReport(graph: GraphModel): InstrumentReport {
-  const sourceIds = exposures(graph);
-  const targetIds = outcomes(graph);
+function instrumentReport(graph: GraphModel, query: AnalysisQuery): InstrumentReport {
+  const sourceIds = query.exposures;
+  const targetIds = query.outcomes;
   if (sourceIds.length !== 1 || targetIds.length !== 1) return { instruments: [], message: "Instrument checks require one exposure and one outcome." };
   const source = sourceIds[0];
   const target = targetIds[0];
@@ -376,14 +463,24 @@ function instrumentReport(graph: GraphModel): InstrumentReport {
   return { instruments, message: instruments.length > 0 ? "Candidate instruments found." : "No candidate instruments found." };
 }
 
-function listMinimalAdjustmentSets(graph: GraphModel, kind: "total" | "direct"): string[][] {
-  const forbidden = new Set([...exposures(graph), ...outcomes(graph), ...latent(graph)]);
-  const candidates = graph.nodes.filter((node) => !forbidden.has(node.id)).map((node) => node.id);
+function listMinimalAdjustmentSets(graph: GraphModel, kind: "total" | "direct", query: AnalysisQuery): string[][] {
+  const forbidden = new Set([...query.exposures, ...query.outcomes, ...latent(graph)]);
+  const relevantAncestors = new Set(ancestorsOf(graph, [...query.exposures, ...query.outcomes]));
+  const exposureDescendants = new Set(descendantsOf(graph, query.exposures));
+  // Total-effect adjustment never needs descendants of the queried exposure, and variables
+  // outside the endpoints' ancestral graph cannot close a backdoor path. Pruning them is both
+  // the right admissible set and what keeps an exposure×outcome matrix from repeatedly searching
+  // irrelevant endpoint and mediator combinations.
+  const candidates = graph.nodes
+    .filter((node) => !forbidden.has(node.id))
+    .filter((node) => relevantAncestors.has(node.id))
+    .filter((node) => kind === "direct" || !exposureDescendants.has(node.id))
+    .map((node) => node.id);
   if (candidates.length > 10) return [];
   const results: string[][] = [];
   for (let size = 0; size <= candidates.length; size += 1) {
     for (const set of combinations(candidates, size)) {
-      const valid = kind === "direct" ? directEffectClosed(graph, set) : dSeparated(backDoorGraph(graph), exposures(graph), outcomes(graph), set.concat(selected(graph)));
+      const valid = kind === "direct" ? directEffectClosed(graph, set, query) : dSeparated(backDoorGraph(graph, query), query.exposures, query.outcomes, set.concat(selected(graph)));
       if (!valid) continue;
       if (!results.some((existing) => existing.every((id) => set.includes(id)))) results.push(set.sort());
     }
@@ -392,9 +489,9 @@ function listMinimalAdjustmentSets(graph: GraphModel, kind: "total" | "direct"):
   return results.slice(0, 20);
 }
 
-function directEffectClosed(graph: GraphModel, conditioned: string[]): boolean {
-  const sourceIds = exposures(graph);
-  const targetIds = outcomes(graph);
+function directEffectClosed(graph: GraphModel, conditioned: string[], query: AnalysisQuery): boolean {
+  const sourceIds = query.exposures;
+  const targetIds = query.outcomes;
   const indirectGraph = {
     ...graph,
     edges: graph.edges.filter((edge) => !(edge.kind === "directed" && sourceIds.includes(edge.source) && targetIds.includes(edge.target)))
@@ -402,9 +499,9 @@ function directEffectClosed(graph: GraphModel, conditioned: string[]): boolean {
   return dSeparated(indirectGraph, sourceIds, targetIds, conditioned);
 }
 
-function backDoorGraph(graph: GraphModel): GraphModel {
-  const sourceSet = new Set(exposures(graph));
-  const targetSet = new Set(outcomes(graph));
+function backDoorGraph(graph: GraphModel, query: AnalysisQuery): GraphModel {
+  const sourceSet = new Set(query.exposures);
+  const targetSet = new Set(query.outcomes);
   const edges = graph.edges.filter((edge) => {
     if (edge.kind !== "directed" || !sourceSet.has(edge.source)) return true;
     return !descendantsOf(graph, [edge.target]).some((id) => targetSet.has(id)) && !targetSet.has(edge.target);

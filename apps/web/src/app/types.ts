@@ -206,9 +206,4 @@ export type FlowGraphEdgeData = Record<string, unknown> & {
 };
 export type ModulationLink = { id: string; gateId: string; sourceId: string; targetId: string; sign: number; coefficient: number };
 export type ArrowHeadGeometry = { path: string; base: Point };
-export type ShowcaseGuide = {
-  title: string;
-  target: string;
-  items: string[];
-};
 export type ModuleTone = "edit" | "output" | "scenario";

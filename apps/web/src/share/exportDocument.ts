@@ -1,33 +1,41 @@
-import { exampleDocumentV3, serializeTikz } from "@nudagitty/core";
+import { serializeTikz } from "@nudagitty/core";
 import type { GraphDocumentV3, GraphModel } from "@nudagitty/core";
 import type { ShareStatus } from "../app/types";
+import type { OutcomeModelSpecByAnalysis } from "../outputs/outcomeModelState";
+import { attachAnalysisModels } from "../outputs/outcomeModelPersistence";
 import {
   SHARE_COMPACT_HASH_KEY,
   SHARE_DOCUMENT_HASH_KEY,
-  SHARE_EXAMPLE_HASH_KEY,
+  WORKBENCH_ROUTE_PATH,
   createWorkbenchSnapshot,
+  documentMatchesExample,
   encodeCompactShareDocument,
-  encodeWorkbenchSnapshot
+  encodeWorkbenchSnapshot,
+  exampleRoutePath
 } from "../shared/appState";
 
-export async function compactShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
+export async function compactShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null, analysisModels: OutcomeModelSpecByAnalysis = {}): Promise<string> {
   const url = new URL(window.location.href);
   // A document identical to a curated example needs no payload at all — just name it (~60 chars).
   const exampleId = canonicalShareExampleId(document, activeExampleId);
   if (exampleId) {
-    url.hash = `${SHARE_EXAMPLE_HASH_KEY}=${encodeURIComponent(exampleId)}`;
-    return url.toString();
+    url.pathname = exampleRoutePath(exampleId);
+    url.search = "";
+    url.hash = "";
+    return attachAnalysisModels(url.toString(), analysisModels);
   }
   const encoded = await encodeCompactShareDocument(document, activeExampleId);
+  url.pathname = WORKBENCH_ROUTE_PATH;
   url.hash = `${SHARE_COMPACT_HASH_KEY}=${encoded}`;
-  return url.toString();
+  return attachAnalysisModels(url.toString(), analysisModels);
 }
 
-export async function fullShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
+export async function fullShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null, analysisModels: OutcomeModelSpecByAnalysis = {}): Promise<string> {
   const url = new URL(window.location.href);
   const encoded = await encodeWorkbenchSnapshot(createWorkbenchSnapshot(document, activeExampleId));
+  url.pathname = WORKBENCH_ROUTE_PATH;
   url.hash = `${SHARE_DOCUMENT_HASH_KEY}=${encoded}`;
-  return url.toString();
+  return attachAnalysisModels(url.toString(), analysisModels);
 }
 
 export function hashMatchesPaperNetwork(hash: string): boolean {
@@ -37,11 +45,7 @@ export function hashMatchesPaperNetwork(hash: string): boolean {
 
 export function canonicalShareExampleId(document: GraphDocumentV3, activeExampleId: string | null): string | null {
   if (!activeExampleId) return null;
-  const example = exampleDocumentV3(activeExampleId);
-  if (!example) return null;
-  const current = JSON.stringify({ graph: document.graph, data: document.data, dgp: document.dgp, scenario: document.scenario });
-  const canonical = JSON.stringify({ graph: example.graph, data: example.data, dgp: example.dgp, scenario: example.scenario });
-  return current === canonical ? activeExampleId : null;
+  return documentMatchesExample(document, activeExampleId) ? activeExampleId : null;
 }
 
 export function shareStatusLabel(status: ShareStatus, idleLabel: string) {

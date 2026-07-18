@@ -1,5 +1,7 @@
 import { Fragment, useState } from "react";
-import type { ContinuousEffectComparison, EffectMethodId } from "@nudagitty/core";
+import { basisLabel } from "@nudagitty/core";
+import type { ContinuousEffectComparison, EffectMethodId, GraphModel, OutcomeModelSpec } from "@nudagitty/core";
+import { OutcomeModelEditor } from "./OutcomeModelEditor";
 
 // Plain-language notes for the continuous-exposure estimators — the dose-response
 // analog of METHOD_GLOSSARY. Deliberately name the double-robustness and positivity
@@ -14,9 +16,19 @@ const METHOD_NOTES: Record<EffectMethodId, string> = {
 
 // Direction is carried by the +/− sign, not colour — a positive dose-slope is not
 // "bias" the way the binary panel's red/green coding implies, so numbers stay neutral.
-const signed = (value: number, digits = 2): string => (value >= 0 ? "+" : "") + value.toFixed(digits);
+const signed = (value: number, digits = 2): string => Number.isFinite(value) ? (value >= 0 ? "+" : "") + value.toFixed(digits) : "n/a";
 
-export function ContinuousEffectReadout(props: { comparison: ContinuousEffectComparison; xLabel: string; yLabel: string }) {
+export function ContinuousEffectReadout(props: {
+  mode?: "demo" | "normal";
+  identified?: boolean;
+  comparison: ContinuousEffectComparison;
+  xLabel: string;
+  yLabel: string;
+  graph?: GraphModel;
+  outcomeModelSpec?: OutcomeModelSpec;
+  onOutcomeModelSpecChange?: (model: OutcomeModelSpec) => void;
+  focusedPredictorId?: string;
+}) {
   const { comparison, xLabel, yLabel } = props;
   const [primaryId, setPrimaryId] = useState<EffectMethodId>("g-computation");
   const [openId, setOpenId] = useState<EffectMethodId | null>(null);
@@ -33,7 +45,7 @@ export function ContinuousEffectReadout(props: { comparison: ContinuousEffectCom
     <>
       <div className="continuous-effect-headline">
         <div className="methods-primary-select-row">
-          <label htmlFor="cont-effect-primary">Adjusted effect of {xLabel} on {yLabel}</label>
+          <label htmlFor="cont-effect-primary">{props.identified === false ? "Adjusted association" : "Adjusted effect"} of {xLabel} on {yLabel}</label>
           <select id="cont-effect-primary" className="methods-primary-select" value={primaryId} onChange={(event) => setPrimaryId(event.target.value as EffectMethodId)}>
             {comparison.methods.filter((method) => method.id !== "oracle").map((method) => (
               <option key={method.id} value={method.id}>{method.label}</option>
@@ -44,12 +56,40 @@ export function ContinuousEffectReadout(props: { comparison: ContinuousEffectCom
           <strong>{signed(primary.slope)} {yUnit} per {xUnit}</strong>
           <span>crude {signed(crude.slope)} · a p10→p90 dose swing moves {yLabel} by {signed(primary.standardized, 1)} {yUnit}</span>
         </div>
-        <p className="methods-primary-plain">{METHOD_NOTES[primary.id]}</p>
       </div>
 
-      <details className="output-box what-if-method-table-card nested-method-table" open>
+      {props.mode !== "demo" && props.graph && props.onOutcomeModelSpecChange && (
+        <OutcomeModelEditor
+          graph={props.graph}
+          spec={props.outcomeModelSpec ?? comparison.outcomeModelSpec}
+          onChange={props.onOutcomeModelSpecChange}
+          focusedPredictorId={props.focusedPredictorId}
+        />
+      )}
+
+      {props.mode !== "demo" && comparison.outcomeModelRefusal && (
+        <p className="outcome-model-refusal"><strong>Outcome model unavailable.</strong> {comparison.outcomeModelRefusal}</p>
+      )}
+
+      {props.mode !== "demo" && comparison.shapeSensitivity.length > 0 && (
+        <details className="output-box outcome-shape-sensitivity">
+          <summary><strong>Exposure-shape sensitivity</strong><span>response and adjustment terms held fixed</span></summary>
+          <table className="what-if-method-table">
+            <thead><tr><th>{xLabel} shape</th><th>slope / {xUnit}</th><th>p10→p90 {yUnit}</th></tr></thead>
+            <tbody>{comparison.shapeSensitivity.map((entry) => (
+              <tr key={entry.basis.kind}>
+                <td><strong>{basisLabel(entry.basis)}</strong>{entry.refusal && <small>{entry.refusal}</small>}</td>
+                <td>{entry.slope === null ? "n/a" : signed(entry.slope)}</td>
+                <td>{entry.standardized === null ? "n/a" : signed(entry.standardized, 1)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </details>
+      )}
+
+      {props.mode !== "demo" && <details className="output-box what-if-method-table-card nested-method-table" open>
         <summary>
-          <strong>Compare all methods</strong>
+          <strong>{props.identified === false ? "Compare methods — effect not identified" : "Compare all methods"}</strong>
           <span>slope + a p10→p90 dose swing · adjusting for {comparison.covariates.join(", ") || "nothing"}</span>
         </summary>
         <table className="what-if-method-table">
@@ -69,7 +109,7 @@ export function ContinuousEffectReadout(props: { comparison: ContinuousEffectCom
               return (
                 <Fragment key={method.id}>
                   <tr className={rowClass} onClick={() => setOpenId(open ? null : method.id)}>
-                    <td><strong>{open ? "▾ " : "▸ "}{isOracle ? "True effect — oracle" : method.label}{method.id === primaryId ? " ◄" : ""}</strong></td>
+                    <td><strong>{open ? "▾ " : "▸ "}{isOracle ? "Simulated truth — oracle" : method.label}{method.id === primaryId ? " ◄" : ""}</strong></td>
                     <td>{signed(method.slope)}</td>
                     <td>{signed(method.standardized, 1)}</td>
                     <td>{method.ess === null ? "—" : `${Math.round(method.ess * 100)}%`}</td>
@@ -84,9 +124,9 @@ export function ContinuousEffectReadout(props: { comparison: ContinuousEffectCom
             })}
           </tbody>
         </table>
-      </details>
+      </details>}
 
-      {overlap && positivity && (
+      {props.mode !== "demo" && overlap && positivity && (
         <details className="output-box continuous-overlap-card" open>
           <summary>
             <strong>Generalized-propensity overlap</strong>

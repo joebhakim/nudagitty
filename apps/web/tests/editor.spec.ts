@@ -226,8 +226,7 @@ test("pro catalog exposes What If feature showcase examples", async ({ page }) =
 
   const output = page.locator(".adjusted-output-column");
   await expect(page.getByLabel("Examples")).toContainText("Showcase: sequential dynamic g-formula");
-  await expect(output).toContainText("Showcase guide");
-  await expect(output).toContainText("Sequential dynamic strategy");
+  await expect(output).not.toContainText("Showcase guide");
   await expect(output).toContainText("Sequential strategy g-formula");
   await expect(output).toContainText("Rule support by visit");
 });
@@ -345,7 +344,7 @@ test("pro snapshot actions download open and share documents", async ({ page }) 
   await page.getByRole("button", { name: "Compact link" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   const exampleLink = await page.evaluate(() => (window as unknown as { __nudagittyCopiedText: string }).__nudagittyCopiedText);
-  expect(exampleLink).toContain("#example=tutoring-scores");
+  expect(exampleLink).toContain("/examples/tutoring-scores");
 
   const document = await page.evaluate(() => JSON.parse(window.localStorage.getItem("nudagitty.document.v2") ?? "{}"));
   document.title = "Opened snapshot";
@@ -713,7 +712,7 @@ test("Simpson example reports neutral raw and adjusted output grammar", async ({
   await page.locator("text.node-label").filter({ hasText: "Severity" }).click({ force: true });
   await page.locator(".editor-column").getByLabel("adjusted").click();
   const adjustedOutput = page.locator(".adjusted-output-column");
-  const output = adjustedOutput.locator(".completed-output-card");
+  const output = adjustedOutput.locator(".completed-output");
   const binaryOutput = adjustedOutput.locator(".binary-adjustment-output");
 
   await expect(binaryOutput).toContainText("Adjusted estimate");
@@ -727,13 +726,11 @@ test("Simpson example reports neutral raw and adjusted output grammar", async ({
   await expect(binaryOutput).not.toContainText("Raw matrix");
   await expect(binaryOutput).not.toContainText("Needs a different adjustment display");
   await expect(output).toContainText("Simpson ready");
-  await expect(output).toContainText("Interpretation");
+  await expect(output).not.toContainText("Interpretation");
   await expect(output).toContainText("Raw recovery difference");
   await expect(output).toContainText("DGP do difference");
-  await expect(output).toContainText("Fast visual read");
-  await expect(output).toContainText("Treatment <- Severity -> Recovery");
-  await expect(output).toContainText("do(Treatment=1)");
-  await expect(output).toContainText(/Sign reversal|No sign reversal/);
+  await expect(output).toContainText("Adjustment set");
+  await expect(output).not.toContainText("Fast visual read");
   await expect(page.locator(".edge-value").first()).toContainText("linear coef");
 });
 

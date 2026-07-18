@@ -1,5 +1,9 @@
 # Output text architecture: bespoke vs. generic-template prose
 
+> Historical inventory, superseded 2026-07-17. The compute layer still contains some of these source
+> strings, but the output renderer now keeps only a compact state-derived verdict, estimand, actionable
+> warnings, and requested method details. It no longer renders mandatory interpretation narratives.
+
 Where the prose in a result/output panel comes from, and how "manual" each
 example's text really is. Written after a mis-classification: Lord's paradox *looks*
 auto-derived but its conclusion is a hand-written template (`modules.tsx:2255`).

@@ -2,6 +2,8 @@ import { normalizeVariableModel } from "./graph";
 import { runSimulation } from "./simulation";
 import { quantileSorted } from "./stats";
 import type { GraphModel, SimulationResult, SimulationSpec } from "./types";
+import { basisLabel, createDefaultOutcomeModelSpec, fitOutcomeModelSpec } from "./outcomeModel";
+import type { OutcomeBasisSpec, OutcomeModelSpec } from "./outcomeModel";
 
 // ---------------------------------------------------------------------------
 // Family-general causal-effect comparison for a CONTINUOUS (ordered numeric)
@@ -29,6 +31,11 @@ import type { GraphModel, SimulationResult, SimulationSpec } from "./types";
 
 export type EffectMethodId = "crude" | "g-computation" | "gps-ipw" | "aipw" | "oracle";
 
+/**
+ * Provisional outcome-model choices for ordered exposures. These are intentionally
+ * separate from OutcomeLearnerId while we test the continuous-dose interaction:
+ * they describe the geometry of X in E[Y | X, L], not a second estimator.
+ */
 export interface EffectMethodEstimate {
   id: EffectMethodId;
   label: string;
@@ -67,10 +74,21 @@ export interface ContinuousEffectComparison {
   overlap: GpsOverlap | null;
   xUnit: string;
   yUnit: string;
+  /** Canonical model shared with binary-treatment estimators and the UI. */
+  outcomeModelSpec: OutcomeModelSpec;
+  outcomeModelRefusal: string | null;
+  shapeSensitivity: Array<{
+    basis: OutcomeBasisSpec;
+    slope: number | null;
+    standardized: number | null;
+    curve: number[] | null;
+    refusal: string | null;
+  }>;
 }
 
 export interface ContinuousEffectOptions {
   gridSize?: number;
+  outcomeModelSpec?: OutcomeModelSpec;
 }
 
 function isContinuousExposureFamily(graph: GraphModel, id: string): boolean {
@@ -161,6 +179,15 @@ function effectiveSampleSizeFraction(weights: number[]): number {
   return (s1 * s1) / s2 / Math.max(1, weights.length);
 }
 
+function interpolateCurve(grid: number[], curve: number[], x: number): number {
+  if (x <= grid[0]!) return curve[0]!;
+  if (x >= grid[grid.length - 1]!) return curve[curve.length - 1]!;
+  let k = 0;
+  while (k < grid.length - 1 && grid[k + 1]! < x) k += 1;
+  const t = (x - grid[k]!) / Math.max(1e-9, grid[k + 1]! - grid[k]!);
+  return curve[k]! + t * (curve[k + 1]! - curve[k]!);
+}
+
 /**
  * Compute the continuous-exposure effect comparison for an exposure→outcome pair,
  * or null when the pairing is not a supported ordered-numeric exposure with an
@@ -211,34 +238,65 @@ export function analyzeContinuousEffect(
 
   const meanX = weightedMean(xs, ws);
   const meanY = weightedMean(ys, ws);
-  const covMeans = covariates.map((_, j) => weightedMean(cs.map((row) => row[j]!), ws));
-
   // A line from slope + a pinned anchor point (x0, y0): y = y0 + slope·(x − x0).
   const lineCurve = (slope: number, x0: number, y0: number): number[] => grid.map((x) => y0 + slope * (x - x0));
   const readContrast = (slope: number): { slope: number; standardized: number } => ({ slope, standardized: slope * (p90 - p10) });
+  const readCurveContrast = (curve: number[]): { slope: number; standardized: number } => {
+    const standardized = interpolateCurve(grid, curve, p90) - interpolateCurve(grid, curve, p10);
+    return { slope: standardized / (p90 - p10), standardized };
+  };
 
   const methods: EffectMethodEstimate[] = [];
+
+  const cohortRows = xs.map((x, index) => {
+    const row: Record<string, number> = { [pair.x]: x, [pair.y]: ys[index]! };
+    covariates.forEach((id, covariateIndex) => { row[id] = cs[index]![covariateIndex]!; });
+    return row;
+  });
+  const outcomeModelSpec = options.outcomeModelSpec ?? createDefaultOutcomeModelSpec(graph, {
+    exposure: pair.x,
+    outcome: pair.y,
+    covariates
+  });
+  const fittedOutcome = fitOutcomeModelSpec({ result: baseResult, rows: cohortRows, weights: ws, sampleSize: cohortRows.length }, outcomeModelSpec);
 
   // --- crude: weighted OLS of Y on X ---
   const crude = weightedLeastSquares(xs.map((x) => [1, x]), ys, ws);
   const crudeSlope = crude ? crude[1]! : 0;
   methods.push({ id: "crude", label: "crude (unadjusted)", ...readContrast(crudeSlope), curve: lineCurve(crudeSlope, meanX, meanY), ess: null, adjusted: false });
 
-  // --- g-computation: OLS Y ~ X + covariates, then standardize over the covariate distribution ---
-  // Linear model ⇒ standardizing = evaluating at the mean covariate, so E[Y|do x] = β0 + βx·x + Σ βc·C̄.
-  let gcompSlope = crudeSlope;
-  let gcompAnchorY = meanY;
-  if (covariates.length > 0) {
-    const design = xs.map((x, i) => [1, x, ...cs[i]!]);
-    const beta = weightedLeastSquares(design, ys, ws);
-    if (beta) {
-      gcompSlope = beta[1]!;
-      const intercept = beta[0]!;
-      const covPart = covMeans.reduce((sum, cm, j) => sum + beta[2 + j]! * cm, 0);
-      gcompAnchorY = intercept + gcompSlope * meanX + covPart; // = E[Y|do meanX]
-    }
-  }
-  methods.push({ id: "g-computation", label: "g-computation (outcome model)", ...readContrast(gcompSlope), curve: lineCurve(gcompSlope, meanX, gcompAnchorY), ess: null, adjusted: true });
+  // --- g-computation: selected E[Y|X,L], standardized over the observed L distribution ---
+  const outcomeFit = fittedOutcome.ok ? fittedOutcome.model : null;
+  const gcompCurve = outcomeFit
+    ? grid.map((dose) => weightedMean(cohortRows.map((row) => outcomeFit.predict(row, new Map([[pair.x, dose]]))), ws))
+    : grid.map(() => Number.NaN);
+  const exposureTerm = outcomeModelSpec.terms.find((term) => term.predictor.id === pair.x);
+  methods.push({
+    id: "g-computation",
+    label: `g-computation (${exposureTerm ? basisLabel(exposureTerm.basis) : "outcome model"})`,
+    ...readCurveContrast(gcompCurve),
+    curve: gcompCurve,
+    ess: null,
+    adjusted: true
+  });
+  const sensitivityBases: OutcomeBasisSpec[] = [
+    { kind: "linear" },
+    { kind: "quadratic" },
+    { kind: "restricted_cubic_spline", degreesOfFreedom: 4, knots: { kind: "quantiles", probabilities: [0.05, 0.275, 0.5, 0.725, 0.95] } }
+  ];
+  const shapeSensitivity = sensitivityBases.map((basis) => {
+    const candidateSpec: OutcomeModelSpec = {
+      ...outcomeModelSpec,
+      terms: outcomeModelSpec.terms.map((term) => term.predictor.id === pair.x ? { ...term, basis } : term)
+    };
+    const candidate = exposureTerm?.basis.kind === basis.kind && outcomeFit
+      ? { ok: true as const, model: outcomeFit }
+      : fitOutcomeModelSpec({ result: baseResult, rows: cohortRows, weights: ws, sampleSize: cohortRows.length }, candidateSpec);
+    if (!candidate.ok) return { basis, slope: null, standardized: null, curve: null, refusal: candidate.reason };
+    const curve = grid.map((dose) => weightedMean(cohortRows.map((row) => candidate.model.predict(row, new Map([[pair.x, dose]]))), ws));
+    const contrast = readCurveContrast(curve);
+    return { basis, ...contrast, curve, refusal: null };
+  });
 
   // --- GPS-IPW: stabilized generalized-propensity weights, weighted Y~X ---
   let overlap: GpsOverlap | null = null;
@@ -279,39 +337,33 @@ export function analyzeContinuousEffect(
   }
   methods.push({ id: "gps-ipw", label: "GPS-IPW (treatment model)", ...readContrast(ipwSlope), curve: lineCurve(ipwSlope, meanX, meanY), ess: ipwEss, adjusted: true });
 
-  // --- AIPW: doubly robust. g-comp slope + IP-weighted residual augmentation. ---
+  // --- AIPW: selected outcome curve + IP-weighted residual augmentation. ---
   // If the outcome model is right the residuals vanish (→ g-comp); if the weights
   // are right the weighted residual regression corrects outcome-model bias.
-  let aipwSlope = gcompSlope;
-  if (covariates.length > 0 && overlap) {
-    const design = xs.map((x, i) => [1, x, ...cs[i]!]);
-    const beta = weightedLeastSquares(design, ys, ws);
-    if (beta) {
-      const residual = ys.map((y, i) => y - design[i]!.reduce((s, v, j) => s + v * beta[j]!, 0));
-      const stab = overlap.weights;
-      const combined = stab.map((w, i) => w * ws[i]!);
-      // Weighted regression of the residual on X gives the augmentation slope.
-      const augFit = weightedLeastSquares(xs.map((x) => [1, x]), residual, combined);
-      if (augFit) aipwSlope = gcompSlope + augFit[1]!;
+  let aipwCurve = gcompCurve;
+  if (covariates.length > 0 && overlap && outcomeFit) {
+    const residual = ys.map((y, i) => y - outcomeFit.predict(cohortRows[i]!, null));
+    const combined = overlap.weights.map((weight, i) => weight * ws[i]!);
+    const residualRows = cohortRows.map((row, index) => ({ ...row, [pair.y]: residual[index]! }));
+    const augmentation = fitOutcomeModelSpec(
+      { result: baseResult, rows: residualRows, weights: combined, sampleSize: residualRows.length },
+      { ...outcomeModelSpec, response: { family: "gaussian", link: "identity" } }
+    );
+    if (augmentation.ok) {
+      aipwCurve = grid.map((dose, index) => {
+        const correction = weightedMean(residualRows.map((row) => augmentation.model.predict(row, new Map([[pair.x, dose]]))), combined);
+        return gcompCurve[index]! + correction;
+      });
     }
   }
-  methods.push({ id: "aipw", label: "AIPW (doubly robust)", ...readContrast(aipwSlope), curve: lineCurve(aipwSlope, meanX, gcompAnchorY), ess: ipwEss, adjusted: true });
+  methods.push({ id: "aipw", label: "AIPW (doubly robust)", ...readCurveContrast(aipwCurve), curve: aipwCurve, ess: ipwEss, adjusted: true });
 
   // --- oracle: re-simulate forcing X = dose (pure interventional) ---
   const oracleCurve = grid.map((dose) => {
     const result = runSimulation(graph, { ...spec, overrides: { ...spec.overrides, [pair.x]: dose }, selections: {} });
     return result.nodeStates[pair.y]?.empirical.mean ?? NaN;
   });
-  const oracleAt = (x: number): number => {
-    if (x <= grid[0]!) return oracleCurve[0]!;
-    if (x >= grid[grid.length - 1]!) return oracleCurve[grid.length - 1]!;
-    let k = 0;
-    while (k < grid.length - 1 && grid[k + 1]! < x) k += 1;
-    const t = (x - grid[k]!) / Math.max(1e-9, grid[k + 1]! - grid[k]!);
-    return oracleCurve[k]! + t * (oracleCurve[k + 1]! - oracleCurve[k]!);
-  };
-  const oracleStd = oracleAt(p90) - oracleAt(p10);
-  methods.push({ id: "oracle", label: "oracle E[Y | do(X)]", slope: oracleStd / (p90 - p10), standardized: oracleStd, curve: oracleCurve, ess: null, adjusted: true });
+  methods.push({ id: "oracle", label: "oracle E[Y | do(X)]", ...readCurveContrast(oracleCurve), curve: oracleCurve, ess: null, adjusted: true });
 
   return {
     xId: pair.x,
@@ -322,6 +374,9 @@ export function analyzeContinuousEffect(
     methods,
     overlap,
     xUnit: normalizeVariableModel(xNode.variable).unit,
-    yUnit: normalizeVariableModel(yNode.variable).unit
+    yUnit: normalizeVariableModel(yNode.variable).unit,
+    outcomeModelSpec,
+    outcomeModelRefusal: fittedOutcome.ok ? null : fittedOutcome.reason,
+    shapeSensitivity
   };
 }

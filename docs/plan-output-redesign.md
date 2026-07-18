@@ -1,6 +1,10 @@
 # Plan: output panel redesign — by EXTENDING existing components
 
-Status: design / planning only. **Supersedes the from-scratch gallery prototype** (the toy-model
+Status: **superseded by the two-mode semantic output document implemented 2026-07-17**. This file is
+retained as design history; its mandatory subtitles, prose glossary, and old card hierarchy are not
+the current contract. See `ROLLING_TODOS.md` and `apps/web/src/outputs/OutputDocument.tsx`.
+
+Previously: design / planning only. **Supersedes the from-scratch gallery prototype** (the toy-model
 bars/arms plot in `apps/web/src/outputs/prototype/` — keep as a sketch or delete; do NOT graduate
 it). The redesign is composing and extending the components that already exist, adding the missing
 features — not building new charts.

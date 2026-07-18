@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeGraph } from "./analysis";
+import { analyzeGraph, analyzeQuestionSpace } from "./analysis";
 import { parseModel } from "./parser";
 
 describe("causal analysis", () => {
@@ -38,5 +38,48 @@ describe("causal analysis", () => {
       C -> A
     }`).document;
     expect(analyzeGraph(doc.graph).cycle).toEqual(["A", "B", "C", "A"]);
+  });
+
+  it("analyzes every exposure-outcome pair without collapsing outcomes into one set", () => {
+    const doc = parseModel(`dag {
+      X1 [exposure]
+      X2 [exposure]
+      Y1 [outcome]
+      Y2 [outcome]
+      Z
+      Z -> X1
+      Z -> Y1
+      X1 -> Y1
+      X1 -> Y2
+      X2 -> Y1
+      X2 -> Y2
+    }`).document;
+    const space = analyzeQuestionSpace(doc.graph);
+    expect(space.pairs).toHaveLength(4);
+    const pair = (exposure: string, outcome: string) => space.pairs.find((item) => item.exposure === exposure && item.outcome === outcome)!.analysis;
+    expect(pair("X1", "Y1").totalEffect.valid).toBe(false);
+    expect(pair("X1", "Y1").totalEffect.minimalSets).toContainEqual(["Z"]);
+    expect(pair("X1", "Y2").totalEffect.valid).toBe(true);
+    expect(pair("X2", "Y1").totalEffect.valid).toBe(true);
+    expect(pair("X2", "Y2").totalEffect.valid).toBe(true);
+    expect(doc.graph.nodes.filter((node) => node.roles.outcome).map((node) => node.id)).toEqual(["Y1", "Y2"]);
+  });
+
+  it("accepts a set-valued query for a grouped exposure regimen", () => {
+    const doc = parseModel(`dag {
+      A0 [exposure]
+      A1 [exposure]
+      Y [outcome]
+      L
+      L -> A0
+      L -> A1
+      L -> Y
+      A0 -> Y
+      A1 -> Y
+    }`).document;
+    const report = analyzeGraph(doc.graph, { exposures: ["A0", "A1"], outcomes: ["Y"] });
+    expect(report.exposures).toEqual(["A0", "A1"]);
+    expect(report.outcomes).toEqual(["Y"]);
+    expect(report.totalEffect.minimalSets).toContainEqual(["L"]);
   });
 });

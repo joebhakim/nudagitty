@@ -95,7 +95,7 @@ export function computeWhatIfAdvancedOutput(context: OutputContext, moduleId: st
   // operations, then run the shared engine.
   const derivedSpec = deriveAdjustmentSpec(context.document);
   if (!derivedSpec) return null;
-  const spec = { ...derivedSpec, covariateBasis: context.covariateBasis ?? "linear", outcomeModel: context.outcomeModel };
+  const spec = { ...derivedSpec, outcomeModelSpec: context.outcomeModelSpec };
   const outcomeScale: WhatIfOutputScale = spec.outcomeScale;
   const outcomeNode = context.document.graph.nodes.find((node) => node.id === spec.outcome);
   const outcomeUnit = outcomeNode?.variable.unit ?? "";
@@ -215,6 +215,7 @@ export function computeStructuralDiagnosis(context: OutputContext): HuhCompleted
   const colliders = analysis.conditioningRoles.filter((role) => role.classification === "collider");
   const adjusters = analysis.conditioningRoles.filter((role) => role.classification === "backdoor");
   const minimalSet = analysis.totalEffect.minimalSets[0] ?? [];
+  const nodeLabel = (id: string) => document.graph.nodes.find((node) => node.id === id)?.label ?? id;
 
   const metrics: HuhMetric[] = [];
   let crudeContrast: number | null = null;
@@ -229,7 +230,7 @@ export function computeStructuralDiagnosis(context: OutputContext): HuhCompleted
     const dc = doControl.nodeStates[outcomeId]?.empirical.mean;
     causalContrast = dt !== null && dt !== undefined && dc !== null && dc !== undefined ? dt - dc : null;
     if (crudeContrast !== null) metrics.push({ label: "crude contrast", value: formatSignedValue(crudeContrast), detail: `observed ${exposureNode.label} difference, unadjusted`, numericValue: crudeContrast });
-    if (causalContrast !== null) metrics.push({ label: "causal contrast — do()", value: formatSignedValue(causalContrast), detail: minimalSet.length > 0 ? `adjusted for ${minimalSet.join(", ")}` : "no adjustment needed", numericValue: causalContrast });
+    if (causalContrast !== null) metrics.push({ label: "simulated do() benchmark", value: formatSignedValue(causalContrast), detail: "DGP oracle; unavailable in observational data", numericValue: causalContrast });
   }
 
   // gain-score pattern: a backdoor adjuster that is a continuous baseline measure of the
@@ -264,11 +265,17 @@ export function computeStructuralDiagnosis(context: OutputContext): HuhCompleted
 
   const primaryRole = analysis.conditioningRoles[0];
   const primaryNode = primaryRole ? document.graph.nodes.find((node) => node.id === primaryRole.node) : undefined;
+  const operationNodes = primaryRole
+    ? analysis.conditioningRoles
+      .filter((role) => role.operation === primaryRole.operation)
+      .map((role) => nodeLabel(role.node))
+    : [];
   const estimand = describeEstimand({
     operation: primaryRole?.operation ?? "none",
     exposureLabel: exposureNode.label,
     outcomeLabel: outcomeNode.label,
     nodeLabel: primaryNode?.label ?? primaryRole?.node,
+    nodeLabels: operationNodes,
     value: primaryNode && normalizeVariableModel(primaryNode.variable).valueType === "binary" ? 1 : undefined
   });
 
@@ -281,26 +288,29 @@ export function computeStructuralDiagnosis(context: OutputContext): HuhCompleted
   } else if (hasGainScore) {
     conclusion = `Two analyses of the same pre/post data disagree. The change score (gain in ${outcomeNode.label}) makes ${exposureNode.label} look like ${formatSignedValue(gainScore!)}, while adjusting for ${gainNode!.label} (ANCOVA) gives ${causalContrast !== null ? formatSignedValue(causalContrast) : "n/a"}. These are different estimands — the effect on the change versus the effect at a fixed ${gainNode!.label}. The groups start ${baselineImbalance !== null ? `${formatSignedValue(baselineImbalance)} apart` : "apart"} on ${gainNode!.label} and high scorers regress toward the mean, so the two diverge. This is Lord's paradox, not generic confounding.`;
     recommendation = `Choose the estimand before comparing: effect on the change (change score) versus the effect at equal ${gainNode!.label} (ANCOVA / adjust). With non-random groups the change score is biased for the level effect.`;
-  } else if (adjusters.length > 0) {
-    conclusion = `${exposureNode.label} → ${outcomeNode.label} is confounded by ${adjusters.map((role) => role.node).join(", ")}. Adjusting identifies the effect: crude contrast ${crudeContrast !== null ? formatSignedValue(crudeContrast) : "n/a"} versus causal ${causalContrast !== null ? formatSignedValue(causalContrast) : "n/a"}.`;
-    recommendation = analysis.totalEffect.valid ? `Identified by adjusting for ${(minimalSet.length > 0 ? minimalSet : adjusters.map((role) => role.node)).join(", ")}.` : `Adjust for ${minimalSet.join(", ") || "a valid backdoor set"} to identify the effect.`;
-  } else if (analysis.openBiasingPathCount > 0) {
-    conclusion = `${exposureNode.label} → ${outcomeNode.label} has ${analysis.openBiasingPathCount} open biasing path(s); the crude contrast ${crudeContrast !== null ? formatSignedValue(crudeContrast) : ""} is confounded.`;
-    recommendation = minimalSet.length > 0 ? `Adjust for ${minimalSet.join(", ")}.` : "No valid adjustment set exists in this graph.";
+  } else if (adjusters.length > 0 || analysis.openBiasingPathCount > 0) {
+    const currentAdjustment = analysis.conditioningRoles.filter((role) => role.operation === "adjust").map((role) => nodeLabel(role.node));
+    if (analysis.totalEffect.valid) {
+      conclusion = `${exposureNode.label} → ${outcomeNode.label} is identified by the current adjustment set.`;
+      recommendation = `Adjustment set: ${currentAdjustment.join(", ") || minimalSet.map(nodeLabel).join(", ")}.`;
+    } else {
+      conclusion = `Effect not identified: ${analysis.openBiasingPathCount} biasing path${analysis.openBiasingPathCount === 1 ? " remains" : "s remain"} open for ${exposureNode.label} → ${outcomeNode.label}.`;
+      recommendation = minimalSet.length > 0
+        ? `Use a valid set such as ${minimalSet.map(nodeLabel).join(", ")}; the current set (${currentAdjustment.join(", ") || "none"}) is insufficient.`
+        : "No valid observed adjustment set is available in this graph.";
+    }
   } else {
     conclusion = `No open biasing paths between ${exposureNode.label} and ${outcomeNode.label}; the crude contrast ${crudeContrast !== null ? formatSignedValue(crudeContrast) : ""} is already the causal effect.`;
     recommendation = "No adjustment needed.";
   }
 
   return {
-    badge: colliders.length > 0 ? "bad control" : hasGainScore ? "estimand split" : adjusters.length > 0 ? "confounding" : "identified",
+    badge: colliders.length > 0 ? "bad control" : hasGainScore ? "estimand split" : analysis.totalEffect.valid ? "identified" : "not identified",
     conclusion,
     metrics,
-    bulletsAsBoxes: true,
     bullets: [
       { label: "Estimand", text: `${estimand.formal} — ${estimand.plain}` },
-      { label: "Structure", text: analysis.conditioningRoles.length > 0 ? analysis.conditioningRoles.map((role) => `${role.node}: ${role.classification}`).join("; ") : "no variables conditioned" },
-      { label: "Recommendation", text: recommendation }
+      { label: "Action", text: recommendation }
     ]
   };
 }

@@ -5,6 +5,7 @@ import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMech
 import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
 import { HIV_CD4_SEQUENCE_VISITS, UNIT_NORMAL, ZERO_NOISE, addCopulaCovariates, addPlasmodeCovariates, applyWhatIfMetadata, binaryStrategies, dynamicLowRiskStrategy, exampleSeed, layoutExampleDocument, markExposures, prepareDocument, riskEstimand, setBinaryVariable, setContinuousVariable, setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setLogitNode, setNode, setSelection, setSmoothGate, setVariable, staticStrategy, survivalSpec } from "./builders";
 import { configureBerksonHospital, configureBirthweightParadox, configureCaseControlSelection, configureCategoricalRegimen, configureCatsHighriseSyndrome, configureCausalMlRefutation, configureChessIntelligencePractice, configureChessIntelligenceSimpleFlip, configureCollegeEarnings, configureBiasAmplificationZ, configureConfounderJointCopula, configureConfounderTripleCopula, configureCopulaHiddenConfounder, configureContinuousDoseResponse, configureDiscreteMarginConfession, configureGlut4DoseResponse, configureImmortalTimeBias, configureModeratedConfounding, configureRegimeHiddenDependence, configureReceptorSynergyCopula, configureSuppressorConfounding, configureTable2Fallacy, configureTailDependentConfounders, configureTailOverlapPositivity, configureTwoLadderTail, configureEducationMediation, configureErVisitsCount, configureEffectModificationCrossover, configureEffectModificationOrdinal, configureEpistasisCoatColor, configureFitJointPerturb, configureFlexibleAdjustment, configureFrontDoorSmoking, configureGaltonExample, configureIcuMortalityTriage, configureIncrementalityUplift, configureInstrumentalEncouragement, configureJohnSnowCholera, configureLalondeGenerative, configureLalondeIndependent, configureLalondePlasmode, configureLalondeReplay, configureLalondeFitRecover, configureLalondeFitRecoverTwoPart, configureLalondeHeterogeneous, configureLordsParadox, configureMBiasAdjustment, configureMeasurementErrorLatent, configureMediationDirectTotal, configureModeratedMediation, configureObesityParadox, configureOpsRootCause, configureOtaGeneProgramTraits, configurePolicingEncounters, configurePolicyEventStudy, configurePositivityCorrelatedConfounders, configureRestaurantCollider, configureSimpsonSeverity, configureTargetTrialFollowup, configureTutoringScores, configureWhatIfCensoringIpcw, configureWhatIfDynamicGFormula, configureWhatIfHazardSelection, configureWhatIfHivCd4Variants, configureWhatIfIpwPseudopopulation, configureWhatIfNhefsMortalitySurvival, configureWhatIfNhefsWeightGain, configureWhatIfNhefsWeightGainConfounderDag, configureWhatIfNhefsWeightGainCopula, configureWhatIfNhefsWeightGainGenerative, configureWhatIfNhefsWeightGainPlasmode, configureWhatIfNhefsWeightGainPositivity, configureWhatIfSnaftSurvival, configureWhatIfTreatmentFeedback, configureWhatIfWeightGainGEstimation } from "./configurators";
+import { PENDING_REVIEW_EXAMPLES, configurePendingReviewExample } from "./pendingReviewCatalog";
 
 export const EXAMPLE_DOMAINS = [
   { id: "classic", label: "Classic DAG patterns", description: "Compact examples for teaching and fast bias checks." },
@@ -18,10 +19,20 @@ export const EXAMPLE_DOMAINS = [
   { id: "social", label: "Social science / education / psychology", description: "Mediation, latent constructs, surveys, attrition, and multilevel designs." },
   { id: "dgm", label: "Simulation design / DGMs", description: "How synthetic data is generated: independent vs correlated (copula), real (plasmode), and learned (generative) joints — same causal truth, different data." },
   { id: "disambiguation", label: "Term disambiguation", description: "Telling apart the things people conflate: moderation (a node acting on an edge), mediation (a chain through a variable), and interaction — ordinal vs disordinal (crossover)." },
-  { id: "genetics", label: "Genetics", description: "The causal structure of genetic data: gene–gene interaction (epistasis), genotype as instrument (Mendelian randomization), and confounding by ancestry." }
+  { id: "genetics", label: "Genetics", description: "The causal structure of genetic data: gene–gene interaction (epistasis), genotype as instrument (Mendelian randomization), and confounding by ancestry." },
+  { id: "outcomes", label: "Multiple outcomes & trade-offs", description: "Benefits, harms, costs, event counts, ordinal grades, and truncation represented together instead of forcing one endpoint to stand for the whole decision." },
+  { id: "structured", label: "Grouped / repeated / structured data", description: "Households, paired organs, sites, panels, time-varying treatment, compositions, recurrent events, spatial spillovers, and linked data sources." },
+  { id: "designs", label: "Identification designs & estimands", description: "Factorial effects, distributional effects, transport, nonresponse, discontinuities, negative controls, and encouragement designs." }
 ] as const;
 
 export type ExampleDomain = typeof EXAMPLE_DOMAINS[number]["id"];
+
+export interface ExampleReviewDraft {
+  dataShape: string;
+  logic: string;
+  userValue: string;
+  nodeTypes: Record<string, VariableModel["valueType"]>;
+}
 
 export interface ExampleModel {
   id: string;
@@ -29,6 +40,8 @@ export interface ExampleModel {
   domain: ExampleDomain;
   summary: string;
   outputModule?: string;
+  reviewStatus?: "pending_review";
+  draft?: ExampleReviewDraft;
   code: string;
 }
 
@@ -1759,6 +1772,7 @@ export const EXAMPLES: ExampleModel[] = [
   Practice_hours -> Elite_sample
 }`
   },
+  ...PENDING_REVIEW_EXAMPLES,
   {
     id: "galton-regression",
     title: "Galton regression to the mean",
@@ -3246,8 +3260,11 @@ export function exampleDocument(id: string): GraphDocument | null {
     : example.domain !== "classic"
       ? configurePractitionerExample(document, id)
       : configureClassicExample(document, id);
-  if (usesManualExampleLayout(id)) return configured;
-  return layoutExampleDocument(configured);
+  const reviewed = example.reviewStatus === "pending_review"
+    ? configurePendingReviewExample(configured, example)
+    : configured;
+  if (usesManualExampleLayout(id)) return reviewed;
+  return layoutExampleDocument(reviewed);
 }
 
 function usesManualExampleLayout(id: string): boolean {

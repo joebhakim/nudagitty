@@ -1,6 +1,8 @@
 import { normalizeVariableModel } from "./graph";
+import { createDefaultOutcomeModelSpec, fitOutcomeModelSpec } from "./outcomeModel";
 import { runSimulation } from "./simulation";
 import type { GraphModel, SimulationResult, SimulationSpec } from "./types";
+import type { OutcomeModelSpec } from "./outcomeModel";
 
 // ---------------------------------------------------------------------------
 // Multi-arm causal-effect comparison for a CATEGORICAL (unordered) exposure.
@@ -36,6 +38,8 @@ export interface CategoricalEffectComparison {
   levels: CategoricalLevelEstimate[];
   covariates: string[];
   yUnit: string;
+  outcomeModelSpec: OutcomeModelSpec;
+  outcomeModelRefusal: string | null;
 }
 
 function orderedNumericOutcome(graph: GraphModel, id: string): boolean {
@@ -59,44 +63,6 @@ function adjustmentCovariates(graph: GraphModel, xId: string, yId: string): stri
   return [...new Set(parents)].filter(eligible);
 }
 
-// --- small local linear-algebra helpers (kept in step with continuousEffect.ts) ---
-function solveLinearSystem(matrix: number[][], rhs: number[]): number[] | null {
-  const n = matrix.length;
-  const m = matrix.map((row, i) => [...row, rhs[i]!]);
-  for (let col = 0; col < n; col += 1) {
-    let pivot = col;
-    for (let r = col + 1; r < n; r += 1) if (Math.abs(m[r]![col]!) > Math.abs(m[pivot]![col]!)) pivot = r;
-    [m[col], m[pivot]] = [m[pivot]!, m[col]!];
-    const diag = m[col]![col]!;
-    if (Math.abs(diag) < 1e-12) return null;
-    for (let j = col; j <= n; j += 1) m[col]![j]! /= diag;
-    for (let r = 0; r < n; r += 1) {
-      if (r === col) continue;
-      const factor = m[r]![col]!;
-      for (let j = col; j <= n; j += 1) m[r]![j]! -= factor * m[col]![j]!;
-    }
-  }
-  return m.map((row) => row[n]!);
-}
-
-function weightedLeastSquares(design: number[][], y: number[], weights: number[]): number[] | null {
-  const p = design[0]?.length ?? 0;
-  if (p === 0) return null;
-  const xtwx = Array.from({ length: p }, () => new Array<number>(p).fill(0));
-  const xtwy = new Array<number>(p).fill(0);
-  for (let i = 0; i < design.length; i += 1) {
-    const row = design[i]!;
-    const w = weights[i] ?? 1;
-    const yi = y[i]!;
-    for (let a = 0; a < p; a += 1) {
-      xtwy[a]! += w * row[a]! * yi;
-      for (let b = 0; b < p; b += 1) xtwx[a]![b]! += w * row[a]! * row[b]!;
-    }
-  }
-  for (let a = 0; a < p; a += 1) xtwx[a]![a]! += 1e-8;
-  return solveLinearSystem(xtwx, xtwy);
-}
-
 function weightedMean(values: number[], weights: number[]): number {
   let sw = 0;
   let acc = 0;
@@ -116,7 +82,8 @@ export function analyzeCategoricalEffect(
   graph: GraphModel,
   spec: SimulationSpec,
   baseResult: SimulationResult,
-  pair: { x: string; y: string }
+  pair: { x: string; y: string },
+  options: { outcomeModelSpec?: OutcomeModelSpec } = {}
 ): CategoricalEffectComparison | null {
   const xNode = graph.nodes.find((node) => node.id === pair.x);
   const yNode = graph.nodes.find((node) => node.id === pair.y);
@@ -149,23 +116,22 @@ export function analyzeCategoricalEffect(
   const K = Math.max(2, Math.floor(xVar.responseFamily.levels) || xVar.categories.length || (Math.max(...levelsSeen) + 1));
   if (xs.length < 24 || levelsSeen.size < 2) return null;
 
-  const covMeans = covariates.map((_, j) => weightedMean(cs.map((row) => row[j]!), ws));
-
-  // g-computation model: Y ~ 1 + dummy_1..dummy_{K-1} + covariates (reference = level 0).
-  const design = xs.map((level, i) => {
-    const dummies = Array.from({ length: K - 1 }, (_, k) => (level === k + 1 ? 1 : 0));
-    return [1, ...dummies, ...cs[i]!];
+  const rows = xs.map((x, index) => {
+    const row: Record<string, number> = { [pair.x]: x, [pair.y]: ys[index]! };
+    covariates.forEach((id, covariateIndex) => { row[id] = cs[index]![covariateIndex]!; });
+    return row;
   });
-  const beta = weightedLeastSquares(design, ys, ws);
-  const covPart = beta ? covMeans.reduce((sum, cm, j) => sum + beta[K + j]! * cm, 0) : 0;
+  const outcomeModelSpec = options.outcomeModelSpec ?? createDefaultOutcomeModelSpec(graph, { exposure: pair.x, outcome: pair.y, covariates });
+  const fit = fitOutcomeModelSpec({ result: baseResult, rows, weights: ws, sampleSize: rows.length }, outcomeModelSpec);
 
   const levels: CategoricalLevelEstimate[] = [];
   for (let k = 0; k < K; k += 1) {
     const rowsAtK = xs.map((level, i) => ({ level, y: ys[i]!, w: ws[i]! })).filter((row) => row.level === k);
     const wsum = rowsAtK.reduce((sum, row) => sum + row.w, 0);
     const crude = wsum > 0 ? rowsAtK.reduce((sum, row) => sum + row.w * row.y, 0) / wsum : NaN;
-    // Linear g-comp ⇒ standardize = intercept + level dummy + covariate-mean part.
-    const adjusted = beta ? beta[0]! + (k === 0 ? 0 : beta[k]!) + covPart : crude;
+    const adjusted = fit.ok
+      ? weightedMean(rows.map((row) => fit.model.predict(row, new Map([[pair.x, k]]))), ws)
+      : Number.NaN;
     const oracleResult = runSimulation(graph, { ...spec, overrides: { ...spec.overrides, [pair.x]: k }, selections: {} });
     const oracle = oracleResult.nodeStates[pair.y]?.empirical.mean ?? NaN;
     levels.push({
@@ -184,6 +150,8 @@ export function analyzeCategoricalEffect(
     reference: 0,
     levels,
     covariates,
-    yUnit: normalizeVariableModel(yNode.variable).unit
+    yUnit: normalizeVariableModel(yNode.variable).unit,
+    outcomeModelSpec,
+    outcomeModelRefusal: fit.ok ? null : fit.reason
   };
 }

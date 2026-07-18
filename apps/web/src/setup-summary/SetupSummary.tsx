@@ -5,6 +5,12 @@ interface RenderedExample {
   id: string;
   title: string;
   domain: string;
+  reviewStatus?: "pending_review";
+  draft?: {
+    dataShape: string;
+    logic: string;
+    userValue: string;
+  };
   text: string;
 }
 
@@ -14,6 +20,8 @@ const RENDERED_EXAMPLES: RenderedExample[] = EXAMPLES.flatMap((example) => {
     id: example.id,
     title: example.title,
     domain: example.domain,
+    reviewStatus: example.reviewStatus,
+    draft: example.draft,
     text: setupScript(document, 1)
   }] : [];
 });
@@ -24,7 +32,7 @@ export function SetupSummary() {
   const visible = useMemo(() => normalizedQuery.length === 0
     ? RENDERED_EXAMPLES
     : RENDERED_EXAMPLES.filter((example) =>
-        `${example.title} ${example.id} ${example.domain} ${example.text}`.toLowerCase().includes(normalizedQuery)),
+        `${example.title} ${example.id} ${example.domain} ${example.draft?.dataShape ?? ""} ${example.draft?.logic ?? ""} ${example.draft?.userValue ?? ""} ${example.text}`.toLowerCase().includes(normalizedQuery)),
   [normalizedQuery]);
 
   return (
@@ -34,7 +42,7 @@ export function SetupSummary() {
           <a href="/" className="setup-summary-back">← app</a>
           <div>
             <h1>Compact setup summary</h1>
-            <p>Every example as the boxless, one-glyph-per-node setup script.</p>
+            <p>Every example as the boxless, one-glyph-per-node setup script. WIP mechanisms are placeholders pending review.</p>
           </div>
         </div>
         <label className="setup-summary-search">
@@ -71,7 +79,17 @@ export function SetupSummary() {
               <div className="setup-summary-grid">
                 {examples.map((example) => (
                   <article className="setup-summary-example" key={example.id} data-example-id={example.id}>
-                    <code className="setup-summary-id">{example.id}</code>
+                    <div className="setup-summary-id-row">
+                      <code className="setup-summary-id">{example.id}</code>
+                      {example.reviewStatus === "pending_review" && <span className="setup-summary-wip">WIP · pending review</span>}
+                    </div>
+                    {example.draft && (
+                      <div className="setup-summary-review">
+                        <p><b>Data</b>{example.draft.dataShape}</p>
+                        <p><b>Logic</b>{example.draft.logic}</p>
+                        <p><b>User value</b>{example.draft.userValue}</p>
+                      </div>
+                    )}
                     <pre className="setup-summary-script">{example.text}</pre>
                   </article>
                 ))}

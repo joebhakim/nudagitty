@@ -5,7 +5,14 @@ import { useWorkbenchStore } from "./workbenchStore";
 describe("schema-v3 workbench history", () => {
   beforeEach(() => {
     const document = exampleDocumentV3("lalonde-fit-recover")!;
-    useWorkbenchStore.setState({ document, history: [], future: [] });
+    useWorkbenchStore.setState({
+      document,
+      activeExampleId: "lalonde-fit-recover",
+      workspaceModified: false,
+      restoredWorkspace: false,
+      history: [],
+      future: []
+    });
   });
 
   it("stores one history entry for a command regardless of resolver work", () => {
@@ -31,5 +38,23 @@ describe("schema-v3 workbench history", () => {
     parameter.value += 99;
     useWorkbenchStore.getState().commit(document);
     expect(useWorkbenchStore.getState().document.materialization.parameters[0]?.value).toBe(parameter.value);
+  });
+
+  it("keeps example provenance while tracking edits and undoing back to pristine", () => {
+    const pristine = useWorkbenchStore.getState().document;
+    const edited = structuredClone(pristine);
+    edited.graph.nodes[0]!.label = "Edited label";
+
+    useWorkbenchStore.getState().commit(edited);
+    expect(useWorkbenchStore.getState()).toMatchObject({
+      activeExampleId: "lalonde-fit-recover",
+      workspaceModified: true
+    });
+
+    useWorkbenchStore.getState().undo();
+    expect(useWorkbenchStore.getState()).toMatchObject({
+      activeExampleId: "lalonde-fit-recover",
+      workspaceModified: false
+    });
   });
 });

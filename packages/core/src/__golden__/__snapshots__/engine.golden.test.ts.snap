@@ -4386,3 +4386,2066 @@ exports[`engine golden > what-if-weight-gain-g-estimation — simulation + do-co
   },
 }
 `;
+
+exports[`engine golden > wip-agricultural-plot-season — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Intervention=1)−do(0) on Crop_failure": 0.15625,
+    "do(Intervention=1)−do(0) on Disease_grade": 0.290625,
+    "do(Intervention=1)−do(0) on Germination": 0.169865,
+    "do(Intervention=1)−do(0) on Pest_burden": 8.20625,
+    "do(Intervention=1)−do(0) on Yield": 955003437438.4204,
+  },
+  "joint": {
+    "Disease_grade~Crop_failure": 0.446779,
+    "Disease_grade~Pest_burden": 0.572384,
+    "Disease_grade~Yield": 0.702512,
+    "Germination~Crop_failure": 0.53446,
+    "Germination~Disease_grade": 0.63919,
+    "Germination~Pest_burden": 0.911085,
+    "Germination~Yield": 0.960359,
+    "Intervention~Crop_failure": 0.406181,
+    "Intervention~Disease_grade": 0.431186,
+    "Intervention~Germination": 0.698437,
+    "Intervention~Pest_burden": 0.654881,
+    "Intervention~Yield": 0.675981,
+    "Pest_burden~Crop_failure": 0.533899,
+    "Pest_burden~Yield": 0.965733,
+    "Soil_quality~Crop_failure": 0.201213,
+    "Soil_quality~Disease_grade": 0.397082,
+    "Soil_quality~Germination": 0.596593,
+    "Soil_quality~Intervention": 0.275297,
+    "Soil_quality~Pest_burden": 0.536154,
+    "Soil_quality~Yield": 0.576754,
+    "Weather~Crop_failure": 0.469288,
+    "Weather~Disease_grade": 0.445897,
+    "Weather~Germination": 0.67409,
+    "Weather~Intervention": 0.366676,
+    "Weather~Pest_burden": 0.649055,
+    "Weather~Soil_quality": -0.053476,
+    "Weather~Yield": 0.678319,
+    "Yield~Crop_failure": 0.571609,
+  },
+  "nodes": {
+    "Crop_failure": {
+      "mean": 0.825,
+      "sd": 0.379967,
+    },
+    "Disease_grade": {
+      "mean": 1.16875,
+      "sd": 0.864016,
+    },
+    "Germination": {
+      "mean": 0.58618,
+      "sd": 0.290369,
+    },
+    "Intervention": {
+      "mean": 0.4375,
+      "sd": 0.496078,
+    },
+    "Pest_burden": {
+      "mean": 10.440625,
+      "sd": 21.479705,
+    },
+    "Soil_quality": {
+      "mean": 0.066616,
+      "sd": 0.941837,
+    },
+    "Weather": {
+      "mean": 0.042155,
+      "sd": 1.072572,
+    },
+    "Yield": {
+      "mean": 1455201670249.3945,
+      "sd": 3639091986608.016,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-air-pollution-panel — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Pollution↑)−do(↓) on Asthma_visits": 1805.9125,
+    "do(Pollution↑)−do(↓) on Hospitalization": 0.828125,
+    "do(Pollution↑)−do(↓) on Lung_function": 8.303654,
+    "do(Pollution↑)−do(↓) on Mortality": 0.621875,
+  },
+  "joint": {
+    "Asthma_visits~Hospitalization": 0.820177,
+    "Asthma_visits~Lung_function": 0.934749,
+    "Asthma_visits~Mortality": 0.636663,
+    "Hospitalization~Mortality": 0.574912,
+    "Lung_function~Hospitalization": 0.804591,
+    "Lung_function~Mortality": 0.648439,
+    "Neighborhood_risk~Asthma_visits": 0.516222,
+    "Neighborhood_risk~Hospitalization": 0.412614,
+    "Neighborhood_risk~Lung_function": 0.570562,
+    "Neighborhood_risk~Mortality": 0.442896,
+    "Neighborhood_risk~Pollution": 0.576354,
+    "Neighborhood_risk~Pollution_lag1": 0.400427,
+    "Pollution_lag1~Asthma_visits": 0.913482,
+    "Pollution_lag1~Hospitalization": 0.786525,
+    "Pollution_lag1~Lung_function": 0.937225,
+    "Pollution_lag1~Mortality": 0.647289,
+    "Pollution~Asthma_visits": 0.912597,
+    "Pollution~Hospitalization": 0.770624,
+    "Pollution~Lung_function": 0.934445,
+    "Pollution~Mortality": 0.616359,
+    "Pollution~Pollution_lag1": 0.870029,
+    "Weather~Asthma_visits": 0.703332,
+    "Weather~Hospitalization": 0.654715,
+    "Weather~Lung_function": 0.727064,
+    "Weather~Mortality": 0.401611,
+    "Weather~Neighborhood_risk": 0.06881,
+    "Weather~Pollution": 0.639188,
+    "Weather~Pollution_lag1": 0.761282,
+  },
+  "nodes": {
+    "Asthma_visits": {
+      "mean": 310427.725,
+      "sd": 5369833.85087,
+    },
+    "Hospitalization": {
+      "mean": 0.49375,
+      "sd": 0.499961,
+    },
+    "Lung_function": {
+      "mean": -0.053089,
+      "sd": 5.504813,
+    },
+    "Mortality": {
+      "mean": 0.4875,
+      "sd": 0.499844,
+    },
+    "Neighborhood_risk": {
+      "mean": 0.027434,
+      "sd": 1.02312,
+    },
+    "Pollution": {
+      "mean": -0.005436,
+      "sd": 1.752965,
+    },
+    "Pollution_lag1": {
+      "mean": -0.005622,
+      "sd": 2.553189,
+    },
+    "Weather": {
+      "mean": -0.046051,
+      "sd": 1.008612,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-diet-composition — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Carb_share↑)−do(↓) on Biomarker": 0.714563,
+    "do(Carb_share↑)−do(↓) on Disease": 0.0375,
+  },
+  "joint": {
+    "Alcohol_share~Biomarker": 0.96175,
+    "Alcohol_share~Disease": 0.544086,
+    "Biomarker~Disease": 0.524956,
+    "Calories~Alcohol_share": 0.990524,
+    "Calories~Biomarker": 0.961282,
+    "Calories~Carb_share": 0.989097,
+    "Calories~Disease": 0.541961,
+    "Calories~Fat_share": 0.987588,
+    "Calories~Protein_share": 0.989079,
+    "Carb_share~Alcohol_share": 0.987935,
+    "Carb_share~Biomarker": 0.961662,
+    "Carb_share~Disease": 0.547021,
+    "Carb_share~Fat_share": 0.987488,
+    "Carb_share~Protein_share": 0.988124,
+    "Fat_share~Alcohol_share": 0.98792,
+    "Fat_share~Biomarker": 0.961182,
+    "Fat_share~Disease": 0.547932,
+    "Fat_share~Protein_share": 0.987218,
+    "Health_consciousness~Alcohol_share": 0.981222,
+    "Health_consciousness~Biomarker": 0.95633,
+    "Health_consciousness~Calories": 0.970744,
+    "Health_consciousness~Carb_share": 0.982222,
+    "Health_consciousness~Disease": 0.538519,
+    "Health_consciousness~Fat_share": 0.983558,
+    "Health_consciousness~Protein_share": 0.982369,
+    "Protein_share~Alcohol_share": 0.987674,
+    "Protein_share~Biomarker": 0.958351,
+    "Protein_share~Disease": 0.544592,
+  },
+  "nodes": {
+    "Alcohol_share": {
+      "mean": 0.733283,
+      "sd": 0.275017,
+    },
+    "Biomarker": {
+      "mean": 5.422958,
+      "sd": 4.670844,
+    },
+    "Calories": {
+      "mean": 2.504117,
+      "sd": 3.058522,
+    },
+    "Carb_share": {
+      "mean": 0.733267,
+      "sd": 0.27519,
+    },
+    "Disease": {
+      "mean": 0.871875,
+      "sd": 0.334229,
+    },
+    "Fat_share": {
+      "mean": 0.732566,
+      "sd": 0.276197,
+    },
+    "Health_consciousness": {
+      "mean": 0.013381,
+      "sd": 1.001826,
+    },
+    "Protein_share": {
+      "mean": 0.728841,
+      "sd": 0.277525,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-dose-schedule — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Dose_t1↑)−do(↓) on Final_response": 26.114959,
+    "do(Dose_t1↑)−do(↓) on Quality_of_life": 1.515625,
+    "do(Dose_t1↑)−do(↓) on Severe_toxicity": 0.6375,
+    "do(Dose_t1↑)−do(↓) on Treatment_cost": 4.941963,
+    "do(Dose_t2↑)−do(↓) on Final_response": 28.212673,
+    "do(Dose_t2↑)−do(↓) on Quality_of_life": 1.70625,
+    "do(Dose_t2↑)−do(↓) on Severe_toxicity": 0.69375,
+    "do(Dose_t2↑)−do(↓) on Treatment_cost": 6.231815,
+    "do(Dose_t3↑)−do(↓) on Final_response": 16.732212,
+    "do(Dose_t3↑)−do(↓) on Quality_of_life": 0.9125,
+    "do(Dose_t3↑)−do(↓) on Severe_toxicity": 0.94375,
+    "do(Dose_t3↑)−do(↓) on Treatment_cost": 5.466804,
+  },
+  "joint": {
+    "Baseline_risk~Dose_t1": 0.710635,
+    "Baseline_risk~Dose_t2": 0.77383,
+    "Baseline_risk~Dose_t3": 0.790895,
+    "Baseline_risk~Final_response": 0.813789,
+    "Baseline_risk~Quality_of_life": 0.685013,
+    "Baseline_risk~Response_t1": 0.818679,
+    "Baseline_risk~Response_t2": 0.797657,
+    "Baseline_risk~Severe_toxicity": 0.661489,
+    "Baseline_risk~Toxicity_t1": 0.619738,
+    "Baseline_risk~Toxicity_t2": 0.580686,
+    "Baseline_risk~Treatment_cost": 0.14882,
+    "Dose_t1~Dose_t2": 0.847052,
+    "Dose_t1~Dose_t3": 0.847698,
+    "Dose_t1~Final_response": 0.875249,
+    "Dose_t1~Quality_of_life": 0.744159,
+    "Dose_t1~Response_t1": 0.874829,
+    "Dose_t1~Response_t2": 0.849599,
+    "Dose_t1~Severe_toxicity": 0.685415,
+    "Dose_t1~Toxicity_t1": 0.657029,
+    "Dose_t1~Toxicity_t2": 0.649395,
+    "Dose_t1~Treatment_cost": 0.156877,
+    "Dose_t2~Dose_t3": 0.960643,
+    "Dose_t2~Final_response": 0.980789,
+    "Dose_t2~Quality_of_life": 0.819124,
+    "Dose_t2~Response_t2": 0.972434,
+    "Dose_t2~Severe_toxicity": 0.774954,
+    "Dose_t2~Toxicity_t2": 0.759399,
+    "Dose_t2~Treatment_cost": 0.20253,
+    "Dose_t3~Final_response": 0.98768,
+    "Dose_t3~Quality_of_life": 0.822923,
+    "Dose_t3~Severe_toxicity": 0.788532,
+    "Dose_t3~Treatment_cost": 0.200435,
+    "Final_response~Quality_of_life": 0.829216,
+    "Final_response~Severe_toxicity": 0.786257,
+    "Final_response~Treatment_cost": 0.19272,
+    "Quality_of_life~Treatment_cost": 0.208013,
+    "Response_t1~Dose_t2": 0.929557,
+    "Response_t1~Dose_t3": 0.942853,
+    "Response_t1~Final_response": 0.9583,
+    "Response_t1~Quality_of_life": 0.801717,
+    "Response_t1~Response_t2": 0.961,
+    "Response_t1~Severe_toxicity": 0.74956,
+    "Response_t1~Toxicity_t2": 0.681983,
+    "Response_t1~Treatment_cost": 0.181387,
+    "Response_t2~Dose_t3": 0.978957,
+    "Response_t2~Final_response": 0.991531,
+    "Response_t2~Quality_of_life": 0.821408,
+    "Response_t2~Severe_toxicity": 0.776495,
+    "Response_t2~Treatment_cost": 0.192663,
+    "Severe_toxicity~Quality_of_life": 0.876461,
+    "Severe_toxicity~Treatment_cost": 0.182867,
+    "Toxicity_t1~Dose_t2": 0.755434,
+    "Toxicity_t1~Dose_t3": 0.707005,
+    "Toxicity_t1~Final_response": 0.727111,
+    "Toxicity_t1~Quality_of_life": 0.669668,
+    "Toxicity_t1~Response_t1": 0.63895,
+    "Toxicity_t1~Response_t2": 0.703208,
+    "Toxicity_t1~Severe_toxicity": 0.666561,
+    "Toxicity_t1~Toxicity_t2": 0.662857,
+    "Toxicity_t1~Treatment_cost": 0.120807,
+    "Toxicity_t2~Dose_t3": 0.770315,
+    "Toxicity_t2~Final_response": 0.752429,
+    "Toxicity_t2~Quality_of_life": 0.685373,
+    "Toxicity_t2~Response_t2": 0.719128,
+    "Toxicity_t2~Severe_toxicity": 0.723469,
+    "Toxicity_t2~Treatment_cost": 0.127381,
+  },
+  "nodes": {
+    "Baseline_risk": {
+      "mean": 0.063099,
+      "sd": 1.012285,
+    },
+    "Dose_t1": {
+      "mean": 0.016456,
+      "sd": 1.432876,
+    },
+    "Dose_t2": {
+      "mean": 1.10063,
+      "sd": 3.279845,
+    },
+    "Dose_t3": {
+      "mean": 2.392586,
+      "sd": 6.536587,
+    },
+    "Final_response": {
+      "mean": 4.77823,
+      "sd": 17.645446,
+    },
+    "Quality_of_life": {
+      "mean": 1.303125,
+      "sd": 0.948019,
+    },
+    "Response_t1": {
+      "mean": 0.077006,
+      "sd": 2.494024,
+    },
+    "Response_t2": {
+      "mean": 1.180843,
+      "sd": 5.799645,
+    },
+    "Severe_toxicity": {
+      "mean": 0.69375,
+      "sd": 0.460935,
+    },
+    "Toxicity_t1": {
+      "mean": 1.05,
+      "sd": 0.889522,
+    },
+    "Toxicity_t2": {
+      "mean": 1.2125,
+      "sd": 0.910958,
+    },
+    "Treatment_cost": {
+      "mean": 4.396001,
+      "sd": 9.381534,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-ecosystem-restoration — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Restoration=1)−do(0) on Biomass": 8.279777,
+    "do(Restoration=1)−do(0) on Local_extinction": 0.240625,
+    "do(Restoration=1)−do(0) on Occupancy": 0.197057,
+    "do(Restoration=1)−do(0) on Species_richness": 19.896875,
+  },
+  "joint": {
+    "Baseline_degradation~Biomass": 0.644894,
+    "Baseline_degradation~Local_extinction": 0.334265,
+    "Baseline_degradation~Neighbor_restoration": -0.021258,
+    "Baseline_degradation~Occupancy": 0.594387,
+    "Baseline_degradation~Restoration": 0.353279,
+    "Baseline_degradation~Species_richness": 0.551435,
+    "Biomass~Local_extinction": 0.620256,
+    "Neighbor_restoration~Biomass": 0.629213,
+    "Neighbor_restoration~Local_extinction": 0.453158,
+    "Neighbor_restoration~Occupancy": 0.697698,
+    "Neighbor_restoration~Restoration": 0.481412,
+    "Neighbor_restoration~Species_richness": 0.670689,
+    "Occupancy~Biomass": 0.9793,
+    "Occupancy~Local_extinction": 0.621407,
+    "Restoration~Biomass": 0.790705,
+    "Restoration~Local_extinction": 0.471173,
+    "Restoration~Occupancy": 0.777566,
+    "Restoration~Species_richness": 0.751809,
+    "Species_richness~Biomass": 0.927955,
+    "Species_richness~Local_extinction": 0.59182,
+    "Species_richness~Occupancy": 0.939145,
+    "Watershed~Baseline_degradation": -0.033842,
+    "Watershed~Biomass": 0.643644,
+    "Watershed~Local_extinction": 0.471167,
+    "Watershed~Neighbor_restoration": 0.9677,
+    "Watershed~Occupancy": 0.706336,
+    "Watershed~Restoration": 0.486694,
+    "Watershed~Species_richness": 0.681411,
+  },
+  "nodes": {
+    "Baseline_degradation": {
+      "mean": 0.043533,
+      "sd": 0.997324,
+    },
+    "Biomass": {
+      "mean": 8.302562,
+      "sd": 19.245609,
+    },
+    "Local_extinction": {
+      "mean": 0.51875,
+      "sd": 0.499648,
+    },
+    "Neighbor_restoration": {
+      "mean": 0.483586,
+      "sd": 0.209227,
+    },
+    "Occupancy": {
+      "mean": 0.636906,
+      "sd": 0.291578,
+    },
+    "Restoration": {
+      "mean": 0.478125,
+      "sd": 0.499521,
+    },
+    "Species_richness": {
+      "mean": 19.321875,
+      "sd": 58.840405,
+    },
+    "Watershed": {
+      "mean": -0.083407,
+      "sd": 0.989331,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-factorial-combination-trial — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment_A=1)−do(0) on Adverse_event": 0.221875,
+    "do(Treatment_A=1)−do(0) on Benefit": 1,
+    "do(Treatment_B=1)−do(0) on Adverse_event": 0.221875,
+    "do(Treatment_B=1)−do(0) on Benefit": 1,
+  },
+  "joint": {
+    "Benefit~Adverse_event": 0.133369,
+    "Treatment_A~Adverse_event": 0.149827,
+    "Treatment_A~Benefit": 0.362426,
+    "Treatment_A~Treatment_B": -0.048773,
+    "Treatment_B~Adverse_event": 0.157942,
+    "Treatment_B~Benefit": 0.355552,
+  },
+  "nodes": {
+    "Adverse_event": {
+      "mean": 0.58125,
+      "sd": 0.493354,
+    },
+    "Benefit": {
+      "mean": 0.68358,
+      "sd": 1.099361,
+    },
+    "Treatment_A": {
+      "mean": 0.384375,
+      "sd": 0.486447,
+    },
+    "Treatment_B": {
+      "mean": 0.4125,
+      "sd": 0.492284,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-gene-program-outcomes — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Perturbation↑)−do(↓) on Cell_state": 1.046875,
+    "do(Perturbation↑)−do(↓) on Expression_score": 6,
+    "do(Perturbation↑)−do(↓) on Protein_abundance": 1187.797796,
+    "do(Perturbation↑)−do(↓) on Trait_A": 2,
+    "do(Perturbation↑)−do(↓) on Trait_B": 2,
+  },
+  "joint": {
+    "Ancestry~Cell_state": 0.457514,
+    "Ancestry~Expression_score": 0.352596,
+    "Ancestry~Perturbation": 0.477084,
+    "Ancestry~Program_A": 0.321841,
+    "Ancestry~Program_B": 0.249858,
+    "Ancestry~Protein_abundance": 0.395455,
+    "Ancestry~Trait_A": 0.673245,
+    "Ancestry~Trait_B": 0.637723,
+    "Cell_state~Protein_abundance": 0.713101,
+    "Cell_state~Trait_A": 0.623116,
+    "Cell_state~Trait_B": 0.559198,
+    "Expression_score~Cell_state": 0.668641,
+    "Expression_score~Protein_abundance": 0.934319,
+    "Expression_score~Trait_A": 0.665985,
+    "Expression_score~Trait_B": 0.657629,
+    "Perturbation~Cell_state": 0.686383,
+    "Perturbation~Expression_score": 0.845708,
+    "Perturbation~Program_A": 0.665007,
+    "Perturbation~Program_B": 0.688856,
+    "Perturbation~Protein_abundance": 0.882959,
+    "Perturbation~Trait_A": 0.653385,
+    "Perturbation~Trait_B": 0.638266,
+    "Program_A~Cell_state": 0.644986,
+    "Program_A~Expression_score": 0.782483,
+    "Program_A~Program_B": 0.490164,
+    "Program_A~Protein_abundance": 0.838438,
+    "Program_A~Trait_A": 0.747785,
+    "Program_A~Trait_B": 0.442112,
+    "Program_B~Cell_state": 0.551542,
+    "Program_B~Expression_score": 0.795123,
+    "Program_B~Protein_abundance": 0.836927,
+    "Program_B~Trait_A": 0.467371,
+    "Program_B~Trait_B": 0.716201,
+    "Protein_abundance~Trait_A": 0.728406,
+    "Protein_abundance~Trait_B": 0.693692,
+    "Trait_A~Trait_B": 0.594645,
+  },
+  "nodes": {
+    "Ancestry": {
+      "mean": 0.036139,
+      "sd": 0.992558,
+    },
+    "Cell_state": {
+      "mean": 1.525,
+      "sd": 0.782224,
+    },
+    "Expression_score": {
+      "mean": 2.990003,
+      "sd": 2.991116,
+    },
+    "Perturbation": {
+      "mean": 0.9875,
+      "sd": 0.862319,
+    },
+    "Program_A": {
+      "mean": 0.925557,
+      "sd": 1.273324,
+    },
+    "Program_B": {
+      "mean": 1.063018,
+      "sd": 1.19328,
+    },
+    "Protein_abundance": {
+      "mean": 490.248469,
+      "sd": 1484.307821,
+    },
+    "Trait_A": {
+      "mean": 1.026028,
+      "sd": 2.142279,
+    },
+    "Trait_B": {
+      "mean": 1.030636,
+      "sd": 1.971519,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-healthcare-utilization-events — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Insurance_plan↑)−do(↓) on Followup_time": 18.659071,
+    "do(Insurance_plan↑)−do(↓) on Hospital_days": 52.540625,
+    "do(Insurance_plan↑)−do(↓) on Readmission": 0.26875,
+    "do(Insurance_plan↑)−do(↓) on Spending": 23.575244,
+    "do(Insurance_plan↑)−do(↓) on Visit_count": 52.434375,
+  },
+  "joint": {
+    "Any_care~Followup_time": 0.680317,
+    "Any_care~Hospital_days": 0.776242,
+    "Any_care~Readmission": 0.539319,
+    "Any_care~Spending": 0.076862,
+    "Any_care~Visit_count": 0.779023,
+    "Baseline_need~Any_care": 0.57577,
+    "Baseline_need~Followup_time": 0.882016,
+    "Baseline_need~Hospital_days": 0.846433,
+    "Baseline_need~Insurance_plan": 0.561769,
+    "Baseline_need~Readmission": 0.565797,
+    "Baseline_need~Spending": 0.067415,
+    "Baseline_need~Visit_count": 0.852888,
+    "Hospital_days~Followup_time": 0.955952,
+    "Hospital_days~Readmission": 0.632718,
+    "Hospital_days~Spending": 0.107949,
+    "Insurance_plan~Any_care": 0.634614,
+    "Insurance_plan~Followup_time": 0.864297,
+    "Insurance_plan~Hospital_days": 0.851431,
+    "Insurance_plan~Readmission": 0.471476,
+    "Insurance_plan~Spending": 0.097597,
+    "Insurance_plan~Visit_count": 0.853332,
+    "Readmission~Followup_time": 0.589545,
+    "Spending~Followup_time": 0.090954,
+    "Spending~Readmission": 0.061924,
+    "Visit_count~Followup_time": 0.955465,
+    "Visit_count~Hospital_days": 0.963143,
+    "Visit_count~Readmission": 0.573847,
+    "Visit_count~Spending": 0.107122,
+  },
+  "nodes": {
+    "Any_care": {
+      "mean": 0.6,
+      "sd": 0.489898,
+    },
+    "Baseline_need": {
+      "mean": 0.126744,
+      "sd": 1.0394,
+    },
+    "Followup_time": {
+      "mean": 16.658057,
+      "sd": 29.583663,
+    },
+    "Hospital_days": {
+      "mean": 47.153125,
+      "sd": 82.92929,
+    },
+    "Insurance_plan": {
+      "mean": 1.05625,
+      "sd": 0.885627,
+    },
+    "Readmission": {
+      "mean": 0.8125,
+      "sd": 0.390312,
+    },
+    "Spending": {
+      "mean": 14.938415,
+      "sd": 46.949262,
+    },
+    "Visit_count": {
+      "mean": 47.021875,
+      "sd": 81.18576,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-household-vaccination-interference — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Vaccine_A=1)−do(0) on Infection_A": 0.15625,
+    "do(Vaccine_A=1)−do(0) on Infection_B": 0.14375,
+    "do(Vaccine_A=1)−do(0) on Symptoms_A": 0.046875,
+    "do(Vaccine_A=1)−do(0) on Symptoms_B": 0.08125,
+    "do(Vaccine_B=1)−do(0) on Infection_A": 0.15625,
+    "do(Vaccine_B=1)−do(0) on Infection_B": 0.14375,
+    "do(Vaccine_B=1)−do(0) on Symptoms_A": 0.046875,
+    "do(Vaccine_B=1)−do(0) on Symptoms_B": 0.08125,
+  },
+  "joint": {
+    "Household_risk~Infection_A": 0.466258,
+    "Household_risk~Infection_B": 0.526594,
+    "Household_risk~Symptoms_A": 0.128632,
+    "Household_risk~Symptoms_B": 0.187911,
+    "Household_risk~Vaccine_A": 0.405073,
+    "Household_risk~Vaccine_B": 0.37603,
+    "Infection_A~Infection_B": 0.252095,
+    "Infection_A~Symptoms_A": 0.303884,
+    "Infection_A~Symptoms_B": 0.083527,
+    "Infection_B~Symptoms_A": 0.046763,
+    "Infection_B~Symptoms_B": 0.215393,
+    "Symptoms_A~Symptoms_B": 0.020779,
+    "Vaccine_A~Infection_A": 0.298581,
+    "Vaccine_A~Infection_B": 0.42618,
+    "Vaccine_A~Symptoms_A": 0.043243,
+    "Vaccine_A~Symptoms_B": 0.060261,
+    "Vaccine_A~Vaccine_B": 0.193968,
+    "Vaccine_B~Infection_A": 0.304474,
+    "Vaccine_B~Infection_B": 0.394451,
+    "Vaccine_B~Symptoms_A": 0.096467,
+    "Vaccine_B~Symptoms_B": 0.078186,
+  },
+  "nodes": {
+    "Household_risk": {
+      "mean": 0.022829,
+      "sd": 0.977953,
+    },
+    "Infection_A": {
+      "mean": 0.5875,
+      "sd": 0.492284,
+    },
+    "Infection_B": {
+      "mean": 0.5875,
+      "sd": 0.492284,
+    },
+    "Symptoms_A": {
+      "mean": 1.265625,
+      "sd": 0.807043,
+    },
+    "Symptoms_B": {
+      "mean": 1.221875,
+      "sd": 0.827736,
+    },
+    "Vaccine_A": {
+      "mean": 0.45,
+      "sd": 0.497494,
+    },
+    "Vaccine_B": {
+      "mean": 0.421875,
+      "sd": 0.493859,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-icu-survival-recovery — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Aggressive_care=1)−do(0) on Death": 0.19375,
+    "do(Aggressive_care=1)−do(0) on Discharge_destination": 0.48125,
+    "do(Aggressive_care=1)−do(0) on Functional_status": 0.346875,
+    "do(Aggressive_care=1)−do(0) on Length_of_stay": 11.39622,
+    "do(Aggressive_care=1)−do(0) on Readmissions": 38.1875,
+  },
+  "joint": {
+    "Aggressive_care~Death": 0.347037,
+    "Aggressive_care~Discharge_destination": 0.485503,
+    "Aggressive_care~Functional_status": 0.408821,
+    "Aggressive_care~Length_of_stay": 0.723056,
+    "Aggressive_care~Readmissions": 0.720411,
+    "Death~Discharge_destination": 0.482846,
+    "Death~Functional_status": 0.406094,
+    "Death~Length_of_stay": 0.7015,
+    "Death~Readmissions": 0.521959,
+    "Discharge_destination~Functional_status": 0.617999,
+    "Discharge_destination~Readmissions": 0.819335,
+    "Length_of_stay~Discharge_destination": 0.650805,
+    "Length_of_stay~Functional_status": 0.603414,
+    "Length_of_stay~Readmissions": 0.892446,
+    "Readmissions~Functional_status": 0.603297,
+    "Severity~Aggressive_care": 0.498159,
+    "Severity~Death": 0.475788,
+    "Severity~Discharge_destination": 0.594759,
+    "Severity~Functional_status": 0.563023,
+    "Severity~Length_of_stay": 0.892522,
+    "Severity~Readmissions": 0.856474,
+  },
+  "nodes": {
+    "Aggressive_care": {
+      "mean": 0.459375,
+      "sd": 0.498347,
+    },
+    "Death": {
+      "mean": 0.5125,
+      "sd": 0.499844,
+    },
+    "Discharge_destination": {
+      "mean": 1.29375,
+      "sd": 0.848505,
+    },
+    "Functional_status": {
+      "mean": 1.528125,
+      "sd": 0.794014,
+    },
+    "Length_of_stay": {
+      "mean": 14.779281,
+      "sd": 36.623445,
+    },
+    "Readmissions": {
+      "mean": 46.4,
+      "sd": 125.065668,
+    },
+    "Severity": {
+      "mean": 0.033989,
+      "sd": 1.03042,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-linked-health-data — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Claims_diagnosis": 0,
+    "do(Treatment=1)−do(0) on EHR_measure": 1,
+    "do(Treatment=1)−do(0) on Outcome": 0.103125,
+    "do(Treatment=1)−do(0) on Survey_score": 0,
+  },
+  "joint": {
+    "Claims_diagnosis~Linkage": 0.480434,
+    "Claims_diagnosis~Outcome": 0.455748,
+    "Claims_diagnosis~Survey_score": 0.271869,
+    "EHR_measure~Claims_diagnosis": 0.560425,
+    "EHR_measure~Linkage": 0.591253,
+    "EHR_measure~Outcome": 0.602085,
+    "EHR_measure~Survey_score": 0.382521,
+    "Healthcare_use~Claims_diagnosis": 0.615093,
+    "Healthcare_use~EHR_measure": 0.912603,
+    "Healthcare_use~Linkage": 0.615282,
+    "Healthcare_use~Outcome": 0.58941,
+    "Healthcare_use~Survey_score": 0.401039,
+    "Healthcare_use~Treatment": 0.602241,
+    "Latent_health~Claims_diagnosis": 0.561286,
+    "Latent_health~EHR_measure": 0.866306,
+    "Latent_health~Healthcare_use": 0.796439,
+    "Latent_health~Linkage": 0.581566,
+    "Latent_health~Outcome": 0.565751,
+    "Latent_health~Survey_score": 0.391443,
+    "Latent_health~Treatment": 0.567598,
+    "Linkage~Outcome": 0.583764,
+    "Survey_score~Linkage": 0.314086,
+    "Survey_score~Outcome": 0.283767,
+    "Treatment~Claims_diagnosis": 0.407497,
+    "Treatment~EHR_measure": 0.686616,
+    "Treatment~Linkage": 0.480387,
+    "Treatment~Outcome": 0.607653,
+    "Treatment~Survey_score": 0.214134,
+  },
+  "nodes": {
+    "Claims_diagnosis": {
+      "mean": 0.665625,
+      "sd": 0.471772,
+    },
+    "EHR_measure": {
+      "mean": 3.513102,
+      "sd": 5.024459,
+    },
+    "Healthcare_use": {
+      "mean": 2.86875,
+      "sd": 3.791639,
+    },
+    "Latent_health": {
+      "mean": 0.033767,
+      "sd": 1.017735,
+    },
+    "Linkage": {
+      "mean": 0.7375,
+      "sd": 0.439993,
+    },
+    "Outcome": {
+      "mean": 0.746875,
+      "sd": 0.434802,
+    },
+    "Survey_score": {
+      "mean": 0.9375,
+      "sd": 0.863767,
+    },
+    "Treatment": {
+      "mean": 0.65625,
+      "sd": 0.474959,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-machine-maintenance-events — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Maintenance_t1=1)−do(0) on Downtime": 935586969740.1836,
+    "do(Maintenance_t1=1)−do(0) on Failure_count": 9240.625,
+  },
+  "joint": {
+    "Failure_count~Downtime": 0.505627,
+    "Failure_t1~Downtime": 0.60328,
+    "Failure_t1~Failure_count": 0.447821,
+    "Failure_t1~Maintenance_t2": 0.072431,
+    "Failure_t1~Warning_t2": 0.147421,
+    "Load~Downtime": 0.377428,
+    "Load~Failure_count": 0.511958,
+    "Load~Failure_t1": 0.331468,
+    "Load~Maintenance_t1": 0.289601,
+    "Load~Maintenance_t2": 0.115268,
+    "Load~Warning_t1": 0.353158,
+    "Load~Warning_t2": 0.108085,
+    "Machine_age~Downtime": 0.373917,
+    "Machine_age~Failure_count": 0.817093,
+    "Machine_age~Failure_t1": 0.301872,
+    "Machine_age~Load": 0.069995,
+    "Machine_age~Maintenance_t1": 0.336601,
+    "Machine_age~Maintenance_t2": -0.002544,
+    "Machine_age~Warning_t1": 0.399158,
+    "Machine_age~Warning_t2": 0.175317,
+    "Maintenance_t1~Downtime": 0.628594,
+    "Maintenance_t1~Failure_count": 0.486115,
+    "Maintenance_t1~Failure_t1": 0.428362,
+    "Maintenance_t1~Maintenance_t2": 0.103418,
+    "Maintenance_t1~Warning_t2": 0.298574,
+    "Maintenance_t2~Downtime": 0.251922,
+    "Maintenance_t2~Failure_count": 0.233201,
+    "Warning_t1~Downtime": 0.45049,
+    "Warning_t1~Failure_count": 0.505239,
+    "Warning_t1~Failure_t1": 0.45024,
+    "Warning_t1~Maintenance_t1": 0.414511,
+    "Warning_t1~Maintenance_t2": 0.076642,
+    "Warning_t1~Warning_t2": 0.168315,
+    "Warning_t2~Downtime": 0.385375,
+    "Warning_t2~Failure_count": 0.367837,
+    "Warning_t2~Maintenance_t2": 0.140917,
+  },
+  "nodes": {
+    "Downtime": {
+      "mean": 9684985080096.963,
+      "sd": 3113760206228.904,
+    },
+    "Failure_count": {
+      "mean": 23681.875,
+      "sd": 190580.059441,
+    },
+    "Failure_t1": {
+      "mean": 0.90625,
+      "sd": 0.291481,
+    },
+    "Load": {
+      "mean": -0.049518,
+      "sd": 0.967351,
+    },
+    "Machine_age": {
+      "mean": 2.998699,
+      "sd": 1.716649,
+    },
+    "Maintenance_t1": {
+      "mean": 0.8875,
+      "sd": 0.315981,
+    },
+    "Maintenance_t2": {
+      "mean": 0.7625,
+      "sd": 0.425551,
+    },
+    "Warning_t1": {
+      "mean": 0.828125,
+      "sd": 0.377272,
+    },
+    "Warning_t2": {
+      "mean": 0.7875,
+      "sd": 0.409077,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-mental-health-measurement — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Activity_level": 1,
+    "do(Treatment=1)−do(0) on Clinician_diagnosis": 0.15,
+    "do(Treatment=1)−do(0) on Cognitive_score": 1,
+    "do(Treatment=1)−do(0) on Survey_item_1": 0.353125,
+    "do(Treatment=1)−do(0) on Survey_item_2": 0.3,
+  },
+  "joint": {
+    "Clinician_diagnosis~Activity_level": 0.349216,
+    "Clinician_diagnosis~Cognitive_score": 0.334317,
+    "Cognitive_score~Activity_level": 0.59592,
+    "Latent_depression~Activity_level": 0.721815,
+    "Latent_depression~Clinician_diagnosis": 0.406916,
+    "Latent_depression~Cognitive_score": 0.740311,
+    "Latent_depression~Reporting_style": -0.135618,
+    "Latent_depression~Survey_item_1": 0.494953,
+    "Latent_depression~Survey_item_2": 0.422479,
+    "Latent_depression~Treatment": 0.402144,
+    "Reporting_style~Activity_level": -0.0643,
+    "Reporting_style~Clinician_diagnosis": 0.27472,
+    "Reporting_style~Cognitive_score": -0.084189,
+    "Reporting_style~Survey_item_1": 0.286371,
+    "Reporting_style~Survey_item_2": 0.271632,
+    "Reporting_style~Treatment": -0.033228,
+    "Survey_item_1~Activity_level": 0.358594,
+    "Survey_item_1~Clinician_diagnosis": 0.320476,
+    "Survey_item_1~Cognitive_score": 0.410119,
+    "Survey_item_1~Survey_item_2": 0.406518,
+    "Survey_item_2~Activity_level": 0.367771,
+    "Survey_item_2~Clinician_diagnosis": 0.342681,
+    "Survey_item_2~Cognitive_score": 0.362298,
+    "Treatment~Activity_level": 0.607574,
+    "Treatment~Clinician_diagnosis": 0.326052,
+    "Treatment~Cognitive_score": 0.494067,
+    "Treatment~Survey_item_1": 0.320924,
+    "Treatment~Survey_item_2": 0.34162,
+  },
+  "nodes": {
+    "Activity_level": {
+      "mean": 0.548497,
+      "sd": 1.632997,
+    },
+    "Clinician_diagnosis": {
+      "mean": 0.521875,
+      "sd": 0.499521,
+    },
+    "Cognitive_score": {
+      "mean": 0.454866,
+      "sd": 1.565087,
+    },
+    "Latent_depression": {
+      "mean": 0.09366,
+      "sd": 1.0454,
+    },
+    "Reporting_style": {
+      "mean": -0.046796,
+      "sd": 0.988511,
+    },
+    "Survey_item_1": {
+      "mean": 1.115625,
+      "sd": 0.892192,
+    },
+    "Survey_item_2": {
+      "mean": 1.125,
+      "sd": 0.856957,
+    },
+    "Treatment": {
+      "mean": 0.44375,
+      "sd": 0.496826,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-multicenter-clinical — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Clinical_response": 1,
+    "do(Treatment=1)−do(0) on Complication": 0.171875,
+    "do(Treatment=1)−do(0) on Length_of_stay": 6.278034,
+  },
+  "joint": {
+    "Clinical_response~Complication": 0.524922,
+    "Clinical_response~Length_of_stay": 0.844306,
+    "Complication~Length_of_stay": 0.566965,
+    "Hospital_quality~Clinical_response": 0.573459,
+    "Hospital_quality~Complication": 0.335355,
+    "Hospital_quality~Length_of_stay": 0.645882,
+    "Hospital_quality~Patient_risk": -0.012005,
+    "Hospital_quality~Provider_preference": 0.108755,
+    "Hospital_quality~Treatment": 0.332179,
+    "Patient_risk~Clinical_response": 0.547176,
+    "Patient_risk~Complication": 0.415011,
+    "Patient_risk~Length_of_stay": 0.653086,
+    "Patient_risk~Treatment": 0.317083,
+    "Provider_preference~Clinical_response": 0.149415,
+    "Provider_preference~Complication": 0.104426,
+    "Provider_preference~Length_of_stay": 0.165288,
+    "Provider_preference~Patient_risk": 0.024804,
+    "Provider_preference~Treatment": 0.309774,
+    "Treatment~Clinical_response": 0.604725,
+    "Treatment~Complication": 0.416961,
+    "Treatment~Length_of_stay": 0.701312,
+  },
+  "nodes": {
+    "Clinical_response": {
+      "mean": 0.323767,
+      "sd": 1.974169,
+    },
+    "Complication": {
+      "mean": 0.559375,
+      "sd": 0.496462,
+    },
+    "Hospital_quality": {
+      "mean": -0.055845,
+      "sd": 0.936221,
+    },
+    "Length_of_stay": {
+      "mean": 6.66507,
+      "sd": 12.246946,
+    },
+    "Patient_risk": {
+      "mean": -0.026137,
+      "sd": 0.950974,
+    },
+    "Provider_preference": {
+      "mean": 0.002103,
+      "sd": 1.013695,
+    },
+    "Treatment": {
+      "mean": 0.43125,
+      "sd": 0.495251,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-n-of-1-wearable-crossover — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment_t1=1)−do(0) on Sensor_t3": 1.5125,
+    "do(Treatment_t1=1)−do(0) on Symptom_t3": 2.7375,
+  },
+  "joint": {
+    "Baseline_state~Sensor_t1": 0.732951,
+    "Baseline_state~Sensor_t2": 0.70482,
+    "Baseline_state~Sensor_t3": 0.646651,
+    "Baseline_state~Symptom_t1": 0.695312,
+    "Baseline_state~Symptom_t2": 0.599223,
+    "Baseline_state~Symptom_t3": 0.568499,
+    "Baseline_state~Treatment_t1": 0.413895,
+    "Baseline_state~Treatment_t2": 0.450759,
+    "Baseline_state~Treatment_t3": 0.399821,
+    "Sensor_t1~Sensor_t2": 0.854105,
+    "Sensor_t1~Sensor_t3": 0.781253,
+    "Sensor_t1~Symptom_t2": 0.595892,
+    "Sensor_t1~Symptom_t3": 0.548058,
+    "Sensor_t1~Treatment_t2": 0.342113,
+    "Sensor_t1~Treatment_t3": 0.388013,
+    "Sensor_t2~Sensor_t3": 0.910414,
+    "Sensor_t2~Symptom_t3": 0.607938,
+    "Sensor_t2~Treatment_t3": 0.43566,
+    "Symptom_t1~Sensor_t1": 0.608921,
+    "Symptom_t1~Sensor_t2": 0.624948,
+    "Symptom_t1~Sensor_t3": 0.618213,
+    "Symptom_t1~Symptom_t2": 0.865755,
+    "Symptom_t1~Symptom_t3": 0.816854,
+    "Symptom_t1~Treatment_t2": 0.620307,
+    "Symptom_t1~Treatment_t3": 0.520458,
+    "Symptom_t2~Sensor_t2": 0.621299,
+    "Symptom_t2~Sensor_t3": 0.62977,
+    "Symptom_t2~Symptom_t3": 0.935032,
+    "Symptom_t2~Treatment_t3": 0.621829,
+    "Symptom_t3~Sensor_t3": 0.629762,
+    "Treatment_t1~Sensor_t1": 0.57724,
+    "Treatment_t1~Sensor_t2": 0.533947,
+    "Treatment_t1~Sensor_t3": 0.508933,
+    "Treatment_t1~Symptom_t1": 0.586998,
+    "Treatment_t1~Symptom_t2": 0.661627,
+    "Treatment_t1~Symptom_t3": 0.599986,
+    "Treatment_t1~Treatment_t2": 0.337717,
+    "Treatment_t1~Treatment_t3": 0.425013,
+    "Treatment_t2~Sensor_t2": 0.534584,
+    "Treatment_t2~Sensor_t3": 0.534855,
+    "Treatment_t2~Symptom_t2": 0.689279,
+    "Treatment_t2~Symptom_t3": 0.739397,
+    "Treatment_t2~Treatment_t3": 0.442465,
+    "Treatment_t3~Sensor_t3": 0.535028,
+    "Treatment_t3~Symptom_t3": 0.656977,
+  },
+  "nodes": {
+    "Baseline_state": {
+      "mean": -0.027751,
+      "sd": 0.961334,
+    },
+    "Sensor_t1": {
+      "mean": 0.35335,
+      "sd": 1.629086,
+    },
+    "Sensor_t2": {
+      "mean": 0.852009,
+      "sd": 2.134548,
+    },
+    "Sensor_t3": {
+      "mean": 1.394972,
+      "sd": 2.518775,
+    },
+    "Symptom_t1": {
+      "mean": 0.452606,
+      "sd": 1.554756,
+    },
+    "Symptom_t2": {
+      "mean": 1.322722,
+      "sd": 2.338712,
+    },
+    "Symptom_t3": {
+      "mean": 2.408387,
+      "sd": 3.200321,
+    },
+    "Treatment_t1": {
+      "mean": 0.4125,
+      "sd": 0.492284,
+    },
+    "Treatment_t2": {
+      "mean": 0.465625,
+      "sd": 0.498817,
+    },
+    "Treatment_t3": {
+      "mean": 0.6,
+      "sd": 0.489898,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-negative-control-design — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Negative_control_outcome": 0,
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Negative_control_exposure~Negative_control_outcome": 0.427351,
+    "Negative_control_exposure~Outcome": 0.485041,
+    "Negative_control_exposure~Treatment": 0.196321,
+    "Outcome~Negative_control_outcome": 0.483518,
+    "Treatment~Negative_control_outcome": 0.26257,
+    "Treatment~Outcome": 0.509517,
+    "Unmeasured_risk~Negative_control_exposure": 0.67056,
+    "Unmeasured_risk~Negative_control_outcome": 0.654807,
+    "Unmeasured_risk~Outcome": 0.72356,
+    "Unmeasured_risk~Treatment": 0.312205,
+  },
+  "nodes": {
+    "Negative_control_exposure": {
+      "mean": 0.069718,
+      "sd": 1.396242,
+    },
+    "Negative_control_outcome": {
+      "mean": -0.016333,
+      "sd": 1.316504,
+    },
+    "Outcome": {
+      "mean": 0.422711,
+      "sd": 1.61789,
+    },
+    "Treatment": {
+      "mean": 0.428125,
+      "sd": 0.494807,
+    },
+    "Unmeasured_risk": {
+      "mean": -0.00979,
+      "sd": 0.991962,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-oncology-response-toxicity-survival — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment↑)−do(↓) on Death": 0.3625,
+    "do(Treatment↑)−do(↓) on Progression": 0.4,
+    "do(Treatment↑)−do(↓) on Quality_of_life": 3.028125,
+    "do(Treatment↑)−do(↓) on Response_category": 0.56875,
+    "do(Treatment↑)−do(↓) on Toxicity_grade": 0.628125,
+  },
+  "joint": {
+    "Baseline_disease~Death": 0.569743,
+    "Baseline_disease~Later_dose": 0.702307,
+    "Baseline_disease~Progression": 0.557731,
+    "Baseline_disease~Quality_of_life": 0.763026,
+    "Baseline_disease~Response_category": 0.486778,
+    "Baseline_disease~Toxicity_grade": 0.445584,
+    "Baseline_disease~Treatment": 0.563679,
+    "Baseline_disease~Tumor_3m": 0.754278,
+    "Death~Quality_of_life": 0.658963,
+    "Later_dose~Death": 0.683354,
+    "Later_dose~Progression": 0.718192,
+    "Later_dose~Quality_of_life": 0.848405,
+    "Progression~Death": 0.818246,
+    "Progression~Quality_of_life": 0.703122,
+    "Response_category~Death": 0.408466,
+    "Response_category~Later_dose": 0.523967,
+    "Response_category~Progression": 0.426849,
+    "Response_category~Quality_of_life": 0.445362,
+    "Response_category~Toxicity_grade": 0.236808,
+    "Toxicity_grade~Death": 0.472752,
+    "Toxicity_grade~Later_dose": 0.669906,
+    "Toxicity_grade~Progression": 0.45909,
+    "Toxicity_grade~Quality_of_life": 0.692533,
+    "Treatment~Death": 0.572486,
+    "Treatment~Later_dose": 0.820532,
+    "Treatment~Progression": 0.601643,
+    "Treatment~Quality_of_life": 0.808977,
+    "Treatment~Response_category": 0.417983,
+    "Treatment~Toxicity_grade": 0.532615,
+    "Treatment~Tumor_3m": 0.71228,
+    "Tumor_3m~Death": 0.633609,
+    "Tumor_3m~Later_dose": 0.887781,
+    "Tumor_3m~Progression": 0.679057,
+    "Tumor_3m~Quality_of_life": 0.763422,
+    "Tumor_3m~Response_category": 0.629092,
+    "Tumor_3m~Toxicity_grade": 0.454517,
+  },
+  "nodes": {
+    "Baseline_disease": {
+      "mean": -0.005705,
+      "sd": 1.028536,
+    },
+    "Death": {
+      "mean": 0.76875,
+      "sd": 0.421632,
+    },
+    "Later_dose": {
+      "mean": 3.338567,
+      "sd": 3.287794,
+    },
+    "Progression": {
+      "mean": 0.7375,
+      "sd": 0.439993,
+    },
+    "Quality_of_life": {
+      "mean": 3.041331,
+      "sd": 2.807906,
+    },
+    "Response_category": {
+      "mean": 1.28125,
+      "sd": 0.856387,
+    },
+    "Toxicity_grade": {
+      "mean": 1.340625,
+      "sd": 0.836421,
+    },
+    "Treatment": {
+      "mean": 0.946875,
+      "sd": 0.862585,
+    },
+    "Tumor_3m": {
+      "mean": 0.975925,
+      "sd": 1.867804,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-paired-eye-trial — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment_left=1)−do(0) on Pressure_left": 4.291929,
+    "do(Treatment_left=1)−do(0) on Pressure_right": 0,
+    "do(Treatment_left=1)−do(0) on Vision_left": 1,
+    "do(Treatment_left=1)−do(0) on Vision_right": 0,
+    "do(Treatment_right=1)−do(0) on Pressure_left": 0,
+    "do(Treatment_right=1)−do(0) on Pressure_right": 3.917805,
+    "do(Treatment_right=1)−do(0) on Vision_left": 0,
+    "do(Treatment_right=1)−do(0) on Vision_right": 1,
+  },
+  "joint": {
+    "Patient_risk~Pressure_left": 0.898114,
+    "Patient_risk~Pressure_right": 0.901744,
+    "Patient_risk~Treatment_left": 0.3605,
+    "Patient_risk~Treatment_right": 0.377912,
+    "Patient_risk~Vision_left": 0.746665,
+    "Patient_risk~Vision_right": 0.734095,
+    "Pressure_left~Pressure_right": 0.816115,
+    "Treatment_left~Pressure_left": 0.680524,
+    "Treatment_left~Pressure_right": 0.323185,
+    "Treatment_left~Treatment_right": 0.130251,
+    "Treatment_left~Vision_left": 0.495739,
+    "Treatment_left~Vision_right": 0.286009,
+    "Treatment_right~Pressure_left": 0.337683,
+    "Treatment_right~Pressure_right": 0.684921,
+    "Treatment_right~Vision_left": 0.298147,
+    "Treatment_right~Vision_right": 0.556897,
+    "Vision_left~Pressure_left": 0.770697,
+    "Vision_left~Pressure_right": 0.672572,
+    "Vision_left~Vision_right": 0.561171,
+    "Vision_right~Pressure_left": 0.667309,
+    "Vision_right~Pressure_right": 0.777305,
+  },
+  "nodes": {
+    "Patient_risk": {
+      "mean": 0.021057,
+      "sd": 0.973614,
+    },
+    "Pressure_left": {
+      "mean": 4.857439,
+      "sd": 7.736145,
+    },
+    "Pressure_right": {
+      "mean": 5.117312,
+      "sd": 10.296874,
+    },
+    "Treatment_left": {
+      "mean": 0.4125,
+      "sd": 0.492284,
+    },
+    "Treatment_right": {
+      "mean": 0.39375,
+      "sd": 0.488581,
+    },
+    "Vision_left": {
+      "mean": 0.439721,
+      "sd": 1.656181,
+    },
+    "Vision_right": {
+      "mean": 0.379949,
+      "sd": 1.569784,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-product-funnel-outcomes — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Campaign=1)−do(0) on Churn": 0.053125,
+    "do(Campaign=1)−do(0) on Latency": 11.516612,
+    "do(Campaign=1)−do(0) on Revenue": 6.06233,
+    "do(Campaign=1)−do(0) on Support_contacts": 2724357590380.6973,
+  },
+  "joint": {
+    "Campaign~Churn": 0.224327,
+    "Campaign~Click": 0.410618,
+    "Campaign~Feature_use": 0.643666,
+    "Campaign~Latency": 0.70839,
+    "Campaign~Revenue": 0.121977,
+    "Campaign~Support_contacts": 0.748952,
+    "Churn~Support_contacts": 0.262686,
+    "Click~Churn": 0.251399,
+    "Click~Feature_use": 0.591261,
+    "Click~Latency": 0.462458,
+    "Click~Revenue": 0.086994,
+    "Click~Support_contacts": 0.458993,
+    "Device~Campaign": 0.40909,
+    "Device~Churn": 0.222823,
+    "Device~Click": 0.405595,
+    "Device~Feature_use": 0.260081,
+    "Device~Latency": 0.88824,
+    "Device~Revenue": -0.009366,
+    "Device~Support_contacts": 0.863668,
+    "Feature_use~Churn": 0.249854,
+    "Feature_use~Latency": 0.45036,
+    "Feature_use~Revenue": 0.18207,
+    "Feature_use~Support_contacts": 0.471642,
+    "Latency~Churn": 0.270062,
+    "Latency~Support_contacts": 0.991282,
+    "Revenue~Churn": -0.007965,
+    "Revenue~Latency": 0.037441,
+    "Revenue~Support_contacts": 0.047912,
+    "User_intent~Campaign": 0.345961,
+    "User_intent~Churn": 0.233899,
+    "User_intent~Click": 0.351995,
+    "User_intent~Device": 0.061889,
+    "User_intent~Feature_use": 0.846244,
+    "User_intent~Latency": 0.178939,
+    "User_intent~Revenue": 0.181342,
+    "User_intent~Support_contacts": 0.1906,
+  },
+  "nodes": {
+    "Campaign": {
+      "mean": 0.609375,
+      "sd": 0.48789,
+    },
+    "Churn": {
+      "mean": 0.96875,
+      "sd": 0.173993,
+    },
+    "Click": {
+      "mean": 0.725,
+      "sd": 0.446514,
+    },
+    "Device": {
+      "mean": 0.99375,
+      "sd": 0.802316,
+    },
+    "Feature_use": {
+      "mean": 15.253125,
+      "sd": 23.524223,
+    },
+    "Latency": {
+      "mean": 12.588541,
+      "sd": 12.02218,
+    },
+    "Revenue": {
+      "mean": 5.767299,
+      "sd": 16.743124,
+    },
+    "Support_contacts": {
+      "mean": 1653086007542.4678,
+      "sd": 3747278548144.4443,
+    },
+    "User_intent": {
+      "mean": 0.00485,
+      "sd": 0.970053,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-regional-policy-outcomes — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Policy=1)−do(0) on Displacement": 0.19359,
+    "do(Policy=1)−do(0) on Earnings": 16.834495,
+    "do(Policy=1)−do(0) on Employment": 0.177525,
+    "do(Policy=1)−do(0) on Rent": 15.392651,
+    "do(Policy=1)−do(0) on Tax_revenue": 1.176482,
+  },
+  "joint": {
+    "Displacement~Tax_revenue": 0.795823,
+    "Earnings~Displacement": 0.886828,
+    "Earnings~Rent": 0.984855,
+    "Earnings~Tax_revenue": 0.713227,
+    "Employment~Displacement": 0.882842,
+    "Employment~Earnings": 0.986765,
+    "Employment~Rent": 0.986575,
+    "Employment~Tax_revenue": 0.717419,
+    "Migration~Displacement": 0.885051,
+    "Migration~Earnings": 0.983509,
+    "Migration~Employment": 0.987363,
+    "Migration~Rent": 0.987261,
+    "Migration~Tax_revenue": 0.72362,
+    "Policy~Displacement": 0.716222,
+    "Policy~Earnings": 0.747869,
+    "Policy~Employment": 0.75296,
+    "Policy~Migration": 0.740852,
+    "Policy~Rent": 0.744705,
+    "Policy~Tax_revenue": 0.631394,
+    "Pretrend~Displacement": 0.343849,
+    "Pretrend~Earnings": 0.691976,
+    "Pretrend~Employment": 0.703323,
+    "Pretrend~Migration": 0.694932,
+    "Pretrend~Policy": 0.460706,
+    "Pretrend~Rent": 0.691529,
+    "Pretrend~Tax_revenue": 0.265261,
+    "Region_baseline~Displacement": 0.877919,
+    "Region_baseline~Earnings": 0.678979,
+    "Region_baseline~Employment": 0.670305,
+    "Region_baseline~Migration": 0.679166,
+    "Region_baseline~Policy": 0.363288,
+    "Region_baseline~Pretrend": 0.073823,
+    "Region_baseline~Rent": 0.682306,
+    "Region_baseline~Tax_revenue": 0.701126,
+    "Rent~Displacement": 0.887912,
+    "Rent~Tax_revenue": 0.720388,
+  },
+  "nodes": {
+    "Displacement": {
+      "mean": 0.669875,
+      "sd": 0.259207,
+    },
+    "Earnings": {
+      "mean": 26.435399,
+      "sd": 67.070967,
+    },
+    "Employment": {
+      "mean": 0.64881,
+      "sd": 0.305768,
+    },
+    "Migration": {
+      "mean": 0.570838,
+      "sd": 0.294199,
+    },
+    "Policy": {
+      "mean": 0.409375,
+      "sd": 0.491719,
+    },
+    "Pretrend": {
+      "mean": 0.040852,
+      "sd": 0.969945,
+    },
+    "Region_baseline": {
+      "mean": 0.040528,
+      "sd": 1.013271,
+    },
+    "Rent": {
+      "mean": 27.168557,
+      "sd": 66.131285,
+    },
+    "Tax_revenue": {
+      "mean": 0.997492,
+      "sd": 1.813412,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-scholarship-cutoff-rdd — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Scholarship=1)−do(0) on Earnings": 10.833395,
+    "do(Scholarship=1)−do(0) on Enrollment": 0.20625,
+  },
+  "joint": {
+    "Eligibility~Earnings": 0.417308,
+    "Eligibility~Enrollment": 0.263811,
+    "Eligibility~Scholarship": 0.273396,
+    "Enrollment~Earnings": 0.719526,
+    "Running_score~Earnings": 0.867997,
+    "Running_score~Eligibility": 0.420584,
+    "Running_score~Enrollment": 0.5004,
+    "Running_score~Scholarship": 0.398534,
+    "Scholarship~Earnings": 0.691233,
+    "Scholarship~Enrollment": 0.328786,
+  },
+  "nodes": {
+    "Earnings": {
+      "mean": 12.53694,
+      "sd": 17.549092,
+    },
+    "Eligibility": {
+      "mean": 0.434375,
+      "sd": 0.495675,
+    },
+    "Enrollment": {
+      "mean": 0.540625,
+      "sd": 0.498347,
+    },
+    "Running_score": {
+      "mean": 0.121003,
+      "sd": 0.966167,
+    },
+    "Scholarship": {
+      "mean": 0.484375,
+      "sd": 0.499756,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-school-multilevel-outcomes — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Program=1)−do(0) on Attendance": 0.269446,
+    "do(Program=1)−do(0) on Graduation": 0.278125,
+    "do(Program=1)−do(0) on Incidents": 4.95,
+    "do(Program=1)−do(0) on Test_score": 2.065678,
+  },
+  "joint": {
+    "Attendance~Attrition": 0.236494,
+    "Attendance~Graduation": 0.679367,
+    "Attendance~Incidents": 0.719703,
+    "Baseline_achievement~Attendance": 0.160229,
+    "Baseline_achievement~Attrition": 0.497235,
+    "Baseline_achievement~Engagement": 0.124837,
+    "Baseline_achievement~Graduation": 0.332353,
+    "Baseline_achievement~Incidents": 0.178057,
+    "Baseline_achievement~Program": 0.368305,
+    "Baseline_achievement~Test_score": 0.390965,
+    "Engagement~Attendance": 0.953864,
+    "Engagement~Attrition": 0.194316,
+    "Engagement~Graduation": 0.645912,
+    "Engagement~Incidents": 0.570041,
+    "Engagement~Test_score": 0.890595,
+    "Graduation~Attrition": 0.24877,
+    "Graduation~Incidents": 0.535027,
+    "Incidents~Attrition": 0.279598,
+    "Program~Attendance": 0.654185,
+    "Program~Attrition": 0.378945,
+    "Program~Engagement": 0.599745,
+    "Program~Graduation": 0.530183,
+    "Program~Incidents": 0.553818,
+    "Program~Test_score": 0.700085,
+    "School_context~Attendance": 0.736699,
+    "School_context~Attrition": 0.152071,
+    "School_context~Baseline_achievement": 0.072025,
+    "School_context~Engagement": 0.559379,
+    "School_context~Graduation": 0.457505,
+    "School_context~Incidents": 0.758367,
+    "School_context~Program": 0.269632,
+    "School_context~Teacher_support": -0.061931,
+    "School_context~Test_score": 0.554331,
+    "Teacher_support~Attendance": 0.400364,
+    "Teacher_support~Attrition": 0.039257,
+    "Teacher_support~Baseline_achievement": -0.032484,
+    "Teacher_support~Engagement": 0.542036,
+    "Teacher_support~Graduation": 0.224943,
+    "Teacher_support~Incidents": 0.087517,
+    "Teacher_support~Program": 0.340668,
+    "Teacher_support~Test_score": 0.549756,
+    "Test_score~Attendance": 0.895441,
+    "Test_score~Attrition": 0.332803,
+    "Test_score~Graduation": 0.667245,
+    "Test_score~Incidents": 0.626969,
+  },
+  "nodes": {
+    "Attendance": {
+      "mean": 0.557401,
+      "sd": 0.362555,
+    },
+    "Attrition": {
+      "mean": 0.45625,
+      "sd": 0.498082,
+    },
+    "Baseline_achievement": {
+      "mean": 0.003071,
+      "sd": 1.004329,
+    },
+    "Engagement": {
+      "mean": 0.226577,
+      "sd": 1.870542,
+    },
+    "Graduation": {
+      "mean": 0.521875,
+      "sd": 0.499521,
+    },
+    "Incidents": {
+      "mean": 4.628125,
+      "sd": 7.443274,
+    },
+    "Program": {
+      "mean": 0.3875,
+      "sd": 0.487179,
+    },
+    "School_context": {
+      "mean": -0.001145,
+      "sd": 0.938746,
+    },
+    "Teacher_support": {
+      "mean": -0.128466,
+      "sd": 1.049109,
+    },
+    "Test_score": {
+      "mean": 0.437412,
+      "sd": 3.692652,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-spatial-neighborhood-policy — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Policy_A=1)−do(0) on Outcome_A": 1.340228,
+    "do(Policy_A=1)−do(0) on Outcome_B": 1.340228,
+    "do(Policy_B=1)−do(0) on Outcome_A": 1.340228,
+    "do(Policy_B=1)−do(0) on Outcome_B": 1.340228,
+  },
+  "joint": {
+    "Migration_A~Migration_B": 0.977633,
+    "Migration_A~Outcome_A": 0.914597,
+    "Migration_A~Outcome_B": 0.89098,
+    "Migration_B~Outcome_A": 0.918179,
+    "Migration_B~Outcome_B": 0.886673,
+    "Outcome_A~Outcome_B": 0.809648,
+    "Policy_A~Migration_A": 0.687139,
+    "Policy_A~Migration_B": 0.649741,
+    "Policy_A~Outcome_A": 0.606122,
+    "Policy_A~Outcome_B": 0.590192,
+    "Policy_A~Policy_B": 0.280879,
+    "Policy_B~Migration_A": 0.67416,
+    "Policy_B~Migration_B": 0.699869,
+    "Policy_B~Outcome_A": 0.665431,
+    "Policy_B~Outcome_B": 0.589669,
+    "Regional_shock~Migration_A": 0.897294,
+    "Regional_shock~Migration_B": 0.901104,
+    "Regional_shock~Outcome_A": 0.834521,
+    "Regional_shock~Outcome_B": 0.842922,
+    "Regional_shock~Policy_A": 0.441969,
+    "Regional_shock~Policy_B": 0.485333,
+  },
+  "nodes": {
+    "Migration_A": {
+      "mean": 0.637033,
+      "sd": 0.270032,
+    },
+    "Migration_B": {
+      "mean": 0.632738,
+      "sd": 0.272745,
+    },
+    "Outcome_A": {
+      "mean": 2.144401,
+      "sd": 2.369878,
+    },
+    "Outcome_B": {
+      "mean": 2.12155,
+      "sd": 2.335871,
+    },
+    "Policy_A": {
+      "mean": 0.428125,
+      "sd": 0.494807,
+    },
+    "Policy_B": {
+      "mean": 0.4375,
+      "sd": 0.496078,
+    },
+    "Regional_shock": {
+      "mean": 0.021323,
+      "sd": 1.022305,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-survey-attrition-panel — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment_t0=1)−do(0) on Outcome_t2": 4.671875,
+  },
+  "joint": {
+    "Baseline_income~Income_t1": 0.828902,
+    "Baseline_income~Outcome_t0": 0.742134,
+    "Baseline_income~Outcome_t1": 0.797921,
+    "Baseline_income~Outcome_t2": 0.794588,
+    "Baseline_income~Response_t1": 0.663575,
+    "Baseline_income~Response_t2": 0.632087,
+    "Baseline_income~Treatment_t0": 0.552743,
+    "Baseline_income~Treatment_t1": 0.688153,
+    "Income_t1~Outcome_t1": 0.96448,
+    "Income_t1~Outcome_t2": 0.945819,
+    "Income_t1~Response_t2": 0.763241,
+    "Income_t1~Treatment_t1": 0.816874,
+    "Outcome_t0~Income_t1": 0.903564,
+    "Outcome_t0~Outcome_t1": 0.928056,
+    "Outcome_t0~Outcome_t2": 0.917865,
+    "Outcome_t0~Response_t1": 0.707,
+    "Outcome_t0~Response_t2": 0.725838,
+    "Outcome_t0~Treatment_t1": 0.805591,
+    "Outcome_t1~Outcome_t2": 0.981718,
+    "Outcome_t1~Response_t2": 0.796673,
+    "Outcome_t1~Treatment_t1": 0.833454,
+    "Response_t1~Income_t1": 0.719028,
+    "Response_t1~Outcome_t1": 0.728882,
+    "Response_t1~Outcome_t2": 0.729901,
+    "Response_t1~Response_t2": 0.655546,
+    "Response_t1~Treatment_t1": 0.67205,
+    "Response_t2~Outcome_t2": 0.81541,
+    "Treatment_t0~Income_t1": 0.703771,
+    "Treatment_t0~Outcome_t0": 0.620094,
+    "Treatment_t0~Outcome_t1": 0.721872,
+    "Treatment_t0~Outcome_t2": 0.706298,
+    "Treatment_t0~Response_t1": 0.602492,
+    "Treatment_t0~Response_t2": 0.566596,
+    "Treatment_t0~Treatment_t1": 0.596627,
+    "Treatment_t1~Outcome_t2": 0.840472,
+    "Treatment_t1~Response_t2": 0.812001,
+  },
+  "nodes": {
+    "Baseline_income": {
+      "mean": -0.001906,
+      "sd": 0.96371,
+    },
+    "Income_t1": {
+      "mean": 0.854309,
+      "sd": 2.928955,
+    },
+    "Outcome_t0": {
+      "mean": 0.448229,
+      "sd": 1.656099,
+    },
+    "Outcome_t1": {
+      "mean": 1.766239,
+      "sd": 4.886368,
+    },
+    "Outcome_t2": {
+      "mean": 3.03132,
+      "sd": 5.794997,
+    },
+    "Response_t1": {
+      "mean": 0.546875,
+      "sd": 0.497798,
+    },
+    "Response_t2": {
+      "mean": 0.61875,
+      "sd": 0.485694,
+    },
+    "Treatment_t0": {
+      "mean": 0.43125,
+      "sd": 0.495251,
+    },
+    "Treatment_t1": {
+      "mean": 0.590625,
+      "sd": 0.491719,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-survey-nonresponse-selection — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Baseline_risk~Outcome": 0.749758,
+    "Baseline_risk~Response": 0.611801,
+    "Baseline_risk~Treatment": 0.419386,
+    "Outcome~Response": 0.707948,
+    "Treatment~Outcome": 0.591586,
+    "Treatment~Response": 0.483366,
+  },
+  "nodes": {
+    "Baseline_risk": {
+      "mean": 0.00771,
+      "sd": 1.031801,
+    },
+    "Outcome": {
+      "mean": 0.50814,
+      "sd": 1.730844,
+    },
+    "Response": {
+      "mean": 0.559375,
+      "sd": 0.496462,
+    },
+    "Treatment": {
+      "mean": 0.39375,
+      "sd": 0.488581,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-trial-transportability — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Effect_modifier~Outcome": 0.771991,
+    "Effect_modifier~Treatment": 0.50884,
+    "Effect_modifier~Trial_participation": 0.469375,
+    "Treatment~Outcome": 0.602883,
+    "Trial_participation~Outcome": 0.450387,
+    "Trial_participation~Treatment": 0.422199,
+  },
+  "nodes": {
+    "Effect_modifier": {
+      "mean": -0.054038,
+      "sd": 1.065851,
+    },
+    "Outcome": {
+      "mean": 0.406585,
+      "sd": 1.716836,
+    },
+    "Treatment": {
+      "mean": 0.45,
+      "sd": 0.497494,
+    },
+    "Trial_participation": {
+      "mean": 0.409375,
+      "sd": 0.491719,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-variance-only-effect — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Latent_shock~Outcome": 0.630201,
+    "Treatment~Latent_shock": -0.007637,
+    "Treatment~Outcome": 0.345762,
+  },
+  "nodes": {
+    "Latent_shock": {
+      "mean": -0.0397,
+      "sd": 0.947822,
+    },
+    "Outcome": {
+      "mean": 0.410127,
+      "sd": 1.471592,
+    },
+    "Treatment": {
+      "mean": 0.459375,
+      "sd": 0.498347,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-weak-encouragement-strata — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Compliance_type~Outcome": 0.636624,
+    "Compliance_type~Treatment": 0.276307,
+    "Encouragement~Compliance_type": -0.006327,
+    "Encouragement~Outcome": 0.112293,
+    "Encouragement~Treatment": 0.179644,
+    "Treatment~Outcome": 0.477583,
+  },
+  "nodes": {
+    "Compliance_type": {
+      "mean": 0.975,
+      "sd": 0.825,
+    },
+    "Encouragement": {
+      "mean": 0.390625,
+      "sd": 0.48789,
+    },
+    "Outcome": {
+      "mean": 1.63787,
+      "sd": 1.342431,
+    },
+    "Treatment": {
+      "mean": 0.696875,
+      "sd": 0.459609,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-weight-loss-benefit-risk — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Drug=1)−do(0) on Healthcare_cost": 0.300891,
+    "do(Drug=1)−do(0) on Hospitalization": 0.2,
+    "do(Drug=1)−do(0) on Nausea_grade": 0.390625,
+    "do(Drug=1)−do(0) on Weight_12m": 2.225,
+  },
+  "joint": {
+    "Baseline_risk~Discontinuation": 0.23061,
+    "Baseline_risk~Drug": 0.452219,
+    "Baseline_risk~Early_weight_change": 0.716952,
+    "Baseline_risk~Healthcare_cost": 0.181867,
+    "Baseline_risk~Hospitalization": 0.5127,
+    "Baseline_risk~Nausea_grade": 0.541799,
+    "Baseline_risk~Weight_12m": 0.796074,
+    "Discontinuation~Healthcare_cost": 0.07531,
+    "Discontinuation~Hospitalization": 0.213308,
+    "Discontinuation~Weight_12m": 0.450817,
+    "Drug~Discontinuation": 0.371295,
+    "Drug~Early_weight_change": 0.543623,
+    "Drug~Healthcare_cost": 0.15903,
+    "Drug~Hospitalization": 0.43201,
+    "Drug~Nausea_grade": 0.414558,
+    "Drug~Weight_12m": 0.634889,
+    "Early_weight_change~Discontinuation": 0.292363,
+    "Early_weight_change~Healthcare_cost": 0.165981,
+    "Early_weight_change~Hospitalization": 0.416262,
+    "Early_weight_change~Nausea_grade": 0.450978,
+    "Early_weight_change~Weight_12m": 0.889122,
+    "Hospitalization~Healthcare_cost": 0.091054,
+    "Nausea_grade~Discontinuation": 0.418458,
+    "Nausea_grade~Healthcare_cost": 0.089517,
+    "Nausea_grade~Hospitalization": 0.333783,
+    "Nausea_grade~Weight_12m": 0.563762,
+    "Weight_12m~Healthcare_cost": 0.186399,
+    "Weight_12m~Hospitalization": 0.465497,
+  },
+  "nodes": {
+    "Baseline_risk": {
+      "mean": 0.026088,
+      "sd": 0.968132,
+    },
+    "Discontinuation": {
+      "mean": 0.703125,
+      "sd": 0.456881,
+    },
+    "Drug": {
+      "mean": 0.41875,
+      "sd": 0.493354,
+    },
+    "Early_weight_change": {
+      "mean": 0.418104,
+      "sd": 1.587615,
+    },
+    "Healthcare_cost": {
+      "mean": 0.72999,
+      "sd": 1.307865,
+    },
+    "Hospitalization": {
+      "mean": 0.521875,
+      "sd": 0.499521,
+    },
+    "Nausea_grade": {
+      "mean": 1.225,
+      "sd": 0.865664,
+    },
+    "Weight_12m": {
+      "mean": 1.562786,
+      "sd": 3.059088,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wip-zero-association-nonzero-effect — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Outcome": 1,
+  },
+  "joint": {
+    "Confounder~Outcome": 0.742879,
+    "Confounder~Treatment": 0.431363,
+    "Treatment~Outcome": 0.600731,
+  },
+  "nodes": {
+    "Confounder": {
+      "mean": 0.077036,
+      "sd": 0.992733,
+    },
+    "Outcome": {
+      "mean": 0.523178,
+      "sd": 1.674644,
+    },
+    "Treatment": {
+      "mean": 0.459375,
+      "sd": 0.498347,
+    },
+  },
+}
+`;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { computeDoseResponseCurves, normalizeVariableModel } from "@nudagitty/core";
-import type { DoseResponseCurves, GraphModel, GraphNode, SimulationResult, SimulationSpec } from "@nudagitty/core";
+import type { ContinuousEffectComparison, DoseResponseCurves, GraphModel, GraphNode, OutcomeModelSpec, SimulationResult, SimulationSpec } from "@nudagitty/core";
 import { coerceBinary, formatPercent, formatPercentagePoints, formatSignedValue, formatValue, formatWeightedCount } from "../shared/formatting";
 import {
   CategoryOutcomePlot,
@@ -35,6 +35,8 @@ export function ScatterplotPanel(props: {
   pendingLabel?: string;
   variant?: "default" | "demo";
   simulationSpec?: SimulationSpec;
+  outcomeModelSpec?: OutcomeModelSpec;
+  continuousEffect?: ContinuousEffectComparison | null;
   onPair: (pair: ScatterPair) => void;
   onSelectNode: (id: string) => void;
 }) {
@@ -46,8 +48,6 @@ export function ScatterplotPanel(props: {
     try { const v = parseFloat(localStorage.getItem("nudagitty.pointAlpha") ?? ""); return Number.isFinite(v) ? v : 0.4; } catch { return 0.4; }
   });
   useEffect(() => { try { localStorage.setItem("nudagitty.pointAlpha", String(pointAlpha)); } catch { /* ignore */ } }, [pointAlpha]);
-  // Polynomial degree of the dose term for the adjusted dose-response curve (1 = straight, 2 = curved).
-  const [doseDegree, setDoseDegree] = useState<1 | 2>(1);
   const roleOptions = scatterPairOptions(props.graph);
   const exposureOptionIds = new Set(roleOptions.exposures);
   const outcomeOptionIds = new Set(roleOptions.outcomes);
@@ -114,8 +114,15 @@ export function ScatterplotPanel(props: {
   // other pairing, falling back to the ordinary crude scatter. Skipped in demo.
   const doseResponse = useMemo<DoseResponseCurves | null>(() => {
     if (props.variant === "demo" || !props.simulationSpec) return null;
-    return computeDoseResponseCurves(props.graph, props.simulationSpec, props.simulation, { x: pair.x, y: pair.y }, { doseDegree });
-  }, [props.variant, props.simulationSpec, props.graph, props.simulation, pair.x, pair.y, doseDegree]);
+    const gComputation = props.continuousEffect?.xId === pair.x && props.continuousEffect.yId === pair.y
+      ? props.continuousEffect.methods.find((method) => method.id === "g-computation")
+      : null;
+    return computeDoseResponseCurves(props.graph, props.simulationSpec, props.simulation, { x: pair.x, y: pair.y }, {
+      adjustedCurve: gComputation && props.continuousEffect
+        ? { grid: props.continuousEffect.grid, values: gComputation.curve }
+        : undefined
+    });
+  }, [props.variant, props.simulationSpec, props.graph, props.simulation, pair.x, pair.y, props.continuousEffect, props.outcomeModelSpec]);
 
   if (nodes.length < 2) return <p className="muted">Add at least two variables to compare simulated observations.</p>;
   const demoVariant = props.variant === "demo";
@@ -200,8 +207,6 @@ export function ScatterplotPanel(props: {
             <DoseResponseLegend
               graph={props.graph}
               curves={doseResponse}
-              doseDegree={doseDegree}
-              onDoseDegree={setDoseDegree}
             />
           )}
 
@@ -225,8 +230,6 @@ export function ScatterplotPanel(props: {
 function DoseResponseLegend(props: {
   graph: GraphModel;
   curves: DoseResponseCurves;
-  doseDegree: 1 | 2;
-  onDoseDegree: (degree: 1 | 2) => void;
 }) {
   const adjustForLabel = props.curves.covariates
     .map((id) => { const node = props.graph.nodes.find((candidate) => candidate.id === id); return node ? shortNodeLabel(node) : id; })
@@ -239,13 +242,6 @@ function DoseResponseLegend(props: {
         <span className="dose-key"><span className="dose-swatch oracle" />re-simulated oracle <span className="dose-key-formula">E[Y | do(X)]</span></span>
         {hasAdjusted && <span className="dose-key"><span className="dose-swatch adjusted" />adjusted for {adjustForLabel}</span>}
       </div>
-      {hasAdjusted && (
-        <div className="dose-fit-toggle" role="group" aria-label="Adjusted dose-response fit">
-          <span className="dose-fit-label">fit</span>
-          <button type="button" className={props.doseDegree === 1 ? "active" : ""} aria-pressed={props.doseDegree === 1} onClick={() => props.onDoseDegree(1)}>straight</button>
-          <button type="button" className={props.doseDegree === 2 ? "active" : ""} aria-pressed={props.doseDegree === 2} onClick={() => props.onDoseDegree(2)}>curved</button>
-        </div>
-      )}
     </div>
   );
 }

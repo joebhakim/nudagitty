@@ -1,12 +1,12 @@
-import type { AnalysisReport, CovariateBasis, GraphDocument, OutcomeLearnerId, SimulationResult } from "@nudagitty/core";
+import type { AnalysisReport, GraphDocument, OutcomeModelSpec, SimulationResult } from "@nudagitty/core";
 import type { ReactNode } from "react";
+import type { OutputMode } from "./OutputDocument";
 
 export interface OutputContext {
   analysis: AnalysisReport;
   document: GraphDocument;
   simulation: SimulationResult;
-  covariateBasis?: CovariateBasis;
-  outcomeModel?: OutcomeLearnerId;
+  outcomeModelSpec?: OutcomeModelSpec;
 }
 
 export interface CompletedOutputModule<Result> {
@@ -18,5 +18,5 @@ export interface CompletedOutputModule<Result> {
 }
 
 export type CompletedOutputRenderOptions = {
-  hideOracle?: boolean;
+  mode: OutputMode;
 };

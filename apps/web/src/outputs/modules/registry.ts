@@ -27,7 +27,7 @@ export const completedOutputModules: CompletedOutputModule<unknown>[] = [
     id: "instrument",
     label: "instrument",
     compute: computeInstrumentOutput,
-    render: (result) => renderInstrumentOutput(result as InstrumentOutput),
+    render: (result, options) => renderInstrumentOutput(result as InstrumentOutput, options),
     fallback: fallbackOutput("needs an instrument", "This output needs an instrument, an exposure, and an outcome role assigned in the graph.")
   },
   {
@@ -41,14 +41,14 @@ export const completedOutputModules: CompletedOutputModule<unknown>[] = [
     id: "icu-mortality-triage",
     label: "ICU ready",
     compute: computeIcuCompletedOutput,
-    render: (result) => renderIcuOutput(result as IcuCompletedOutput),
+    render: (result, options) => renderIcuOutput(result as IcuCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This completed ICU output needs Severity, ICU_admission, Death, and Triage_score in the graph.")
   },
   {
     id: "college-earnings",
     label: "college ready",
     compute: computeCollegeCompletedOutput,
-    render: (result) => renderCollegeOutput(result as CollegeCompletedOutput),
+    render: (result, options) => renderCollegeOutput(result as CollegeCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This completed college output needs Family_log_income, College, and Earnings in the graph.")
   },
   {
@@ -62,119 +62,119 @@ export const completedOutputModules: CompletedOutputModule<unknown>[] = [
     id: "front-door-smoking",
     label: "front door",
     compute: computeFrontDoorSmokingOutput,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This front-door output needs Smoking, Tar, Cancer, and Genetic_risk in the graph.")
   },
   {
     id: "birthweight-paradox",
     label: "paradox ready",
     compute: computeBirthweightParadoxOutput,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This birthweight output needs Smoking, Birthweight, Frailty, and Infant_mortality in the graph.")
   },
   {
     id: "obesity-paradox",
     label: "paradox ready",
     compute: computeObesityParadoxOutput,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This obesity-paradox output needs Obesity, Chronic_disease, Frailty, and Mortality in the graph.")
   },
   {
     id: "cats-highrise-syndrome",
     label: "paradox ready",
     compute: computeCatsHighriseSyndromeOutput,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This falling-cats output needs Fall_height, Injury_severity, Survival, and Brought_to_vet in the graph.")
   },
   {
     id: "policing-encounters",
     label: "selection ready",
     compute: computePolicingEncountersOutput,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This policing output needs Group_A, Police_contact, Incident_risk, and Use_of_force in the graph.")
   },
   {
     id: "m-bias-adjustment",
     label: "bad control",
     compute: computeMBiasOutput,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This M-bias output needs Exposure, Collider_score, and Outcome in the graph.")
   },
   {
     id: "structural-diagnosis",
     label: "diagnosis",
     compute: computeStructuralDiagnosis,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("diagnosis", "Mark one exposure and one outcome to read a structural diagnosis of this DAG.")
   },
   {
     id: "chess-intelligence-practice-simple-flip",
     label: "sign flip",
     compute: computeChessSimpleFlipOutput,
-    render: (result) => renderHuhOutput(result as HuhCompletedOutput),
+    render: (result, options) => renderHuhOutput(result as HuhCompletedOutput, options),
     fallback: fallbackOutput("needs roles", "This chess output needs Intelligence, Practice_hours, Chess_Elo, and Elite_sample in the graph.")
   },
   {
     id: "what-if-treatment-feedback",
     label: "g-methods",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-treatment-feedback"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This longitudinal output needs A0, L1, A1, Y, and treatment-strategy metadata.")
   },
   {
     id: "what-if-ipw-pseudopopulation",
     label: "IP weighting",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-ipw-pseudopopulation"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs treatment, outcome, and strategy metadata.")
   },
   {
     id: "what-if-hazard-selection",
     label: "survival",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-hazard-selection"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs interval death and survival metadata.")
   },
   {
     id: "what-if-nhefs-mortality-survival",
     label: "survival",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-nhefs-mortality-survival"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs mortality, censoring, and strategy metadata.")
   },
   {
     id: "what-if-weight-gain-g-estimation",
     label: "g-estimation",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-weight-gain-g-estimation"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs quitting, weight gain, and strategy metadata.")
   },
   {
     id: "what-if-hiv-cd4-variants",
     label: "variants",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-hiv-cd4-variants"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs CD4, ART, and dynamic strategy metadata.")
   },
   {
     id: "what-if-censoring-ipcw",
     label: "IPCW",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-censoring-ipcw"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs censoring and strategy metadata.")
   },
   {
     id: "what-if-dynamic-g-formula",
     label: "g-formula",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-dynamic-g-formula"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs dynamic strategy metadata.")
   },
   {
     id: "what-if-snaft-survival",
     label: "SNAFT",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-snaft-survival"),
-    render: (result) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput),
+    render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
     fallback: fallbackOutput("needs metadata", "This output needs survival-time and censoring metadata.")
   }
 ];
@@ -193,7 +193,7 @@ export function computeCompletedOutput(context: OutputContext, moduleId: string 
 }
 
 export function renderCompletedOutput(computed: ComputedCompletedOutput, options?: CompletedOutputRenderOptions) {
-  return computed.result === null ? computed.module.fallback : computed.module.render(computed.result, options);
+  return computed.result === null ? computed.module.fallback : computed.module.render(computed.result, options ?? { mode: "normal" });
 }
 
 export function computeBasicOutputPunchline(context: OutputContext, moduleId: string | null): BasicOutputPunchline | null {

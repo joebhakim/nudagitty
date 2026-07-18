@@ -90,7 +90,8 @@ export function analyzeAdjustment(document: GraphDocument, spec: AdjustmentSpec)
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
-    outcomeModel: spec.outcomeModel      // absent ⇒ `ols`, the smallest hypothesis class
+    outcomeModel: spec.outcomeModel,
+    outcomeModelSpec: spec.outcomeModelSpec
   });
 }
 
@@ -135,7 +136,8 @@ export function adjustmentOverlap(document: GraphDocument, spec: AdjustmentSpec)
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
-    outcomeModel: spec.outcomeModel      // absent ⇒ `ols`, the smallest hypothesis class
+    outcomeModel: spec.outcomeModel,
+    outcomeModelSpec: spec.outcomeModelSpec
   });
 }
 
