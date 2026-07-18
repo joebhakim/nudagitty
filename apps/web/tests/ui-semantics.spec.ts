@@ -26,6 +26,32 @@ test("the model toolbar wraps instead of overflowing", async ({ page }) => {
   await expect(topbar).toBeVisible();
 });
 
+test("a hand-built two-node graph keeps simulating after its first arrow", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const pane = page.locator(".react-flow__pane");
+  const box = await pane.boundingBox();
+  if (!box) throw new Error("missing graph canvas");
+  await page.getByRole("button", { name: "Variable", exact: true }).click();
+  await pane.click({ position: { x: Math.round(box.width * 0.32), y: Math.round(box.height * 0.45) } });
+  await expect(page.locator(".react-flow__node")).toHaveCount(1);
+  await page.getByRole("button", { name: "Variable", exact: true }).click();
+  await pane.click({ position: { x: Math.max(10, Math.round(box.width - 80)), y: Math.max(10, Math.round(box.height - 80)) } });
+
+  const nodes = page.locator(".react-flow__node");
+  await expect(nodes).toHaveCount(2);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await nodes.nth(0).click({ force: true });
+  await nodes.nth(1).click({ force: true });
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await nodes.nth(1).click({ force: true });
+  const editor = page.locator(".editor-column");
+  await expect(editor.getByLabel("Response law")).toBeVisible();
+  await expect(editor.getByText("resulting simulated distribution", { exact: true })).toBeVisible();
+});
+
 test("generation controls use one response-law equation for every outcome family", async ({ page }) => {
   test.setTimeout(120_000);
   await loadExample(page, "Count outcome: a care program and ER visits");

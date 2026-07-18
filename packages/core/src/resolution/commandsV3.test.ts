@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { exampleDocument } from "../examples";
-import { createNode, normalizeEdgeMechanism } from "../graph";
+import { addEdge, addNode, createNode, normalizeEdgeMechanism } from "../graph";
 import { simpleEdge } from "../copulaVine";
 import { describeDatasetAsset, documentDatasetAssets } from "./datasetAssets";
 import { applyDgpCommand } from "./commandsV3";
@@ -12,6 +12,42 @@ import { parseCsvToDataFrame } from "../dataframe";
 import { createGraphDocumentV3, exampleDocumentV3 } from "./examplesV3";
 
 describe("schema-v3 authoring commands", () => {
+  it("keeps a hand-built graph executable when its first arrow is drawn", () => {
+    const document = createGraphDocumentV3({
+      kind: "dag",
+      nodes: [createNode("A", { x: 0, y: 0 }), createNode("B", { x: 160, y: 0 })],
+      edges: []
+    });
+    const graph = addEdge(document.graph, "A", "B", "directed");
+    const edge = graph.edges[0]!;
+    const result = applyDgpCommand(document, { kind: "replace_graph", graph });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.resolution.execution.ok).toBe(true);
+    expect(authority(result.document, { kind: "edge_coefficient", edgeId: edge.id }))
+      .toEqual({ kind: "authored", value: 1 });
+  });
+
+  it("keeps observed-row simulation executable while a new arrow waits to be fitted", () => {
+    const document = documentFromDataFrameV3(parseCsvToDataFrame("x\n1\n2\n3\n"), { datasetName: "new-parent" });
+    const withParent = applyDgpCommand(document, {
+      kind: "replace_graph",
+      graph: addNode(document.graph, createNode("A", { x: 0, y: 0 }))
+    });
+    expect(withParent.ok).toBe(true);
+    if (!withParent.ok) return;
+    const graph = addEdge(withParent.document.graph, "A", "x", "directed");
+    const edge = graph.edges.find((candidate) => candidate.source === "A" && candidate.target === "x")!;
+    const result = applyDgpCommand(withParent.document, { kind: "replace_graph", graph });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.resolution.execution.ok).toBe(true);
+    expect(authority(result.document, { kind: "edge_coefficient", edgeId: edge.id }))
+      .toEqual({ kind: "unset" });
+  });
+
   it("authors only one edited fitted slot and preserves sibling ownership and mechanism form", () => {
     const document = migrated("lalonde-fit-recover");
     const fit = document.dgp.fits.find((candidate) => candidate.kind === "equation" && candidate.outputs.length > 1);

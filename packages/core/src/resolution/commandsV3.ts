@@ -494,7 +494,10 @@ function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void 
     document.dgp.parameters = document.dgp.parameters.filter((item) =>
       item.ref.kind !== "edge_coefficient" || item.ref.edgeId !== edgeId);
   }
-  reconcileParameterLedger(document, new Set([...nextEdges].filter((edgeId) => !previousEdges.has(edgeId))));
+  const unsetObservedEdges = new Set(graph.edges
+    .filter((edge) => !previousEdges.has(edge.id) && document.data.attachments.some((attachment) => attachment.nodeId === edge.target))
+    .map((edge) => edge.id));
+  reconcileParameterLedger(document, unsetObservedEdges);
 }
 
 function addNodeAtCentroid(graph: GraphModel, id: string, memberIds: readonly string[], label: string): GraphModel {

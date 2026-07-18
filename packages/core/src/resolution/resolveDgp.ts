@@ -666,7 +666,11 @@ function buildMaterialization(
 }
 
 function parameterRequiredForExecution(document: GraphDocumentV3, ref: ParameterRef): boolean {
-  if (ref.kind === "edge_coefficient") return document.dgp.edgeRealizations[ref.edgeId]?.kind === "equation";
+  if (ref.kind === "edge_coefficient") {
+    const edge = document.graph.edges.find((candidate) => candidate.id === ref.edgeId);
+    return document.dgp.edgeRealizations[ref.edgeId]?.kind === "equation" &&
+      Boolean(edge && document.dgp.nodeSources[edge.target]?.kind === "equation");
+  }
   if (document.dgp.nodeSources[ref.nodeId]?.kind !== "equation") return false;
   return document.graph.edges.some((edge) => edge.kind === "directed" && edge.target === ref.nodeId &&
     (document.dgp.edgeRealizations[edge.id]?.kind === "equation" || document.dgp.edgeRealizations[edge.id]?.kind === "legacy_observed_term"));
