@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TactileNumberField } from "../controls";
+import { EditableNumberField as TactileNumberField } from "../controls";
 import { COMBINERS, OUTCOME_LABEL, STATE_GLYPH, STATE_LABEL, STATE_SHORT, cycle, fmt } from "./fixtures";
 import type { DepState, Term } from "./fixtures";
 

@@ -26,7 +26,7 @@ test("the model toolbar wraps instead of overflowing", async ({ page }) => {
   await expect(topbar).toBeVisible();
 });
 
-test("generation controls expose one coherent family, response, and noise surface", async ({ page }) => {
+test("generation controls put the response rule on the equation and keep noise explicit", async ({ page }) => {
   test.setTimeout(120_000);
   await loadExample(page, "Count outcome: a care program and ER visits");
   await page.locator("text.node-label").filter({ hasText: "ER visits (count)" }).click({ force: true });
@@ -34,7 +34,7 @@ test("generation controls expose one coherent family, response, and noise surfac
   const editor = page.getByLabel("Variable Visits");
   const family = editor.getByLabel("Visits response family");
   await expect(family).toHaveValue("count");
-  await expect(editor.locator(".response-form-summary")).toContainText("Poisson");
+  await expect(editor.locator(".eq-shape")).toContainText("Poisson");
   await expect(editor.locator(".response-stochasticity")).toContainText("No separate ε distribution");
   await expect(editor.locator(".eq-link")).toHaveCount(0);
 
@@ -44,7 +44,8 @@ test("generation controls expose one coherent family, response, and noise surfac
   await expect(editor.locator(".eq-term").filter({ hasText: "ε ~" })).toContainText("N(0");
 
   await family.selectOption("semicontinuous");
-  await editor.getByRole("button", { name: /levels/i }).click();
+  await editor.locator(".response-rule-trigger").click();
+  await editor.locator(".response-rule-menu").getByRole("option", { name: /levels amount/i }).click();
   await expect(noise).toHaveValue("gamma");
   await expect(editor.locator(".eq-term").filter({ hasText: "ε_amount ~" })).toContainText("Gamma");
 });

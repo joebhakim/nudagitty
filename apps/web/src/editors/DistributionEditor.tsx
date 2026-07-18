@@ -1,5 +1,5 @@
 import type { NodeDistribution } from "@nudagitty/core";
-import { TactileNumberField } from "../controls";
+import { EditableNumberField as TactileNumberField } from "../controls";
 import { defaultDistribution } from "../compute/distributionPlot";
 import { formatPercent } from "../shared/formatting";
 

@@ -13,6 +13,7 @@ describe("generation control semantics", () => {
   it("keeps family and legitimate response forms on one surface", () => {
     expect(responseFormOptions("binary").map((option) => option.kind)).toEqual(["bernoulli_logit", "noisy_or"]);
     expect(responseFormOptions("semicontinuous").map((option) => option.kind)).toEqual(["gamma_log", "positive_softplus"]);
+    expect(responseFormOptions("binary")[0]?.equation).toContain("σ(η)");
     expect(selectedResponseForm("count", "bounded_logistic")).toBe("poisson_log");
     expect(canonicalCombiner("proportion")).toBe("bounded_logistic");
     expect(responseFormSummary("count", "poisson_log")).toContain("Poisson");

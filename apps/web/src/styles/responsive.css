@@ -328,7 +328,7 @@
   }
 
   .function-picker-menu {
-    width: min(238px, calc(100vw - 44px));
+    width: min(310px, calc(100vw - 44px));
   }
 
   .example-menu [data-radix-popper-content-wrapper] {

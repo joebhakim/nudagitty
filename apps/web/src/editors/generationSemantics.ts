@@ -5,6 +5,7 @@ type Family = VariableModel["valueType"];
 export interface ResponseFormOption {
   kind: NodeCombinerKind;
   label: string;
+  equation: string;
   description: string;
 }
 
@@ -12,16 +13,16 @@ const DISCRETE_RESPONSE_FAMILIES = new Set<Family>(["binary", "count", "ordinal"
 
 export function responseFormOptions(family: Family): ResponseFormOption[] {
   if (family === "binary") return [
-    { kind: "bernoulli_logit", label: "logistic", description: "σ(η) is the probability of a Bernoulli response draw" },
-    { kind: "noisy_or", label: "noisy-OR", description: "parent activation probabilities combine through a noisy-OR" }
+    { kind: "bernoulli_logit", label: "logistic", equation: "P(Y = 1) = σ(η)", description: "σ(η) is the probability of a Bernoulli response draw" },
+    { kind: "noisy_or", label: "noisy-OR", equation: "P(Y = 1) = 1 − ∏ᵢ(1 − pᵢ)", description: "parent activation probabilities combine through a noisy-OR" }
   ];
   if (family === "positive") return [
-    { kind: "gamma_log", label: "log link", description: "exp(η + ε) keeps the response strictly positive" },
-    { kind: "positive_softplus", label: "levels / softplus", description: "softplus(η + ε) keeps the response strictly positive without a log link" }
+    { kind: "gamma_log", label: "log link", equation: "Y = exp(η + ε)", description: "exp(η + ε) keeps the response strictly positive" },
+    { kind: "positive_softplus", label: "levels / softplus", equation: "Y = softplus(η + ε)", description: "softplus(η + ε) keeps the response strictly positive without a log link" }
   ];
   if (family === "semicontinuous") return [
-    { kind: "gamma_log", label: "log-scale amount", description: "a Bernoulli participation gate × exp(η + ε)" },
-    { kind: "positive_softplus", label: "levels amount", description: "a Bernoulli participation gate × softplus(η) with Gamma amount noise" }
+    { kind: "gamma_log", label: "log-scale amount", equation: "Y = gate × exp(η + ε)", description: "a Bernoulli participation gate × exp(η + ε)" },
+    { kind: "positive_softplus", label: "levels amount", equation: "Y = gate × softplus(η) × ε₊", description: "a Bernoulli participation gate × softplus(η) with Gamma amount noise" }
   ];
   return [];
 }

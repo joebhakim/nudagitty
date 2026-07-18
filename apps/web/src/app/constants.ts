@@ -31,18 +31,18 @@ export const EDGE_ENDPOINT_PORT_SPACING = 18;
 export const EDGE_ENDPOINT_PORT_MAX_OFFSET = 26;
 export const EDGE_ENDPOINT_PORT_DISTANCE = 64;
 
-export const EDGE_MECHANISMS: Array<{ kind: EdgeMechanismKind; label: string; description: string }> = [
-  { kind: "linear", label: "linear", description: "Straight proportional effect." },
-  { kind: "absorbing", label: "absorbing event", description: "Deterministic cumulative-event edge: if the source event has happened, the target cumulative event has happened too." },
-  { kind: "threshold", label: "threshold", description: "Step change after a cutoff." },
-  { kind: "smooth_threshold", label: "smooth threshold", description: "Soft sigmoid transition around a cutoff." },
-  { kind: "saturating", label: "saturating", description: "Effect rises and levels off." },
-  { kind: "quadratic", label: "quadratic", description: "Curved parabolic response." },
-  { kind: "piecewise_linear", label: "piecewise", description: "Connected straight segments." },
-  { kind: "hill_emax", label: "Hill / Emax", description: "Dose-response curve with a maximum effect." },
-  { kind: "log_linear", label: "log-linear", description: "Fast early change that flattens with input." },
-  { kind: "power_law", label: "power law", description: "Scaled curved response with an exponent." },
-  { kind: "monotone_spline", label: "monotone spline", description: "Smooth shape-constrained increasing or decreasing curve." }
+export const EDGE_MECHANISMS: Array<{ kind: EdgeMechanismKind; label: string; equation: string; description: string }> = [
+  { kind: "linear", label: "linear", equation: "f(x) = βx", description: "Straight proportional effect." },
+  { kind: "absorbing", label: "absorbing event", equation: "f(x) = clip(x, 0, 1)", description: "Deterministic cumulative-event edge: if the source event has happened, the target cumulative event has happened too." },
+  { kind: "threshold", label: "threshold", equation: "f(x) = low if x < c, else high", description: "Step change after a cutoff." },
+  { kind: "smooth_threshold", label: "smooth threshold", equation: "f(x) = a σ(k(x − c))", description: "Soft sigmoid transition around a cutoff." },
+  { kind: "saturating", label: "saturating", equation: "f(x) = a tanh(k(x − m))", description: "Effect rises and levels off." },
+  { kind: "quadratic", label: "quadratic", equation: "f(x) = β₁x + β₂x²", description: "Curved parabolic response." },
+  { kind: "piecewise_linear", label: "piecewise", equation: "f(x) = connected linear segments", description: "Connected straight segments." },
+  { kind: "hill_emax", label: "Hill / Emax", equation: "f(x) = b + Emax·xʰ/(EC50ʰ + xʰ)", description: "Dose-response curve with a maximum effect." },
+  { kind: "log_linear", label: "log-linear", equation: "f(x) = b + β log(max(ε, x + o))", description: "Fast early change that flattens with input." },
+  { kind: "power_law", label: "power law", equation: "f(x) = b + β·signed_power((x − o) / s, p)", description: "Scaled curved response with an exponent." },
+  { kind: "monotone_spline", label: "monotone spline", equation: "f(x) = monotone cubic spline(x)", description: "Smooth shape-constrained increasing or decreasing curve." }
 ];
 
 // The RESPONSE FAMILY — what kind of thing this variable IS, which decides how it is fit and how it is

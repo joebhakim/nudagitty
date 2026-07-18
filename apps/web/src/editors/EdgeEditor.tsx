@@ -2,7 +2,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism } from "@nudagitty/core";
 import type { EdgeMechanism, EdgeMechanismKind, GraphDocument, GraphDocumentV3, GraphEdge, ImposedEffect, ParameterRef, SimulatedNodeState, SimulationResult, VariableModel } from "@nudagitty/core";
-import { TactileNumberField } from "../controls";
+import { EditableNumberField as TactileNumberField } from "../controls";
 import { functionGlyphPath, nodeOutputLabel } from "../compute/format";
 import { formatSignedValue, formatValue } from "../shared/formatting";
 import { SvgAxisName } from "../shared/NodeNames";
@@ -293,7 +293,10 @@ export function FunctionPicker(props: { label: string; value: EdgeMechanismKind;
         }}
       >
         <FunctionGlyph kind={props.value} />
-        <span>{selected?.label ?? props.value}</span>
+        <span className="function-picker-copy">
+          <b>{selected?.label ?? props.value}</b>
+          {selected && <code>{selected.equation}</code>}
+        </span>
       </button>
       {open && (
         <div className="function-picker-menu" role="listbox" aria-label={`${props.label} options`}>
@@ -312,7 +315,10 @@ export function FunctionPicker(props: { label: string; value: EdgeMechanismKind;
               }}
             >
               <FunctionGlyph kind={item.kind} />
-              <span>{item.label}</span>
+              <span className="function-picker-copy">
+                <b>{item.label}</b>
+                <code>{item.equation}</code>
+              </span>
             </button>
           ))}
         </div>

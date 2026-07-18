@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { normalizeVariableModel, parameterAuthorityForRef } from "@nudagitty/core";
 import type { GraphDocumentV3, GraphEdge, GraphNode, NodeMechanism, ParameterRef, VariableModel } from "@nudagitty/core";
+import { responseFormOptions, selectedResponseForm } from "./generationSemantics";
 
 // The generation block rendered as the node's REAL structural equation. The generative form is the thing
 // worth teaching (a binary node is a logistic; a two-part outcome is a gate × an exp()), so we show it
@@ -104,6 +105,60 @@ export interface ParentTerm {
   ref: ParameterRef;
 }
 
+function ResponseGlyph({ kind }: { kind: NodeMechanism["combiner"] }) {
+  const path = kind === "bernoulli_logit" || kind === "positive_softplus" || kind === "bounded_logistic"
+    ? "M3 17 C8 17 8 4 15 10 S23 3 29 3"
+    : kind === "noisy_or"
+      ? "M3 17 C8 8 14 4 29 3"
+      : kind === "gamma_log" || kind === "poisson_log"
+        ? "M3 17 C15 17 22 14 29 3"
+        : "M3 17 L29 3";
+  return (
+    <svg className="response-glyph" viewBox="0 0 32 20" aria-hidden="true">
+      <path className="function-glyph-axis" d="M 3 17 H 29 M 4 18 V 3" />
+      <path className="function-glyph-curve" d={path} />
+    </svg>
+  );
+}
+
+function ResponseFormPicker(props: {
+  family: VariableModel["valueType"];
+  value: NodeMechanism["combiner"];
+  onChange?: (kind: NodeMechanism["combiner"]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const options = responseFormOptions(props.family);
+  const selectedKind = selectedResponseForm(props.family, props.value);
+  const selected = options.find((option) => option.kind === selectedKind);
+  if (options.length < 2 || !selected || !props.onChange) {
+    return null;
+  }
+  return (
+    <span className="response-rule-picker" onBlur={(event) => {
+      const next = event.relatedTarget;
+      if (!(next instanceof Node) || !event.currentTarget.contains(next)) setOpen(false);
+    }}>
+      <button type="button" className="response-rule-trigger" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <ResponseGlyph kind={selected.kind} />
+        <span><b>{selected.label}</b><code>{selected.equation}</code></span>
+      </button>
+      {open && (
+        <span className="response-rule-menu" role="listbox" aria-label="Response rule options">
+          {options.map((option) => (
+            <button key={option.kind} type="button" role="option" aria-selected={option.kind === selected.kind}
+              className={option.kind === selected.kind ? "selected" : ""}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => { props.onChange?.(option.kind); setOpen(false); }}>
+              <ResponseGlyph kind={option.kind} />
+              <span><b>{option.label}</b><code>{option.equation}</code><small>{option.description}</small></span>
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** How this node's family renders as an equation. */
 function shapeFor(variable: VariableModel, mechanism: NodeMechanism, chip: React.ReactNode) {
   const vt = variable.valueType;
@@ -128,6 +183,7 @@ export function EquationBlock(props: {
   onPinNumber: (ref: ParameterRef) => void;
   onUnpinKey: (ref: ParameterRef) => void;
   onUnlearnNumber: (ref: ParameterRef) => void;
+  onResponseForm?: (combiner: NodeMechanism["combiner"]) => void;
   /** Jump to the edge carrying the imposed effect — where a DERIVED γ is legitimately changed. */
   onSelectEdge?: (edgeId: string) => void;
 }) {
@@ -239,11 +295,11 @@ export function EquationBlock(props: {
 
   return (
     <div className="eq-body">
-      {/* The response form is selected explicitly above this equation. This row is a read-only rendering of
-          that choice; it must not hide a second, family-inconsistent combiner menu behind a caret. */}
+      {/* The response rule belongs to the equation it changes. Families with one rule simply render it;
+          families with a legitimate alternative expose the compact equation-and-glyph picker here. */}
       <div className="eq-term eq-shape-row">
         <code className="eq-shape">{rhs}</code>
-        <span className="eq-tail" />
+        <ResponseFormPicker family={variable.valueType} value={mechanism.combiner} onChange={props.onResponseForm} />
       </div>
 
       {twoPart && gate && (

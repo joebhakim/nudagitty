@@ -29,18 +29,17 @@ import { NodeName } from "../outputs/EstimandFormula";
 import { nodeDisplayName } from "../compute/format";
 import { analyticDistributionLabel, defaultDistribution, valueTypeFromDistribution, valueTypeLabel } from "../compute/distributionPlot";
 import { conditioningSliderBounds, conditioningSliderStep, roundToStep } from "../compute/conditioning";
-import { Checkbox, InfoDot, NumberField, RoleToggle, TactileNumberField } from "../controls";
+import { Checkbox, EditableNumberField as TactileNumberField, InfoDot, NumberField, RoleToggle } from "../controls";
 import { depStateOf, EquationBlock } from "./EquationBlock";
 import { EdgeEditor, EdgePanel } from "./EdgeEditor";
 import { DistributionEditor } from "./DistributionEditor";
+import { nodeGenerationMode } from "./generationMode";
 import {
   allowedNoiseKinds,
   defaultNoiseForKind,
   defaultNoiseForModel,
   noiseLabel,
   responseDrawNote,
-  responseFormOptions,
-  responseFormSummary,
   selectedResponseForm
 } from "./generationSemantics";
 
@@ -443,9 +442,6 @@ export function BasicEdgeEditor(props: Parameters<typeof SelectionEditor>[0] & {
 // RESIT (Peters et al. 2014) residual diagnostics on a fitted continuous node. Distance correlation ≡ HSIC
 // (Sejdinovic 2013), significance by permutation. Three tests: exogeneity ε⊥X, homoskedasticity via
 // dCor(ε²,X), and residual non-Gaussianity (Jarque–Bera). Refutations, not confirmations.
-const AMOUNT_MODEL_TIP =
-  "A two-part outcome has a SECOND choice, independent of the family: how the positive amount is built. LOG-SCALE is the textbook default — E[Y|Y>0] = exp(η) with normal noise on the log scale, i.e. lognormal. It is right for health spending, and it is WRONG for earnings. On the LaLonde data log(re78) among earners is LEFT-skewed (−1.79) with excess kurtosis 5.34 — it is not lognormal — and a log link fed dollar-valued regressors is exponential IN DOLLARS, which manufactures a world containing $1.6M earners against a real maximum of $121k. LEVELS is what every paper in that literature actually fits: E[Y|Y>0] = softplus(η) — linear wherever it matters, bending smoothly to a small positive number instead of going negative — with GAMMA noise matching the real conditional spread. It cannot produce an absurd tail, needs no retransformation correction, and makes δ a per-worker raise in DOLLARS rather than a log-dollar shift. If your outcome's log is roughly normal, take log-scale. If it is money with a floor at zero and a heavy right tail, take levels — and check the simulated maximum against your data's.";
-
 const TWO_PART_FAMILY_TIP =
   "Two-part (semicontinuous): the outcome is a participation gate P(Y>0)=σ(η_gate) times a positive amount exp(η+ε). The fit learns them separately — logistic on 1(Y>0) for the gate, log-linear on Y>0 for the amount — so the marginal can reproduce a spike at $0 plus a skewed positive tail. A coefficient on the amount is on the LOG scale (e.g. +0.03 ≈ +3% among workers), NOT dollars; the dollar effect is the do-contrast in the output.";
 const TWO_PART_RESID_TIP =
@@ -618,7 +614,9 @@ export function VariableEditor(props: {
   const variable = normalizeVariableModel(node.variable);
   const mechanism = normalizeNodeMechanism(props.document.simulation.nodes[node.id]);
   const state = props.simulation.nodeStates[node.id];
-  const parentIds = props.document.graph.edges.filter((edge) => edge.kind === "directed" && edge.target === node.id).map((edge) => edge.source);
+  const parentIds = props.intent.graph.edges
+    .filter((edge) => edge.kind === "directed" && edge.target === node.id && props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
+    .map((edge) => edge.source);
   const isRoot = parentIds.length === 0;
   // The instrument role is contextual: offerable only on a structural candidate (or to un-assign one).
   const residual = useMemo(() => residualDiagnostics(props.intent, node.id), [props.intent, node.id]);
@@ -688,8 +686,10 @@ export function VariableEditor(props: {
         />
         {(() => {
           const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
-          const usesObservedRows = props.intent.dgp.nodeSources[node.id]?.kind === "empirical";
-          const generates = !usesObservedRows;
+          const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
+          const generationMode = nodeGenerationMode(props.intent, node.id);
+          const usesObservedRows = generationMode === "empirical";
+          const generates = generationMode === "independent" || generationMode === "conditional";
           const parentEdges = props.intent.graph.edges
             .filter((edge) => edge.target === node.id && edge.kind === "directed" &&
               props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
@@ -722,7 +722,6 @@ export function VariableEditor(props: {
           const equationFit = props.intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === node.id);
           const fitStatus = equationFit ? props.intent.materialization.fits[equationFit.id]?.status ?? "unresolved" : null;
           const needsRefit = fitStatus === "stale" || fitStatus === "unresolved" || fitStatus === "failed";
-          const formOptions = responseFormOptions(variable.valueType);
           const responseForm = selectedResponseForm(variable.valueType, mechanism.combiner);
           const noiseKinds = allowedNoiseKinds(variable.valueType, responseForm);
           const visibleNoiseKinds = noiseKinds.includes(mechanism.noise.kind)
@@ -733,6 +732,16 @@ export function VariableEditor(props: {
             combiner,
             noise: defaultNoiseForModel(variable.valueType, combiner)
           });
+          const copulaBlock = source.kind === "copula"
+            ? props.intent.dgp.copulaBlocks.find((block) => block.id === source.blockId)
+            : undefined;
+          const empiricalBlock = source.kind === "empirical"
+            ? props.intent.dgp.empiricalBlocks[source.blockId]
+            : undefined;
+          const empiricalDataset = empiricalBlock ? props.intent.data.datasets[empiricalBlock.datasetId] : undefined;
+          const copulaMembers = (copulaBlock?.nodes ?? []).map((id) =>
+            props.document.graph.nodes.find((candidate) => candidate.id === id)?.label ?? id
+          );
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
@@ -741,7 +750,11 @@ export function VariableEditor(props: {
               {isData && (
                 <div className="marginal-row" title={`${node.label} has an observed column attached. This does not say how simulated values are generated; see generation source below.`}>
                   <span className="prov-badge data">observed column</span>
-                  <span className="muted">{usesObservedRows ? "replayed for generation" : "available for fitting and diagnostics · equation generates"}</span>
+                  <span className="muted">{usesObservedRows
+                    ? "replayed for generation"
+                    : generationMode === "copula"
+                      ? "available for fitting and diagnostics · joint block generates"
+                      : "available for fitting and diagnostics · equation generates"}</span>
                 </div>
               )}
               {isData && (
@@ -757,6 +770,12 @@ export function VariableEditor(props: {
                       <b>Observed rows</b>
                       <span>replay the attached empirical cell</span>
                     </button>
+                    {generationMode === "copula" && (
+                      <button type="button" className="selected" aria-pressed={true} disabled>
+                        <b>Joint block</b>
+                        <span>draw this marginal with its coupled members</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={generates ? "selected" : ""}
@@ -769,17 +788,21 @@ export function VariableEditor(props: {
                   </div>
                 </div>
               )}
-              {(() => {
-                const samples = props.simulation.nodeStates[node.id]?.empirical.samples ?? [];
-                if (samples.length < 2) return null;
-                return (
-                  <details className="marginal-dist">
-                    <summary>marginal distribution</summary>
-                    <MarginalPlot samples={samples} unit={variable.unit} />
-                  </details>
-                );
-              })()}
-              {!isRoot && (
+              <div className={`generation-mode-head ${generationMode}`}>
+                <span className="generation-mode-badge">{
+                  generationMode === "empirical" ? "Observed replay"
+                    : generationMode === "copula" ? "Joint draw"
+                      : generationMode === "conditional" ? "Conditional response"
+                        : "Independent draw"
+                }</span>
+                <span>{
+                  generationMode === "empirical" ? "values come from rows in the attached dataset"
+                    : generationMode === "copula" ? "this marginal is drawn together with its block members"
+                      : generationMode === "conditional" ? `${parentEdges.length} equation parent${parentEdges.length === 1 ? "" : "s"} contribute below`
+                        : "no equation parents; this node is drawn from its marginal law"
+                }</span>
+              </div>
+              {generationMode === "conditional" && (
                 <div className="response-model" aria-label={`${node.id} response model`}>
                   <label className="field">
                     <span>response family{variable.valueType === "semicontinuous" && <InfoDot tip={TWO_PART_FAMILY_TIP} href="/effects.html#two-margins" />}</span>
@@ -787,39 +810,6 @@ export function VariableEditor(props: {
                       {VARIABLE_TYPES.map(([kind, label]) => (<option value={kind} key={kind} disabled={!REALIZED_FAMILIES.has(kind) && kind !== variable.valueType}>{label}{REALIZED_FAMILIES.has(kind) ? "" : " (planned)"}</option>))}
                     </select>
                   </label>
-
-                  {variable.valueType === "semicontinuous" ? (
-                    <div className="field two-part-amount">
-                      <span>amount model — E[Y | Y &gt; 0]{<InfoDot tip={AMOUNT_MODEL_TIP} href="/effects.html#honesty" />}</span>
-                      <div className="amount-choice" role="group" aria-label={`${node.id} amount model`}>
-                        {formOptions.map((option) => (
-                          <button
-                            type="button"
-                            key={option.kind}
-                            aria-pressed={responseForm === option.kind}
-                            className={responseForm === option.kind ? "selected" : ""}
-                            onClick={() => setResponseForm(option.kind)}
-                          >
-                            <b>{option.kind === "gamma_log" ? "log-scale" : "levels"}</b>
-                            <span>{option.description}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : formOptions.length > 0 ? (
-                    <label className="field response-form-field">
-                      <span>link / response form</span>
-                      <select aria-label={`${node.id} link or response form`} value={responseForm} onChange={(event) => setResponseForm(event.target.value as NodeMechanism["combiner"])}>
-                        {formOptions.map((option) => <option value={option.kind} key={option.kind}>{option.label}</option>)}
-                      </select>
-                      <small>{responseFormSummary(variable.valueType, responseForm)}</small>
-                    </label>
-                  ) : (
-                    <div className="response-form-summary">
-                      <span>link / response form</span>
-                      <strong>{responseFormSummary(variable.valueType, responseForm)}</strong>
-                    </div>
-                  )}
 
                   {noiseKinds.length > 0 ? (
                     <label className="field generation-noise">
@@ -840,20 +830,30 @@ export function VariableEditor(props: {
                   ) : null}
                 </div>
               )}
-              {isRoot ? (
-                // A root has no parents → no dependence. A data root simply IS its column; a from-scratch root is authored.
-                isData ? null : (
+              {generationMode === "independent" ? (
+                <div className="generation-regime-card">
                   <DistributionEditor label="distribution" distribution={mechanism.distribution} allowedKinds={FAMILY_DISTRIBUTIONS[variable.valueType]} onChange={onRootDistributionChange} />
-                )
+                </div>
+              ) : generationMode === "copula" ? (
+                <div className="generation-regime-card copula-regime">
+                  <div className="generation-regime-summary">
+                    <strong>{copulaMembers.join(" · ") || "Joint source block"}</strong>
+                    <span>{copulaBlock?.authority.kind === "fitted" ? "dependence fitted from data" : "authored dependence"} · edit the joint model from its shared-source control</span>
+                  </div>
+                  <DistributionEditor label={`${node.label || node.id} marginal`} distribution={mechanism.distribution} allowedKinds={FAMILY_DISTRIBUTIONS[variable.valueType]} onChange={onRootDistributionChange} />
+                </div>
+              ) : generationMode === "empirical" ? (
+                <div className="generation-regime-card empirical-regime">
+                  <div className="generation-regime-summary">
+                    <strong>{empiricalDataset?.name ?? empiricalBlock?.datasetId ?? "Attached dataset"}</strong>
+                    <span>{empiricalBlock?.sampling === "joint_rows" ? "samples one shared row with the other block members" : "samples this column independently"}</span>
+                  </div>
+                  {parentEdges.length > 0 && (
+                    <p className="generation-empty">The incoming arrows remain causal structure, but they do not generate this node while rows are replayed. Choose <b>Equation</b> above to fit or author a conditional response.</p>
+                  )}
+                </div>
               ) : (
                 <div className="dependence-block">
-                  <div className="dependence-head">
-                    <strong>Dependence</strong>
-                    {isData && <span className="muted">{generates ? "modeled on parents" : "not learned"}</span>}
-                  </div>
-                  {isData && !generates && (
-                    <p className="muted generation-read">Arrows are <b>structural only</b> — fit (📌) or author (✎) a number to make {node.label} depend on its parents.</p>
-                  )}
                   <EquationBlock
                     onSelectEdge={props.onSelectEdge}
                     node={node}
@@ -866,6 +866,7 @@ export function VariableEditor(props: {
                     onPinNumber={props.onPinNumber}
                     onUnpinKey={props.onUnpinKey}
                     onUnlearnNumber={props.onUnlearnNumber}
+                    onResponseForm={setResponseForm}
                   />
                   {isData && generates && parentEdges.length > 0 && (!allFitted || needsRefit) && (
                     <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>
@@ -875,6 +876,16 @@ export function VariableEditor(props: {
                   {generates && <div ref={residualRef}><ResidualCheck d={residual} /></div>}
                 </div>
               )}
+              {(() => {
+                const samples = props.simulation.nodeStates[node.id]?.empirical.samples ?? [];
+                if (samples.length < 2) return null;
+                return (
+                  <details className="marginal-dist">
+                    <summary>resulting simulated distribution</summary>
+                    <MarginalPlot samples={samples} unit={variable.unit} />
+                  </details>
+                );
+              })()}
             </div>
           );
         })()}

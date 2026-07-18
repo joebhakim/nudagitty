@@ -1,7 +1,6 @@
 import type React from "react";
-import { useEffect, useState } from "react";
-import { clamp, formatInputNumber } from "../shared/formatting";
-import { trimNumber } from "../compute/format";
+import { useEffect, useRef, useState } from "react";
+import { formatInputNumber } from "../shared/formatting";
 import { roundToStep } from "../compute/conditioning";
 import type { ModuleTone } from "../app/types";
 
@@ -107,13 +106,13 @@ export function NumberField({ label, value, min, max, step = 0.1, onChange }: { 
   return <label className="field"><span>{label}</span><input type="number" value={formatInputNumber(value)} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} /></label>;
 }
 
-export function TactileNumberField({
+/** A number that reads like a value, not a miniature control panel. Click or tap it to edit. */
+export function EditableNumberField({
   label,
   value,
   min,
   max,
   step = 0.1,
-  nudge = 1,
   onChange
 }: {
   label: string;
@@ -121,86 +120,70 @@ export function TactileNumberField({
   min?: number;
   max?: number;
   step?: number;
+  /** Retained while call sites migrate; editing no longer exposes nudge buttons. */
   nudge?: number;
   onChange: (value: number) => void;
 }) {
-  const [range, setRange] = useState(() => tactileSliderRange(min, max, value, nudge));
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(() => formatInputNumber(value));
+  const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    setRange((current) => {
-      const next = tactileSliderRange(min, max, value, nudge);
-      if (value < current.min || value > current.max) return next;
-      if ((min !== undefined && current.min < min) || (max !== undefined && current.max > max)) return next;
-      return current;
-    });
-  }, [max, min, nudge, value]);
-  const sliderValue = clamp(value, range.min, range.max);
-  const smallNudge = Math.max(Math.abs(nudge), Math.abs(step), Number.EPSILON);
-  const smallLabel = trimNumber(smallNudge);
-  const commit = (next: number) => {
+    if (!open) setDraft(formatInputNumber(value));
+  }, [open, value]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (wrap.current && !wrap.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const commit = () => {
+    const next = Number(draft);
     if (!Number.isFinite(next)) return;
     onChange(clampNumber(roundToStep(next, step), min, max));
-  };
-  const nudgeBy = (delta: number) => commit(value + delta);
-  const nudgePercent = (direction: -1 | 1) => {
-    const rangeFallback = Math.max(Math.abs(range.max - range.min) * 0.1, smallNudge);
-    const magnitude = value === 0 ? rangeFallback : Math.abs(value) * 0.1;
-    commit(value + direction * magnitude);
+    setOpen(false);
   };
   return (
-    <div className="tactile-number-field">
-      <div className="tactile-number-head">
-        <span>{label}</span>
-        <input
-          aria-label={label}
-          type="number"
-          value={formatInputNumber(value)}
-          min={min}
-          max={max}
-          step={step}
-          onChange={(event) => commit(Number(event.target.value))}
-        />
-      </div>
-      <div className="tactile-number-controls">
-        <button type="button" aria-label={`${label} decrease 10 percent`} onClick={() => nudgePercent(-1)}>-10%</button>
-        <button type="button" aria-label={`${label} decrease ${smallLabel}`} onClick={() => nudgeBy(-smallNudge)}>-{smallLabel}</button>
-        <input
-          type="range"
-          aria-label={`${label} slider`}
-          min={range.min}
-          max={range.max}
-          step={step}
-          value={sliderValue}
-          onChange={(event) => commit(Number(event.target.value))}
-        />
-        <button type="button" aria-label={`${label} increase ${smallLabel}`} onClick={() => nudgeBy(smallNudge)}>+{smallLabel}</button>
-        <button type="button" aria-label={`${label} increase 10 percent`} onClick={() => nudgePercent(1)}>+10%</button>
-      </div>
+    <div className="editable-number-field" ref={wrap}>
+      <span className="editable-number-label">{label}</span>
+      <button
+        type="button"
+        className="editable-number-trigger"
+        aria-label={`${label}: ${formatInputNumber(value)}; edit`}
+        aria-expanded={open}
+        onClick={() => {
+          setDraft(formatInputNumber(value));
+          setOpen((current) => !current);
+        }}
+      >{formatInputNumber(value)}</button>
+      {open && (
+        <div className="editable-number-pop" role="dialog" aria-label={`Edit ${label}`}>
+          <input
+            aria-label={label}
+            type="number"
+            autoFocus
+            value={draft}
+            min={min}
+            max={max}
+            step={step}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") commit();
+            }}
+          />
+          <button type="button" onClick={commit}>Done</button>
+        </div>
+      )}
     </div>
   );
-}
-
-function tactileSliderRange(min: number | undefined, max: number | undefined, value: number, nudge: number): { min: number; max: number } {
-  const magnitude = Math.max(Math.abs(value) * 2, Math.abs(nudge) * 100, 100);
-  let safeMin = min ?? value - magnitude;
-  let safeMax = max ?? value + magnitude;
-  if (safeMin > safeMax) {
-    const nextMin = safeMax;
-    safeMax = safeMin;
-    safeMin = nextMin;
-  }
-  if (!Number.isFinite(safeMin) || !Number.isFinite(safeMax) || Math.abs(safeMax - safeMin) < 1e-9) {
-    safeMin = Number.isFinite(value) ? value - 1 : -1;
-    safeMax = Number.isFinite(value) ? value + 1 : 1;
-  }
-  if (Number.isFinite(value)) {
-    if (value < safeMin) safeMin = value;
-    if (value > safeMax) safeMax = value;
-  }
-  if (Math.abs(safeMax - safeMin) < 1e-9) {
-    safeMin -= 1;
-    safeMax += 1;
-  }
-  return { min: safeMin, max: safeMax };
 }
 
 function clampNumber(value: number, min?: number, max?: number): number {
