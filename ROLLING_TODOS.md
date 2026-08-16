@@ -21,9 +21,16 @@ manual checks, and the deliberate backend boundary are in **`docs/probabilistic-
 - [x] The main graph workbench owns model selection, SEM→factor promotion, off-thread inference, predictive
   graphs, explicit authored/fitted scenario activation, provenance, and content-addressed project export/import.
   The old `/modeling.html` remains only as a temporary internal acceptance surface and is no longer linked.
+- [x] Graph-native authoring migration: ordinary probability families, intercept/residual/mixture parameters,
+  fixed-versus-estimated authority, and observation attachment now live on node editors; basis, centering, and
+  coefficients live on statistical arrow editors. The fit dialog is execution/results plus an advanced JSON
+  escape hatch, not a second model-building UI. Schema-v1/common embedded expressions migrate conservatively.
 - [x] Row-local latent factors run through a blocked reference posterior sampler with summaries-by-default;
   MLE/MAP refuse joint-state maximization rather than mislabeling it marginal inference.
-- [ ] Manual browser pass: all four acceptance models × relevant methods; graph multi-selection; SEM promotion;
+- [x] Automated Old Faithful dogfood: import data, draw a statistical relation, author a node-owned marginal
+  mixture and conditional response, inspect the edge-owned term, compile all 272 rows, run MLE, and activate the
+  immutable run for generation. Vector MLE parameters no longer incorrectly require priors.
+- [ ] Manual browser pass: all four acceptance models × relevant methods; graph multi-selection; node/edge authoring;
   malformed JSON/compiler errors; predictive graphs; fitted-generation policy; reload + project portability;
   missing-artifact refusal; new-edge statistical/causal/both prompt; narrow viewport.
 - [ ] Compare graph-native MLE materializations against specialized OLS/IRLS `FitSpec` outputs before replacing

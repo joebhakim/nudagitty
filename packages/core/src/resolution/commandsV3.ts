@@ -34,6 +34,7 @@ import type {
 import { parameterRefKey } from "./schemaV3";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles, validateAnalysisIntent } from "../analysisPlan";
 import { responseLawFromDistribution } from "../simulation/response";
+import { addStatisticalRelation, materializeStatisticalModel, removeStatisticalRelation } from "./statisticalModel";
 
 export type DgpAuthoringCommand =
   | { kind: "replace_graph"; graph: GraphModel }
@@ -166,6 +167,7 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
         return { code: "invalid_command", message: "A relation must be statistical, causal, or both." };
       }
       const current = document.dgp.edgeRealizations[edge.id];
+      const previousStatisticalModel = document.dgp.statisticalModel;
       if (command.statistical) {
         if (!current || current.kind === "structural_only" || current.kind === "legacy_noop") {
           document.dgp.edgeRealizations[edge.id] = {
@@ -174,8 +176,16 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
             template: defaultEdgeMechanism("linear")
           };
         }
+        const model = document.dgp.statisticalModel;
+        const targetFactor = Object.values(model?.factors ?? {}).find((factor) => factor.nodeId === edge.target);
+        if (model && targetFactor?.form?.kind === "linear_response" && !model.relations?.[edge.id]) {
+          installStatisticalModel(document, addStatisticalRelation(model, edge), previousStatisticalModel);
+        }
       } else {
         document.dgp.edgeRealizations[edge.id] = { kind: "structural_only", edgeId: edge.id };
+        if (document.dgp.statisticalModel?.relations?.[edge.id]) {
+          installStatisticalModel(document, removeStatisticalRelation(document.dgp.statisticalModel, edge.id), previousStatisticalModel);
+        }
       }
       if (command.causal) {
         document.metadata.causal.edgeAssertions[edge.id] ??= {
@@ -221,21 +231,30 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       return null;
     }
     case "set_statistical_model": {
+      const nextModel = materializeStatisticalModel(command.model);
       const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
       const edgeIds = new Set(document.graph.edges.map((edge) => edge.id));
-      const factorIds = new Set(Object.keys(command.model.factors));
-      if (factorIds.size !== Object.keys(command.model.factors).length) {
+      const factorIds = new Set(Object.keys(nextModel.factors));
+      if (factorIds.size !== Object.keys(nextModel.factors).length) {
         return { code: "invalid_command", message: "Probability factor ids must be unique." };
       }
-      for (const factor of Object.values(command.model.factors)) {
+      for (const factor of Object.values(nextModel.factors)) {
         if (!nodeIds.has(factor.nodeId) || factor.relationIds.some((id) => !edgeIds.has(id))) {
           return { code: "invalid_command", message: `Factor ${factor.id} names a missing graph variable or relation.` };
         }
       }
-      document.dgp.statisticalModel = clone(command.model);
-      const available = new Set(Object.keys(command.model.factors));
-      document.scenario.valueSources = Object.fromEntries(Object.entries(document.scenario.valueSources ?? {})
-        .filter(([, source]) => (source.kind !== "statistical_model" && source.kind !== "fitted_model") || available.has(source.factorId)));
+      const statisticalParameterIds = new Set(nextModel.parameters.map((parameter) => parameter.id));
+      for (const relation of Object.values(nextModel.relations ?? {})) {
+        const edge = document.graph.edges.find((candidate) => candidate.id === relation.edgeId);
+        const requiredCoefficients = relation.basis.kind === "quadratic" ? 2 : 1;
+        if (!edge || edge.source !== relation.sourceNodeId || edge.target !== relation.targetNodeId ||
+            nextModel.factors[relation.factorId]?.nodeId !== relation.targetNodeId ||
+            relation.coefficientParameterIds.length < requiredCoefficients ||
+            relation.coefficientParameterIds.some((id) => !statisticalParameterIds.has(id))) {
+          return { code: "invalid_command", message: `Statistical relation ${relation.edgeId} does not match its canvas edge or target factor.` };
+        }
+      }
+      installStatisticalModel(document, nextModel);
       return null;
     }
     case "set_scenario_value_source": {
@@ -567,7 +586,31 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
   }
 }
 
+function installStatisticalModel(
+  document: GraphDocumentV3,
+  nextModel: StatisticalModelIntent,
+  previousModel: StatisticalModelIntent | undefined = document.dgp.statisticalModel
+): void {
+  const changedBindings = new Set((document.scenario.runBindings ?? []).filter((binding) =>
+    binding.factorIds.some((id) => JSON.stringify(previousModel?.factors[id] ?? null) !== JSON.stringify(nextModel.factors[id] ?? null)) ||
+    binding.parameterIds.some((id) => JSON.stringify(previousModel?.parameters.find((item) => item.id === id) ?? null) !== JSON.stringify(nextModel.parameters.find((item) => item.id === id) ?? null))
+  ).map((binding) => binding.id));
+  document.dgp.statisticalModel = clone(nextModel);
+  const available = new Set(Object.keys(nextModel.factors));
+  document.scenario.runBindings = (document.scenario.runBindings ?? [])
+    .filter((binding) => !changedBindings.has(binding.id) && binding.factorIds.every((factorId) => available.has(factorId)));
+  document.scenario.valueSources = Object.fromEntries(Object.entries(document.scenario.valueSources ?? {})
+    .flatMap(([nodeId, source]) => {
+      if ((source.kind === "statistical_model" || source.kind === "fitted_model") && !available.has(source.factorId)) return [];
+      if (source.kind === "fitted_model" && !(document.scenario.runBindings ?? []).some((binding) => binding.factorIds.includes(source.factorId))) {
+        return [[nodeId, { kind: "statistical_model" as const, factorId: source.factorId }]];
+      }
+      return [[nodeId, source]];
+    }));
+}
+
 function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void {
+  const previousStatisticalModel = document.dgp.statisticalModel;
   const previousNodes = new Set(document.graph.nodes.map((node) => node.id));
   const nextNodes = new Set(graph.nodes.map((node) => node.id));
   const previousEdges = new Set(document.graph.edges.map((edge) => edge.id));
@@ -585,6 +628,7 @@ function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void 
     delete document.scenario.nodeViews[nodeId];
     delete document.scenario.overrides[nodeId];
     delete document.scenario.selections[nodeId];
+    delete document.scenario.valueSources?.[nodeId];
     delete document.dgp.nodeSources[nodeId];
     delete document.dgp.nodeEquations[nodeId];
     document.data.attachments = document.data.attachments.filter((item) => item.nodeId !== nodeId);
@@ -609,6 +653,16 @@ function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void 
     delete document.metadata.causal.edgeAssertions[edgeId];
     document.dgp.parameters = document.dgp.parameters.filter((item) =>
       item.ref.kind !== "edge_coefficient" || item.ref.edgeId !== edgeId);
+  }
+  if (document.dgp.statisticalModel) {
+    const model = clone(document.dgp.statisticalModel);
+    model.factors = Object.fromEntries(Object.entries(model.factors)
+      .filter(([, factor]) => nextNodes.has(factor.nodeId)));
+    const factorIds = new Set(Object.keys(model.factors));
+    model.relations = Object.fromEntries(Object.entries(model.relations ?? {})
+      .filter(([edgeId, relation]) => nextEdges.has(edgeId) && factorIds.has(relation.factorId) &&
+        nextNodes.has(relation.sourceNodeId) && nextNodes.has(relation.targetNodeId)));
+    installStatisticalModel(document, materializeStatisticalModel(model), previousStatisticalModel);
   }
   if (previousNodes.size !== nextNodes.size || previousEdges.size !== nextEdges.size ||
       [...previousNodes].some((id) => !nextNodes.has(id)) || [...previousEdges].some((id) => !nextEdges.has(id))) {

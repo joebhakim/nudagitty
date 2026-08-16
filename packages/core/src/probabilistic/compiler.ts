@@ -182,7 +182,7 @@ function validateNormalizedModel(model: ProbabilisticModel, data: ModelData): Mo
     if (parameter.domain.kind === "simplex" && size < 2) issues.push({ severity: "error", code: "invalid_simplex", message: `Simplex ${parameter.id} needs at least two elements.` });
     if (parameter.domain.kind === "ordered" && size < 2) issues.push({ severity: "error", code: "invalid_ordered", message: `Ordered parameter ${parameter.id} needs at least two elements.` });
     if (parameter.domain.kind === "bounded" && !(parameter.domain.upper > parameter.domain.lower)) issues.push({ severity: "error", code: "invalid_bounds", message: `Parameter ${parameter.id} has invalid bounds.` });
-    if (parameter.prior?.application !== "iid" && size > 1) issues.push({ severity: "error", code: "vector_prior_application", message: `Vector parameter ${parameter.id} must use an iid prior.` });
+    if (parameter.prior && parameter.prior.application !== "iid" && size > 1) issues.push({ severity: "error", code: "vector_prior_application", message: `Vector parameter ${parameter.id} must use an iid prior.` });
   }
   for (const variable of model.variables) {
     if (variableIds.has(variable.id)) issues.push({ severity: "error", code: "duplicate_variable", message: `Duplicate variable id ${variable.id}.`, path: `variables.${variable.id}` });

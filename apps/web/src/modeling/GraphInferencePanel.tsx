@@ -1,14 +1,11 @@
 import { Check, FlaskConical, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
-  PROBABILISTIC_EXAMPLES,
   applyDgpCommand,
   bindInferenceRun,
   compileGraphInference,
   createInferenceRunArtifact,
-  probabilisticModelToGraphDocument,
-  runInference,
-  statisticalModelFromEquationDgp
+  runInference
 } from "@nudagitty/core";
 import type {
   GraphDocumentV3,
@@ -45,7 +42,6 @@ export function GraphInferencePanel(props: {
   document: GraphDocumentV3;
   selectedNodeIds: string[];
   onCommit: (document: GraphDocumentV3) => void;
-  onOpenDocument: (document: GraphDocumentV3, selectedNodeIds: string[]) => void;
   onClose: () => void;
 }) {
   const [method, setMethod] = useState<InferencePlan["method"]>("mle");
@@ -55,7 +51,6 @@ export function GraphInferencePanel(props: {
   const [error, setError] = useState<string | null>(null);
   const [activeNodeIds, setActiveNodeIds] = useState(() => props.selectedNodeIds.slice());
   const [realization, setRealization] = useState<ParameterRealizationPolicy>("posterior_draw_per_dataset");
-  const [templateId, setTemplateId] = useState(PROBABILISTIC_EXAMPLES.find((example) => example.id === "old-faithful-joint")?.id ?? PROBABILISTIC_EXAMPLES[0]!.id);
   const [modelJson, setModelJson] = useState(() => JSON.stringify(props.document.dgp.statisticalModel, null, 2));
   const [editorMessage, setEditorMessage] = useState<string | null>(null);
   useEffect(() => {
@@ -159,14 +154,6 @@ export function GraphInferencePanel(props: {
     props.onCommit(document);
   };
 
-  const openTemplate = () => {
-    const example = PROBABILISTIC_EXAMPLES.find((candidate) => candidate.id === templateId);
-    if (!example) return;
-    const document = probabilisticModelToGraphDocument(example.model, example.data);
-    const observed = example.model.variables.filter((variable) => variable.role === "observed").map((variable) => variable.id);
-    props.onOpenDocument(document, observed);
-  };
-
   const applyModelJson = () => {
     try {
       const model = JSON.parse(modelJson) as StatisticalModelIntent;
@@ -175,25 +162,6 @@ export function GraphInferencePanel(props: {
       props.onCommit(result.document);
       setResponse(null);
       setEditorMessage("Probability factors and priors compiled into this graph document.");
-    } catch (caught) {
-      setEditorMessage(caught instanceof Error ? caught.message : String(caught));
-    }
-  };
-
-  const seedFromSem = () => {
-    try {
-      const observed = new Set(props.document.data.attachments.map((attachment) => attachment.nodeId));
-      const requested = activeNodeIds.length > 0
-        ? activeNodeIds
-        : props.document.graph.nodes.filter((node) => observed.has(node.id)).map((node) => node.id);
-      if (requested.length === 0) throw new Error("Select at least one variable, or attach observed columns first.");
-      const model = statisticalModelFromEquationDgp(props.document, requested);
-      const result = applyDgpCommand(props.document, { kind: "set_statistical_model", model });
-      if (!result.ok) throw new Error(result.conflict.message);
-      setModelJson(JSON.stringify(model, null, 2));
-      setActiveNodeIds(requested);
-      setEditorMessage("Selected SEM equations are now probability factors. Add priors below or run MLE as written.");
-      props.onCommit(result.document);
     } catch (caught) {
       setEditorMessage(caught instanceof Error ? caught.message : String(caught));
     }
@@ -213,14 +181,8 @@ export function GraphInferencePanel(props: {
             <span className="eyebrow">Selected likelihood</span>
             <h3>{selectedLabels.length > 0 ? selectedLabels.join(" · ") : "Nothing selected"}</h3>
             {Object.keys(props.document.dgp.statisticalModel?.factors ?? {}).length === 0 && <div className="inference-template-picker">
-              <strong>This graph has no probability factors yet.</strong>
-              <p>Open an acceptance model on this same canvas, or define the complete factor contract below.</p>
-              <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
-                {PROBABILISTIC_EXAMPLES.map((example) => <option value={example.id} key={example.id}>{example.title}</option>)}
-              </select>
-              <button type="button" className="secondary-button" onClick={openTemplate}>Open as graph model</button>
-              <span className="inference-template-divider">or</span>
-              <button type="button" className="secondary-button" onClick={seedFromSem}>Make selected SEM equations fit-ready</button>
+              <strong>The selected variables need probability laws.</strong>
+              <p>Close this panel, select each variable on the canvas, and use <b>Add probability law</b>. Response assumptions live on nodes; predictor terms live on arrows.</p>
             </div>}
             {compilation.value ? <>
               <p>{compilation.value.selection.includedRows.toLocaleString()} complete rows included{compilation.value.selection.excludedRows ? ` · ${compilation.value.selection.excludedRows.toLocaleString()} excluded` : ""}.</p>

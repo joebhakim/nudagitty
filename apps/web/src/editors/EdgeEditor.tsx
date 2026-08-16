@@ -1,7 +1,7 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism } from "@nudagitty/core";
-import type { EdgeMechanism, EdgeMechanismKind, GraphDocument, GraphDocumentV3, GraphEdge, ImposedEffect, ParameterRef, SimulatedNodeState, SimulationResult, VariableModel } from "@nudagitty/core";
+import type { EdgeMechanism, EdgeMechanismKind, GraphDocument, GraphDocumentV3, GraphEdge, ImposedEffect, ParameterRef, SimulatedNodeState, SimulationResult, StatisticalModelIntent, VariableModel } from "@nudagitty/core";
 import { EditableNumberField as TactileNumberField } from "../controls";
 import { functionGlyphPath, nodeOutputLabel } from "../compute/format";
 import { formatSignedValue, formatValue } from "../shared/formatting";
@@ -13,6 +13,7 @@ import { EDGE_MECHANISMS } from "../app/constants";
 import { EffectEdgeFitWarning, ImposeEffectCard, ImposedEffectPad } from "./ImposedEffectPad";
 import type { ImposeSpec } from "./ImposedEffectPad";
 import { FamilyGuardrail } from "./FamilyGuardrail";
+import { StatisticalRelationEditor } from "./StatisticalModelEditor";
 
 export function EdgeEditor(props: {
   edge: GraphEdge;
@@ -27,6 +28,7 @@ export function EdgeEditor(props: {
   onClearImposedEffect: () => void;
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAuthorNumber: (ref: ParameterRef) => void;
+  onStatisticalModel: (model: StatisticalModelIntent) => void;
 }) {
   const committed = useMemo(() => normalizeEdgeMechanism(props.document.simulation.edges[props.edge.id]), [props.document.simulation.edges, props.edge.id]);
   // The edge is edited as a local draft so dragging/typing only repaints the transfer
@@ -47,6 +49,7 @@ export function EdgeEditor(props: {
   const editablePoints = draft.kind === "piecewise_linear" || draft.kind === "monotone_spline";
   const imposed = imposedEffectEdgeV3(props.intent)?.edgeId === props.edge.id;
   const causalBasis = props.intent.metadata.causal.edgeAssertions[props.edge.id];
+  const statisticalRelation = props.intent.dgp.statisticalModel?.relations?.[props.edge.id];
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
       <div className="selection-editor-header">
@@ -56,11 +59,12 @@ export function EdgeEditor(props: {
         </div>
       </div>
       <div className="selection-editor-body">
+        <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} />
         <details className="edge-causal-ledger" open>
-          <summary><strong>Causal assertion</strong><span>{causalBasis ? causalOriginLabel(causalBasis.origin) : "basis unspecified"}</span></summary>
+          <summary><strong>Causal assertion</strong><span>{causalBasis ? causalOriginLabel(causalBasis.origin) : "not asserted"}</span></summary>
           <div className="edge-causal-ledger-grid">
-            <p><b>Arrow</b><span>{causalBasis?.support === "explicit" ? "explicitly supported by a cited source" : causalBasis?.support === "interpretive" ? "an interpretation informed by the cited source" : "an authored causal assumption"}</span></p>
-            <p><b>Certainty</b><span>{causalBasis?.certainty === "timing_uncertain" ? "within-period timing is uncertain" : "asserted for this working graph"}</span></p>
+            <p><b>Arrow</b><span>{!causalBasis ? "not asserted causally" : causalBasis.support === "explicit" ? "explicitly supported by a cited source" : causalBasis.support === "interpretive" ? "an interpretation informed by the cited source" : "an authored causal assumption"}</span></p>
+            <p><b>Certainty</b><span>{!causalBasis ? "statistical relation only" : causalBasis.certainty === "timing_uncertain" ? "within-period timing is uncertain" : "asserted for this working graph"}</span></p>
             <p><b>Sources</b><span>{causalBasis?.sourceIds.length ? causalBasis.sourceIds.map((id) => props.intent.metadata.sources.find((source) => source.id === id)?.label ?? id).join(", ") : "none attached"}</span></p>
           </div>
           {causalBasis?.note && <p className="muted">{causalBasis.note}</p>}
@@ -100,7 +104,9 @@ export function EdgeEditor(props: {
               — <b>derived</b> from the imposed estimand, never typed. Change it by moving the story on the pad.
             </p>
           </details>
-        ) : (<>
+        ) : statisticalRelation ? (<details className="edge-derived-mech">
+          <summary>Equation-simulation fallback</summary>
+          <p className="muted">The statistical term above is used by the probability factor. This older equation mechanism is retained only when the scenario explicitly uses equation simulation.</p>
         <EdgeTransferPlot
           mechanism={draft}
           state={sourceState}
@@ -119,6 +125,25 @@ export function EdgeEditor(props: {
           </button>
           <button type="button" disabled={!dirty} onClick={() => setDraft(committed)}>Reset</button>
         </div>
+        </details>) : (<>
+          <EdgeTransferPlot
+            mechanism={draft}
+            state={sourceState}
+            sourceLabel={sourceLabel}
+            targetLabel={targetLabel}
+            onPoints={editablePoints ? (points) => setDraft({ ...draft, points }) : undefined}
+          />
+          <div className="value-card">
+            <strong>current contribution</strong>
+            <span className={contribution >= 0 ? "positive" : "negative"}>{formatSignedValue(contribution)}</span>
+          </div>
+          <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft} />
+          <div className="edge-commit-row">
+            <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, commitPatch)}>
+              {dirty ? "Commit & simulate" : "Up to date"}
+            </button>
+            <button type="button" disabled={!dirty} onClick={() => setDraft(committed)}>Reset</button>
+          </div>
         </>)}
         <div className="button-row">
           <button type="button" onClick={() => props.onDelete(props.edge.id)}>delete</button>

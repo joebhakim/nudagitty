@@ -15,6 +15,7 @@ import { causalGraphProjection } from "../resolution/semanticProjection";
 import { createGraphDocumentV3 } from "../resolution/examplesV3";
 import { createNode, edgeId } from "../graph";
 import { describeDatasetAsset } from "../resolution/datasetAssets";
+import { updateStatisticalRelation } from "../resolution/statisticalModel";
 
 const constant = (value: number) => ({ kind: "constant" as const, value });
 const parameter = (parameterId: string) => ({ kind: "parameter" as const, parameterId });
@@ -37,9 +38,44 @@ describe("graph-native probability factors", () => {
     document.dgp.statisticalModel = statisticalModelFromEquationDgp(document, ["Y"]);
     const factor = document.dgp.statisticalModel.factors["factor:Y"]!;
     expect(factor.distribution.family).toBe("normal");
+    expect(factor.form).toMatchObject({ kind: "linear_response", family: "normal" });
     expect(factor.conditionalOn).toEqual(["X"]);
     expect(factor.relationIds).toEqual([edge.id]);
+    expect(document.dgp.statisticalModel.relations?.[edge.id]).toMatchObject({
+      sourceNodeId: "X",
+      targetNodeId: "Y",
+      basis: { kind: "linear", center: 0 }
+    });
     expect(compileGraphInference(document, ["Y"]).selection.includedRows).toBe(3);
+  });
+
+  it("migrates common embedded expressions into node forms and edge-owned terms", () => {
+    const document = probabilisticModelToGraphDocument(OLD_FAITHFUL_JOINT_MODEL, { faithful: OLD_FAITHFUL_DATASET });
+    const model = document.dgp.statisticalModel!;
+    expect(model.schemaVersion).toBe(2);
+    expect(model.factors["factor:waiting"]?.form).toMatchObject({
+      kind: "normal_mixture",
+      weightParameterId: "mix",
+      meansParameterId: "wait_mu",
+      scalesParameterId: "wait_sigma"
+    });
+    expect(model.factors["factor:eruptions"]?.form).toMatchObject({
+      kind: "linear_response",
+      family: "normal",
+      interceptParameterId: "alpha",
+      scaleParameterId: "eruption_sigma"
+    });
+    const edge = edgeId("waiting", "eruptions", "directed");
+    expect(model.relations?.[edge]).toMatchObject({
+      factorId: "factor:eruptions",
+      basis: { kind: "linear", center: 70 },
+      coefficientParameterIds: ["beta"]
+    });
+    const changed = updateStatisticalRelation(model, {
+      ...model.relations![edge]!,
+      basis: { kind: "linear", center: 65 }
+    });
+    expect(JSON.stringify(changed.factors["factor:eruptions"]?.distribution)).toContain('"value":65');
   });
 
   it("compiles a conditional selected factor without fitting its observed parent marginal", () => {

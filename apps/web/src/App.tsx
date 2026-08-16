@@ -86,6 +86,8 @@ import {
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
   ownableResponseParameters,
+  mergeStatisticalModels,
+  statisticalModelFromEquationDgp,
   runSimulation,
   runGraphDocumentSimulation,
   resolveDgp,
@@ -119,6 +121,7 @@ import type {
   Point,
   SimulationResult,
   SimulationSelectionCondition,
+  StatisticalModelIntent,
   VariableModel,
   ViewMode
 } from "@nudagitty/core";
@@ -1002,6 +1005,32 @@ export function App() {
     setShowInference(true);
   }, [authoringDocument.data.attachments, authoringDocument.dgp.statisticalModel?.factors, inferenceSelectionIds, selection]);
 
+  const setStatisticalModel = useCallback((model: StatisticalModelIntent) => {
+    commitCommands([{ kind: "set_statistical_model", model }]);
+  }, [commitCommands]);
+
+  const addStatisticalFactor = useCallback((nodeId: string) => {
+    try {
+      const addition = statisticalModelFromEquationDgp(authoringDocument, [nodeId]);
+      const current = authoringDocument.dgp.statisticalModel ?? {
+        schemaVersion: 2 as const,
+        parameters: [],
+        factors: {},
+        plates: [],
+        relations: {}
+      };
+      const model = mergeStatisticalModels(current, addition);
+      const factor = Object.values(model.factors).find((candidate) => candidate.nodeId === nodeId);
+      if (!factor) throw new Error(`Could not create a probability factor for ${nodeId}.`);
+      commitCommands([
+        { kind: "set_statistical_model", model },
+        { kind: "set_scenario_value_source", nodeId, source: { kind: "statistical_model", factorId: factor.id } }
+      ]);
+    } catch (caught) {
+      window.alert(caught instanceof Error ? caught.message : String(caught));
+    }
+  }, [authoringDocument, commitCommands]);
+
   const createOrSelectEdge = useCallback((target: string) => {
     if (!edgeSource) {
       setEdgeSource(target);
@@ -1621,6 +1650,8 @@ export function App() {
             onAddIndicator={(id) => commitAuthoring(addPointMassIndicatorV3(authoringDocument, id))}
             onAddDummies={(id) => commitAuthoring(addCategoryDummiesV3(authoringDocument, id))}
             onAuthorNumber={authorParameterIntent}
+            onAddStatisticalFactor={addStatisticalFactor}
+            onStatisticalModel={setStatisticalModel}
             // A DERIVED gate coefficient is changed by moving the STORY, on the effect's pad.
             onSelectEdge={selectEdge}
           />
@@ -1671,9 +1702,10 @@ export function App() {
       .map((node) => node.id)
       .filter((id) => requested.has(id) && authoringDocument.data.attachments.some((attachment) => attachment.nodeId === id));
     setInferenceSelectionIds(selected);
-    setInferencePanelNodeIds(selected);
-    setShowInference(true);
-  }, [authoringDocument.data.attachments, authoringDocument.dgp.edgeRealizations, authoringDocument.graph.edges, authoringDocument.graph.nodes]);
+    const modeled = new Set(Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).map((factor) => factor.nodeId));
+    const next = selected.find((id) => !modeled.has(id)) ?? selected[0];
+    if (next) setSelection({ kind: "node", id: next });
+  }, [authoringDocument.data.attachments, authoringDocument.dgp.edgeRealizations, authoringDocument.dgp.statisticalModel?.factors, authoringDocument.graph.edges, authoringDocument.graph.nodes]);
   const fitDgpIntent = useCallback(() => {
     const nodeIds = Object.entries(authoringDocument.dgp.nodeSources).flatMap(([nodeId, source]) => {
       if (source.kind !== "empirical") return [];
@@ -1790,7 +1822,7 @@ export function App() {
           </span>
           <div className="wire-prompt-actions">
             <button type="button" className="wp-fit" onClick={() => modelReplayTargets(replay.targets)}>
-              Model / fit {replay.targets.map((t) => labelOf(t)).join(" + ")} →
+              Define probability law for {replay.targets.map((t) => labelOf(t)).join(" + ")} →
             </button>
           </div>
         </div>
@@ -2057,12 +2089,6 @@ export function App() {
           document={authoringDocument}
           selectedNodeIds={inferencePanelNodeIds}
           onCommit={commitAuthoring}
-          onOpenDocument={(nextDocument, selectedNodeIds) => {
-            openDocument(nextDocument, null, true);
-            setInferencePanelNodeIds(selectedNodeIds);
-            setInferenceSelectionIds(selectedNodeIds);
-            window.history.pushState(null, "", WORKBENCH_ROUTE_PATH);
-          }}
           onClose={() => setShowInference(false)}
         />
       )}

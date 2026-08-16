@@ -1,6 +1,6 @@
 # Probabilistic modeling and inference
 
-Status: graph-native vertical slice implemented on `model-integration`, 2026-08-15. The current browser backend is
+Status: graph-native vertical slice implemented on `model-integration`, 2026-08-16. The current browser backend is
 intended for teaching, model characterization, and small models. Its capability refusals are part of the
 contract; it is not presented as a replacement for a mature HMC/NUTS system.
 
@@ -104,15 +104,18 @@ an undifferentiated quality claim.
 
 ## Browser workflow
 
-Use **Fit / infer selected model** in the main graph workbench.
+Model assumptions are authored on the main graph. **Fit / infer selected model** only executes and inspects a
+model that the graph already defines.
 
-1. Attach/import data and select one or more modeled variables on the graph (Shift-click or marquee works).
-2. For an ordinary supported SEM, choose **Make selected SEM equations fit-ready**. This promotes common
-   linear Normal, Student-t, Laplace, Uniform, Lognormal, Bernoulli-logit, Poisson, Gamma, Exponential, and
-   Beta response equations into probability factors without adding causal claims.
-3. Alternatively open one of the four acceptance models on the same canvas: Beta–Bernoulli, a single Old
-   Faithful Normal, the Old Faithful joint model, or eight schools.
-4. Inspect the selected factor closure and common complete-row count. The complete JSON editor exposes every
+1. Attach/import data. Select a variable and use **Add probability law** in **How it’s generated**. Observation
+   remains a separate attachment; adding a law makes that factor the variable's explicit scenario source.
+2. Choose the response family/link and mark each node-owned parameter as **estimate** or **fixed**. Ordinary
+   editable families are Normal, Student-t, Laplace, Lognormal, Bernoulli-logit, Poisson-log, Gamma-log-mean,
+   Exponential-log-mean, Beta-logit-mean, and a two-Normal marginal mixture.
+3. Select a statistical arrow to edit its predictor term independently: linear or linear-plus-quadratic basis,
+   centering, coefficients, and fixed/estimated authority. Its causal assertion is a separate ledger.
+4. Select one or more modeled variables on the graph (Shift-click or marquee), then open **Fit / infer selected
+   model**. Inspect the selected factor closure and common complete-row count. The advanced JSON escape hatch exposes every
    supported expression, distribution, parameter domain, vector, fixed value, and prior.
 5. Run MLE, MAP, or the reference posterior sampler off the main thread. MLE/MAP are disabled for an
    unmarginalized row-latent closure because joint-state maximization is not marginal likelihood inference.
@@ -134,9 +137,10 @@ engine then consumes those values and generates downstream variables. Overrides 
 This supports the hybrid workflow: fit a deliberately simplified parametric model to a messy upstream table,
 hide the raw rows from downstream mechanisms, then generate onward from that model.
 
-The selected-SEM promoter is a bridge, not a second source of truth. It copies supported equation shapes into
-explicit factor/expression definitions; subsequent factor edits and priors live in the statistical model. MLE
-parity against the specialized equation fitters is still required before retiring OLS/IRLS kernels.
+Common legacy SEM equations and imported schema-v1 factors migrate into the same node-form/edge-term schema.
+Their expression distributions are retained only as compiled compatibility output. Arbitrary expressions that
+cannot be decomposed conservatively stay intact and are labeled advanced rather than being guessed into graph
+controls. MLE parity against the specialized equation fitters is still required before retiring OLS/IRLS kernels.
 
 ## Explicit next backend boundaries
 
@@ -161,6 +165,7 @@ Automated characterization locks:
 - Beta–Bernoulli MLE, MAP, and posterior means are different run products;
 - both Old Faithful factors contribute over all 272 rows;
 - ordered mixture means remain ordered;
+- vector parameters without priors remain valid for MLE; IID application is required only when a vector prior exists;
 - indexed eight-schools parameters can use inferred hyperpriors;
 - causal assertions change model identity but not log density;
 - generic latent nodes fail explicitly;

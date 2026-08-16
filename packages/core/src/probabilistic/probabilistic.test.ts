@@ -8,6 +8,26 @@ const coinData = PROBABILISTIC_EXAMPLES.find((example) => example.id === "coin")
 const faithfulData = PROBABILISTIC_EXAMPLES.find((example) => example.id === "old-faithful-joint")!.data;
 
 describe("probabilistic model compiler", () => {
+  it("allows an estimated vector parameter without inventing a prior for MLE", () => {
+    const model: ProbabilisticModel = {
+      schemaVersion: 1,
+      id: "vector-mle",
+      title: "Vector MLE",
+      defaultRows: 2,
+      parameters: [{ id: "means", domain: { kind: "ordered" }, size: 2, initial: [0, 1] }],
+      variables: [{
+        id: "y",
+        role: "generated",
+        distribution: {
+          family: "normal",
+          location: { kind: "parameter", parameterId: "means", index: { kind: "constant", value: 0 } },
+          scale: { kind: "constant", value: 1 }
+        }
+      }]
+    };
+    expect(() => compileProbabilisticModel(model, {})).not.toThrow();
+  });
+
   it("fits an ordinary Normal marginal with exact MLE semantics", () => {
     const result = runInference({
       model: NORMAL_MARGINAL_MODEL,

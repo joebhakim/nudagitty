@@ -17,6 +17,7 @@ import type {
   ParameterRef,
   SimulationResult,
   SimulationSelectionCondition,
+  StatisticalModelIntent,
   VariableModel
 } from "@nudagitty/core";
 import type { SimulationDerivedCache } from "../app/types";
@@ -34,6 +35,7 @@ import { depStateOf, EquationBlock } from "./EquationBlock";
 import { EdgeEditor, EdgePanel } from "./EdgeEditor";
 import { DistributionEditor } from "./DistributionEditor";
 import { nodeGenerationMode } from "./generationMode";
+import { GraphFactorEditor } from "./StatisticalModelEditor";
 
 export function HardDoEditor(props: {
   node: GraphNode;
@@ -285,6 +287,8 @@ export function SelectionEditor(props: {
   onPinNumber: (ref: ParameterRef) => void;
   onUnpinKey: (ref: ParameterRef) => void;
   onUnlearnNumber: (ref: ParameterRef) => void;
+  onAddStatisticalFactor: (nodeId: string) => void;
+  onStatisticalModel: (model: StatisticalModelIntent) => void;
 }) {
   if (props.mode === "basic") return <BasicSelectionEditor {...props} />;
   if (props.node) return <VariableEditor
@@ -311,6 +315,8 @@ export function SelectionEditor(props: {
     onChangeFamily={props.onChangeFamily}
     onAddIndicator={props.onAddIndicator}
     onAddDummies={props.onAddDummies}
+    onAddStatisticalFactor={props.onAddStatisticalFactor}
+    onStatisticalModel={props.onStatisticalModel}
   />;
   if (props.edge) return <EdgeEditor
     edge={props.edge}
@@ -325,6 +331,7 @@ export function SelectionEditor(props: {
     onClearImposedEffect={props.onClearImposedEffect}
     onChangeFamily={props.onChangeFamily}
     onAuthorNumber={props.onAuthorNumber}
+    onStatisticalModel={props.onStatisticalModel}
   />;
   return (
     <div className="selection-empty-state">
@@ -604,6 +611,8 @@ export function VariableEditor(props: {
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAddIndicator: (nodeId: string) => void;
   onAddDummies: (nodeId: string) => void;
+  onAddStatisticalFactor: (nodeId: string) => void;
+  onStatisticalModel: (model: StatisticalModelIntent) => void;
 }) {
   const node = props.node;
   const variable = normalizeVariableModel(node.variable);
@@ -731,6 +740,13 @@ export function VariableEditor(props: {
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
+              <GraphFactorEditor
+                document={props.intent}
+                node={node}
+                defaultMean={state?.empirical.mean ?? undefined}
+                onAdd={props.onAddStatisticalFactor}
+                onChange={props.onStatisticalModel}
+              />
               {!factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
                 <label className="generation-source compact-source-row">
                   <span>source</span>
@@ -751,7 +767,7 @@ export function VariableEditor(props: {
                       : "the factor's working parameter values generate this variable"}</span>
                   </div>
                   <code>{factorSource.factorId}</code>
-                  <p className="generation-empty">Fit, inspect, or change this source in <b>Fit / infer selected model</b>. Observation remains a separate data attachment.</p>
+                  <p className="generation-empty">Change the probability law above. Use <b>Fit / infer selected model</b> only to estimate it and inspect the result. Observation remains a separate data attachment.</p>
                 </div>
               ) : scenarioRowSource ? (
                 <div className="generation-regime-card empirical-regime">

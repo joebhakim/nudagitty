@@ -1,10 +1,11 @@
 import type { GraphDocumentV3, StatisticalModelIntent } from "./schemaV3";
+import { migrateStatisticalModelToV2 } from "./statisticalModel";
 
 export const STATISTICAL_MODEL_MIGRATION_NOTICE =
   "Upgraded to schema 5: observation, probability factors, and scenario value sources are independent.";
 
 export function emptyStatisticalModel(): StatisticalModelIntent {
-  return { schemaVersion: 1, parameters: [], factors: {}, plates: [] };
+  return { schemaVersion: 2, parameters: [], factors: {}, plates: [], relations: {} };
 }
 
 /** Schema-5 normalization is structural: hydration never estimates or activates a fit. */
@@ -13,6 +14,7 @@ export function migrateGraphDocumentV4ToV5(input: GraphDocumentV3): GraphDocumen
   const hadStatisticalModel = Boolean(document.dgp.statisticalModel);
   document.schemaVersion = 5;
   document.dgp.statisticalModel ??= emptyStatisticalModel();
+  document.dgp.statisticalModel = migrateStatisticalModelToV2(document.dgp.statisticalModel, document.graph);
   document.scenario.valueSources ??= {};
   document.scenario.runBindings ??= [];
   // Before schema 5, every directed canvas arrow was consumed by causal analysis. Preserve that

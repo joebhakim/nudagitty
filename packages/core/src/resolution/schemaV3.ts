@@ -88,6 +88,9 @@ export interface IidPlateIntent {
 export interface StatisticalFactorIntent {
   id: string;
   nodeId: string;
+  /** Graph-native editable form. Absent only for an advanced arbitrary-expression factor. */
+  form?: StatisticalFactorFormIntent;
+  /** Compiled compatibility form. Rebuilt from `form` + model relations when an editable form exists. */
   distribution: DistributionSpec;
   plateId?: string;
   /** Statistical parents. The compiler also validates references in the distribution expression. */
@@ -97,11 +100,57 @@ export interface StatisticalFactorIntent {
   description?: string;
 }
 
+export type StatisticalResponseFamily =
+  | "normal"
+  | "student_t"
+  | "laplace"
+  | "lognormal"
+  | "bernoulli_logit"
+  | "poisson_log"
+  | "gamma_log_mean"
+  | "exponential_log_mean"
+  | "beta_logit_mean";
+
+export interface LinearResponseFactorIntent {
+  kind: "linear_response";
+  family: StatisticalResponseFamily;
+  interceptParameterId: string;
+  scaleParameterId?: string;
+  degreesOfFreedomParameterId?: string;
+  shapeParameterId?: string;
+  precisionParameterId?: string;
+}
+
+export interface NormalMixtureFactorIntent {
+  kind: "normal_mixture";
+  components: number;
+  /** A scalar unit-interval weight for two components; component 2 receives one minus this value. */
+  weightParameterId: string;
+  meansParameterId: string;
+  scalesParameterId: string;
+}
+
+export type StatisticalFactorFormIntent = LinearResponseFactorIntent | NormalMixtureFactorIntent;
+
+export interface StatisticalRelationIntent {
+  edgeId: string;
+  factorId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  target: "linear_predictor";
+  basis:
+    | { kind: "linear"; center: number }
+    | { kind: "quadratic"; center: number };
+  coefficientParameterIds: string[];
+}
+
 export interface StatisticalModelIntent {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   parameters: ParameterSpec[];
   factors: Record<string, StatisticalFactorIntent>;
   plates: IidPlateIntent[];
+  /** Canonical editable terms keyed by their canvas edge id. */
+  relations?: Record<string, StatisticalRelationIntent>;
 }
 
 export type NodeSource =

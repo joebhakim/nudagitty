@@ -8,8 +8,10 @@ import type {
   GraphDocumentV3,
   ParameterRealizationPolicy,
   ScenarioRunBinding,
+  StatisticalFactorFormIntent,
   StatisticalFactorIntent,
-  StatisticalModelIntent
+  StatisticalModelIntent,
+  StatisticalRelationIntent
 } from "../resolution/schemaV3";
 import { parameterRefKey } from "../resolution/schemaV3";
 import { distributionExpressions, sampleDistribution } from "./distributions";
@@ -26,6 +28,7 @@ import type {
 } from "./types";
 import type { ModelData as InputModelData } from "./types";
 import { materializeEquations } from "../resolution/parameterSlots";
+import { materializeStatisticalModel, migrateStatisticalModelToV2 } from "../resolution/statisticalModel";
 
 export interface GraphInferenceCompilation {
   model: ProbabilisticModel;
@@ -73,7 +76,7 @@ export function probabilisticModelToGraphDocument(
   const document = createGraphDocumentV3(graph, model.title);
   document.id = model.id;
   document.scenario.generatedRows = model.defaultRows ?? 1_000;
-  document.dgp.statisticalModel = {
+  document.dgp.statisticalModel = migrateStatisticalModelToV2({
     schemaVersion: 1,
     parameters: structuredClone(model.parameters),
     plates: model.defaultDatasetId ? [{ id: `plate:${model.defaultDatasetId}`, kind: "iid_rows", datasetId: model.defaultDatasetId }] : [],
@@ -86,7 +89,7 @@ export function probabilisticModelToGraphDocument(
       relationIds: (variable.conditionalOn ?? []).map((parent) => edgeId(parent, variable.id, "directed")),
       ...(variable.description ? { description: variable.description } : {})
     }]] : []))
-  };
+  }, graph);
   for (const [datasetId, dataset] of Object.entries(data)) {
     const asset = describeDatasetAsset(datasetId, dataset);
     document.data.datasets[datasetId] = {
@@ -149,6 +152,7 @@ export function statisticalModelFromEquationDgp(
   ])));
   const parameters: ParameterSpec[] = [];
   const factors: Record<string, StatisticalFactorIntent> = {};
+  const relations: Record<string, StatisticalRelationIntent> = {};
   const plates = new Map<string, { id: string; kind: "iid_rows"; datasetId?: string }>();
 
   for (const node of document.graph.nodes) {
@@ -172,24 +176,37 @@ export function statisticalModelFromEquationDgp(
       const edgeMechanism = normalizeEdgeMechanism(equations.edges[edge.id]);
       const parameterId = `sem:${edge.id}:coefficient`;
       parameters.push({ id: parameterId, label: `${edge.source} → ${node.label}`, domain: { kind: "real" }, initial: edgeMechanism.coefficient });
+      relations[edge.id] = {
+        edgeId: edge.id,
+        factorId: `factor:${node.id}`,
+        sourceNodeId: edge.source,
+        targetNodeId: edge.target,
+        target: "linear_predictor",
+        basis: { kind: "linear", center: 0 },
+        coefficientParameterIds: [parameterId]
+      };
       return { kind: "multiply" as const, values: [p(parameterId), v(edge.source)] };
     });
     const eta = terms.length === 0 ? p(interceptId) : { kind: "add" as const, values: [p(interceptId), ...terms] };
     const response = mechanism.response ?? { kind: "deterministic" as const };
     let distribution: import("./types").DistributionSpec;
+    let form: StatisticalFactorFormIntent | undefined;
     if (response.kind === "normal") {
       const scaleId = `sem:${node.id}:sd`;
       parameters.push({ id: scaleId, label: `${node.label} SD`, domain: { kind: "positive" }, initial: response.sd });
       distribution = { family: "normal", location: eta, scale: p(scaleId) };
+      form = { kind: "linear_response", family: "normal", interceptParameterId: interceptId, scaleParameterId: scaleId };
     } else if (response.kind === "student_t") {
       const scaleId = `sem:${node.id}:scale`, dfId = `sem:${node.id}:df`;
       parameters.push({ id: scaleId, label: `${node.label} scale`, domain: { kind: "positive" }, initial: response.scale });
       parameters.push({ id: dfId, label: `${node.label} degrees of freedom`, domain: { kind: "positive", lower: 2 }, initial: response.df });
       distribution = { family: "student_t", degreesOfFreedom: p(dfId), location: eta, scale: p(scaleId) };
+      form = { kind: "linear_response", family: "student_t", interceptParameterId: interceptId, scaleParameterId: scaleId, degreesOfFreedomParameterId: dfId };
     } else if (response.kind === "laplace") {
       const scaleId = `sem:${node.id}:scale`;
       parameters.push({ id: scaleId, label: `${node.label} scale`, domain: { kind: "positive" }, initial: response.scale });
       distribution = { family: "laplace", location: eta, scale: p(scaleId) };
+      form = { kind: "linear_response", family: "laplace", interceptParameterId: interceptId, scaleParameterId: scaleId };
     } else if (response.kind === "uniform") {
       const widthId = `sem:${node.id}:half-width`;
       parameters.push({ id: widthId, label: `${node.label} half-width`, domain: { kind: "positive" }, initial: response.halfWidth });
@@ -198,16 +215,21 @@ export function statisticalModelFromEquationDgp(
       const scaleId = `sem:${node.id}:log-sd`;
       parameters.push({ id: scaleId, label: `${node.label} log SD`, domain: { kind: "positive" }, initial: response.logSd });
       distribution = { family: "lognormal", logLocation: eta, logScale: p(scaleId) };
+      form = { kind: "linear_response", family: "lognormal", interceptParameterId: interceptId, scaleParameterId: scaleId };
     } else if (response.kind === "bernoulli" && response.probability === "logit") {
       distribution = { family: "bernoulli", probability: { kind: "sigmoid", value: eta } };
+      form = { kind: "linear_response", family: "bernoulli_logit", interceptParameterId: interceptId };
     } else if (response.kind === "poisson") {
       distribution = { family: "poisson", rate: { kind: "exp", value: eta } };
+      form = { kind: "linear_response", family: "poisson_log", interceptParameterId: interceptId };
     } else if (response.kind === "gamma") {
       const shapeId = `sem:${node.id}:shape`;
       parameters.push({ id: shapeId, label: `${node.label} shape`, domain: { kind: "positive" }, initial: response.shape });
       distribution = { family: "gamma", shape: p(shapeId), rate: { kind: "divide", left: p(shapeId), right: { kind: "exp", value: eta } } };
+      form = { kind: "linear_response", family: "gamma_log_mean", interceptParameterId: interceptId, shapeParameterId: shapeId };
     } else if (response.kind === "exponential") {
       distribution = { family: "exponential", rate: { kind: "exp", value: { kind: "negate", value: eta } } };
+      form = { kind: "linear_response", family: "exponential_log_mean", interceptParameterId: interceptId };
     } else if (response.kind === "beta") {
       const precisionId = `sem:${node.id}:precision`;
       const mean = { kind: "sigmoid" as const, value: eta };
@@ -217,6 +239,12 @@ export function statisticalModelFromEquationDgp(
         alpha: { kind: "multiply", values: [mean, p(precisionId)] },
         beta: { kind: "multiply", values: [{ kind: "subtract", left: c(1), right: mean }, p(precisionId)] }
       };
+      form = { kind: "linear_response", family: "beta_logit_mean", interceptParameterId: interceptId, precisionParameterId: precisionId };
+    } else if (response.kind === "deterministic") {
+      const scaleId = `sem:${node.id}:sd`;
+      parameters.push({ id: scaleId, label: `${node.label} SD`, domain: { kind: "positive" }, initial: 1 });
+      distribution = { family: "normal", location: eta, scale: p(scaleId) };
+      form = { kind: "linear_response", family: "normal", interceptParameterId: interceptId, scaleParameterId: scaleId };
     } else {
       throw new Error(`${node.label}: ${response.kind} is not yet promotable; define this factor in the complete JSON editor.`);
     }
@@ -227,6 +255,7 @@ export function statisticalModelFromEquationDgp(
     factors[factorId] = {
       id: factorId,
       nodeId: node.id,
+      ...(form ? { form } : {}),
       distribution,
       ...(plateId ? { plateId } : {}),
       conditionalOn: parents.map((edge) => edge.source),
@@ -234,7 +263,13 @@ export function statisticalModelFromEquationDgp(
       description: "Promoted from the graph SEM; parameter priors remain explicit and initially unspecified."
     };
   }
-  return { schemaVersion: 1, parameters, factors, plates: [...plates.values()] };
+  return materializeStatisticalModel({
+    schemaVersion: 2,
+    parameters,
+    factors,
+    plates: [...plates.values()],
+    relations
+  });
 }
 
 function attachmentByNode(document: GraphDocumentV3) {
