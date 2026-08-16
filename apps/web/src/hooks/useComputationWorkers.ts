@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import { analyzeGraph, resolveDgp, runResolvedSimulation } from "@nudagitty/core";
-import type { AnalysisReport, GraphDocumentV3, GraphModel, SimulationResult } from "@nudagitty/core";
+import { analyzeGraph, runGraphDocumentSimulation } from "@nudagitty/core";
+import type { AnalysisReport, GraphDocumentV3, GraphModel, InferenceRunArtifact, SimulationResult } from "@nudagitty/core";
 import { WORKER_FALLBACK_MS } from "../app/constants";
 
 interface ComputationWorkersArgs {
@@ -11,6 +11,7 @@ interface ComputationWorkersArgs {
   setAnalysisResultSignature: Dispatch<SetStateAction<string>>;
   simulationSignature: string;
   simulationDocument: GraphDocumentV3;
+  simulationArtifacts: Readonly<Record<string, InferenceRunArtifact>>;
   setSimulation: Dispatch<SetStateAction<SimulationResult>>;
   setSimulationResultSignature: Dispatch<SetStateAction<string>>;
 }
@@ -26,6 +27,7 @@ export function useComputationWorkers({
   setAnalysisResultSignature,
   simulationSignature,
   simulationDocument,
+  simulationArtifacts,
   setSimulation,
   setSimulationResultSignature
 }: ComputationWorkersArgs): void {
@@ -93,7 +95,7 @@ export function useComputationWorkers({
     const completeFallback = () => {
       if (cancelled || settled) return;
       try {
-        complete(runResolvedSimulation(resolveDgp(simulationDocument).execution, simulationDocument.scenario));
+        complete(runGraphDocumentSimulation(simulationDocument, simulationArtifacts));
       } catch (error) {
         console.error("simulation worker fallback failed", error);
         if (!cancelled && !settled) {
@@ -113,7 +115,7 @@ export function useComputationWorkers({
         completeFallback();
       };
       worker.onmessageerror = completeFallback;
-      worker.postMessage(simulationDocument);
+      worker.postMessage({ document: simulationDocument, artifacts: simulationArtifacts });
     } catch (error) {
       console.error("simulation worker start failed", error);
       completeFallback();
@@ -126,5 +128,5 @@ export function useComputationWorkers({
     // Keyed on outputSimulation (the signature-stable snapshot), NOT raw document.simulation:
     // a position-only move clones document.simulation (new identity, identical content), which
     // would otherwise re-run this effect — re-simulating on every node drag for nothing.
-  }, [simulationDocument, simulationSignature]);
+  }, [simulationArtifacts, simulationDocument, simulationSignature]);
 }

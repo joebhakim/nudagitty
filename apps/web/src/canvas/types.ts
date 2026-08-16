@@ -43,6 +43,7 @@ export interface GraphCanvasProps {
   nodeProvenanceById: Map<string, Provenance>;
   edgeProvenanceById: Map<string, Provenance>;
   causalAssertionsByEdgeId: Map<string, CausalEdgeAssertion>;
+  relationSemanticsByEdgeId: Map<string, { statistical: boolean; causal: boolean }>;
   causalGraphStatus: "partial" | "working_complete";
   onCausalGraphStatusChange?: (status: "partial" | "working_complete") => void;
   residualVerdicts: Map<string, "ok" | "weak" | "violated">;
@@ -56,6 +57,8 @@ export interface GraphCanvasProps {
   showNoiseNodes: boolean;
   pending: ResultPendingState;
   onSelect: (selection: Selection) => void;
+  /** Mirrors the canvas' shift/marquee selection for graph-scoped operations such as inference. */
+  onMultiSelectionChange?: (ids: string[]) => void;
   onAddNode: (point: Point) => void;
   onMoveNode: (id: string, position: Point) => void;
   onNodeClick: (id: string) => void;

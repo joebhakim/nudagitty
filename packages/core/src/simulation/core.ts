@@ -33,6 +33,11 @@ import { bindExecutionScenario, prepareDgp, prepareLegacyDgp } from "./prepare";
 import type { ResolutionExecution } from "../resolution/resolvedDgp";
 import type { ScenarioSpec } from "../resolution/schemaV3";
 import type { PreparedDgp, PreparedNode } from "./prepare";
+import type { RootValueProvider } from "./evaluator";
+import type { GraphDocumentV3 } from "../resolution/schemaV3";
+import type { InferenceRunArtifact } from "../probabilistic/types";
+import { createScenarioValueProvider } from "../probabilistic/graphDocument";
+import { resolveDgp } from "../resolution/resolveDgp";
 
 export interface SimulationInterventionContext {
   nodeId: string;
@@ -51,7 +56,8 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
 export function runResolvedSimulation(
   resolution: ResolutionExecution,
   scenario: ScenarioSpec,
-  previous?: SimulationResult
+  previous?: SimulationResult,
+  externalProvider?: RootValueProvider
 ): SimulationResult {
   if (!resolution.ok) {
     return unavailableSimulationResult(scenario.seed, [
@@ -60,10 +66,45 @@ export function runResolvedSimulation(
     ], previous);
   }
   const prepared = bindExecutionScenario(prepareDgp(resolution.dgp), scenario);
-  return runPreparedSimulation(prepared, prepared.spec, previous);
+  return runPreparedSimulation(prepared, prepared.spec, previous, externalProvider);
 }
 
-function runPreparedSimulation(prepared: PreparedDgp, spec: SimulationSpec, previous?: SimulationResult): SimulationResult {
+/** Canonical document entry point, including graph-native factor sources and fitted-run bindings. */
+export function runGraphDocumentSimulation(
+  document: GraphDocumentV3,
+  artifacts: Readonly<Record<string, InferenceRunArtifact>> = {},
+  previous?: SimulationResult
+): SimulationResult {
+  const executable = document.scenario.generatedRows && document.scenario.generatedRows > 0
+    ? {
+        ...document,
+        scenario: {
+          ...document.scenario,
+          nodeViews: Object.fromEntries(Object.entries(document.scenario.nodeViews).map(([nodeId, view]) => [
+            nodeId,
+            { ...view, sampleSize: Math.max(1, Math.trunc(document.scenario.generatedRows!)) }
+          ]))
+        }
+      }
+    : document;
+  const scenarioProvider = createScenarioValueProvider(executable, artifacts);
+  if (scenarioProvider.blocked) {
+    return unavailableSimulationResult(document.scenario.seed, [
+      "Simulation disabled because an active scenario value source is unavailable.",
+      ...scenarioProvider.diagnostics
+    ], previous);
+  }
+  const result = runResolvedSimulation(resolveDgp(executable).execution, executable.scenario, previous, scenarioProvider.provider);
+  result.diagnostics.push(...scenarioProvider.diagnostics);
+  return result;
+}
+
+function runPreparedSimulation(
+  prepared: PreparedDgp,
+  spec: SimulationSpec,
+  previous?: SimulationResult,
+  externalProvider?: RootValueProvider
+): SimulationResult {
   const { activeGraph, order } = prepared;
   const diagnostics = [...prepared.diagnostics];
   if (!prepared.valid) {
@@ -90,10 +131,10 @@ function runPreparedSimulation(prepared: PreparedDgp, spec: SimulationSpec, prev
   if (prepared.preparedCopulaBlocks.length > 0) {
     for (const preparedBlock of prepared.preparedCopulaBlocks) Object.assign(blockDraw, drawCopulaBlockSample(preparedBlock, rng));
   }
-  const rootProvider = composeRootProviders(
+  const rootProvider = composeRootProviders(externalProvider, composeRootProviders(
     ({ nodeId }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined,
     createEmpiricalValueProvider(prepared.empiricalBlocks, rng, "representative")
-  );
+  ));
 
   for (const preparedNode of prepared.nodes) {
     const { id, mechanism, variable } = preparedNode;
@@ -129,7 +170,7 @@ function runPreparedSimulation(prepared: PreparedDgp, spec: SimulationSpec, prev
   // silence while the canvas kept drawing the cloud and the τ sliders kept moving.
   for (const status of prepared.inertCopulaBlocks) diagnostics.push(copulaInertReason(status, labelOf(activeGraph)));
   const analyticConditioning = shouldApplyAnalyticInference(requestedInference) ? candidateAnalyticConditioning : null;
-  const empirical = simulatePreparedEmpiricalDistributions(prepared);
+  const empirical = simulatePreparedEmpiricalDistributions(prepared, externalProvider);
   if (empirical.conditioning.activeConditions.length > 0 && empirical.conditioning.acceptedSamples === 0) {
     diagnostics.push("No empirical samples matched the active conditioning filters.");
   }

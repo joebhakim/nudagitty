@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { GraphDocument, ViewMode } from "@nudagitty/core";
+import type { GraphDocument, GraphModel, ViewMode } from "@nudagitty/core";
 import type { ResultPendingState } from "../app/types";
 import {
   graphAnalysisSignature,
@@ -12,14 +12,19 @@ import { transformView } from "../compute/viewTransforms";
 // output pipelines, plus the pending flags derived from comparing the requested signature to
 // the last settled one. Extracted verbatim from App() as a contiguous run of hooks — call
 // order and dependency arrays are unchanged.
-export function useDerivedGraphs(document: GraphDocument, viewMode: ViewMode) {
+export function useDerivedGraphs(
+  document: GraphDocument,
+  viewMode: ViewMode,
+  nativeSimulationIntent?: unknown,
+  causalAnalysisGraph: GraphModel = document.graph
+) {
   const visibleGraph = useMemo(() => transformView(document.graph, viewMode), [document.graph, viewMode]);
-  const analysisSignature = graphAnalysisSignature(document.graph);
-  const analysisGraph = useMemo(() => document.graph, [analysisSignature]);
+  const analysisSignature = graphAnalysisSignature(causalAnalysisGraph);
+  const analysisGraph = useMemo(() => causalAnalysisGraph, [analysisSignature]);
   const [analysisResultSignature, setAnalysisResultSignature] = useState(() => analysisSignature);
   const simulationGraphSignature = graphSimulationSignature(document.graph);
   const simulationGraph = useMemo(() => document.graph, [simulationGraphSignature]);
-  const simulationSignature = useMemo(() => `${simulationGraphSignature}::${JSON.stringify(document.simulation)}`, [document.simulation, simulationGraphSignature]);
+  const simulationSignature = useMemo(() => `${simulationGraphSignature}::${JSON.stringify(document.simulation)}::${JSON.stringify(nativeSimulationIntent ?? null)}`, [document.simulation, nativeSimulationIntent, simulationGraphSignature]);
   const [simulationResultSignature, setSimulationResultSignature] = useState(() => simulationSignature);
   const outputSignature = graphOutputSignature(document.graph);
   const outputGraph = useMemo(() => document.graph, [outputSignature]);

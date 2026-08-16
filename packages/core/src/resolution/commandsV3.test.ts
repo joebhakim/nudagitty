@@ -4,6 +4,7 @@ import { addEdge, addNode, createNode, normalizeEdgeMechanism } from "../graph";
 import { simpleEdge } from "../copulaVine";
 import { describeDatasetAsset, documentDatasetAssets } from "./datasetAssets";
 import { applyDgpCommand } from "./commandsV3";
+import { causalGraphProjection } from "./semanticProjection";
 import { migrateGraphDocumentV2 } from "./migrateV2";
 import { nodeDgpAxes } from "./provenanceV3";
 import { parameterRefKey } from "./schemaV3";
@@ -48,6 +49,54 @@ describe("schema-v3 authoring commands", () => {
       support: "none",
       certainty: "asserted"
     });
+  });
+
+  it("lets one canvas relation be statistical, causal, or both without conflating the layers", () => {
+    const document = createGraphDocumentV3({
+      kind: "dag",
+      nodes: [createNode("A", { x: 0, y: 0 }), createNode("B", { x: 160, y: 0 })],
+      edges: []
+    });
+    const added = applyDgpCommand(document, {
+      kind: "replace_graph",
+      graph: addEdge(document.graph, "A", "B", "directed")
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    const edge = added.document.graph.edges[0]!;
+
+    const statistical = applyDgpCommand(added.document, {
+      kind: "set_relation_semantics",
+      edgeId: edge.id,
+      statistical: true,
+      causal: false
+    });
+    expect(statistical.ok).toBe(true);
+    if (!statistical.ok) return;
+    expect(statistical.document.dgp.edgeRealizations[edge.id]?.kind).toBe("equation");
+    expect(causalGraphProjection(statistical.document).edges).toHaveLength(0);
+
+    const causal = applyDgpCommand(statistical.document, {
+      kind: "set_relation_semantics",
+      edgeId: edge.id,
+      statistical: false,
+      causal: true
+    });
+    expect(causal.ok).toBe(true);
+    if (!causal.ok) return;
+    expect(causal.document.dgp.edgeRealizations[edge.id]?.kind).toBe("structural_only");
+    expect(causalGraphProjection(causal.document).edges.map((candidate) => candidate.id)).toEqual([edge.id]);
+
+    const both = applyDgpCommand(causal.document, {
+      kind: "set_relation_semantics",
+      edgeId: edge.id,
+      statistical: true,
+      causal: true
+    });
+    expect(both.ok).toBe(true);
+    if (!both.ok) return;
+    expect(both.document.dgp.edgeRealizations[edge.id]?.kind).toBe("equation");
+    expect(causalGraphProjection(both.document).edges).toHaveLength(1);
   });
 
   it("adopts causal completeness only for an explicit question and invalidates it after a graph edit", () => {

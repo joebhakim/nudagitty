@@ -8,12 +8,12 @@ import type { FitSpec, GraphDocumentV3, ParameterRef } from "./schemaV3";
 import { parameterRefKey } from "./schemaV3";
 import { normalizeNodeMechanism, normalizeVariableModel } from "../graph";
 import { prepareResponseOperator } from "../simulation/response";
+import { emptyStatisticalModel, migrateGraphDocumentV4ToV5 } from "./migrateV4";
 
 export function exampleDocumentV3(id: string): GraphDocumentV3 | null {
   const fixture = (generatedExamples as unknown as Record<string, GraphDocumentV3>)[id];
   if (!fixture) return null;
-  const document = structuredClone(fixture);
-  document.schemaVersion = 4;
+  const document = migrateGraphDocumentV4ToV5(fixture);
   for (const node of document.graph.nodes) {
     const equation = document.dgp.nodeEquations[node.id];
     if (!equation) continue;
@@ -96,7 +96,7 @@ export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Unti
       ? [[edge.id, { kind: "equation" as const, edgeId: edge.id, template: defaultEdgeMechanism() }] as const]
       : []));
   const document: GraphDocumentV3 = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     id: `model-${Math.random().toString(36).slice(2, 10)}`,
     title,
     graph: stripLegacyAnalysisRoles(model),
@@ -109,13 +109,16 @@ export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Unti
       copulaBlocks: [],
       parameters: [],
       fits: [],
-      constraints: []
+      constraints: [],
+      statisticalModel: emptyStatisticalModel()
     },
     scenario: {
       seed: 1,
       overrides: {},
       selections: {},
-      nodeViews: Object.fromEntries(model.nodes.map((node) => [node.id, { ...node.variable.simulation }]))
+      nodeViews: Object.fromEntries(model.nodes.map((node) => [node.id, { ...node.variable.simulation }])),
+      valueSources: {},
+      runBindings: []
     },
     analysis: analysisIntentFromLegacyGraph(model),
     materialization: { status: "unresolved", parameters: [], artifacts: [], fits: {}, constraints: {} },
@@ -129,7 +132,17 @@ export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Unti
         survivalOutputs: []
       },
       sources: [],
-      causal: { status: "partial", completeFor: [], edgeAssertions: {} }
+      causal: {
+        status: "partial",
+        completeFor: [],
+        edgeAssertions: Object.fromEntries(model.edges.flatMap((edge) => edge.kind === "directed" ? [[edge.id, {
+          origin: "user_authored" as const,
+          support: "none" as const,
+          certainty: "asserted" as const,
+          sourceIds: [],
+          note: "Directed relation supplied when this graph document was created."
+        }]] : []))
+      }
     },
     updatedAt: nowIso()
   };
@@ -139,6 +152,6 @@ export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Unti
   });
   const resolution = resolveDgp(document);
   document.materialization = resolution.materialization;
-  if (!resolution.execution.ok) throw new Error(`Failed to construct executable schema-v4 document: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
+  if (!resolution.execution.ok) throw new Error(`Failed to construct executable schema-v5 document: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
   return document;
 }

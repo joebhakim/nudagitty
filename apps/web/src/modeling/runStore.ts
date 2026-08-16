@@ -1,9 +1,11 @@
-import type { InferenceResponse } from "@nudagitty/core";
+import { createInferenceRunArtifact } from "@nudagitty/core";
+import type { InferenceResponse, InferenceRunArtifact } from "@nudagitty/core";
 
 export interface StoredInferenceResult {
   id: string;
   modelTitle: string;
   response: InferenceResponse;
+  artifact?: InferenceRunArtifact;
 }
 
 const DATABASE = "nudagitty-inference";
@@ -73,19 +75,43 @@ export async function loadModelingWorkspace(): Promise<StoredModelingWorkspace |
 }
 
 export async function saveInferenceResult(result: StoredInferenceResult): Promise<void> {
-  if (typeof indexedDB === "undefined") return saveFallback(result);
+  const normalized = result.artifact ? result : {
+    ...result,
+    artifact: createInferenceRunArtifact(result.response.run, result.response.latentTrajectories)
+  };
+  if (typeof indexedDB === "undefined") return saveFallback(normalized);
   try {
     const database = await openDatabase();
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction(STORE, "readwrite");
-      transaction.objectStore(STORE).put(result);
+      transaction.objectStore(STORE).put(normalized);
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error ?? new Error("Could not save inference run."));
     });
     database.close();
   } catch {
-    saveFallback(result);
+    saveFallback(normalized);
   }
+}
+
+export async function saveInferenceArtifact(artifact: InferenceRunArtifact, modelTitle: string): Promise<void> {
+  await saveInferenceResult({
+    id: artifact.run.id,
+    modelTitle,
+    response: { run: artifact.run, ...(artifact.latentTrajectories ? { latentTrajectories: artifact.latentTrajectories } : {}) },
+    artifact
+  });
+}
+
+export async function loadInferenceArtifacts(refs: string[]): Promise<Record<string, InferenceRunArtifact>> {
+  const wanted = new Set(refs);
+  if (wanted.size === 0) return {};
+  const runs = await listInferenceResults();
+  const artifacts = runs.flatMap((stored) => {
+    const artifact = stored.artifact ?? createInferenceRunArtifact(stored.response.run, stored.response.latentTrajectories);
+    return wanted.has(artifact.hash) || wanted.has(artifact.run.id) ? [artifact] : [];
+  });
+  return Object.fromEntries(artifacts.flatMap((artifact) => [[artifact.hash, artifact], [artifact.run.id, artifact]]));
 }
 
 export async function listInferenceResults(): Promise<StoredInferenceResult[]> {

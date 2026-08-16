@@ -64,6 +64,7 @@ import {
   directedParents,
   analyzeGraph,
   analyzeQuestionSpace,
+  causalGraphProjection,
   coerceVariableValue,
   createNewNodeId,
   createNode,
@@ -86,7 +87,7 @@ import {
   normalizeNodeMechanism,
   ownableResponseParameters,
   runSimulation,
-  runResolvedSimulation,
+  runGraphDocumentSimulation,
   resolveDgp,
   legacyComputationDocumentV3,
   serializeModel,
@@ -111,6 +112,7 @@ import type {
   ParameterRef,
   GraphEdge,
   GraphModel,
+  InferenceRunArtifact,
   NodeMechanism,
   NodeResponseLaw,
   NodeRoleFlags,
@@ -256,6 +258,8 @@ import type { JointSourceCloud, CopulaCoupling } from "./canvas/types";
 import { applyFamilyChange } from "./editors/familyChange";
 import { DataPrepNote } from "./panels/DataPrepNote";
 import { SelectionEditor } from "./editors/VariableEditor";
+import { GraphInferencePanel } from "./modeling/GraphInferencePanel";
+import { loadInferenceArtifacts, saveInferenceArtifact } from "./modeling/runStore";
 import { useMediaQuery } from "./app/useMediaQuery";
 import { BibliographyPanel, EffectPanel, ImplicationPanel, SummaryPanel } from "./panels/analysis";
 import { AnalysisSampleBanner, DesignModulePanel, RoadmapTodoPanel, ScenarioPanel, SimulationDiagnosticsPanel, clampDrawCount } from "./panels/diagnostics";
@@ -448,15 +452,19 @@ export function App() {
   const setModelDirty = useWorkbenchStore((state) => state.setModelDirty);
   const setScatterPair = useWorkbenchStore((state) => state.setScatterPair);
   const [simulation, setSimulation] = useState<SimulationResult>(() =>
-    runResolvedSimulation(resolveDgp(authoringDocument).execution, authoringDocument.scenario));
+    runGraphDocumentSimulation(authoringDocument));
 
-  const [analysis, setAnalysis] = useState<AnalysisReport>(() => analyzeGraph(document.graph));
+  const [analysis, setAnalysis] = useState<AnalysisReport>(() => analyzeGraph(causalGraphProjection(authoringDocument, document.graph)));
   const snapshotInputRef = useRef<HTMLInputElement | null>(null);
   const [compactShareStatus, setCompactShareStatus] = useState<ShareStatus>("idle");
   const [fullShareStatus, setFullShareStatus] = useState<ShareStatus>("idle");
   const [paperNetworkOpen, setPaperNetworkOpen] = useState(() => hashMatchesPaperNetwork(window.location.hash));
   const [showExplanation, setShowExplanation] = useState(false);
   const [showDgp, setShowDgp] = useState(false);
+  const [showInference, setShowInference] = useState(false);
+  const [inferenceSelectionIds, setInferenceSelectionIds] = useState<string[]>([]);
+  const [inferencePanelNodeIds, setInferencePanelNodeIds] = useState<string[]>([]);
+  const [inferenceArtifacts, setInferenceArtifacts] = useState<Record<string, InferenceRunArtifact>>({});
   const [showInsight, setShowInsight] = useState(false);
   // The DGP module is now tabbed: structural equations · the confounder joint (copula) · replay (plasmode).
   // This merges the former separate "Joint / DGM" modal — same object, so they belong under one roof.
@@ -465,11 +473,35 @@ export function App() {
   const [couplingHint, setCouplingHint] = useState<string | null>(null);
   // When you wire an edge INTO a data variable, its dependence lands "not learned" — offer to fit it.
   const [wirePrompt, setWirePrompt] = useState<string | null>(null);
+  const [relationPrompt, setRelationPrompt] = useState<{ edgeIds: string[]; targetId: string } | null>(null);
   const [showGlossary, setShowGlossary] = useState(false);
   const [showOverlap, setShowOverlap] = useState(false);
   const [showData, setShowData] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [presentationMode, setPresentationMode] = useState(false);
+  const artifactRefs = useMemo(() => [...new Set((authoringDocument.scenario.runBindings ?? [])
+    .flatMap((binding) => [binding.artifactHash, binding.runId]))].sort(), [authoringDocument.scenario.runBindings]);
+  const artifactRefsSignature = artifactRefs.join("|");
+  useEffect(() => {
+    let cancelled = false;
+    void loadInferenceArtifacts(artifactRefs).then((artifacts) => {
+      if (!cancelled) setInferenceArtifacts((current) => ({ ...current, ...artifacts }));
+    });
+    return () => { cancelled = true; };
+  }, [artifactRefsSignature]);
+  const artifactReadinessSignature = (authoringDocument.scenario.runBindings ?? []).map((binding) =>
+    `${binding.id}:${inferenceArtifacts[binding.artifactHash]?.hash ?? inferenceArtifacts[binding.runId]?.hash ?? "missing"}`).sort().join("|");
+  const nativeSimulationIntent = useMemo(() => ({
+    statisticalModel: authoringDocument.dgp.statisticalModel,
+    valueSources: authoringDocument.scenario.valueSources,
+    runBindings: authoringDocument.scenario.runBindings,
+    generatedRows: authoringDocument.scenario.generatedRows,
+    artifactReadinessSignature
+  }), [artifactReadinessSignature, authoringDocument.dgp.statisticalModel, authoringDocument.scenario.generatedRows, authoringDocument.scenario.runBindings, authoringDocument.scenario.valueSources]);
+  const causalAnalysisGraph = useMemo(
+    () => causalGraphProjection(authoringDocument, document.graph),
+    [authoringDocument.metadata.causal.edgeAssertions, document.graph]
+  );
   const {
     visibleGraph,
     analysisSignature,
@@ -484,7 +516,8 @@ export function App() {
     resultsPending,
     pairwisePending,
     computationDocument
-  } = useDerivedGraphs(document, viewMode);
+  } = useDerivedGraphs(document, viewMode, nativeSimulationIntent, causalAnalysisGraph);
+  const simulationAuthoringDocument = useMemo(() => authoringDocument, [simulationSignature]);
   const estimatorPair = useMemo(
     () => reconcileScatterPair(computationDocument.graph, scatterPair, authoringDocument.analysis),
     [authoringDocument.analysis, computationDocument.graph, scatterPair]
@@ -684,11 +717,16 @@ export function App() {
   // Multi-select group actions (from the canvas action bar). Each folds into ONE commit.
   const wireManyToTarget = useCallback((sourceIds: string[], targetId: string) => {
     let graph = document.graph;
+    const existing = new Set(graph.edges.map((edge) => edge.id));
+    const added: string[] = [];
     for (const source of sourceIds) {
       if (source === targetId || !graph.nodes.some((node) => node.id === source)) continue;
-      graph = upsertEdge(graph, { id: edgeId(source, targetId, "directed"), source, target: targetId, kind: "directed" });
+      const id = edgeId(source, targetId, "directed");
+      graph = upsertEdge(graph, { id, source, target: targetId, kind: "directed" });
+      if (!existing.has(id)) added.push(id);
     }
     replaceGraph(graph);
+    if (added.length > 0) setRelationPrompt({ edgeIds: added, targetId });
   }, [document.graph, replaceGraph]);
   const adjustMany = useCallback((ids: string[]) => {
     const eligible = ids.filter((id) => {
@@ -741,6 +779,15 @@ export function App() {
     () => new Map(Object.entries(document.metadata.causal.edgeAssertions)),
     [document.metadata.causal.edgeAssertions]
   );
+  const relationSemanticsByEdgeId = useMemo(() => {
+    const factorRelations = new Set(Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {})
+      .flatMap((factor) => factor.relationIds));
+    return new Map(authoringDocument.graph.edges.map((edge) => {
+      const realization = authoringDocument.dgp.edgeRealizations[edge.id];
+      const statistical = factorRelations.has(edge.id) || Boolean(realization && realization.kind !== "structural_only" && realization.kind !== "legacy_noop");
+      return [edge.id, { statistical, causal: Boolean(authoringDocument.metadata.causal.edgeAssertions[edge.id]) }] as const;
+    }));
+  }, [authoringDocument.dgp.edgeRealizations, authoringDocument.dgp.statisticalModel?.factors, authoringDocument.graph.edges, authoringDocument.metadata.causal.edgeAssertions]);
   // The residual IS the estimated disturbance ε, so its check verdict lives on the always-shown ε satellites.
   // residualDiagnostics caches by fit signature, so recomputing every commit is cheap (only changed fits re-run).
   const [diagnosticsRunNonce, setDiagnosticsRunNonce] = useState(0);
@@ -773,7 +820,8 @@ export function App() {
     setAnalysis,
     setAnalysisResultSignature,
     simulationSignature,
-    simulationDocument: authoringDocument,
+    simulationDocument: simulationAuthoringDocument,
+    simulationArtifacts: inferenceArtifacts,
     setSimulation,
     setSimulationResultSignature
   });
@@ -942,6 +990,19 @@ export function App() {
     setSelection({ kind: "edge", id });
   }, []);
 
+  const openGraphInference = useCallback(() => {
+    const factors = Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {});
+    const available = new Set(factors.map((factor) => factor.nodeId));
+    let chosen = inferenceSelectionIds.filter((id) => available.has(id));
+    if (chosen.length === 0 && selection?.kind === "node" && available.has(selection.id)) chosen = [selection.id];
+    if (chosen.length === 0) {
+      const observed = new Set(authoringDocument.data.attachments.map((attachment) => attachment.nodeId));
+      chosen = factors.filter((factor) => observed.has(factor.nodeId)).map((factor) => factor.nodeId);
+    }
+    setInferencePanelNodeIds(chosen);
+    setShowInference(true);
+  }, [authoringDocument.data.attachments, authoringDocument.dgp.statisticalModel?.factors, inferenceSelectionIds, selection]);
+
   const createOrSelectEdge = useCallback((target: string) => {
     if (!edgeSource) {
       setEdgeSource(target);
@@ -958,11 +1019,23 @@ export function App() {
     selectEdge(id);
     setEdgeSource(null);
     replaceGraph(graph);
-    // Wiring into a still-reading data variable adds a NOT-LEARNED dependence — pause and offer to fit it.
-    const attached = authoringDocument.data.attachments.some((attachment) => attachment.nodeId === target);
-    const readsRows = authoringDocument.dgp.nodeSources[target]?.kind === "empirical";
-    setWirePrompt(attached && readsRows ? target : null);
-  }, [authoringDocument.data.attachments, authoringDocument.dgp.nodeSources, document.graph, edgeSource, replaceGraph, selectEdge]);
+    setWirePrompt(null);
+    setRelationPrompt({ edgeIds: [id], targetId: target });
+  }, [document.graph, edgeSource, replaceGraph, selectEdge]);
+
+  const chooseRelationSemantics = useCallback((statistical: boolean, causal: boolean) => {
+    if (!relationPrompt) return;
+    commitCommands(relationPrompt.edgeIds.map((edgeId) => ({
+      kind: "set_relation_semantics" as const,
+      edgeId,
+      statistical,
+      causal
+    })));
+    const attached = authoringDocument.data.attachments.some((attachment) => attachment.nodeId === relationPrompt.targetId);
+    const readsRows = authoringDocument.dgp.nodeSources[relationPrompt.targetId]?.kind === "empirical";
+    setWirePrompt(statistical && attached && readsRows ? relationPrompt.targetId : null);
+    setRelationPrompt(null);
+  }, [authoringDocument.data.attachments, authoringDocument.dgp.nodeSources, commitCommands, relationPrompt]);
 
   const updateModelFromText = useCallback(() => {
     const parsed = parseModel(modelText, document.title);
@@ -986,9 +1059,13 @@ export function App() {
     if (navigation === "push") window.history.pushState(null, "", exampleRoutePath(id));
   }, [openDocument, workbenchMode]);
 
-  const loadSnapshotState = useCallback((nextDocument: GraphDocumentV3, nextExampleId: string | null) => {
+  const loadSnapshotState = useCallback((nextDocument: GraphDocumentV3, nextExampleId: string | null, artifacts: InferenceRunArtifact[] = []) => {
     const canonical = documentMatchesExample(nextDocument, nextExampleId);
     openDocument(nextDocument, nextExampleId, !canonical);
+    if (artifacts.length > 0) {
+      setInferenceArtifacts(Object.fromEntries(artifacts.flatMap((artifact) => [[artifact.hash, artifact], [artifact.run.id, artifact]])));
+      for (const artifact of artifacts) void saveInferenceArtifact(artifact, nextDocument.title);
+    }
     setTool("select");
     setEdgeSource(null);
     setCompactShareStatus("idle");
@@ -1007,13 +1084,18 @@ export function App() {
       window.alert("This is not a valid Nudagitty snapshot.");
       return;
     }
-    loadSnapshotState(loaded.document, loaded.activeExampleId);
+    loadSnapshotState(loaded.document, loaded.activeExampleId, loaded.inferenceArtifacts);
   }, [loadSnapshotState]);
 
   const downloadSnapshot = useCallback(() => {
-    const snapshot = createWorkbenchSnapshot(authoringDocument, activeExampleId);
+    const uniqueArtifacts = new Map<string, InferenceRunArtifact>();
+    for (const binding of authoringDocument.scenario.runBindings ?? []) {
+      const artifact = inferenceArtifacts[binding.artifactHash] ?? inferenceArtifacts[binding.runId];
+      if (artifact) uniqueArtifacts.set(artifact.hash, artifact);
+    }
+    const snapshot = createWorkbenchSnapshot(authoringDocument, activeExampleId, [...uniqueArtifacts.values()]);
     downloadText(snapshotFilename(authoringDocument), JSON.stringify(snapshot, null, 2), "application/json");
-  }, [activeExampleId, authoringDocument]);
+  }, [activeExampleId, authoringDocument, inferenceArtifacts]);
 
   const copyCompactShareLink = useCallback(async () => {
     const url = await compactShareUrlForDocument(authoringDocument, activeExampleId);
@@ -1567,7 +1649,7 @@ export function App() {
       .map((id) => document.graph.edges.find((e) => e.id === id)?.target)
       .filter((t): t is string => t !== undefined))];
     return { ...state, targets, any: targets.length > 0 };
-  }, [document]);
+  }, [activeExampleId, authoringDocument, inferenceArtifacts]);
   const labelOf = useCallback(
     (id: string) => document.graph.nodes.find((n) => n.id === id)?.label ?? id,
     [document]
@@ -1613,6 +1695,7 @@ export function App() {
         nodeProvenanceById={provenance.nodes}
         edgeProvenanceById={provenance.edges}
         causalAssertionsByEdgeId={causalAssertionsByEdgeId}
+        relationSemanticsByEdgeId={relationSemanticsByEdgeId}
         causalGraphStatus={focusedCausalGraphStatus}
         onCausalGraphStatusChange={updateCausalGraphStatus}
         residualVerdicts={residualVerdicts}
@@ -1623,6 +1706,7 @@ export function App() {
         showNoiseNodes={showNoiseNodes}
         pending={resultsPending}
         onSelect={setSelection}
+        onMultiSelectionChange={setInferenceSelectionIds}
         onAddNode={addNodeAt}
         onMoveNode={(id, position) => replaceGraph(updateNode(document.graph, id, { position }))}
         onNodeClick={(id) => tool === "edge" ? createOrSelectEdge(id) : tool === "couple" ? createOrSelectCoupling(id) : selectNode(id)}
@@ -1638,6 +1722,24 @@ export function App() {
         onDeleteMany={deleteMany}
       />
       {couplingHint && <div className="couple-hint error" role="status">{couplingHint}</div>}
+      {relationPrompt && (() => {
+        const relation = document.graph.edges.find((edge) => edge.id === relationPrompt.edgeIds[0]);
+        if (!relation) return null;
+        const source = document.graph.nodes.find((node) => node.id === relation.source)?.label ?? relation.source;
+        const target = document.graph.nodes.find((node) => node.id === relation.target)?.label ?? relation.target;
+        const label = relationPrompt.edgeIds.length === 1 ? `${source} → ${target}` : `${relationPrompt.edgeIds.length} new relations into ${target}`;
+        return (
+          <div className="wire-prompt relation-semantics-prompt" role="dialog" aria-label="Choose relation meaning">
+            <span><b>{label}</b>: what {relationPrompt.edgeIds.length === 1 ? "does this relation" : "do these relations"} assert?</span>
+            <div className="wire-prompt-actions">
+              <button type="button" className="wp-fit" onClick={() => chooseRelationSemantics(true, true)}>Statistical + causal</button>
+              <button type="button" onClick={() => chooseRelationSemantics(true, false)}>Statistical only</button>
+              <button type="button" className="wp-leave" onClick={() => chooseRelationSemantics(false, true)}>Causal only</button>
+            </div>
+            <small>Statistical relations factorize or generate values. Causal relations enter identification and do(·) questions.</small>
+          </div>
+        );
+      })()}
       {wirePrompt && (() => {
         const wired = document.graph.nodes.find((n) => n.id === wirePrompt);
         if (!wired) return null;
@@ -1887,7 +1989,7 @@ export function App() {
           </> : <>
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
-            {!presentationActive && <IconButton label="Models & inference" onClick={() => { window.location.href = "/modeling.html"; }}><FlaskConical size={18} /></IconButton>}
+            {!presentationActive && <IconButton label="Fit / infer selected model" pressed={showInference} onClick={openGraphInference}><FlaskConical size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
             <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
@@ -1949,6 +2051,20 @@ export function App() {
       )}
       {showInsight && activeInsight && (
         <ExampleInsightModal insight={activeInsight} onClose={() => setShowInsight(false)} />
+      )}
+      {showInference && (
+        <GraphInferencePanel
+          document={authoringDocument}
+          selectedNodeIds={inferencePanelNodeIds}
+          onCommit={commitAuthoring}
+          onOpenDocument={(nextDocument, selectedNodeIds) => {
+            openDocument(nextDocument, null, true);
+            setInferencePanelNodeIds(selectedNodeIds);
+            setInferenceSelectionIds(selectedNodeIds);
+            window.history.pushState(null, "", WORKBENCH_ROUTE_PATH);
+          }}
+          onClose={() => setShowInference(false)}
+        />
       )}
       {showGlossary && (
         <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Glossary" onClick={() => setShowGlossary(false)}>

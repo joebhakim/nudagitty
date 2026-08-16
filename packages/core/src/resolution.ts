@@ -6,6 +6,8 @@ export * from "./resolution/commandsV3";
 export * from "./resolution/provenanceV3";
 export * from "./resolution/lifecycleV3";
 export * from "./resolution/migrateV3";
+export * from "./resolution/migrateV4";
+export * from "./resolution/semanticProjection";
 export * from "./resolution/projectionV2";
 export * from "./resolution/examplesV3";
 export * from "./resolution/parameterSlots";

@@ -130,19 +130,30 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   selectedRef.current = selectedIds;
   const wireArmedRef = useRef(false);
   wireArmedRef.current = wireArmed;
-  const clearMulti = useCallback(() => { setWireArmed(false); setSelectedIds(new Set()); props.onSelect(null); }, [props.onSelect]);
+  const clearMulti = useCallback(() => {
+    setWireArmed(false);
+    setSelectedIds(new Set());
+    props.onMultiSelectionChange?.([]);
+    props.onSelect(null);
+  }, [props.onMultiSelectionChange, props.onSelect]);
   // The node's own click handler (below) routes here with the modifier state — react-flow's own
   // onNodeClick never fires because the node stops propagation. Plain click = single; shift/⌘ = toggle;
   // while wire-armed, a click picks the target and wires all selected into it.
   const handleNodeSelect = useCallback((id: string, event: React.MouseEvent) => {
     if (wireArmedRef.current) { props.onWireMany?.([...selectedRef.current], id); clearMulti(); return; }
     if (event.shiftKey || event.metaKey || event.ctrlKey) {
-      setSelectedIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        props.onMultiSelectionChange?.([...next]);
+        return next;
+      });
       return;
     }
     setSelectedIds(new Set([id]));
+    props.onMultiSelectionChange?.([id]);
     props.onNodeClick(id);
-  }, [clearMulti, props.onWireMany, props.onNodeClick]);
+  }, [clearMulti, props.onMultiSelectionChange, props.onWireMany, props.onNodeClick]);
   const computedNodes = useMemo<FlowGraphNode[]>(() => props.graph.nodes.map((node) => {
     const selected = selectedIds.has(node.id);
     return {
@@ -280,12 +291,13 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         pinned: props.edgeProvenanceById.get(edge.id) === "fitted",
         showProvenance: props.showProvenance,
         causalBasis: props.causalAssertionsByEdgeId.get(edge.id),
+        relationSemantics: props.relationSemanticsByEdgeId.get(edge.id),
         inert: props.inertEdgeIds?.has(edge.id) ?? false,
         onSelect: props.onEdgeClick
       },
       className: `prov-${props.edgeProvenanceById.get(edge.id) ?? "authored"}`
     };
-  }), [denseEdges, hiddenNodeIds, liveNodesById, props.causalAssertionsByEdgeId, props.disabledEdgeIds, props.edgeMechanisms, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.selection, props.showProvenance]);
+  }), [denseEdges, hiddenNodeIds, liveNodesById, props.causalAssertionsByEdgeId, props.disabledEdgeIds, props.edgeMechanisms, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.relationSemanticsByEdgeId, props.selection, props.showProvenance]);
 
   useEffect(() => {
     setNodes(computedNodes); // computedNodes.selected already reflects selectedIds — no merge needed
@@ -370,12 +382,13 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         if (x >= left && x <= right && y >= top && y <= bottom) ids.push(id);
       });
       setSelectedIds(new Set(ids));
+      props.onMultiSelectionChange?.(ids);
       if (ids.length === 1) props.onNodeClick(ids[0]!);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up, { once: true });
     return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
-  }, [marquee, props.onNodeClick]);
+  }, [marquee, props.onMultiSelectionChange, props.onNodeClick]);
   const marqueeBox = marquee && frameRef.current ? (() => {
     const r = frameRef.current.getBoundingClientRect();
     return { left: Math.min(marquee.sx, marquee.cx) - r.left, top: Math.min(marquee.sy, marquee.cy) - r.top, width: Math.abs(marquee.cx - marquee.sx), height: Math.abs(marquee.cy - marquee.sy) };
@@ -410,7 +423,11 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
             // With the "Variable" tool active, a single click on the canvas drops a new node (the
             // toolbar button was otherwise inert on the React-Flow canvas — only double-click added).
             if (props.tool === "node") props.onAddNode(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
-            else props.onSelect(null);
+            else {
+              setSelectedIds(new Set());
+              props.onMultiSelectionChange?.([]);
+              props.onSelect(null);
+            }
           }}
           proOptions={{ hideAttribution: true }}
         >
@@ -583,7 +600,9 @@ function FlowGraphEdge(props: FlowEdgeProps<FlowGraphEdge>) {
   const visiblePath = edgeVisibleStrokePath(data.geometry, startArrow, endArrow);
   return (
     <g className={flowEdgeClassName(data, props.selected)}>
-      <title>{edgeMechanismTitle(data.edge, data.source, data.target, data.mechanism)}</title>
+      <title>{edgeMechanismTitle(data.edge, data.source, data.target, data.mechanism)}{data.relationSemantics
+        ? ` Relation semantics: ${data.relationSemantics.statistical && data.relationSemantics.causal ? "statistical and causal" : data.relationSemantics.statistical ? "statistical only" : "causal only"}.`
+        : ""}</title>
       <path
         d={path}
         className="edge-hit"
@@ -634,6 +653,13 @@ function FlowGraphArrowLayer({ edges }: { edges: FlowGraphEdge[] }) {
               {data.showProvenance && edge.selected && data.causalBasis && (
                 <text className="edge-causal-basis" x={label.x} y={label.y + 18}>
                   {causalBasisLabel(data.causalBasis)}
+                </text>
+              )}
+              {edge.selected && data.relationSemantics && (
+                <text className="edge-relation-semantics" x={label.x} y={label.y + (data.showProvenance && data.causalBasis ? 32 : 18)}>
+                  {data.relationSemantics.statistical ? "P · statistical" : ""}
+                  {data.relationSemantics.statistical && data.relationSemantics.causal ? "   " : ""}
+                  {data.relationSemantics.causal ? "do · causal" : ""}
                 </text>
               )}
             </g>

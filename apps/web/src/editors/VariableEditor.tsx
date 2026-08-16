@@ -682,6 +682,13 @@ export function VariableEditor(props: {
         {(() => {
           const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
           const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
+          const scenarioSource = props.intent.scenario.valueSources?.[node.id];
+          const factorSource = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model"
+            ? scenarioSource
+            : null;
+          const scenarioRowSource = scenarioSource?.kind === "preserve_rows" || scenarioSource?.kind === "resample_rows"
+            ? scenarioSource
+            : null;
           const generationMode = nodeGenerationMode(props.intent, node.id);
           const usesObservedRows = generationMode === "empirical";
           const generates = generationMode === "independent" || generationMode === "conditional";
@@ -724,7 +731,7 @@ export function VariableEditor(props: {
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
-              {(isData || generationMode === "copula") && (
+              {!factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
                 <label className="generation-source compact-source-row">
                   <span>source</span>
                   <select aria-label={`${node.id} generation source`} value={generationMode === "empirical" ? "empirical" : generationMode === "copula" ? "copula" : "equation"}
@@ -735,7 +742,26 @@ export function VariableEditor(props: {
                   </select>
                 </label>
               )}
-              {generationMode === "copula" ? (
+              {factorSource ? (
+                <div className="generation-regime-card statistical-factor-regime">
+                  <div className="generation-regime-summary">
+                    <strong>{factorSource.kind === "fitted_model" ? "Fitted probability factor" : "Authored probability factor"}</strong>
+                    <span>{factorSource.kind === "fitted_model"
+                      ? "an explicitly selected immutable inference run supplies the parameters"
+                      : "the factor's working parameter values generate this variable"}</span>
+                  </div>
+                  <code>{factorSource.factorId}</code>
+                  <p className="generation-empty">Fit, inspect, or change this source in <b>Fit / infer selected model</b>. Observation remains a separate data attachment.</p>
+                </div>
+              ) : scenarioRowSource ? (
+                <div className="generation-regime-card empirical-regime">
+                  <div className="generation-regime-summary">
+                    <strong>{scenarioRowSource.kind === "preserve_rows" ? "Observed rows · preserved order" : "Observed rows · resampled jointly"}</strong>
+                    <span>the scenario source is explicit and separate from this variable's probability factor</span>
+                  </div>
+                  <p className="generation-empty">Change this source from <b>Fit / infer selected model</b>, or use the data/replay controls for a joint empirical block.</p>
+                </div>
+              ) : generationMode === "copula" ? (
                 <div className="generation-regime-card copula-regime">
                   <div className="generation-regime-summary">
                     <strong>{copulaMembers.join(" · ") || "Joint source block"}</strong>

@@ -37,6 +37,7 @@ import { clampProbability, inverseStandardNormalCdf, standardNormalCdf } from ".
 import { choleskyDecomposition } from "../stats/linalg";
 import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
+import type { RootValueProvider } from "./evaluator";
 
 export interface EmpiricalSimulation {
   byNode: Record<string, SimulatedEmpiricalDistribution>;
@@ -84,7 +85,10 @@ export function simulateEmpiricalDistributions(
 }
 
 /** Internal prepared-plan entry point; deliberately omitted from the package barrel. */
-export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): EmpiricalSimulation {
+export function simulatePreparedEmpiricalDistributions(
+  prepared: PreparedDgp,
+  externalProvider?: RootValueProvider
+): EmpiricalSimulation {
   const { spec } = prepared;
   const sampleCount = prepared.sampleCount;
   const samples: Record<string, number[]> = Object.fromEntries(prepared.order.map((id) => [id, []]));
@@ -98,21 +102,24 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
   // ABSENT from runSimulation, which is how the analytic path came to be computed from independent roots.
   const blocks = prepared.activeCopulaBlocks;
   const preparedBlocks = prepared.preparedCopulaBlocks;
-  const linearGaussianImportance = simulatePreparedLinearGaussianImportanceResult(prepared, sampleCount, rng);
-  if (linearGaussianImportance.ok) return linearGaussianImportance.value;
+  const linearGaussianImportance = externalProvider
+    ? null
+    : simulatePreparedLinearGaussianImportanceResult(prepared, sampleCount, rng);
+  if (linearGaussianImportance?.ok) return linearGaussianImportance.value;
   // Fast path: unconditioned forward sampling (no rejection/importance) via the compiled loop.
   // Copula blocks ride the same fast path — draw the coupled values up front and supply them independently
   // of dynamic interventions, instead of forcing the provider through an intervention callback.
   if (conditions.length === 0) {
     const compiled = compilePreparedModelResult(prepared);
     if (compiled.ok) {
-      let rootProvider: ((context: { nodeId: string; sampleIndex: number }) => number | undefined) | undefined;
+      let blockProvider: ((context: { nodeId: string; sampleIndex: number }) => number | undefined) | undefined;
       if (blocks.length > 0) {
         const blockSamples = drawBlockSamplesCached(preparedBlocks, sampleCount, spec, prepared, rng);
-        rootProvider = ({ nodeId, sampleIndex }) => Object.hasOwn(blockSamples, nodeId)
+        blockProvider = ({ nodeId, sampleIndex }) => Object.hasOwn(blockSamples, nodeId)
           ? (blockSamples[nodeId]?.[sampleIndex] ?? 0)
           : undefined;
       }
+      const rootProvider = composeRootProviders(externalProvider, blockProvider);
       const { samples } = runPreparedCompiledForward(compiled.value, spec, rng, sampleCount, { rootProvider });
       const logWeights = new Array<number>(sampleCount).fill(0);
       const weights = normalizedWeights(logWeights);
@@ -143,10 +150,10 @@ export function simulatePreparedEmpiricalDistributions(prepared: PreparedDgp): E
     // root provider after dynamic and hard interventions have had precedence.
     const blockDraw: Record<string, number> = {};
     for (const pb of preparedBlocks) Object.assign(blockDraw, drawCopulaBlockSample(pb, rng));
-    const rootProvider = composeRootProviders(
+    const rootProvider = composeRootProviders(externalProvider, composeRootProviders(
       ({ nodeId }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined,
       empiricalProvider
-    );
+    ));
     let logWeight = 0;
     let possible = true;
     let guidedThisSample = false;

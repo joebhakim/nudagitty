@@ -36,8 +36,21 @@ export interface CompiledProbabilisticModel {
   logLikelihood(parameters: Record<string, number[]>): number;
   logPrior(parameters: Record<string, number[]>): number;
   logJoint(parameters: Record<string, number[]>): number;
+  hasLatentVariables: boolean;
+  latentSites: LatentSite[];
+  initializeLatents(parameters: Record<string, number[]>, random: RandomSource): LatentState;
+  logRowState(parameters: Record<string, number[]>, latents: LatentState, row: number): number;
+  logJointState(parameters: Record<string, number[]>, latents: LatentState): number;
   observedValues(variableId: string): number[];
   simulate(parameters: Record<string, number[]>, random: RandomSource): Record<string, number[]>;
+}
+
+export type LatentState = Record<string, number[]>;
+
+export interface LatentSite {
+  variableId: string;
+  row: number;
+  support: "continuous" | "count" | { kind: "finite"; values: number[] };
 }
 
 function parameterSize(spec: ParameterSpec): number {
@@ -182,7 +195,6 @@ function validateNormalizedModel(model: ProbabilisticModel, data: ModelData): Mo
     for (const id of references.variables) issues.push({ severity: "error", code: "data_dependent_prior", message: `Prior for ${parameter.id} references row variable ${id}.` });
   }
   for (const variable of model.variables) {
-    if (variable.role === "latent") issues.push({ severity: "error", code: "latent_backend_required", message: `${variable.id} is a latent node. The built-in optimizer backend does not integrate or sample latent states; use a marginalized distribution or another backend.`, path: `variables.${variable.id}` });
     if ((variable.role === "input" || variable.role === "observed") && !variable.observation) issues.push({ severity: "error", code: "missing_observation", message: `${variable.id} must name a dataset column.` });
     if (variable.role !== "input" && !variable.distribution) issues.push({ severity: "error", code: "missing_distribution", message: `${variable.id} needs a distribution.` });
     if (variable.observation) {
@@ -202,11 +214,11 @@ function validateNormalizedModel(model: ProbabilisticModel, data: ModelData): Mo
       const parentIndexes: number[] = [];
       for (const parentId of variable.conditionalOn ?? []) {
         const parent = model.variables.find((candidate) => candidate.id === parentId);
-        if (!parent?.observation) {
+        if (!parent?.observation && parent?.role !== "latent") {
           issues.push({ severity: "error", code: "unobserved_likelihood_parent", message: `${variable.id}'s likelihood needs ${parentId}, but that parent is not attached to row data.` });
-        } else if (parent.observation.datasetId !== variable.observation.datasetId) {
+        } else if (parent?.observation && parent.observation.datasetId !== variable.observation.datasetId) {
           issues.push({ severity: "error", code: "cross_plate_dependency", message: `${variable.id} and parent ${parentId} are on different datasets; an explicit join or group plate is required.` });
-        } else if (dataset) {
+        } else if (parent?.observation && dataset) {
           parentIndexes.push(dataset.columns.indexOf(parent.observation.column));
         }
       }
@@ -221,6 +233,9 @@ function validateNormalizedModel(model: ProbabilisticModel, data: ModelData): Mo
     if (!variableIds.has(assertion.cause) || !variableIds.has(assertion.effect)) issues.push({ severity: "error", code: "invalid_causal_assertion", message: `Causal assertion ${assertion.id} names an unknown variable.` });
   }
   const attachedDatasets = new Set(model.variables.flatMap((variable) => variable.observation ? [variable.observation.datasetId] : []));
+  if (model.variables.some((variable) => variable.role === "latent") && !model.defaultDatasetId && attachedDatasets.size !== 1) {
+    issues.push({ severity: "error", code: "ambiguous_latent_plate", message: "Row-latent variables require one explicit defaultDatasetId." });
+  }
   if (!model.defaultDatasetId && attachedDatasets.size > 1 && model.variables.some((variable) => variable.role === "generated" && !variable.observation)) {
     issues.push({ severity: "error", code: "ambiguous_generated_plate", message: "Generated variables without observation bindings need defaultDatasetId when the model uses more than one dataset." });
   }
@@ -355,6 +370,69 @@ export function compileProbabilisticModel(model: ProbabilisticModel, data: Model
     return total;
   };
 
+  const latentVariables = ordered.filter((variable) => variable.role === "latent");
+  const latentDatasetId = normalizedModel.defaultDatasetId
+    ?? [...new Set(normalizedVariables.flatMap((variable) => variable.observation ? [variable.observation.datasetId] : []))][0];
+  const latentDataset = latentDatasetId ? data[latentDatasetId] : undefined;
+  const latentRowCount = latentVariables.length > 0 ? latentDataset?.rows.length ?? normalizedModel.defaultRows ?? 1 : 0;
+  const supportOf = (variable: RandomVariableSpec): LatentSite["support"] => {
+    if (variable.distribution?.family === "bernoulli") return { kind: "finite", values: [0, 1] };
+    if (variable.distribution?.family === "categorical") {
+      return { kind: "finite", values: variable.distribution.probabilities.map((_, index) => index) };
+    }
+    if (variable.distribution?.family === "poisson") return "count";
+    return "continuous";
+  };
+  const latentSites: LatentSite[] = latentVariables.flatMap((variable) =>
+    Array.from({ length: latentRowCount }, (_, row) => ({ variableId: variable.id, row, support: supportOf(variable) })));
+
+  const initializeLatents = (parameters: Record<string, number[]>, random: RandomSource): LatentState => {
+    const state: LatentState = Object.fromEntries(latentVariables.map((variable) => [variable.id, []]));
+    for (let rowIndex = 0; rowIndex < latentRowCount; rowIndex += 1) {
+      const row = latentDataset?.rows[rowIndex] ?? [];
+      const context = contextForRow(latentDatasetId ?? "__generated__", row, parameters, true);
+      for (const variable of ordered) {
+        if (variable.role !== "latent" || !variable.distribution) continue;
+        const value = sampleDistribution(variable.distribution, context, random);
+        context.variables[variable.id] = value;
+        state[variable.id]!.push(value);
+      }
+    }
+    return state;
+  };
+
+  const logRowState = (parameters: Record<string, number[]>, latents: LatentState, rowIndex: number) => {
+    const row = latentDataset?.rows[rowIndex] ?? [];
+    const context = contextForRow(latentDatasetId ?? "__generated__", row, parameters, true);
+    for (const variable of latentVariables) {
+      const value = latents[variable.id]?.[rowIndex];
+      if (!Number.isFinite(value)) return Number.NEGATIVE_INFINITY;
+      context.variables[variable.id] = value!;
+    }
+    let total = 0;
+    for (const variable of ordered) {
+      if ((variable.role !== "observed" && variable.role !== "latent") || !variable.distribution) continue;
+      const value = context.variables[variable.id];
+      if (!Number.isFinite(value)) continue;
+      if (!(variable.conditionalOn ?? []).every((parent) => Number.isFinite(context.variables[parent]))) {
+        return Number.NEGATIVE_INFINITY;
+      }
+      total += logProbability(variable.distribution, value!, context);
+      if (!Number.isFinite(total)) return Number.NEGATIVE_INFINITY;
+    }
+    return total;
+  };
+
+  const logJointState = (parameters: Record<string, number[]>, latents: LatentState) => {
+    if (latentVariables.length === 0) return logPrior(parameters) + logLikelihood(parameters);
+    let total = logPrior(parameters);
+    for (let rowIndex = 0; rowIndex < latentRowCount; rowIndex += 1) {
+      total += logRowState(parameters, latents, rowIndex);
+      if (!Number.isFinite(total)) return Number.NEGATIVE_INFINITY;
+    }
+    return total;
+  };
+
   const observedValues = (variableId: string) => {
     const variable = variableById.get(variableId);
     if (!variable?.observation) return [];
@@ -414,6 +492,11 @@ export function compileProbabilisticModel(model: ProbabilisticModel, data: Model
     logLikelihood,
     logPrior,
     logJoint: (parameters) => logLikelihood(parameters) + logPrior(parameters),
+    hasLatentVariables: latentVariables.length > 0,
+    latentSites,
+    initializeLatents,
+    logRowState,
+    logJointState,
     observedValues,
     simulate
   };

@@ -75,7 +75,7 @@ describe("probabilistic model compiler", () => {
     expect(run.point.school_effect![0]).toBeLessThan(28);
   });
 
-  it("declines generic latent states instead of silently ignoring them", () => {
+  it("requires an explicit row plate for latent states", () => {
     const model: ProbabilisticModel = {
       schemaVersion: 1,
       id: "latent",
@@ -83,7 +83,10 @@ describe("probabilistic model compiler", () => {
       parameters: [],
       variables: [{ id: "z", role: "latent", distribution: { family: "normal", location: { kind: "constant", value: 0 }, scale: { kind: "constant", value: 1 } } }]
     };
-    expect(() => compileProbabilisticModel(model, {} as ModelData)).toThrow(/does not integrate or sample latent states/);
+    expect(() => compileProbabilisticModel(model, {} as ModelData)).toThrow(/explicit defaultDatasetId/);
+    expect(compileProbabilisticModel({ ...model, defaultRows: 2, defaultDatasetId: "generated" }, {
+      generated: { name: "generated", source: "test", columns: [], rows: [[], []], covariates: [] }
+    }).hasLatentVariables).toBe(true);
   });
 
   it("returns predictive replications without overwriting observations", () => {

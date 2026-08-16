@@ -6,6 +6,7 @@ import type {
   InferenceRequest,
   InferenceResponse,
   InferenceRun,
+  LatentEstimate,
   ParameterDraw,
   ParameterEstimate,
   PredictiveResult
@@ -217,7 +218,10 @@ function samplePosterior(compiled: CompiledProbabilisticModel, plan: InferencePl
   acceptanceRate: number;
   iterations: number;
   warnings: string[];
+  latentSummaries?: LatentEstimate[];
+  latentTrajectories?: Record<string, number[][]>;
 } {
+  if (compiled.hasLatentVariables) return sampleLatentPosterior(compiled, plan);
   if (compiled.unconstrainedDimension === 0) return { draws: [], acceptanceRate: 1, iterations: 0, warnings: ["The model has no free parameters."] };
   const chains = Math.max(1, plan.sampling?.chains ?? 4);
   const warmup = Math.max(0, plan.sampling?.warmup ?? 500);
@@ -267,6 +271,135 @@ function samplePosterior(compiled: CompiledProbabilisticModel, plan: InferencePl
   return { draws, acceptanceRate, iterations: chains * (warmup + wanted * thin), warnings };
 }
 
+function sampleLatentPosterior(compiled: CompiledProbabilisticModel, plan: InferencePlan): {
+  draws: ParameterDraw[];
+  acceptanceRate: number;
+  iterations: number;
+  warnings: string[];
+  latentSummaries: LatentEstimate[];
+  latentTrajectories?: Record<string, number[][]>;
+} {
+  const chains = Math.max(1, plan.sampling?.chains ?? 4);
+  const warmup = Math.max(0, plan.sampling?.warmup ?? 500);
+  const wanted = Math.max(1, plan.sampling?.draws ?? 1_000);
+  const thin = Math.max(1, plan.sampling?.thin ?? 1);
+  const draws: ParameterDraw[] = [];
+  const traces = new Map<string, number[]>();
+  let acceptedParameters = 0;
+  let proposedParameters = 0;
+  for (let chain = 0; chain < chains; chain += 1) {
+    const random = createRandomSource(plan.seed + chain * 1_000_003);
+    let point = compiled.initialUnconstrained.map((value) => value + random.normal() * 0.05);
+    let parameters = compiled.constrain(point);
+    const latents = compiled.initializeLatents(parameters, random);
+    let score = compiled.logJointState(parameters, latents) + compiled.logJacobian(point);
+    let parameterScale = (plan.sampling?.stepScale ?? 0.25) / Math.sqrt(Math.max(1, compiled.unconstrainedDimension));
+    let acceptedWindow = 0;
+    const siteScales = new Map(compiled.latentSites.map((site) => {
+      const value = latents[site.variableId]?.[site.row] ?? 0;
+      return [`${site.variableId}:${site.row}`, Math.max(0.1, Math.abs(value) * 0.2)];
+    }));
+    const totalIterations = warmup + wanted * thin;
+    let kept = 0;
+    for (let iteration = 0; iteration < totalIterations; iteration += 1) {
+      if (compiled.unconstrainedDimension > 0) {
+        const proposal = point.map((value) => value + random.normal() * parameterScale);
+        const proposalParameters = compiled.constrain(proposal);
+        const proposalScore = compiled.logJointState(proposalParameters, latents) + compiled.logJacobian(proposal);
+        const accepted = Math.log(Math.max(Number.MIN_VALUE, random.uniform())) < proposalScore - score;
+        proposedParameters += 1;
+        if (accepted) {
+          point = proposal;
+          parameters = proposalParameters;
+          score = proposalScore;
+          acceptedParameters += 1;
+          acceptedWindow += 1;
+        }
+      }
+
+      for (const site of compiled.latentSites) {
+        const values = latents[site.variableId]!;
+        const current = values[site.row]!;
+        const oldRowScore = compiled.logRowState(parameters, latents, site.row);
+        if (typeof site.support === "object") {
+          const candidateScores = site.support.values.map((candidate) => {
+            values[site.row] = candidate;
+            return compiled.logRowState(parameters, latents, site.row);
+          });
+          const maximum = Math.max(...candidateScores);
+          const weights = candidateScores.map((candidate) => Number.isFinite(candidate) ? Math.exp(candidate - maximum) : 0);
+          const threshold = random.uniform() * weights.reduce((sum, weight) => sum + weight, 0);
+          let cumulative = 0;
+          let chosen = current;
+          for (let index = 0; index < weights.length; index += 1) {
+            cumulative += weights[index]!;
+            if (threshold <= cumulative) { chosen = site.support.values[index]!; break; }
+          }
+          values[site.row] = chosen;
+          const newRowScore = compiled.logRowState(parameters, latents, site.row);
+          score += newRowScore - oldRowScore;
+        } else {
+          const proposal = site.support === "count"
+            ? current === 0 ? (random.uniform() < 0.5 ? 0 : 1) : current + (random.uniform() < 0.5 ? -1 : 1)
+            : current + random.normal() * siteScales.get(`${site.variableId}:${site.row}`)!;
+          values[site.row] = proposal;
+          const newRowScore = compiled.logRowState(parameters, latents, site.row);
+          const accepted = Math.log(Math.max(Number.MIN_VALUE, random.uniform())) < newRowScore - oldRowScore;
+          if (accepted) score += newRowScore - oldRowScore;
+          else values[site.row] = current;
+        }
+      }
+
+      if (compiled.unconstrainedDimension > 0 && iteration < warmup && (iteration + 1) % 25 === 0) {
+        const targetAcceptance = compiled.unconstrainedDimension === 1 ? 0.44 : 0.234;
+        parameterScale *= Math.exp(Math.max(-0.5, Math.min(0.5, acceptedWindow / 25 - targetAcceptance)));
+        acceptedWindow = 0;
+      }
+      if (iteration >= warmup && (iteration - warmup) % thin === 0) {
+        draws.push({ chain, iteration: kept, values: structuredClone(parameters) });
+        for (const site of compiled.latentSites) {
+          const key = `${site.variableId}:${site.row}`;
+          const values = traces.get(key) ?? [];
+          values.push(latents[site.variableId]![site.row]!);
+          traces.set(key, values);
+        }
+        kept += 1;
+      }
+    }
+  }
+  const latentSummaries: LatentEstimate[] = compiled.latentSites.map((site) => {
+    const values = (traces.get(`${site.variableId}:${site.row}`) ?? []).slice().sort((left, right) => left - right);
+    return {
+      variableId: site.variableId,
+      row: site.row,
+      mean: mean(values),
+      standardDeviation: Math.sqrt(sampleVariance(values)),
+      lower90: quantile(values, 0.05),
+      upper90: quantile(values, 0.95)
+    };
+  });
+  const acceptanceRate = proposedParameters === 0 ? 1 : acceptedParameters / proposedParameters;
+  const warnings = ["Row-latent inference uses the reference blocked Metropolis backend; inspect mixing before scientific use."];
+  if (proposedParameters > 0 && (acceptanceRate < 0.1 || acceptanceRate > 0.7)) {
+    warnings.push(`Parameter-block acceptance rate ${acceptanceRate.toFixed(2)} is outside the useful range.`);
+  }
+  const latentTrajectories = plan.latentRetention === "all"
+    ? Object.fromEntries([...new Set(compiled.latentSites.map((site) => site.variableId))].map((variableId) => [
+      variableId,
+      compiled.latentSites.filter((site) => site.variableId === variableId)
+        .map((site) => traces.get(`${site.variableId}:${site.row}`) ?? [])
+    ]))
+    : undefined;
+  return {
+    draws,
+    acceptanceRate,
+    iterations: chains * (warmup + wanted * thin),
+    warnings,
+    latentSummaries,
+    ...(latentTrajectories ? { latentTrajectories } : {})
+  };
+}
+
 export function generatePredictiveCheck(
   compiled: CompiledProbabilisticModel,
   run: InferenceRun,
@@ -301,6 +434,9 @@ export function generatePredictiveCheck(
 
 export function runInference(request: InferenceRequest, now = new Date()): InferenceResponse {
   const compiled = compileProbabilisticModel(request.model, request.data);
+  if (compiled.hasLatentVariables && request.plan.method !== "metropolis") {
+    throw new Error("MLE/MAP for non-marginalized row-latent variables is not implemented. Use posterior sampling or express an analytically marginalized distribution.");
+  }
   const createdAt = now.toISOString();
   const warnings = compiled.issues.filter((issue) => issue.severity === "warning").map((issue) => issue.message);
   let estimates: ParameterEstimate[];
@@ -310,6 +446,8 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
   let converged = true;
   let objective: number | undefined;
   let acceptanceRate: number | undefined;
+  let latentSummaries: LatentEstimate[] | undefined;
+  let latentTrajectories: Record<string, number[][]> | undefined;
   if (request.plan.method === "metropolis") {
     const posterior = samplePosterior(compiled, request.plan);
     draws = posterior.draws;
@@ -321,6 +459,8 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
     iterations = posterior.iterations;
     acceptanceRate = posterior.acceptanceRate;
     warnings.push(...posterior.warnings);
+    latentSummaries = posterior.latentSummaries;
+    latentTrajectories = posterior.latentTrajectories;
     const worstRHat = Math.max(...estimates.map((estimate) => estimate.rHat ?? 1));
     if (worstRHat > 1.05) warnings.push(`At least one parameter has R-hat ${worstRHat.toFixed(2)}; the chains may not have mixed.`);
     converged = worstRHat <= 1.1;
@@ -348,9 +488,12 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
     completedAt,
     status: "completed",
     method: request.plan.method,
+    ...(request.selection ? { selection: structuredClone(request.selection) } : {}),
+    ...(request.compatibilitySignature ? { compatibilitySignature: request.compatibilitySignature } : {}),
     estimates,
     point,
     draws,
+    ...(latentSummaries ? { latentSummaries } : {}),
     diagnostics: {
       converged,
       iterations,
@@ -362,6 +505,7 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
   const predictivePlan = request.plan.predictive;
   return {
     run,
+    ...(latentTrajectories ? { latentTrajectories } : {}),
     ...(predictivePlan && predictivePlan.variableIds.length > 0 ? {
       predictive: generatePredictiveCheck(compiled, run, predictivePlan.variableIds, predictivePlan.draws ?? 50, request.plan.seed + 991)
     } : {})

@@ -26,7 +26,10 @@ import type {
   EquationFitSpec,
   GraphDocumentV3,
   ParameterAuthority,
-  ParameterRef
+  ParameterRef,
+  ScenarioRunBinding,
+  ScenarioValueSource,
+  StatisticalModelIntent
 } from "./schemaV3";
 import { parameterRefKey } from "./schemaV3";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles, validateAnalysisIntent } from "../analysisPlan";
@@ -36,9 +39,14 @@ export type DgpAuthoringCommand =
   | { kind: "replace_graph"; graph: GraphModel }
   | { kind: "set_node_equation"; nodeId: string; template: NodeMechanism; authoredRefs?: ParameterRef[] }
   | { kind: "set_edge_equation"; edgeId: string; template: EdgeMechanism; authorCoefficient?: boolean }
+  | { kind: "set_relation_semantics"; edgeId: string; statistical: boolean; causal: boolean }
   | { kind: "update_scenario"; scenario: GraphDocumentV3["scenario"] }
   | { kind: "update_analysis"; analysis: GraphDocumentV3["analysis"] }
   | { kind: "set_causal_model"; causal: GraphDocumentV3["metadata"]["causal"] }
+  | { kind: "set_statistical_model"; model: StatisticalModelIntent }
+  | { kind: "set_scenario_value_source"; nodeId: string; source: ScenarioValueSource }
+  | { kind: "bind_inference_run"; binding: ScenarioRunBinding }
+  | { kind: "remove_inference_run"; runId: string }
   | { kind: "set_copula_block"; block: CopulaBlock | null }
   | { kind: "set_empirical_sampling"; datasetId: string; sampling: EmpiricalSourceBlock["sampling"] }
   | { kind: "attach_observed_data"; dataset: DatasetDescriptor; attachment: ColumnAttachment; rebind?: boolean }
@@ -149,6 +157,42 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       }
       return null;
     }
+    case "set_relation_semantics": {
+      const edge = document.graph.edges.find((candidate) => candidate.id === command.edgeId);
+      if (!edge || edge.kind !== "directed") {
+        return { code: "invalid_command", message: `Directed relation ${command.edgeId} does not exist.` };
+      }
+      if (!command.statistical && !command.causal) {
+        return { code: "invalid_command", message: "A relation must be statistical, causal, or both." };
+      }
+      const current = document.dgp.edgeRealizations[edge.id];
+      if (command.statistical) {
+        if (!current || current.kind === "structural_only" || current.kind === "legacy_noop") {
+          document.dgp.edgeRealizations[edge.id] = {
+            kind: "equation",
+            edgeId: edge.id,
+            template: defaultEdgeMechanism("linear")
+          };
+        }
+      } else {
+        document.dgp.edgeRealizations[edge.id] = { kind: "structural_only", edgeId: edge.id };
+      }
+      if (command.causal) {
+        document.metadata.causal.edgeAssertions[edge.id] ??= {
+          origin: "user_authored",
+          support: "none",
+          certainty: "asserted",
+          sourceIds: [],
+          note: "Causal interpretation chosen explicitly in the workbench."
+        };
+      } else {
+        delete document.metadata.causal.edgeAssertions[edge.id];
+      }
+      document.metadata.causal.status = "partial";
+      document.metadata.causal.completeFor = [];
+      reconcileParameterLedger(document);
+      return null;
+    }
     case "update_scenario":
       document.scenario = clone(command.scenario);
       return null;
@@ -174,6 +218,51 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       if (document.metadata.causal.status === "working_complete" && document.metadata.causal.completeFor.length === 0) {
         return { code: "invalid_command", message: "A working-complete causal graph must name at least one exposure/outcome question." };
       }
+      return null;
+    }
+    case "set_statistical_model": {
+      const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
+      const edgeIds = new Set(document.graph.edges.map((edge) => edge.id));
+      const factorIds = new Set(Object.keys(command.model.factors));
+      if (factorIds.size !== Object.keys(command.model.factors).length) {
+        return { code: "invalid_command", message: "Probability factor ids must be unique." };
+      }
+      for (const factor of Object.values(command.model.factors)) {
+        if (!nodeIds.has(factor.nodeId) || factor.relationIds.some((id) => !edgeIds.has(id))) {
+          return { code: "invalid_command", message: `Factor ${factor.id} names a missing graph variable or relation.` };
+        }
+      }
+      document.dgp.statisticalModel = clone(command.model);
+      const available = new Set(Object.keys(command.model.factors));
+      document.scenario.valueSources = Object.fromEntries(Object.entries(document.scenario.valueSources ?? {})
+        .filter(([, source]) => (source.kind !== "statistical_model" && source.kind !== "fitted_model") || available.has(source.factorId)));
+      return null;
+    }
+    case "set_scenario_value_source": {
+      if (!document.graph.nodes.some((node) => node.id === command.nodeId)) {
+        return { code: "invalid_command", message: `Variable ${command.nodeId} does not exist.` };
+      }
+      if ((command.source.kind === "statistical_model" || command.source.kind === "fitted_model") &&
+          !document.dgp.statisticalModel?.factors[command.source.factorId]) {
+        return { code: "invalid_command", message: `Factor ${command.source.factorId} does not exist.` };
+      }
+      document.scenario.valueSources = { ...(document.scenario.valueSources ?? {}), [command.nodeId]: clone(command.source) };
+      return null;
+    }
+    case "bind_inference_run": {
+      const existing = document.scenario.runBindings ?? [];
+      const overlap = existing.find((binding) => binding.runId !== command.binding.runId &&
+        binding.parameterIds.some((id) => command.binding.parameterIds.includes(id)));
+      if (overlap) return { code: "ownership_conflict", message: `Run ${overlap.runId} already supplies an overlapping parameter.` };
+      document.scenario.runBindings = [...existing.filter((binding) => binding.runId !== command.binding.runId), clone(command.binding)];
+      return null;
+    }
+    case "remove_inference_run": {
+      const removed = new Set((document.scenario.runBindings ?? [])
+        .filter((binding) => binding.runId === command.runId).flatMap((binding) => binding.factorIds));
+      document.scenario.runBindings = (document.scenario.runBindings ?? []).filter((binding) => binding.runId !== command.runId);
+      document.scenario.valueSources = Object.fromEntries(Object.entries(document.scenario.valueSources ?? {})
+        .filter(([, source]) => source.kind !== "fitted_model" || !removed.has(source.factorId)));
       return null;
     }
     case "set_copula_block": {

@@ -5,26 +5,33 @@ Keep lightweight follow-ups here when a branch is reviewable but still needs pro
 > Consolidated 2026-07-10: the old lowercase `ROLLING_TODOs.md` (a case-collision hazard on
 > case-insensitive checkouts) was merged into this file as the "Active thread" section below.
 
-## Active checkpoint: probabilistic modeling + inference (2026-08-14)
+## Active checkpoint: graph-native probabilistic modeling + inference (2026-08-15)
 
-The first end-to-end small-model framework is implemented locally and uncommitted. Architecture, semantics,
+The first end-to-end graph-native framework is implemented on `model-integration`. Architecture, semantics,
 manual checks, and the deliberate backend boundary are in **`docs/probabilistic-modeling-inference.md`**.
 
 - [x] Persisted model contract separates inputs, observed/generated variables, parameters/priors, statistical
   dependencies, and causal assertions.
 - [x] Compiler supplies constrained parameter layouts, validated row factors, likelihood/prior/joint density,
-  forward simulation, fingerprints, and explicit errors for unsupported latent/cross-plate models.
+  forward simulation, fingerprints, and explicit errors for unsupported cross-plate models.
 - [x] MLE, MAP, adaptive multi-chain Metropolis, local SEs, posterior summaries, R-hat/ESS, immutable runs, and
   explicitly labeled plug-in/posterior-predictive row replications work through one compiled density.
 - [x] Acceptance models cover Beta–Bernoulli, a one-Normal fit, a joint Old Faithful mixture/regression, and
   indexed/hierarchical eight schools.
-- [x] `/modeling.html` is linked from the app, runs off-thread, imports replacement CSV plates, exposes the
-  complete JSON contract, plots observed vs replicated distributions, exports run JSON, and persists the active
-  workspace plus immutable runs/draws in IndexedDB.
-- [ ] Manual browser pass: all four models × relevant methods, malformed JSON/compiler errors, CSV column
-  mismatch, predictive graphs, reload persistence, explicit `?example=` clean loading, narrow viewport.
-- [ ] Add the schema-v3 `FitSpec → ProbabilisticModel → materialization` adapter only after MLE parity checks;
-  do not make inference results mutate authoring intent implicitly.
+- [x] The main graph workbench owns model selection, SEM→factor promotion, off-thread inference, predictive
+  graphs, explicit authored/fitted scenario activation, provenance, and content-addressed project export/import.
+  The old `/modeling.html` remains only as a temporary internal acceptance surface and is no longer linked.
+- [x] Row-local latent factors run through a blocked reference posterior sampler with summaries-by-default;
+  MLE/MAP refuse joint-state maximization rather than mislabeling it marginal inference.
+- [ ] Manual browser pass: all four acceptance models × relevant methods; graph multi-selection; SEM promotion;
+  malformed JSON/compiler errors; predictive graphs; fitted-generation policy; reload + project portability;
+  missing-artifact refusal; new-edge statistical/causal/both prompt; narrow viewport.
+- [ ] Compare graph-native MLE materializations against specialized OLS/IRLS `FitSpec` outputs before replacing
+  those fit kernels. Inference results must affect generation only through explicit scenario bindings.
+- [ ] Recover grouped, nested, ragged, and longitudinal/time plate work on top of the graph-native factor schema;
+  do not encode these as accidental iid rows or one enormous unstructured parameter vector.
+- [ ] Implement marginal MLE/MAP for row-latent closures only with a real marginalization/Laplace strategy;
+  never expose joint latent-state modes as ordinary parameter MLE/MAP.
 - [ ] Add a mature autodiff HMC/NUTS backend before recommending posterior inference for high-dimensional,
   strongly correlated, latent-state, or production models. Exact discrete, VI, SMC, missing-data and named
   nested/time plates remain explicit capability gaps rather than hidden approximations.

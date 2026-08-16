@@ -7,7 +7,7 @@ import { hydrateGraphDocumentV3 } from "./lifecycleV3";
 import { migrateGraphDocumentV2 } from "./migrateV2";
 import { resolveDgp } from "./resolveDgp";
 
-describe("schema-v4 lifecycle", () => {
+describe("canonical document lifecycle", () => {
   it("resets legacy node equations and reports the migration", () => {
     const legacy = exampleDocument("lalonde-fit-recover")!;
     const migrated = migrateGraphDocumentV2(legacy).document;
@@ -18,7 +18,7 @@ describe("schema-v4 lifecycle", () => {
     const hydrated = hydrateGraphDocumentV3(migrated);
     expect(hydrated).toBeTruthy();
     expect(hydrated!.migrated).toBe(true);
-    expect(hydrated!.document.schemaVersion).toBe(4);
+    expect(hydrated!.document.schemaVersion).toBe(5);
     expect(hydrated!.notices[0]).toContain("Node equations");
     expect(hydrated!.document.materialization.parameters).not.toEqual(before.parameters);
   });

@@ -1,9 +1,9 @@
 import type { CovariateDataset } from "../data/dataset";
 
 /**
- * The persisted, backend-neutral probabilistic model.  This is deliberately
- * separate from GraphDocument: a directed statistical dependency is not, by
- * itself, a causal assertion and an inference run must never mutate the model.
+ * Backend-neutral compiler IR. GraphDocumentV3.statisticalModel is the canonical
+ * authoring contract; this row-role view is also retained for standalone backend
+ * adapters. A statistical dependency never creates a causal assertion.
  */
 export interface ProbabilisticModel {
   schemaVersion: 1;
@@ -127,6 +127,17 @@ export interface InferencePlan {
     variableIds: string[];
     draws?: number;
   };
+  /** Row-latent trajectories are potentially large; summaries are the default retained artifact. */
+  latentRetention?: "summaries" | "all";
+}
+
+export interface InferenceSelectionSnapshot {
+  factorIds: string[];
+  nodeIds: string[];
+  parameterIds: string[];
+  attachmentIds: string[];
+  includedRows: number;
+  excludedRows: number;
 }
 
 export interface ParameterEstimate {
@@ -149,6 +160,15 @@ export interface ParameterDraw {
   values: Record<string, number[]>;
 }
 
+export interface LatentEstimate {
+  variableId: string;
+  row: number;
+  mean: number;
+  standardDeviation: number;
+  lower90: number;
+  upper90: number;
+}
+
 export interface InferenceDiagnostics {
   converged: boolean;
   iterations: number;
@@ -168,11 +188,22 @@ export interface InferenceRun {
   completedAt: string;
   status: "completed" | "failed";
   method: InferencePlan["method"];
+  selection?: InferenceSelectionSnapshot;
+  compatibilitySignature?: string;
   estimates: ParameterEstimate[];
   point: Record<string, number[]>;
   draws: ParameterDraw[];
+  latentSummaries?: LatentEstimate[];
   diagnostics: InferenceDiagnostics;
   error?: string;
+}
+
+export interface InferenceRunArtifact {
+  schemaVersion: 1;
+  hash: string;
+  run: InferenceRun;
+  /** Full latent trajectories are absent unless the run explicitly requested them. */
+  latentTrajectories?: Record<string, number[][]>;
 }
 
 export interface PredictiveSeries {
@@ -194,9 +225,12 @@ export interface InferenceRequest {
   model: ProbabilisticModel;
   data: ModelData;
   plan: InferencePlan;
+  selection?: InferenceSelectionSnapshot;
+  compatibilitySignature?: string;
 }
 
 export interface InferenceResponse {
   run: InferenceRun;
   predictive?: PredictiveResult;
+  latentTrajectories?: Record<string, number[][]>;
 }

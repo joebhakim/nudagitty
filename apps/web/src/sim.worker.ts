@@ -1,6 +1,13 @@
-import { resolveDgp, runResolvedSimulation } from "@nudagitty/core";
-import type { GraphDocumentV3 } from "@nudagitty/core";
+import { runGraphDocumentSimulation } from "@nudagitty/core";
+import type { GraphDocumentV3, InferenceRunArtifact } from "@nudagitty/core";
 
-self.onmessage = (event: MessageEvent<GraphDocumentV3>) => {
-  self.postMessage(runResolvedSimulation(resolveDgp(event.data).execution, event.data.scenario));
+interface SimulationWorkerRequest {
+  document: GraphDocumentV3;
+  artifacts: Record<string, InferenceRunArtifact>;
+}
+
+self.onmessage = (event: MessageEvent<SimulationWorkerRequest | GraphDocumentV3>) => {
+  const payload = event.data;
+  const request = "document" in payload ? payload : { document: payload, artifacts: {} };
+  self.postMessage(runGraphDocumentSimulation(request.document, request.artifacts));
 };

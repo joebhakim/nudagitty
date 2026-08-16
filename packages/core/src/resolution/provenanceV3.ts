@@ -34,13 +34,30 @@ export function parameterAuthorityForRef(
 /** Canvas-level summary derived from explicit v3 sources and parameter authorities. */
 export function documentDgpProvenance(document: GraphDocumentV3): DgpDocumentProvenance {
   const observedNodes = new Set(document.data.attachments.map((attachment) => attachment.nodeId));
+  const scenarioSources = document.scenario.valueSources ?? {};
   const nodes = new Map(document.graph.nodes.map((node): [string, DgpProvenance] => [
     node.id,
-    observedNodes.has(node.id) ? "data" : "authored"
+    scenarioSources[node.id]?.kind === "fitted_model" ? "fitted"
+      : scenarioSources[node.id]?.kind === "statistical_model" ? "authored"
+        : observedNodes.has(node.id) ? "data" : "authored"
   ]));
+  const factorProvenance = new Map<string, DgpProvenance>();
+  for (const [nodeId, source] of Object.entries(scenarioSources)) {
+    if (source.kind !== "statistical_model" && source.kind !== "fitted_model") continue;
+    const factor = document.dgp.statisticalModel?.factors[source.factorId];
+    if (!factor || factor.nodeId !== nodeId) continue;
+    for (const relationId of factor.relationIds) {
+      factorProvenance.set(relationId, source.kind === "fitted_model" ? "fitted" : "authored");
+    }
+  }
   const edges = new Map<string, DgpProvenance>();
   for (const edge of document.graph.edges) {
     const realization = document.dgp.edgeRealizations[edge.id];
+    const statistical = factorProvenance.get(edge.id);
+    if (statistical) {
+      edges.set(edge.id, statistical);
+      continue;
+    }
     if (realization?.kind === "source_relation") {
       if (realization.blockKind === "empirical") edges.set(edge.id, "data");
       else {

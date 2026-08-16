@@ -1,5 +1,6 @@
 import type { CovariateDataset } from "../data/dataset";
 import type { AnalysisIntent } from "../analysisPlan";
+import type { DistributionSpec, ParameterSpec } from "../probabilistic/types";
 import type {
   CopulaBlock,
   EdgeMechanism,
@@ -71,6 +72,36 @@ export interface DataIntent {
   datasets: Record<string, DatasetDescriptor>;
   attachments: ColumnAttachment[];
   derivations: ColumnDerivation[];
+}
+
+/** One exchangeable row plate. Grouped, nested, and temporal plates are deliberately not inferred. */
+export interface IidPlateIntent {
+  id: string;
+  kind: "iid_rows";
+  datasetId?: string;
+}
+
+/**
+ * Canonical probability factor for a graph variable. Observation is owned by DataIntent and execution
+ * policy by ScenarioSpec; neither is an intrinsic role of the variable.
+ */
+export interface StatisticalFactorIntent {
+  id: string;
+  nodeId: string;
+  distribution: DistributionSpec;
+  plateId?: string;
+  /** Statistical parents. The compiler also validates references in the distribution expression. */
+  conditionalOn: string[];
+  /** Graph relations whose numerical terms this factor owns. */
+  relationIds: string[];
+  description?: string;
+}
+
+export interface StatisticalModelIntent {
+  schemaVersion: 1;
+  parameters: ParameterSpec[];
+  factors: Record<string, StatisticalFactorIntent>;
+  plates: IidPlateIntent[];
 }
 
 export type NodeSource =
@@ -256,6 +287,29 @@ export interface DgpIntent {
   parameters: ParameterIntent[];
   fits: FitSpec[];
   constraints: DgpConstraint[];
+  /** Graph-native probability factors. The legacy equation fields remain migration inputs. */
+  statisticalModel?: StatisticalModelIntent;
+}
+
+export type ScenarioValueSource =
+  | { kind: "equation" }
+  | { kind: "statistical_model"; factorId: string }
+  | { kind: "fitted_model"; factorId: string }
+  | { kind: "preserve_rows"; attachmentId: string }
+  | { kind: "resample_rows"; blockId: string };
+
+export type ParameterRealizationPolicy = "point" | "posterior_draw_per_dataset" | "posterior_draw_per_row";
+
+/** Small point runs may be inline; posterior artifacts are resolved by content hash outside the document. */
+export interface ScenarioRunBinding {
+  id: string;
+  runId: string;
+  artifactHash: string;
+  factorIds: string[];
+  parameterIds: string[];
+  compatibilitySignature: string;
+  realization: ParameterRealizationPolicy;
+  point?: Record<string, number[]>;
 }
 
 export interface ScenarioSpec {
@@ -264,6 +318,12 @@ export interface ScenarioSpec {
   selections: Record<string, SimulationSelectionCondition>;
   /** Canonical execution views; the copies in the v2-compatible graph variable are ignored after lowering. */
   nodeViews: Record<string, VariableSimulationView>;
+  /** Absent means the legacy equation/source behavior. */
+  valueSources?: Record<string, ScenarioValueSource>;
+  /** Multiple bindings are valid only when their parameter sets are disjoint. */
+  runBindings?: ScenarioRunBinding[];
+  /** Explicit generated row count for factor-only models; conditioned plates determine their own size. */
+  generatedRows?: number;
 }
 
 export type ResolutionStatus = "current" | "detached" | "stale" | "unresolved" | "failed";
@@ -337,8 +397,8 @@ export interface DocumentMetadataV3 {
 }
 
 export interface GraphDocumentV3 {
-  /** Schema 4 is canonical; 3 remains accepted only at the hydration boundary. */
-  schemaVersion: 3 | 4;
+  /** Schema 5 is canonical; 3/4 remain accepted only at the hydration boundary. */
+  schemaVersion: 3 | 4 | 5;
   id: string;
   title: string;
   graph: GraphModel;

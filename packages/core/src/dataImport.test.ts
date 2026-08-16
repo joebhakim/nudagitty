@@ -41,7 +41,7 @@ describe("dataImport", () => {
   it("builds new imports as current schema-v3 intent and executes the resolved boundary", () => {
     const document = documentFromDataFrameV3(parseCsvToDataFrame(csv), { datasetName: "test-import-v3" });
     const resolution = resolveDgp(document);
-    expect(document.schemaVersion).toBe(4);
+    expect(document.schemaVersion).toBe(5);
     expect(document.materialization.status).toBe("current");
     expect(resolution.execution.ok).toBe(true);
     const result = runResolvedSimulation(resolution.execution, document.scenario);
