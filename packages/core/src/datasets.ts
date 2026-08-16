@@ -7,6 +7,11 @@ import { TWINS_DATASET } from "./data/twins";
 import { LALONDE_DATASET } from "./data/lalonde";
 import { LALONDE_OBS_DATASET } from "./data/lalonde-obs";
 import { LALONDE_SYNTHETIC } from "./data/lalonde-synthetic";
+import { SUPPORT_RHC_DATASET } from "./data/support-rhc";
+import { LALONDE_ORIGINAL_DATASET } from "./data/lalonde-original";
+import { LALONDE_PSID1_DATASET } from "./data/lalonde-psid1";
+import { CARD_KRUEGER_ANALYSIS_DATASET, CARD_KRUEGER_DATASET } from "./data/card-krueger";
+import { OLD_FAITHFUL_DATASET } from "./data/old-faithful";
 import { withPointMassIndicator } from "./data/pointMass";
 import { documentObservedData } from "./data/observedData";
 
@@ -15,7 +20,7 @@ export type { CovariateDataset };
 // Registry of embedded canonical causal-inference datasets, available for plasmode / generative
 // simulation and (where they carry ground truth) for benchmark examples. The `table_lookup` edge
 // mechanism resolves rows/columns from here by name. See `data/build_datasets.py` to regenerate.
-//   nhefs            — real NHEFS public-use (epi; smoking → weight gain). Covariates only.
+//   nhefs            — real NHEFS public-use analysis cohort (epi; cessation → weight gain).
 //   nhefs-synthetic  — novel rows from a learned Gaussian copula (generative stand-in).
 //   ihdp             — IHDP npci (CATE benchmark); real covariates, simulated outcome, true ITE.
 //   twins            — US same-sex twins <2kg; both potential outcomes (the co-twin).
@@ -32,7 +37,13 @@ export const DATASETS: Record<string, CovariateDataset> = {
   // dollar-slope of -0.00007 — the point mass carries the selection signal, the dollar amount carries none.
   // APPENDED, so every existing column index is unchanged and no example that ignores them is affected.
   "lalonde-obs": withPointMassIndicator(withPointMassIndicator(LALONDE_OBS_DATASET, "re74", { name: "u74" }), "re75", { name: "u75" }),
-  "lalonde-synthetic": LALONDE_SYNTHETIC
+  "lalonde-synthetic": LALONDE_SYNTHETIC,
+  "support-rhc": SUPPORT_RHC_DATASET,
+  "lalonde-original": LALONDE_ORIGINAL_DATASET,
+  "lalonde-psid1": LALONDE_PSID1_DATASET,
+  "card-krueger": CARD_KRUEGER_DATASET,
+  "card-krueger-analysis": CARD_KRUEGER_ANALYSIS_DATASET,
+  "old-faithful": OLD_FAITHFUL_DATASET
 };
 
 // User-imported tables live here (session-only, not embedded/persisted). Lookups check this first,
@@ -132,6 +143,26 @@ const BUILT_IN_BLURBS: Record<string, { label: string; blurb: string }> = {
   twins: {
     label: "Twins — both potential outcomes",
     blurb: "Same-sex twins under 2kg: the co-twin gives you Y(0) and Y(1) for the same pair. Ground truth without simulation."
+  },
+  "support-rhc": {
+    label: "SUPPORT — right-heart catheterization",
+    blurb: "The 5,735-patient observational RHC cohort from Connors et al. (1996): 62 columns spanning treatment selection, acute severity, prognosis, comorbidities, and mortality follow-up. No causal oracle."
+  },
+  "lalonde-original": {
+    label: "LaLonde — original 722-person male experiment",
+    blurb: "The original 297-treated/425-control randomized NSW sample used in LaLonde (1986), distinct from the later Dehejia-Wahba subset."
+  },
+  "lalonde-psid1": {
+    label: "LaLonde — original treated men + PSID-1",
+    blurb: "The 297 original NSW treated men compared with 2,490 PSID-1 controls for the paper's observational regression benchmark."
+  },
+  "card-krueger": {
+    label: "Card–Krueger — NJ/PA fast-food panel",
+    blurb: "The public 410-store two-wave panel used to study New Jersey's 1992 minimum-wage increase with difference in differences."
+  },
+  "old-faithful": {
+    label: "Old Faithful — eruption and waiting times",
+    blurb: "R's canonical 272-row geyser dataset: eruption duration and waiting time, useful for marginal, mixture, regression, and joint-model teaching."
   }
 };
 
@@ -162,6 +193,15 @@ export function builtInDatasets(): BuiltInDataset[] {
 export function csvFromDataset(name: string): string | null {
   const ds = lookupDataset(name);
   if (!ds) return null;
-  const round = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(4))));
-  return [ds.columns.join(","), ...ds.rows.map((row) => row.map(round).join(","))].join("\n");
+  const cell = (value: string | number) => {
+    const raw = String(value);
+    return /[",\r\n]/.test(raw) ? `"${raw.replaceAll('"', '""')}"` : raw;
+  };
+  const render = (value: number, column: string) => {
+    if (!Number.isFinite(value)) return "";
+    const level = ds.levels?.[column]?.[value];
+    if (level !== undefined) return cell(level);
+    return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
+  };
+  return [ds.columns.map(cell).join(","), ...ds.rows.map((row) => row.map((value, index) => render(value, ds.columns[index] ?? "")).join(","))].join("\n");
 }
