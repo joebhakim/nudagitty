@@ -31,6 +31,7 @@ import {
   Waypoints,
   Table,
   FileUp,
+  FlaskConical,
   GraduationCap,
   Lightbulb,
   Palette,
@@ -1853,6 +1854,7 @@ export function App() {
           </> : <>
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
+            {!presentationActive && <IconButton label="Models & inference" onClick={() => { window.location.href = "/modeling.html"; }}><FlaskConical size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
             <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>

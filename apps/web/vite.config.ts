@@ -31,6 +31,7 @@ export default defineConfig({
         "joint-lab": resolve(root, "joint-lab.html"),
         effects: resolve(root, "effects.html"),
         dependence: resolve(root, "dependence.html"),
+        modeling: resolve(root, "modeling.html"),
         "setup-summary": resolve(root, "setup-summary.html"),
         // Prototype-only: side-by-side design variants for editor chrome (see src/uilab/).
         "ui-lab": resolve(root, "ui-lab.html")

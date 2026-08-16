@@ -29,5 +29,6 @@ export * from "./replay";
 export * from "./setupScript";
 export * from "./familyGuardrail";
 export * from "./resolution";
+export * from "./probabilistic";
 export * from "./longitudinal/estimation/learners";
 export { buildDistributionQuantile } from "./distributions";
