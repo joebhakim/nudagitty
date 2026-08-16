@@ -20,6 +20,13 @@ try {
     document.id = `example:${example.id}`;
     document.updatedAt = "1970-01-01T00:00:00.000Z";
     if (example.id === "fit-joint-perturb") upgradeFitJointExample(document, DATASETS, describeDatasetAsset);
+    if (example.id === "wip-support-rhc") orderSupportQuestions(document);
+    if ([
+      "wip-literature-lalonde-1986",
+      "wip-literature-card-krueger",
+      "wip-literature-nhefs-ch12",
+      "wip-support-rhc"
+    ].includes(example.id)) upgradeObservedReplay(document);
     // Migration already characterized the current materialization. Only a generator upgrade that explicitly
     // detaches it (currently fit-joint-perturb) needs a scientific recompute; validation preserves v2 parity.
     const mode = document.materialization.status === "unresolved" ? "recompute" : "validate";
@@ -33,6 +40,45 @@ try {
   process.stdout.write(`wrote ${Object.keys(fixtures).length} schema-v3 example fixtures to ${destination}\n`);
 } finally {
   await server.close();
+}
+
+function orderSupportQuestions(document) {
+  const outcomes = ["Death_30d", "Days_alive_30d", "Death_180d"];
+  document.analysis.questionSpace = {
+    exposureCandidates: ["RHC_24h"],
+    outcomeCandidates: outcomes
+  };
+  const planByOutcome = new Map(document.analysis.plans.map((plan) => [plan.outcome, plan]));
+  document.analysis.plans = outcomes.flatMap((outcome) => {
+    const plan = planByOutcome.get(outcome);
+    return plan ? [plan] : [];
+  });
+}
+
+function upgradeObservedReplay(document) {
+  const sourceNodeId = "Row_source";
+  const sourceEdgeIds = new Set(document.graph.edges
+    .filter((edge) => edge.source === sourceNodeId)
+    .map((edge) => edge.id));
+
+  // In schema v2, a synthetic row-index node was needed to make multiple table lookups choose the
+  // same patient. Schema v3's joint empirical block owns that invariant directly. Keeping the old
+  // node would falsely make file-row identity a latent causal common cause and greatly expand
+  // causal path searches, so the shipped fixture drops only that compatibility plumbing.
+  document.graph.nodes = document.graph.nodes.filter((node) => node.id !== sourceNodeId);
+  document.graph.edges = document.graph.edges.filter((edge) => !sourceEdgeIds.has(edge.id));
+  delete document.dgp.nodeSources[sourceNodeId];
+  delete document.dgp.nodeEquations[sourceNodeId];
+  for (const edgeId of sourceEdgeIds) delete document.dgp.edgeRealizations[edgeId];
+  for (const block of Object.values(document.dgp.empiricalBlocks)) {
+    if (block.sourceNodeId === sourceNodeId) delete block.sourceNodeId;
+  }
+  document.dgp.parameters = document.dgp.parameters.filter(({ ref }) =>
+    ref.nodeId !== sourceNodeId && !sourceEdgeIds.has(ref.edgeId));
+  delete document.scenario.nodeViews[sourceNodeId];
+  document.data.attachments = document.data.attachments.map(({ legacyLookupEdgeId, ...attachment }) =>
+    legacyLookupEdgeId && sourceEdgeIds.has(legacyLookupEdgeId) ? attachment : { ...attachment, ...(legacyLookupEdgeId ? { legacyLookupEdgeId } : {}) });
+  document.materialization = { status: "unresolved", parameters: [], artifacts: [], fits: {}, constraints: {} };
 }
 
 function upgradeFitJointExample(document, datasets, describeDatasetAsset) {

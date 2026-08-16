@@ -5,12 +5,73 @@ Keep lightweight follow-ups here when a branch is reviewable but still needs pro
 > Consolidated 2026-07-10: the old lowercase `ROLLING_TODOs.md` (a case-collision hazard on
 > case-insensitive checkouts) was merged into this file as the "Active thread" section below.
 
-## Active engineering refactor: simulation semantics + `fitDgp` split (2026-07-15)
+## Active checkpoint: probabilistic modeling + inference (2026-08-14)
 
-- [ ] Run the staged implementation and parallel manual distribution checks in
-  **`docs/simulation-fit-refactor-todo.md`**.
-- [ ] Finish the simulation and fit refactors before starting the deferred public-type, dense-analysis-cap,
-  and source-separator cleanups.
+The first end-to-end small-model framework is implemented locally and uncommitted. Architecture, semantics,
+manual checks, and the deliberate backend boundary are in **`docs/probabilistic-modeling-inference.md`**.
+
+- [x] Persisted model contract separates inputs, observed/generated variables, parameters/priors, statistical
+  dependencies, and causal assertions.
+- [x] Compiler supplies constrained parameter layouts, validated row factors, likelihood/prior/joint density,
+  forward simulation, fingerprints, and explicit errors for unsupported latent/cross-plate models.
+- [x] MLE, MAP, adaptive multi-chain Metropolis, local SEs, posterior summaries, R-hat/ESS, immutable runs, and
+  explicitly labeled plug-in/posterior-predictive row replications work through one compiled density.
+- [x] Acceptance models cover Beta–Bernoulli, a one-Normal fit, a joint Old Faithful mixture/regression, and
+  indexed/hierarchical eight schools.
+- [x] `/modeling.html` is linked from the app, runs off-thread, imports replacement CSV plates, exposes the
+  complete JSON contract, plots observed vs replicated distributions, exports run JSON, and persists the active
+  workspace plus immutable runs/draws in IndexedDB.
+- [ ] Manual browser pass: all four models × relevant methods, malformed JSON/compiler errors, CSV column
+  mismatch, predictive graphs, reload persistence, explicit `?example=` clean loading, narrow viewport.
+- [ ] Add the schema-v3 `FitSpec → ProbabilisticModel → materialization` adapter only after MLE parity checks;
+  do not make inference results mutate authoring intent implicitly.
+- [ ] Add a mature autodiff HMC/NUTS backend before recommending posterior inference for high-dimensional,
+  strongly correlated, latent-state, or production models. Exact discrete, VI, SMC, missing-data and named
+  nested/time plates remain explicit capability gaps rather than hidden approximations.
+
+## Active release checkpoint: literature-replication tranche (2026-08-14)
+
+The shared literature-analysis runtime, five study fixtures, embedded datasets, causal-assertion metadata,
+and output figures are implemented locally on `canary` but remain **WIP pending manual review** and
+uncommitted. Design and fidelity boundaries: **`docs/literature-replication-fixtures.md`**.
+
+Manual dogfood before committing:
+
+- [ ] **Fisher:** the eight-cup example renders an exact assignment-based hypothesis test and never invents
+  a row dataset, average treatment effect, or adjustment model.
+- [ ] **LaLonde:** the original randomized benchmark remains visibly separate from the PSID-1 observational
+  regression and common-scale exploratory methods.
+- [ ] **Card–Krueger:** the two-wave comparison and DiD are graphically legible, while parallel untreated
+  trends remains explicit and unassessed rather than graph-certified.
+- [ ] **SUPPORT RHC:** switching among 30-day death, days alive, and 180-day death preserves the selected
+  outcome; the published matched result stays separate from the crude cohort and is never presented as a
+  causal oracle.
+- [ ] **NHEFS:** observed rows are replayed, literature arrows remain structural-only rather than fake linear
+  coefficients, the stabilized-IPW result is legible, and the causal graph remains partial.
+- [ ] **Shared semantics:** provenance distinguishes computed estimates from published references; graph
+  completeness is scoped to a treatment/outcome question; selecting a method never upgrades an
+  identification claim by itself.
+- [ ] **Responsive/output pass:** the new design and estimate charts, result tables, provenance appendix,
+  causal-basis labels, and partial/working-graph controls remain readable in both demo and normal modes.
+
+Release-shaped closeout:
+
+- [ ] Split the current tranche into reviewable commits: (1) datasets + fixture documentation, (2) analysis
+  runtime + schema/provenance, and (3) WIP examples + output UI/charts. Keep generated fixtures/snapshots with
+  the commit whose semantics changed them.
+- [ ] Re-run focused literature tests, the full test suite, typecheck, production build, and relevant browser
+  screenshots after the split; record unexplained golden changes as blockers rather than rebaselining them.
+- [ ] Cut a named release checkpoint before activating another major example/platform expansion. Keep the
+  Aladynoulli structured-model worktree parked until that gate is satisfied.
+
+## Completed reconstruction and explicitly deferred cleanup
+
+- [x] Simulation semantics and the `fitDgp`/authoring-resolution reconstruction are complete through A6 and
+  B4. The closeout and manual oracle evidence are recorded in **`docs/simulation-fit-refactor-todo.md`**.
+- [ ] Audit public types that advertise behavior the implementation does not support.
+- [ ] Make dense-graph path/search caps explicit and report truncation instead of silently returning a
+  capped analysis.
+- [ ] Replace literal NUL source separators with escaped, reviewable source text.
 
 ## Active thread: family-aware fit + provenance — branch `canary` (2026-07-10)
 

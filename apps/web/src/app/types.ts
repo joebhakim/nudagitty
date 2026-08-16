@@ -198,6 +198,8 @@ export type FlowGraphEdgeData = Record<string, unknown> & {
   enabled: boolean;
   denseEdges: boolean;
   pinned?: boolean;
+  showProvenance?: boolean;
+  causalBasis?: import("@nudagitty/core").CausalEdgeAssertion;
   /** INERT: drawn, but contributing nothing to generation because its target is replaying its data column.
    *  Distinct from `enabled: false` (which the user switched off deliberately) — this one the user never
    *  chose, and the canvas used to render it as a live `linear coef +1.00`. See core's replay.ts. */

@@ -15,7 +15,22 @@ export interface CompletedOutputModule<Result> {
   compute: (context: OutputContext) => Result | null;
   render: (result: Result, options?: CompletedOutputRenderOptions) => ReactNode;
   fallback: ReactNode;
+  presentation?: CompletedOutputPresentation<Result>;
 }
+
+export type CompletedOutputFrame = {
+  label: string;
+  title: string;
+  detail: string;
+};
+
+/** Module-owned presentation policy. Omitted fields inherit the generic workspace behavior. */
+export type CompletedOutputPresentation<Result> = {
+  frame?: (result: Result | null) => CompletedOutputFrame;
+  analysisControls?: "default" | "hidden";
+  genericEstimates?: "default" | "hidden";
+  pairwise?: "auto" | "hidden";
+};
 
 export type CompletedOutputRenderOptions = {
   mode: OutputMode;

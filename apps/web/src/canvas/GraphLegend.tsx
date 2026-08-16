@@ -16,7 +16,12 @@ function ProvenanceNodeMark(props: { kind: "data" | "authored" }) {
   );
 }
 
-export function GraphLegend(props: { showNoise: boolean; showProvenance: boolean }) {
+export function GraphLegend(props: {
+  showNoise: boolean;
+  showProvenance: boolean;
+  causalGraphStatus?: "partial" | "working_complete";
+  onCausalGraphStatusChange?: (status: "partial" | "working_complete") => void;
+}) {
   return (
     <aside
       className={`graph-legend flow-graph-legend${props.showProvenance ? " with-provenance" : ""}`}
@@ -83,6 +88,22 @@ export function GraphLegend(props: { showNoise: boolean; showProvenance: boolean
             <i className="prov-swatch prov-not-learned" />
             <span><strong>not learned</strong> — structural only</span>
           </div>
+          <div className="flow-graph-legend-group">Causal assertion</div>
+          <div className="flow-graph-legend-row">
+            <i className="prov-swatch prov-causal-basis" />
+            <span><strong>{props.causalGraphStatus === "working_complete" ? "working graph" : "partial graph"}</strong> — arrow basis is separate from its fitted number</span>
+          </div>
+          {props.onCausalGraphStatusChange && (
+            <button
+              type="button"
+              className="causal-status-action"
+              onClick={() => props.onCausalGraphStatusChange?.(
+                props.causalGraphStatus === "working_complete" ? "partial" : "working_complete"
+              )}
+            >
+              {props.causalGraphStatus === "working_complete" ? "Mark graph partial" : "Adopt for this question"}
+            </button>
+          )}
         </section>
       )}
     </aside>

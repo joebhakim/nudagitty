@@ -1107,6 +1107,17 @@ export function configureWhatIfTreatmentFeedback(document: GraphDocument): Graph
       }
     ]
   });
+  // Keep the paper's primary 30-day endpoint as the initial matrix cell; parsing otherwise orders these IDs
+  // alphabetically and opens the restricted-survival-time view first.
+  const outcomeOrder = new Map([["Death_30d", 0], ["Days_alive_30d", 1], ["Death_180d", 2]]);
+  document.graph.nodes = [...document.graph.nodes].sort((left, right) => {
+    const a = outcomeOrder.get(left.id);
+    const b = outcomeOrder.get(right.id);
+    if (a === undefined && b === undefined) return 0;
+    if (a === undefined) return -1;
+    if (b === undefined) return 1;
+    return a - b;
+  });
   return document;
 }
 
@@ -1501,6 +1512,104 @@ export function configureLalondeReplay(document: GraphDocument): GraphDocument {
   // The outcome is the REAL re78; drop the imposed structural treatment effect so nothing is
   // simulated on top of the replay (the do-oracle is therefore degenerate and is suppressed).
   disableEdge(document, "In_program", "Earnings_78");
+  return document;
+}
+
+const SUPPORT_RHC_REPLAY_COLUMNS = [
+  { id: "Age", column: "age" },
+  { id: "Sex", column: "sex" },
+  { id: "Primary_disease", column: "cat1" },
+  { id: "Predicted_survival", column: "surv2md1" },
+  { id: "Functional_status", column: "das2d3pc" },
+  { id: "APACHE_score", column: "aps1" },
+  { id: "Coma_score", column: "scoma1" },
+  { id: "DNR_day1", column: "dnr1" },
+  { id: "RHC_24h", column: "swang1" },
+  { id: "Death_30d", column: "dth30" },
+  { id: "Days_alive_30d", column: "t3d30" },
+  { id: "Death_180d", column: "death" }
+] as const;
+
+/**
+ * SUPPORT paper replay. Values come from the public 5,735-row analysis table; no effect is imposed and no
+ * causal oracle exists. The canvas intentionally maps a legible subset of the 53 baseline columns while the
+ * embedded dataset retains all 62 columns for import and later paper-faithful propensity-model work.
+ */
+export function configureSupportRhc(document: GraphDocument): GraphDocument {
+  // The dedicated output computes exact descriptive totals from all 5,735 source rows. The workbench
+  // uses a smaller joint-row resample for responsive plots and question switching; it is not the paper cohort.
+  setExampleSampleSize(document, 1600);
+  setContinuousVariable(document, "Row_source", "Shared row index into the public SUPPORT RHC analysis table. This is replay plumbing, not a clinical variable.", "row");
+  addPlasmodeCovariates(document, "Row_source", "support-rhc", [...SUPPORT_RHC_REPLAY_COLUMNS]);
+
+  setContinuousVariable(document, "Age", "Age at study entry.", "years");
+  setVariable(document, "Sex", { valueType: "binary", categories: ["Female", "Male"], description: "Recorded sex in the released analysis table.", unit: "" });
+  setVariable(document, "Primary_disease", {
+    valueType: "categorical",
+    categories: ["ARF", "COPD", "CHF", "Cirrhosis", "Coma", "Colon cancer", "Lung cancer", "MOSF with malignancy", "MOSF with sepsis", "Missing"],
+    description: "Primary SUPPORT disease category used for exact matching in the published procedure.",
+    unit: ""
+  });
+  setContinuousVariable(document, "Predicted_survival", "SUPPORT model estimate of two-month survival at day 1. This is a derived prognostic score, not an independent raw measurement.", "probability");
+  setContinuousVariable(document, "Functional_status", "Completed/calibrated Duke Activity Status Index measure used in the released analysis file.", "DASI");
+  setContinuousVariable(document, "APACHE_score", "APACHE III acute physiology score on day 1, excluding coma.", "score");
+  setContinuousVariable(document, "Coma_score", "SUPPORT coma score based on Glasgow Coma Score on day 1.", "score");
+  setVariable(document, "DNR_day1", { valueType: "binary", categories: ["No", "Yes"], description: "DNR status recorded on day 1; its order relative to a same-day RHC requires care.", unit: "" });
+  setVariable(document, "RHC_24h", { valueType: "binary", categories: ["No RHC", "RHC"], description: "Right-heart catheterization within the first qualifying study day.", unit: "" });
+  setVariable(document, "Death_30d", { valueType: "binary", categories: ["Alive", "Died"], description: "Death within 30 days of study admission.", unit: "" });
+  setContinuousVariable(document, "Days_alive_30d", "Observed time to death capped at 30 days; interpreted as restricted survival time through day 30.", "days");
+  setVariable(document, "Death_180d", { valueType: "binary", categories: ["Alive", "Died"], description: "Death during follow-up through 180 days.", unit: "" });
+  setContinuousVariable(document, "Unrecorded_judgment", "Clinical information and bedside judgment that may affect both catheterization and prognosis but are not recorded in the released table.", "latent risk");
+
+  // The observed row supplies every displayed measurement. Keep the causal arrows for the assumptions map,
+  // but disable their numerical mechanisms so nothing is simulated on top of the patient records.
+  for (const edge of document.graph.edges) {
+    if (edge.source !== "Row_source") disableEdge(document, edge.source, edge.target);
+  }
+  document.metadata = normalizeGraphDocumentMetadata({
+    ...document.metadata,
+    sources: [
+      {
+        id: "connors-1996-support-rhc",
+        label: "SUPPORT RHC paper",
+        authors: "Alfred F. Connors Jr. et al.",
+        title: "The Effectiveness of Right Heart Catheterization in the Initial Care of Critically Ill Patients",
+        year: "1996",
+        url: "https://pubmed.ncbi.nlm.nih.gov/8782638/",
+        chapter: "Methods and Results",
+        section: "Propensity-score matched observational analysis",
+        reference: "JAMA 276(11):889–897",
+        note: "Published estimates are reference results, not causal truth. The original random matching seed was not reported."
+      },
+      {
+        id: "hbiostat-support-rhc-data",
+        label: "SUPPORT RHC data dictionary",
+        authors: "Vanderbilt University Department of Biostatistics",
+        title: "Right Heart Catheterization Dataset",
+        year: "2000",
+        url: "https://hbiostat.org/data/repo/rhc.html",
+        chapter: "Dataset documentation",
+        section: "62-variable RHC analysis table",
+        reference: "5,735 observations",
+        note: "Embedded from the MIT-licensed RBestMatch 0.1.1 CRAN archive; categorical labels and source missingness are retained."
+      }
+    ],
+    causal: {
+      status: "partial",
+      completeFor: [],
+      edgeAssertions: Object.fromEntries(document.graph.edges
+        .filter((edge) => edge.source !== "Row_source")
+        .map((edge) => [edge.id, {
+          origin: "analyst_authored" as const,
+          support: "interpretive" as const,
+          certainty: edge.source === "DNR_day1" || edge.target === "DNR_day1" ? "timing_uncertain" as const : "asserted" as const,
+          sourceIds: ["connors-1996-support-rhc"],
+          note: edge.source === "DNR_day1" || edge.target === "DNR_day1"
+            ? "DNR and RHC may both occur during the first study day; their within-day order is not resolved by the released table."
+            : "NuDagitty working assumption informed by the study narrative; the paper did not publish this arrow-by-arrow DAG."
+        }]))
+    }
+  });
   return document;
 }
 

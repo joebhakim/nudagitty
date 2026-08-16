@@ -21,7 +21,7 @@ export function useUnifiedAdjustment(
   defaultOutputPair: ScatterPair
 ) {
   const computeUnifiedAdjustment = useCallback((pair: ScatterPair) => {
-    if (activeExample?.outputModule?.startsWith("what-if-")) return null;
+    if (activeExample?.outputModule?.startsWith("what-if-") || activeExample?.outputModule?.startsWith("literature-") || activeExample?.outputModule === "support-rhc") return null;
     const pairQuestion = { treatments: [pair.x], outcome: pair.y };
     const plan = analysisPlanForQuestion(analysisIntent, pairQuestion, authoringGraph);
     const spec = deriveAdjustmentSpecFromPlan(computationDocument, plan);

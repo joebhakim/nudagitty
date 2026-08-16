@@ -1,6 +1,6 @@
 import type { GraphDocument, NodeMechanism, VariableValueType } from "../types";
-import { normalizeGraphDocumentMetadata } from "../graph";
-import { setNode, setVariable, ZERO_NOISE } from "./builders";
+import { normalizeEdgeMechanism, normalizeGraphDocumentMetadata } from "../graph";
+import { addPlasmodeCovariates, setExampleSampleSize, setNode, setVariable, ZERO_NOISE } from "./builders";
 import type { ExampleModel, ExampleReviewDraft } from "./catalog";
 
 type PendingExample = Omit<ExampleModel, "reviewStatus"> & { draft: ExampleReviewDraft };
@@ -47,6 +47,9 @@ function mechanismFor(kind: VariableValueType, hasParents: boolean): Partial<Nod
 export function configurePendingReviewExample(document: GraphDocument, example: ExampleModel): GraphDocument {
   const draft = example.draft;
   if (!draft) return document;
+  // SUPPORT is a real observed-row replay configured with exact response families and table attachments.
+  // Replacing those mechanisms with generic WIP placeholders would simulate on top of the patient records.
+  if (example.id === "wip-support-rhc") return document;
   const targets = new Set(document.graph.edges.map((edge) => edge.target));
   for (const [id, kind] of Object.entries(draft.nodeTypes)) {
     const categories = categoriesFor(kind);
@@ -58,8 +61,160 @@ export function configurePendingReviewExample(document: GraphDocument, example: 
     setNode(document, id, mechanismFor(kind, targets.has(id)));
   }
   if (example.id === "wip-dose-schedule") configureDoseScheduleQuestionPrototype(document);
+  if (example.outputModule?.startsWith("literature-")) {
+    configureLiteratureObservedReplay(document, example.id);
+    configureLiteratureCausalBasis(document, example.outputModule);
+  }
   return document;
 }
+
+function configureLiteratureObservedReplay(document: GraphDocument, exampleId: string): void {
+  const replay = (dataset: string, columns: Array<{ id: string; column: string }>) => {
+    setExampleSampleSize(document, 1600);
+    setVariable(document, "Row_source", {
+      description: `Shared row index into the embedded ${dataset} analysis table. This is replay plumbing, not a study variable.`,
+      valueType: "continuous",
+      unit: "row"
+    });
+    addPlasmodeCovariates(document, "Row_source", dataset, columns);
+  };
+
+  if (exampleId === "wip-literature-fisher-tea") {
+    // There is no realized cup-level dataset in Fisher's prospective example. Keep the canvas variables
+    // non-degenerate, but independent: the exact assignment calculation below is the study result, and no
+    // causal response function or observed classification has been supplied.
+    for (const node of document.graph.nodes) setNode(document, node.id, mechanismFor(node.variable.valueType, false));
+  }
+
+  if (exampleId === "wip-literature-lalonde-1986") {
+    replay("lalonde-psid1", [
+      { id: "Age", column: "age" },
+      { id: "Education", column: "education" },
+      { id: "Black", column: "black" },
+      { id: "Hispanic", column: "hispanic" },
+      { id: "Married", column: "married" },
+      { id: "No_degree", column: "nodegree" },
+      { id: "Earnings_1975", column: "re75" },
+      { id: "NSW_program", column: "treat" },
+      { id: "Earnings_1978", column: "re78" }
+    ]);
+    setVariable(document, "Age", { description: "Age at baseline.", unit: "years" });
+    setVariable(document, "Education", { description: "Completed years of education at baseline.", unit: "years" });
+    setVariable(document, "Black", { categories: ["No", "Yes"], description: "Black race indicator in the released analysis table." });
+    setVariable(document, "Hispanic", { categories: ["No", "Yes"], description: "Hispanic ethnicity indicator in the released analysis table." });
+    setVariable(document, "Married", { categories: ["No", "Yes"], description: "Married at baseline." });
+    setVariable(document, "No_degree", { categories: ["Has degree", "No degree"], description: "No high-school degree at baseline." });
+    setVariable(document, "Earnings_1975", { description: "Pre-program earnings in 1975 dollars as represented in the paper file.", unit: "1982 USD" });
+    setVariable(document, "NSW_program", { categories: ["PSID comparison", "NSW participant"], description: "NSW participation indicator in the observational comparison." });
+    setVariable(document, "Earnings_1978", { description: "Post-program earnings in 1978 as represented in the paper file.", unit: "1982 USD" });
+  } else if (exampleId === "wip-literature-card-krueger") {
+    replay("card-krueger-analysis", [
+      { id: "Minimum_wage_increase", column: "state" },
+      { id: "Baseline_FTE", column: "fte1" },
+      { id: "Post_FTE", column: "fte2" }
+    ]);
+    setVariable(document, "Minimum_wage_increase", {
+      categories: ["Pennsylvania comparison", "New Jersey policy"],
+      description: "State/policy-group indicator: New Jersey stores were exposed to the 1992 minimum-wage increase.",
+      unit: ""
+    });
+    setVariable(document, "Baseline_FTE", { description: "Wave-one full-time-equivalent staffing: full-time + 0.5 × part-time + managers.", unit: "FTE" });
+    setVariable(document, "Post_FTE", { description: "Wave-two full-time-equivalent staffing on the same definition.", unit: "FTE" });
+  } else if (exampleId === "wip-literature-nhefs-ch12") {
+    replay("nhefs", [
+      { id: "Sex", column: "sex" },
+      { id: "Age", column: "age" },
+      { id: "Race", column: "race" },
+      { id: "Education", column: "education" },
+      { id: "Smoking_intensity", column: "smokeintensity" },
+      { id: "Years_smoking", column: "smokeyrs" },
+      { id: "Activity", column: "active" },
+      { id: "Exercise", column: "exercise" },
+      { id: "Baseline_weight", column: "wt71" },
+      { id: "Smoking_cessation", column: "qsmk" },
+      { id: "Weight_gain", column: "wt82_71" }
+    ]);
+    setVariable(document, "Sex", { categories: ["Male", "Female"], description: "Baseline sex (1 = female).", unit: "" });
+    setVariable(document, "Age", { description: "Age at baseline.", unit: "years" });
+    setVariable(document, "Race", { categories: ["0", "1"], description: "Race indicator as coded in the chapter analysis table.", unit: "" });
+    // The source uses codes 1–5. Treating them as a three-level ordinal silently clipped observed rows.
+    setVariable(document, "Education", { valueType: "continuous", categories: [], description: "Ordered education code (1–5) in the chapter analysis table.", unit: "level code" });
+    setVariable(document, "Smoking_intensity", { description: "Cigarettes smoked per day at baseline.", unit: "cigarettes/day" });
+    setVariable(document, "Years_smoking", { description: "Years of smoking at baseline.", unit: "years" });
+    setVariable(document, "Activity", { categories: ["0", "1", "2"], description: "Baseline activity code in the chapter analysis table.", unit: "level code" });
+    setVariable(document, "Exercise", { categories: ["Much", "Some", "Little or none"], description: "Recreational exercise at baseline (0 = much, 1 = some, 2 = little or none).", unit: "" });
+    setVariable(document, "Baseline_weight", { description: "Body weight at the baseline visit.", unit: "kg" });
+    setVariable(document, "Smoking_cessation", { categories: ["Continued smoking", "Quit smoking"], description: "Quit smoking between baseline and follow-up.", unit: "" });
+    setVariable(document, "Weight_gain", { description: "Weight change from baseline to the 1982 follow-up.", unit: "kg" });
+  }
+
+  // Literature arrows describe the assumptions map. Unless an arrow belongs to the joint-row source,
+  // the cited analyses do not supply a numerical data-generating response function for it.
+  for (const edge of document.graph.edges) {
+    if (edge.source === "Row_source") continue;
+    const mechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
+    document.simulation.edges[edge.id] = { ...mechanism, enabled: false };
+  }
+}
+
+function configureLiteratureCausalBasis(document: GraphDocument, moduleId: string): void {
+  const sourceByModule: Record<string, string> = {
+    "literature-fisher-tea": "fisher-1935-doe",
+    "literature-lalonde-1986": "lalonde-1986-aer",
+    "literature-card-krueger": "card-krueger-1994-aer",
+    "literature-nhefs-ch12": "hernan-robins-whatif"
+  };
+  const sourceId = sourceByModule[moduleId] ?? "literature-source";
+  document.metadata = normalizeGraphDocumentMetadata({
+    ...document.metadata,
+    causal: {
+      status: "partial",
+      completeFor: [],
+      edgeAssertions: Object.fromEntries(document.graph.edges
+        .filter((edge) => edge.source !== "Row_source")
+        .map((edge) => [edge.id, {
+        origin: "analyst_authored" as const,
+        support: "interpretive" as const,
+        certainty: "asserted" as const,
+        sourceIds: [sourceId],
+        note: "Working causal interpretation for the WIP example; the source did not publish this arrow-by-arrow DAG."
+      }]))
+    }
+  });
+}
+
+const SUPPORT_RHC_CONFOUNDERS = [
+  "Age", "Sex", "Primary_disease", "Predicted_survival", "Functional_status", "APACHE_score", "Coma_score", "DNR_day1"
+] as const;
+const SUPPORT_RHC_OUTCOMES = ["Death_30d", "Days_alive_30d", "Death_180d"] as const;
+const SUPPORT_RHC_CODE = [
+  "dag {",
+  '  Row_source [latent,label="SUPPORT rows (replay)",pos="0,5.4"]',
+  '  Age [adjusted,label="age",pos="-3.5,3.7"]',
+  '  Sex [adjusted,label="sex",pos="-2.5,4.0"]',
+  '  Primary_disease [adjusted,label="primary disease",pos="-1.5,4.15"]',
+  '  Predicted_survival [adjusted,label="predicted 2m survival",pos="-0.5,4.2"]',
+  '  Functional_status [adjusted,label="functional status",pos="0.5,4.2"]',
+  '  APACHE_score [adjusted,label="APACHE III",pos="1.5,4.15"]',
+  '  Coma_score [adjusted,label="coma score",pos="2.5,4.0"]',
+  '  DNR_day1 [adjusted,label="DNR day 1",pos="3.5,3.7"]',
+  '  Unrecorded_judgment [latent,label="unrecorded clinical judgment",pos="-3.4,1.8"]',
+  '  RHC_24h [exposure,label="RHC within 24h",pos="0,0.8"]',
+  '  Death_30d [outcome,label="death by 30d",pos="-2.0,-2.0"]',
+  '  Days_alive_30d [outcome,label="days alive through 30d",pos="0,-2.2"]',
+  '  Death_180d [outcome,label="death by 180d",pos="2.0,-2.0"]',
+  ...SUPPORT_RHC_CONFOUNDERS.map((node) => `  Row_source -> ${node}`),
+  "  Row_source -> RHC_24h",
+  ...SUPPORT_RHC_OUTCOMES.map((node) => `  Row_source -> ${node}`),
+  ...SUPPORT_RHC_CONFOUNDERS.flatMap((node) => [
+    `  ${node} -> RHC_24h`,
+    ...SUPPORT_RHC_OUTCOMES.map((outcome) => `  ${node} -> ${outcome}`)
+  ]),
+  "  Unrecorded_judgment -> RHC_24h",
+  ...SUPPORT_RHC_OUTCOMES.map((node) => `  Unrecorded_judgment -> ${node}`),
+  ...SUPPORT_RHC_OUTCOMES.map((node) => `  RHC_24h -> ${node}`),
+  "}"
+].join("\n");
 
 function configureDoseScheduleQuestionPrototype(document: GraphDocument): void {
   const always = {
@@ -1208,5 +1363,189 @@ export const PENDING_REVIEW_EXAMPLES: ExampleModel[] = [
   Compliance_type -> Outcome
   Treatment -> Outcome
 }`
+  }),
+  pending({
+    id: "wip-literature-fisher-tea",
+    title: "Fisher: the lady tasting tea",
+    domain: "designs",
+    outputModule: "literature-fisher-tea",
+    summary: "WIP pending manual review — exact enumeration of Fisher's eight-cup constrained randomization design, kept separate from average-effect estimation.",
+    draft: {
+      dataShape: "No row dataset: eight cups, four assigned to each preparation order, with a constrained four/four classification.",
+      logic: "Random assignment supplies the exact null distribution; the arrow is the experimental manipulation, not a fitted association.",
+      userValue: "Shows why a design can identify a hypothesis test without a complete observational DAG or an adjustment model.",
+      nodeTypes: { Random_assignment: "categorical", Preparation_order: "binary", Classification: "binary", Correct: "binary" }
+    },
+    code: `dag {
+  Random_assignment [label="random cup order"]
+  Preparation_order [exposure,label="milk or tea first"]
+  Classification [label="subject classification"]
+  Correct [outcome,label="correctly classified"]
+  Random_assignment -> Preparation_order
+  Preparation_order -> Correct
+  Classification -> Correct
+}`
+  }),
+  pending({
+    id: "wip-literature-lalonde-1986",
+    title: "LaLonde (1986): experiment versus PSID",
+    domain: "econometrics",
+    outputModule: "literature-lalonde-1986",
+    summary: "WIP pending manual review — the original 297/425 NSW experiment beside the paper's PSID-1 observational regression and a common-scale exploratory method comparison.",
+    draft: {
+      dataShape: "Original NSW male experiment plus the original treated men paired with 2,490 PSID-1 comparison rows.",
+      logic: "The canvas replays the PSID-1 observational comparison. Its measured baseline variables and unmeasured motivation can drive both program selection and earnings; the separately computed randomized contrast supplies the benchmark.",
+      userValue: "Lets users see the same earnings question move from an experimental benchmark to a badly confounded observational comparison.",
+      nodeTypes: {
+        Row_source: "continuous", Age: "continuous", Education: "continuous", Black: "binary", Hispanic: "binary",
+        Married: "binary", No_degree: "binary", Earnings_1975: "semicontinuous", NSW_program: "binary",
+        Earnings_1978: "semicontinuous", Unmeasured_motivation: "continuous"
+      }
+    },
+    code: `dag {
+  Row_source [latent,label="PSID-1 rows (replay)"]
+  Age [adjusted,label="age"]
+  Education [adjusted,label="education"]
+  Black [adjusted,label="Black"]
+  Hispanic [adjusted,label="Hispanic"]
+  Married [adjusted,label="married"]
+  No_degree [adjusted,label="no degree"]
+  Earnings_1975 [adjusted,label="1975 earnings"]
+  Unmeasured_motivation [latent,label="unmeasured motivation"]
+  NSW_program [exposure,label="NSW program"]
+  Earnings_1978 [outcome,label="1978 earnings"]
+  Row_source -> Age
+  Row_source -> Education
+  Row_source -> Black
+  Row_source -> Hispanic
+  Row_source -> Married
+  Row_source -> No_degree
+  Row_source -> Earnings_1975
+  Row_source -> NSW_program
+  Row_source -> Earnings_1978
+  Age -> NSW_program
+  Age -> Earnings_1978
+  Education -> NSW_program
+  Education -> Earnings_1978
+  Black -> NSW_program
+  Black -> Earnings_1978
+  Hispanic -> NSW_program
+  Hispanic -> Earnings_1978
+  Married -> NSW_program
+  Married -> Earnings_1978
+  No_degree -> NSW_program
+  No_degree -> Earnings_1978
+  Earnings_1975 -> NSW_program
+  Earnings_1975 -> Earnings_1978
+  Unmeasured_motivation -> NSW_program
+  Unmeasured_motivation -> Earnings_1978
+  NSW_program -> Earnings_1978
+}`
+  }),
+  pending({
+    id: "wip-literature-card-krueger",
+    title: "Card–Krueger: minimum wage and employment",
+    domain: "econometrics",
+    outputModule: "literature-card-krueger",
+    summary: "WIP pending manual review — the author-hosted 410-store panel reproduces the balanced-sample difference in differences and keeps parallel trends explicit.",
+    draft: {
+      dataShape: "Two survey waves for New Jersey and eastern Pennsylvania fast-food stores, including staffing, wages, chain, ownership, and location.",
+      logic: "The canvas replays each store's NJ/PA policy exposure and derived pre/post full-time-equivalent staffing. Baseline staffing and market trends shape post-period employment; the DiD computation supplies the time contrast.",
+      userValue: "Shows that regression does not manufacture a DiD design: parallel trends and comparison-group assumptions remain visible beside the estimate.",
+      nodeTypes: { Row_source: "continuous", Minimum_wage_increase: "binary", Baseline_FTE: "continuous", Market_trend: "continuous", Post_FTE: "continuous" }
+    },
+    code: `dag {
+  Row_source [latent,label="store rows (replay)"]
+  Minimum_wage_increase [exposure,label="minimum-wage increase"]
+  Baseline_FTE [adjusted,label="baseline FTE"]
+  Market_trend [latent,label="market trend"]
+  Post_FTE [outcome,label="post-period FTE"]
+  Row_source -> Minimum_wage_increase
+  Row_source -> Baseline_FTE
+  Row_source -> Post_FTE
+  Baseline_FTE -> Post_FTE
+  Market_trend -> Post_FTE
+  Minimum_wage_increase -> Post_FTE
+}`
+  }),
+  pending({
+    id: "wip-literature-nhefs-ch12",
+    title: "NHEFS: smoking cessation and weight gain",
+    domain: "epidemiology",
+    outputModule: "literature-nhefs-ch12",
+    summary: "WIP pending manual review — the full 1,566-person chapter 12 cohort reproduces the crude contrast and stabilized-IPW neighborhood without calling the partial graph complete.",
+    draft: {
+      dataShape: "Baseline demographics, smoking history, activity, exercise, weight, cessation status, and ten-year weight change for 1,566 baseline smokers.",
+      logic: "The canvas replays all nine baseline adjustment columns, cessation, and weight change from the chapter analysis table. Each baseline covariate may affect both quitting and weight gain; follow-up survival/response remains a target-trial limitation rather than a fictitious measured column.",
+      userValue: "Shows how IP weighting changes the marginal contrast while exchangeability and time-zero alignment remain substantive assumptions.",
+      nodeTypes: {
+        Row_source: "continuous", Sex: "binary", Age: "continuous", Race: "binary", Education: "continuous",
+        Smoking_intensity: "continuous", Years_smoking: "continuous", Activity: "ordinal", Exercise: "ordinal",
+        Baseline_weight: "continuous", Smoking_cessation: "binary", Weight_gain: "continuous"
+      }
+    },
+    code: `dag {
+  Row_source [latent,label="NHEFS rows (replay)"]
+  Sex [adjusted,label="sex"]
+  Age [adjusted,label="age"]
+  Race [adjusted,label="race"]
+  Education [adjusted,label="education"]
+  Smoking_intensity [adjusted,label="cigarettes/day"]
+  Years_smoking [adjusted,label="years smoking"]
+  Activity [adjusted,label="activity"]
+  Exercise [adjusted,label="exercise"]
+  Baseline_weight [adjusted,label="1971 weight"]
+  Smoking_cessation [exposure,label="quit smoking"]
+  Weight_gain [outcome,label="10-year weight gain"]
+  Row_source -> Sex
+  Row_source -> Age
+  Row_source -> Race
+  Row_source -> Education
+  Row_source -> Smoking_intensity
+  Row_source -> Years_smoking
+  Row_source -> Activity
+  Row_source -> Exercise
+  Row_source -> Baseline_weight
+  Row_source -> Smoking_cessation
+  Row_source -> Weight_gain
+  Sex -> Smoking_cessation
+  Sex -> Weight_gain
+  Age -> Smoking_cessation
+  Age -> Weight_gain
+  Race -> Smoking_cessation
+  Race -> Weight_gain
+  Education -> Smoking_cessation
+  Education -> Weight_gain
+  Smoking_intensity -> Smoking_cessation
+  Smoking_intensity -> Weight_gain
+  Years_smoking -> Smoking_cessation
+  Years_smoking -> Weight_gain
+  Activity -> Smoking_cessation
+  Activity -> Weight_gain
+  Exercise -> Smoking_cessation
+  Exercise -> Weight_gain
+  Baseline_weight -> Smoking_cessation
+  Baseline_weight -> Weight_gain
+  Smoking_cessation -> Weight_gain
+}`
+  }),
+  pending({
+    id: "wip-support-rhc",
+    title: "SUPPORT: right-heart catheterization",
+    domain: "epidemiology",
+    outputModule: "support-rhc",
+    summary: "Observed replay of the 5,735-patient SUPPORT RHC cohort: multiple mortality outcomes, rich treatment-selection covariates, and no causal oracle.",
+    draft: {
+      dataShape: "The canonical 5,735-row, 62-column RHC analysis table; eight complete baseline columns are mapped onto the canvas and all source columns remain available through the built-in dataset.",
+      logic: "Measured disease, physiology, function, and prognosis affect both catheterization and mortality, while unrecorded clinical judgment leaves the causal effect unresolved after measured adjustment.",
+      userValue: "Lets users inspect a consequential observational study, switch mortality estimands, see who matching retained, and distinguish improved measured balance from proof that catheterization caused harm.",
+      nodeTypes: {
+        Row_source: "continuous", Age: "continuous", Sex: "binary", Primary_disease: "categorical",
+        Predicted_survival: "continuous", Functional_status: "continuous", APACHE_score: "continuous",
+        Coma_score: "continuous", DNR_day1: "binary", Unrecorded_judgment: "continuous", RHC_24h: "binary",
+        Death_30d: "binary", Days_alive_30d: "continuous", Death_180d: "binary"
+      }
+    },
+    code: SUPPORT_RHC_CODE
   }),
 ];

@@ -97,6 +97,23 @@ export function computeBasicRelationSummary(
   binaryAdjustmentOutput: BinaryAdjustmentOutput | null,
   options: { hideOracle?: boolean } = {}
 ): BasicRelationSummary | null {
+  // SUPPORT is an observed paper replay. An editor override cannot turn its attached outcomes into
+  // counterfactuals, so always prefer its exact source-table/reference comparison over a simulated
+  // intervention summary or a generic model-based adjustment card.
+  if (context.moduleId === "support-rhc") {
+    const modulePunchline = completedOutput?.moduleId === context.moduleId
+      ? basicOutputPunchlineFromResult(context.moduleId, completedOutput.result)
+      : null;
+    if (modulePunchline) {
+      return {
+        relationLabel: basicRelationLabel(context.document.graph),
+        observed: modulePunchline.observed,
+        comparison: modulePunchline.comparison,
+        ledgerRows: ledgerRowsFromPunchline(context, modulePunchline),
+        note: modulePunchline.note
+      };
+    }
+  }
   const activeInterventionSummary = computeInterventionRelationSummary(context);
   if (activeInterventionSummary) return activeInterventionSummary;
   const activeSelectionSummary = computeSelectionRelationSummary(context, derived, completedOutput, options);

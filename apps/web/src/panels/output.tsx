@@ -47,7 +47,7 @@ export function AdjustedOutputPanel(props: {
   // Either an example-specific module, or the generic structural diagnosis fallback
   // (computedOutput.moduleId === "structural-diagnosis") when the example has none.
   const effectiveModuleId = props.moduleId ?? props.computedOutput?.moduleId ?? null;
-  const showGenericAdjustmentCards = !effectiveModuleId?.startsWith("what-if-");
+  const showGenericAdjustmentCards = props.computedOutput?.module.presentation?.genericEstimates !== "hidden";
   const renderDocument = (blocks: OutputBlock[]) => (
     <OutputDocument mode={mode} blocks={blocks} busy={resultPendingActive(props.pending)} />
   );

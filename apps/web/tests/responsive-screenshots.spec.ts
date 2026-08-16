@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { EXAMPLES } from "@nudagitty/core";
 
 // Reusable responsive-screenshot tool. Drives the running app to a target view
 // and captures it at four representative screen sizes — a current mainline
@@ -45,7 +46,9 @@ test.skip(process.env.NUDAGITTY_RESPONSIVE !== "1", "Set NUDAGITTY_RESPONSIVE=1 
 test.describe.configure({ mode: "serial" });
 
 async function prepare(page: Page) {
-  await page.goto(BASE_URL);
+  const exactExample = EXAMPLES.find((example) => example.id === SHOT.example);
+  const route = exactExample ? `/examples/${exactExample.id.replace(/^wip-/, "")}` : "";
+  await page.goto(`${BASE_URL}${route}`);
   await page.waitForTimeout(300);
 
   if (SHOT.mode === "pro") {
@@ -56,9 +59,10 @@ async function prepare(page: Page) {
     }
   }
 
-  if (SHOT.example) {
+  if (SHOT.example && !exactExample) {
     await page.getByLabel("Examples").click().catch(() => {});
     await page.waitForTimeout(200);
+    await page.getByPlaceholder("Search examples — dose, longitudinal, outcomes…").fill(SHOT.example).catch(() => {});
     await page.locator(".example-menu-popover").getByRole("menuitem").filter({ hasText: SHOT.example }).first().click().catch(() => {});
     await page.waitForTimeout(500);
   }
@@ -73,9 +77,12 @@ async function prepare(page: Page) {
     }
     await page.waitForTimeout(300);
   }
+  const literatureFigure = page.locator(".literature-figure").first();
+  if (await literatureFigure.count()) await literatureFigure.waitFor({ state: "visible", timeout: 20_000 });
 }
 
 test("responsive screenshots across screen sizes", async ({ browser }) => {
+  test.setTimeout(120_000);
   mkdirSync(OUTPUT_ROOT, { recursive: true });
   for (const size of SIZES) {
     const context = await browser.newContext({ baseURL: BASE_URL, ...size.context });

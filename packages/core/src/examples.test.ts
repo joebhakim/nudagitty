@@ -110,6 +110,11 @@ describe("example catalog", () => {
       "wip-scholarship-cutoff-rdd",
       "wip-negative-control-design",
       "wip-weak-encouragement-strata",
+      "wip-literature-fisher-tea",
+      "wip-literature-lalonde-1986",
+      "wip-literature-card-krueger",
+      "wip-literature-nhefs-ch12",
+      "wip-support-rhc",
       "galton-regression"
     ]);
     expect(EXAMPLES.some((example) => example.id === "confounding-triangle")).toBe(false);
@@ -120,10 +125,12 @@ describe("example catalog", () => {
 
   it("keeps every expansion example review-gated and categorized", () => {
     const drafts = EXAMPLES.filter((example) => example.id.startsWith("wip-"));
-    expect(drafts).toHaveLength(30);
+    expect(drafts).toHaveLength(35);
     expect(drafts.filter((example) => example.domain === "outcomes")).toHaveLength(12);
     expect(drafts.filter((example) => example.domain === "structured")).toHaveLength(10);
-    expect(drafts.filter((example) => example.domain === "designs")).toHaveLength(8);
+    expect(drafts.filter((example) => example.domain === "designs")).toHaveLength(9);
+    expect(drafts.filter((example) => example.domain === "econometrics")).toHaveLength(2);
+    expect(drafts.filter((example) => example.domain === "epidemiology")).toHaveLength(2);
     for (const example of drafts) {
       expect(example.reviewStatus, example.id).toBe("pending_review");
       expect(example.draft?.dataShape.length, example.id).toBeGreaterThan(30);
@@ -246,7 +253,12 @@ describe("example catalog", () => {
       "what-if-snaft-survival": "what-if-snaft-survival",
       "chess-intelligence-practice-simple-flip": "chess-intelligence-practice-simple-flip",
       "glut4-dose-response": "effect-modification",
-      "receptor-synergy-copula": "effect-modification"
+      "receptor-synergy-copula": "effect-modification",
+      "wip-literature-fisher-tea": "literature-fisher-tea",
+      "wip-literature-lalonde-1986": "literature-lalonde-1986",
+      "wip-literature-card-krueger": "literature-card-krueger",
+      "wip-literature-nhefs-ch12": "literature-nhefs-ch12",
+      "wip-support-rhc": "support-rhc"
     });
   });
 

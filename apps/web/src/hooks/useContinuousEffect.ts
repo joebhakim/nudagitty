@@ -16,7 +16,7 @@ export function useContinuousEffect(
   activeOutputPair: ScatterPair,
   outcomeModelSpec: OutcomeModelSpec
 ): { continuousEffect: ContinuousEffectComparison | null; categoricalEffect: CategoricalEffectComparison | null } {
-  const suppress = activeExample?.outputModule?.startsWith("what-if-") ?? false;
+  const suppress = activeExample?.outputModule?.startsWith("what-if-") || activeExample?.outputModule?.startsWith("literature-") || activeExample?.outputModule === "support-rhc";
   const continuousEffect = useMemo(() => {
     if (suppress) return null;
     return analyzeContinuousEffect(graph, spec, simulation, activeOutputPair, { outcomeModelSpec });

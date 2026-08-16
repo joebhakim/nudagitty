@@ -8,14 +8,93 @@ import {
 } from "./exampleHandlers";
 import { computeStructuralDiagnosis, computeWhatIfAdvancedOutput } from "./compute";
 import { renderCollegeOutput, renderHuhOutput, renderIcuOutput, renderSimpsonOutput, renderTutoringOutput, renderWhatIfAdvancedOutput } from "./components";
-import type { CompletedOutputModule, CompletedOutputRenderOptions, OutputContext } from "../types";
+import { computeSupportRhcOutput, renderSupportRhcOutput } from "./supportRhc";
+import { computeLiteratureOutput, renderLiteratureOutput } from "./literature";
+import type { CompletedOutputModule, CompletedOutputPresentation, CompletedOutputRenderOptions, OutputContext } from "../types";
 import type {
   BasicOutputPunchline, BasicOutputPunchlineMetric, CollegeCompletedOutput, ComputedCompletedOutput,
   HuhCompletedOutput, HuhMetric, IcuCompletedOutput, InstrumentOutput, ModeratorEffectOutput,
-  SimpsonCompletedOutput, TutoringCompletedOutput, WhatIfAdvancedOutput
+  SimpsonCompletedOutput, SupportRhcOutput, TutoringCompletedOutput, WhatIfAdvancedOutput
 } from "./types";
 
+const LITERATURE_PRESENTATION: CompletedOutputPresentation<unknown> = {
+  frame: (value) => {
+    const result = value as import("@nudagitty/core").LiteratureStudyResult | null;
+    return {
+      label: "Study analysis",
+      title: result?.title ?? "Literature replication",
+      detail: result?.question ?? "Paper-specific computation and design assumptions"
+    };
+  },
+  analysisControls: "hidden",
+  genericEstimates: "hidden",
+  pairwise: "hidden"
+};
+
+const SUPPORT_PRESENTATION: CompletedOutputPresentation<unknown> = {
+  frame: (value) => {
+    const result = value as SupportRhcOutput | null;
+    return {
+      label: "Study analysis",
+      title: "SUPPORT right-heart catheterization",
+      detail: result ? `RHC within 24 hours and ${result.outcomeLabel.toLowerCase()}` : "Observed cohort replay"
+    };
+  },
+  analysisControls: "hidden",
+  genericEstimates: "hidden",
+  pairwise: "hidden"
+};
+
+const WHAT_IF_PRESENTATION: CompletedOutputPresentation<unknown> = {
+  frame: () => ({
+    label: "Output",
+    title: "Effect estimate",
+    detail: "What the methods estimate after adjusting for the confounders"
+  }),
+  genericEstimates: "hidden"
+};
+
 export const completedOutputModules: CompletedOutputModule<unknown>[] = [
+  {
+    id: "literature-fisher-tea",
+    label: "exact design test",
+    compute: (context) => computeLiteratureOutput(context, "fisher-1935-tea"),
+    render: (result, options) => renderLiteratureOutput(result as import("@nudagitty/core").LiteratureStudyResult, options),
+    fallback: fallbackOutput("needs design", "This output needs the encoded eight-cup constrained randomization design."),
+    presentation: LITERATURE_PRESENTATION
+  },
+  {
+    id: "literature-lalonde-1986",
+    label: "LaLonde replication",
+    compute: (context) => computeLiteratureOutput(context, "lalonde-1986-male"),
+    render: (result, options) => renderLiteratureOutput(result as import("@nudagitty/core").LiteratureStudyResult, options),
+    fallback: fallbackOutput("needs original rows", "This output needs the original NSW male and PSID-1 assets."),
+    presentation: LITERATURE_PRESENTATION
+  },
+  {
+    id: "literature-card-krueger",
+    label: "DiD replication",
+    compute: (context) => computeLiteratureOutput(context, "card-krueger-1994-fast-food"),
+    render: (result, options) => renderLiteratureOutput(result as import("@nudagitty/core").LiteratureStudyResult, options),
+    fallback: fallbackOutput("needs store panel", "This output needs the public Card–Krueger two-wave store panel."),
+    presentation: LITERATURE_PRESENTATION
+  },
+  {
+    id: "literature-nhefs-ch12",
+    label: "NHEFS replication",
+    compute: (context) => computeLiteratureOutput(context, "hernan-robins-nhefs-ch12"),
+    render: (result, options) => renderLiteratureOutput(result as import("@nudagitty/core").LiteratureStudyResult, options),
+    fallback: fallbackOutput("needs NHEFS cohort", "This output needs the full 1,566-person NHEFS chapter 12 analysis cohort."),
+    presentation: LITERATURE_PRESENTATION
+  },
+  {
+    id: "support-rhc",
+    label: "SUPPORT cohort",
+    compute: computeSupportRhcOutput,
+    render: (result, options) => renderSupportRhcOutput(result as SupportRhcOutput, options),
+    fallback: fallbackOutput("needs SUPPORT data", "This output needs the embedded SUPPORT RHC cohort and its treatment/outcome mapping."),
+    presentation: SUPPORT_PRESENTATION
+  },
   {
     id: "effect-modification",
     label: "moderator",
@@ -119,63 +198,72 @@ export const completedOutputModules: CompletedOutputModule<unknown>[] = [
     label: "g-methods",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-treatment-feedback"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This longitudinal output needs A0, L1, A1, Y, and treatment-strategy metadata.")
+    fallback: fallbackOutput("needs metadata", "This longitudinal output needs A0, L1, A1, Y, and treatment-strategy metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-ipw-pseudopopulation",
     label: "IP weighting",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-ipw-pseudopopulation"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs treatment, outcome, and strategy metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs treatment, outcome, and strategy metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-hazard-selection",
     label: "survival",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-hazard-selection"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs interval death and survival metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs interval death and survival metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-nhefs-mortality-survival",
     label: "survival",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-nhefs-mortality-survival"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs mortality, censoring, and strategy metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs mortality, censoring, and strategy metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-weight-gain-g-estimation",
     label: "g-estimation",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-weight-gain-g-estimation"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs quitting, weight gain, and strategy metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs quitting, weight gain, and strategy metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-hiv-cd4-variants",
     label: "variants",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-hiv-cd4-variants"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs CD4, ART, and dynamic strategy metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs CD4, ART, and dynamic strategy metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-censoring-ipcw",
     label: "IPCW",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-censoring-ipcw"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs censoring and strategy metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs censoring and strategy metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-dynamic-g-formula",
     label: "g-formula",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-dynamic-g-formula"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs dynamic strategy metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs dynamic strategy metadata."),
+    presentation: WHAT_IF_PRESENTATION
   },
   {
     id: "what-if-snaft-survival",
     label: "SNAFT",
     compute: (context) => computeWhatIfAdvancedOutput(context, "what-if-snaft-survival"),
     render: (result, options) => renderWhatIfAdvancedOutput(result as WhatIfAdvancedOutput, options),
-    fallback: fallbackOutput("needs metadata", "This output needs survival-time and censoring metadata.")
+    fallback: fallbackOutput("needs metadata", "This output needs survival-time and censoring metadata."),
+    presentation: WHAT_IF_PRESENTATION
   }
 ];
 
@@ -203,6 +291,27 @@ export function computeBasicOutputPunchline(context: OutputContext, moduleId: st
 
 export function basicOutputPunchlineFromResult(moduleId: string | null, result: unknown | null): BasicOutputPunchline | null {
   if (result === null) return null;
+  if (moduleId === "support-rhc") {
+    const output = result as SupportRhcOutput;
+    if (!output.publishedMatch || output.outcomeId !== "Death_30d") return null;
+    return {
+      badge: "SUPPORT",
+      title: "Observed and matched mortality",
+      observed: {
+        label: "Crude 30-day death gap",
+        value: formatPercentagePoints(output.crudeDifference),
+        detail: `RHC ${formatPercent(output.treatedValue)} vs no RHC ${formatPercent(output.untreatedValue)}`,
+        numericValue: output.crudeDifference
+      },
+      comparison: {
+        label: "Published matched gap",
+        value: formatPercentagePoints(output.publishedMatch.riskDifference),
+        detail: `${output.publishedMatch.pairs.toLocaleString()} pairs · death OR ${output.publishedMatch.oddsRatio.toFixed(2)}`,
+        numericValue: output.publishedMatch.riskDifference
+      },
+      note: "Measured matching reduces the crude gap; the residual association is not a causal oracle."
+    };
+  }
   if (isHuhCompletedOutput(result)) {
     const observed = result.metrics[0];
     const comparison = result.metrics[1];

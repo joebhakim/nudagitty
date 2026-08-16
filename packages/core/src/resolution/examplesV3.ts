@@ -128,7 +128,8 @@ export function createGraphDocumentV3(graph?: Partial<GraphModel>, title = "Unti
         censoring: [],
         survivalOutputs: []
       },
-      sources: []
+      sources: [],
+      causal: { status: "partial", completeFor: [], edgeAssertions: {} }
     },
     updatedAt: nowIso()
   };

@@ -46,6 +46,7 @@ export function EdgeEditor(props: {
   const targetLabel = targetNode ? nodeOutputLabel(targetNode) : props.edge.target;
   const editablePoints = draft.kind === "piecewise_linear" || draft.kind === "monotone_spline";
   const imposed = imposedEffectEdgeV3(props.intent)?.edgeId === props.edge.id;
+  const causalBasis = props.intent.metadata.causal.edgeAssertions[props.edge.id];
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
       <div className="selection-editor-header">
@@ -55,6 +56,16 @@ export function EdgeEditor(props: {
         </div>
       </div>
       <div className="selection-editor-body">
+        <details className="edge-causal-ledger" open>
+          <summary><strong>Causal assertion</strong><span>{causalBasis ? causalOriginLabel(causalBasis.origin) : "basis unspecified"}</span></summary>
+          <div className="edge-causal-ledger-grid">
+            <p><b>Arrow</b><span>{causalBasis?.support === "explicit" ? "explicitly supported by a cited source" : causalBasis?.support === "interpretive" ? "an interpretation informed by the cited source" : "an authored causal assumption"}</span></p>
+            <p><b>Certainty</b><span>{causalBasis?.certainty === "timing_uncertain" ? "within-period timing is uncertain" : "asserted for this working graph"}</span></p>
+            <p><b>Sources</b><span>{causalBasis?.sourceIds.length ? causalBasis.sourceIds.map((id) => props.intent.metadata.sources.find((source) => source.id === id)?.label ?? id).join(", ") : "none attached"}</span></p>
+          </div>
+          {causalBasis?.note && <p className="muted">{causalBasis.note}</p>}
+          <p className="muted">This is the scientific basis of the arrow. The fitted/authored state of its number is a separate DGP-parameter provenance axis.</p>
+        </details>
         {/* When this edge carries an IMPOSED effect, its coefficient is DERIVED from the estimand — so the
             control is the estimand's story (the extensive/intensive split), not the raw number below. */}
         <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
@@ -115,6 +126,13 @@ export function EdgeEditor(props: {
       </div>
     </div>
   );
+}
+
+function causalOriginLabel(origin: NonNullable<GraphDocumentV3["metadata"]["causal"]["edgeAssertions"][string]>["origin"]): string {
+  if (origin === "source_supported") return "source supported";
+  if (origin === "analyst_authored") return "analyst assumption";
+  if (origin === "user_authored") return "your assumption";
+  return "legacy / unspecified";
 }
 
 export function EdgePanel(props: {

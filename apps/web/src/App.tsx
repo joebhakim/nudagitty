@@ -348,6 +348,14 @@ export function App() {
     () => ({ treatments: [focusedPair.x], outcome: focusedPair.y }),
     [focusedPair.x, focusedPair.y]
   );
+  const focusedCausalScope = useMemo(() => authoringDocument.metadata.causal.completeFor.find((scope) =>
+    scope.treatments.length === focusedQuestion.treatments.length &&
+    scope.treatments.every((id) => focusedQuestion.treatments.includes(id)) &&
+    scope.outcomes.length === 1 && scope.outcomes[0] === focusedQuestion.outcome
+  ), [authoringDocument.metadata.causal.completeFor, focusedQuestion]);
+  const focusedCausalGraphStatus = authoringDocument.metadata.causal.status === "working_complete" && focusedCausalScope
+    ? "working_complete" as const
+    : "partial" as const;
   // Temporary public-type bridge for estimator/output modules. It contains resolved execution, never v2
   // pins/authored authority; all live authoring and provenance queries read authoringDocument directly.
   const document = useMemo(
@@ -402,6 +410,23 @@ export function App() {
       analysis: withAnalysisPlan(authoringDocument.analysis, plan)
     }]);
   }, [authoringDocument.analysis, commitCommands]);
+  const updateCausalGraphStatus = useCallback((status: "partial" | "working_complete") => {
+    const remaining = authoringDocument.metadata.causal.completeFor.filter((scope) =>
+      !(scope.treatments.length === focusedQuestion.treatments.length &&
+        scope.treatments.every((id) => focusedQuestion.treatments.includes(id)) &&
+        scope.outcomes.length === 1 && scope.outcomes[0] === focusedQuestion.outcome));
+    const completeFor = status === "working_complete"
+      ? [...remaining, { treatments: [...focusedQuestion.treatments], outcomes: [focusedQuestion.outcome] }]
+      : remaining;
+    commitCommands([{
+      kind: "set_causal_model",
+      causal: {
+        ...authoringDocument.metadata.causal,
+        status: completeFor.length > 0 ? "working_complete" : "partial",
+        completeFor
+      }
+    }]);
+  }, [authoringDocument.metadata.causal, commitCommands, focusedQuestion]);
   const undo = useWorkbenchStore((state) => state.undo);
   const redo = useWorkbenchStore((state) => state.redo);
   const replaceGraph = useWorkbenchStore((state) => state.replaceGraph);
@@ -502,24 +527,26 @@ export function App() {
     defaultOutputPair,
     binaryAdjustmentOutput,
     binaryContinuousAdjustmentOutput,
-    completedOutputActive,
     frameOperation
   } = useOutputComputations(outputContext, simulationDerived, activeExample, computationDocument, scatterPair, document, focusedPlan);
 
   useEffect(() => startEngagementMilestones(), []);
+  const outputPresentation = completedOutput?.module.presentation;
+  const outputFrame = outputPresentation?.frame?.(completedOutput?.result ?? null);
+  const showAnalysisControls = outputPresentation?.analysisControls !== "hidden";
   const focusedPairUnidentified = focusedAnalysis.exposures.length > 0 && focusedAnalysis.outcomes.length > 0 && !focusedAnalysis.totalEffect.valid;
-  const adjustedFrameTitle = focusedPairUnidentified ? "Effect not identified"
-    : completedOutputActive ? "Effect estimate"
+  const adjustedFrameTitle = outputFrame?.title
+    ?? (focusedPairUnidentified ? "Effect not identified"
     : frameOperation === "adjust" ? "Effect estimate"
       : frameOperation === "condition" ? "Conditioned (stratified) output"
         : frameOperation === "select" ? "Selected-sample output"
-          : "Structural diagnosis";
-  const adjustedFrameDetail = focusedPairUnidentified ? "The current adjustment operations leave a biasing path open for this pair"
-    : completedOutputActive ? "What the methods estimate after adjusting for the confounders"
+          : "Structural diagnosis");
+  const adjustedFrameDetail = outputFrame?.detail
+    ?? (focusedPairUnidentified ? "The current adjustment operations leave a biasing path open for this pair"
     : frameOperation === "adjust" ? "Stratify on every level of the adjustment set, then standardize to the population"
       : frameOperation === "condition" ? "Each stratum shown separately — not combined or standardized"
         : frameOperation === "select" ? "Restricted to the selected sub-population; the complement is unobserved"
-          : "Derived from the DAG structure — set an operation on a variable to refine the estimand";
+          : "Derived from the DAG structure — set an operation on a variable to refine the estimand");
   const { demoBinaryAdjustmentOutput, basicRelationSummary, basicDemoContext } = useBasicOutputs(outputContext, simulationDerived, defaultOutputPair, activeExample, completedOutput, isBasicMode, document, simulation);
   const showAdjustedOutputColumn = shouldShowAdjustedOutputColumn(computationDocument, simulation, activeExample?.outputModule ?? null, activeOutputPair);
   // Keep the raw scatter visible for continuous exposures (the cloud IS the teaching view, e.g. the
@@ -527,7 +554,7 @@ export function App() {
   // for binary adjustment, where it would just duplicate the adjusted estimate.
   const exposureNodeForLayout = computationDocument.graph.nodes.find((node) => node.id === activeOutputPair.x);
   const exposureBinaryForLayout = exposureNodeForLayout ? normalizeVariableModel(exposureNodeForLayout.variable).valueType === "binary" : true;
-  const showPairwiseScatter = !showAdjustedOutputColumn || !exposureBinaryForLayout;
+  const showPairwiseScatter = outputPresentation?.pairwise !== "hidden" && (!showAdjustedOutputColumn || !exposureBinaryForLayout);
 
   const { unifiedAdjustment, demoUnifiedAdjustment } = useUnifiedAdjustment(
     activeExample,
@@ -710,6 +737,10 @@ export function App() {
   const provenance = useMemo(() => {
     return documentDgpProvenance(authoringDocument);
   }, [authoringDocument]);
+  const causalAssertionsByEdgeId = useMemo(
+    () => new Map(Object.entries(document.metadata.causal.edgeAssertions)),
+    [document.metadata.causal.edgeAssertions]
+  );
   // The residual IS the estimated disturbance ε, so its check verdict lives on the always-shown ε satellites.
   // residualDiagnostics caches by fit signature, so recomputing every commit is cheap (only changed fits re-run).
   const [diagnosticsRunNonce, setDiagnosticsRunNonce] = useState(0);
@@ -1581,6 +1612,9 @@ export function App() {
         showProvenance={showProvenance}
         nodeProvenanceById={provenance.nodes}
         edgeProvenanceById={provenance.edges}
+        causalAssertionsByEdgeId={causalAssertionsByEdgeId}
+        causalGraphStatus={focusedCausalGraphStatus}
+        onCausalGraphStatusChange={updateCausalGraphStatus}
         residualVerdicts={residualVerdicts}
         disabledEdgeIds={new Set(Object.entries(document.simulation.edges).filter(([, mechanism]) => !mechanism.enabled).map(([id]) => id))}
         inertEdgeIds={new Set(replay.inertEdges)}
@@ -1722,16 +1756,15 @@ export function App() {
               <aside className="side-panel module-pane adjusted-output-column">
                 <ModuleFrame
                   tone="output"
-                  label={completedOutputActive ? "Output"
-                    : frameOperation === "adjust" ? "Output"
+                  label={outputFrame?.label ?? (frameOperation === "adjust" ? "Output"
                       : frameOperation === "condition" ? "Conditioned output"
                         : frameOperation === "select" ? "Selected output"
-                          : "Diagnosis"}
+                          : "Diagnosis")}
                   title={adjustedFrameTitle}
                   detail={adjustedFrameDetail}
                   pending={resultPendingActive(resultsPending)}
                 >
-                  {!observedSurvival && (
+                  {!observedSurvival && showAnalysisControls && (
                     <AnalysisQuestionEditor
                       graph={document.graph}
                       analysis={authoringDocument.analysis}
@@ -1786,7 +1819,7 @@ export function App() {
               {observedSurvival
                 ? <WhatIfStrategySurvivalCurve summary={observedSurvival.summary} survivalTime={observedSurvival.survivalTime} denominatorsOpen={false} methodId="naive" methodLabel="Observed (crude)" />
                 : <>
-                  {!showAdjustedOutputColumn && (
+                  {!showAdjustedOutputColumn && showAnalysisControls && (
                     <AnalysisQuestionEditor
                       graph={document.graph}
                       analysis={authoringDocument.analysis}

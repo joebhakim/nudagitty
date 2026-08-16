@@ -1,4 +1,4 @@
-import type { GMethodEstimate, GMethodsComparison, IvEstimate, SurvivalCurvePoint } from "@nudagitty/core";
+import type { GMethodEstimate, GMethodsComparison, IvEstimate, LiteratureStudyResult, SurvivalCurvePoint } from "@nudagitty/core";
 import type { CategoryOutcomeSummary, ScatterPoint } from "../../charts/CategoryOutcomePlot";
 import type { CompletedOutputModule } from "../types";
 
@@ -191,6 +191,31 @@ export type BasicOutputPunchline = {
   observed: BasicOutputPunchlineMetric;
   comparison: BasicOutputPunchlineMetric;
   note: string;
+};
+
+export type SupportRhcOutput = {
+  literature: LiteratureStudyResult;
+  outcomeId: "Death_30d" | "Days_alive_30d" | "Death_180d";
+  outcomeLabel: string;
+  outcomeKind: "risk" | "days";
+  cohortRows: number;
+  treatedRows: number;
+  untreatedRows: number;
+  treatedValue: number;
+  untreatedValue: number;
+  crudeDifference: number;
+  sourceColumns: number;
+  baselineColumns: number;
+  mappedBaselineColumns: number;
+  publishedMatch: null | {
+    pairs: number;
+    treatedDeathRisk: number;
+    untreatedDeathRisk: number;
+    riskDifference: number;
+    oddsRatio: number;
+    confidenceInterval: [number, number];
+    pValue: number;
+  };
 };
 
 export type ComputedCompletedOutput = {

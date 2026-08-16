@@ -249,6 +249,47 @@
   color: var(--accent);
 }
 
+.causal-graph-status {
+  position: absolute;
+  z-index: 6;
+  right: 76px;
+  top: 10px;
+  border: 1px solid #d9bd87;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: rgba(255, 248, 232, .94);
+  color: #74531c;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.causal-graph-status.working_complete {
+  border-color: #9ecab8;
+  background: rgba(237, 248, 243, .94);
+  color: #236a55;
+}
+
+.edge-causal-basis {
+  fill: #6e5324;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, .95);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .02em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+
+.prov-swatch.prov-causal-basis {
+  border: 1px solid #bd9b5f;
+  background: #fff4d8;
+}
+
 .mode-basic .canvas-legend-toggle {
   top: 12px;
   right: 12px;
@@ -698,6 +739,25 @@
   align-items: center;
   gap: 7px;
   min-width: 0;
+}
+
+.causal-status-action {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 4px 7px;
+  border: 1px solid #c9ae78;
+  border-radius: 5px;
+  background: #fffaf0;
+  color: #684a17;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.causal-status-action:hover {
+  border-color: #8b6a2f;
+  background: #fff5df;
 }
 
 .flow-graph-legend-node {

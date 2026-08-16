@@ -278,12 +278,14 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         enabled,
         denseEdges,
         pinned: props.edgeProvenanceById.get(edge.id) === "fitted",
+        showProvenance: props.showProvenance,
+        causalBasis: props.causalAssertionsByEdgeId.get(edge.id),
         inert: props.inertEdgeIds?.has(edge.id) ?? false,
         onSelect: props.onEdgeClick
       },
       className: `prov-${props.edgeProvenanceById.get(edge.id) ?? "authored"}`
     };
-  }), [denseEdges, hiddenNodeIds, liveNodesById, props.disabledEdgeIds, props.edgeMechanisms, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.selection]);
+  }), [denseEdges, hiddenNodeIds, liveNodesById, props.causalAssertionsByEdgeId, props.disabledEdgeIds, props.edgeMechanisms, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.selection, props.showProvenance]);
 
   useEffect(() => {
     setNodes(computedNodes); // computedNodes.selected already reflects selectedIds — no merge needed
@@ -439,7 +441,13 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       >
         Legend
       </button>
-      {legendOpen && <GraphLegend showNoise={props.showNoiseNodes} showProvenance={props.showProvenance} />}
+      {props.showProvenance && <span className={`causal-graph-status ${props.causalGraphStatus}`}>{props.causalGraphStatus === "partial" ? "partial causal graph" : "working causal graph"}</span>}
+      {legendOpen && <GraphLegend
+        showNoise={props.showNoiseNodes}
+        showProvenance={props.showProvenance}
+        causalGraphStatus={props.causalGraphStatus}
+        onCausalGraphStatusChange={props.onCausalGraphStatusChange}
+      />}
       {props.mode !== "basic" && <div className="canvas-status">
         <span>{props.tool === "edge" ? (props.edgeSource ? `connect from ${props.edgeSource}` : "click a source variable")
           : props.tool === "couple" ? (props.edgeSource ? `couple from ${props.edgeSource} — click another confounder` : "click two confounders to couple")
@@ -623,12 +631,24 @@ function FlowGraphArrowLayer({ edges }: { edges: FlowGraphEdge[] }) {
                 </text>
               )}
               {showEdgeLabel && <EdgeFunctionGlyph kind={data.mechanism.kind} x={label.x} y={label.y} />}
+              {data.showProvenance && edge.selected && data.causalBasis && (
+                <text className="edge-causal-basis" x={label.x} y={label.y + 18}>
+                  {causalBasisLabel(data.causalBasis)}
+                </text>
+              )}
             </g>
           );
         })}
       </svg>
     </ViewportPortal>
   );
+}
+
+function causalBasisLabel(assertion: NonNullable<FlowGraphEdgeData["causalBasis"]>): string {
+  const origin = assertion.origin === "source_supported" ? "source supported"
+    : assertion.origin === "analyst_authored" ? "analyst assumption"
+      : assertion.origin === "user_authored" ? "your assumption" : "basis unspecified";
+  return assertion.certainty === "timing_uncertain" ? `${origin} · timing?` : origin;
 }
 
 // A moderator/effect-modifier rendered structurally: the `gate` node acts upon the `source → target`

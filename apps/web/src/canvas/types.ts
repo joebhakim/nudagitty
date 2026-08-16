@@ -1,4 +1,4 @@
-import type { AnalysisReport, EdgeMechanism, GraphEdge, GraphModel, Point, Provenance, SimulationResult } from "@nudagitty/core";
+import type { AnalysisReport, CausalEdgeAssertion, EdgeMechanism, GraphEdge, GraphModel, Point, Provenance, SimulationResult } from "@nudagitty/core";
 import type { ModulationLink, ResultPendingState, SimulationDerivedCache } from "../app/types";
 import type { Selection, ToolMode } from "../shared/appState";
 import type { WorkbenchMode } from "../shared/workbench";
@@ -42,6 +42,9 @@ export interface GraphCanvasProps {
   showProvenance: boolean;
   nodeProvenanceById: Map<string, Provenance>;
   edgeProvenanceById: Map<string, Provenance>;
+  causalAssertionsByEdgeId: Map<string, CausalEdgeAssertion>;
+  causalGraphStatus: "partial" | "working_complete";
+  onCausalGraphStatusChange?: (status: "partial" | "working_complete") => void;
   residualVerdicts: Map<string, "ok" | "weak" | "violated">;
   onNoiseClick: (id: string) => void;
   disabledEdgeIds: Set<string>;
