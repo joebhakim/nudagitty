@@ -12,6 +12,22 @@ import { parseCsvToDataFrame } from "../dataframe";
 import { createGraphDocumentV3, exampleDocumentV3 } from "./examplesV3";
 
 describe("schema-v3 authoring commands", () => {
+  it("can turn an identification-only literature arrow into an authored equation explicitly", () => {
+    const document = exampleDocumentV3("wip-literature-fisher-tea")!;
+    const edge = document.graph.edges[0]!;
+    expect(document.dgp.edgeRealizations[edge.id]?.kind).toBe("structural_only");
+    const result = applyDgpCommand(document, {
+      kind: "set_edge_equation",
+      edgeId: edge.id,
+      template: normalizeEdgeMechanism({ kind: "linear", coefficient: 2, enabled: true }),
+      authorCoefficient: true
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.document.dgp.edgeRealizations[edge.id]?.kind).toBe("equation");
+    expect(authority(result.document, { kind: "edge_coefficient", edgeId: edge.id })).toEqual({ kind: "authored", value: 2 });
+  });
+
   it("keeps a hand-built graph executable when its first arrow is drawn", () => {
     const document = createGraphDocumentV3({
       kind: "dag",
@@ -27,6 +43,42 @@ describe("schema-v3 authoring commands", () => {
     expect(result.resolution.execution.ok).toBe(true);
     expect(authority(result.document, { kind: "edge_coefficient", edgeId: edge.id }))
       .toEqual({ kind: "authored", value: 1 });
+    expect(result.document.metadata.causal.edgeAssertions[edge.id]).toMatchObject({
+      origin: "user_authored",
+      support: "none",
+      certainty: "asserted"
+    });
+  });
+
+  it("adopts causal completeness only for an explicit question and invalidates it after a graph edit", () => {
+    const document = createGraphDocumentV3({
+      kind: "dag",
+      nodes: [createNode("A", { x: 0, y: 0 }), createNode("B", { x: 160, y: 0 })],
+      edges: []
+    });
+    const adopted = applyDgpCommand(document, {
+      kind: "set_causal_model",
+      causal: {
+        ...document.metadata.causal,
+        status: "working_complete",
+        completeFor: [{ treatments: ["A"], outcomes: ["B"] }]
+      }
+    });
+    expect(adopted.ok).toBe(true);
+    if (!adopted.ok) return;
+    expect(adopted.document.metadata.causal).toMatchObject({
+      status: "working_complete",
+      completeFor: [{ treatments: ["A"], outcomes: ["B"] }]
+    });
+
+    const edited = applyDgpCommand(adopted.document, {
+      kind: "replace_graph",
+      graph: addEdge(adopted.document.graph, "A", "B", "directed")
+    });
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    expect(edited.document.metadata.causal.status).toBe("partial");
+    expect(edited.document.metadata.causal.completeFor).toEqual([]);
   });
 
   it("keeps observed-row simulation executable while a new arrow waits to be fitted", () => {

@@ -10,6 +10,7 @@ import type {
 export type ResolvedEdgeRealization =
   | { kind: "equation"; edgeId: string; mechanism: EdgeMechanism }
   | { kind: "source_relation"; edgeId: string; blockKind: "empirical" | "copula"; blockId: string }
+  | { kind: "structural_only"; edgeId: string }
   | { kind: "legacy_observed_term"; edgeId: string; datasetId: string; column: string; dataColumn: number }
   | { kind: "legacy_noop"; edgeId: string };
 

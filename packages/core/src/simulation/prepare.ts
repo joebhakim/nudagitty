@@ -268,15 +268,17 @@ export function prepareDgp(dgp: ResolvedDgp, requestedOrder?: string[]): Prepare
 
   const normalizedEdgesById = new Map<string, EdgeMechanism>();
   const activeEdges: GraphEdge[] = [];
+  const inactiveRealization = (realization: ResolvedEdgeRealization | undefined) =>
+    realization?.kind === "structural_only" || realization?.kind === "legacy_noop";
   for (const edge of graph.edges) {
     const realization = dgp.edgeRealizations[edge.id];
     const mechanism = resolvedEdgeMechanism(realization);
     normalizedEdgesById.set(edge.id, mechanism);
-    if (edge.kind === "directed" && realization?.kind !== "legacy_noop") activeEdges.push(edge);
+    if (edge.kind === "directed" && !inactiveRealization(realization)) activeEdges.push(edge);
   }
   const activeGraph: GraphModel = { ...graph, edges: activeEdges };
   const disabledEdgeCount = graph.edges.filter((edge) =>
-    edge.kind === "directed" && dgp.edgeRealizations[edge.id]?.kind === "legacy_noop").length;
+    edge.kind === "directed" && inactiveRealization(dgp.edgeRealizations[edge.id])).length;
   if (disabledEdgeCount > 0) {
     diagnostics.push(`${disabledEdgeCount} inactive directed edge${disabledEdgeCount === 1 ? " is" : "s are"} omitted.`);
   }
@@ -426,7 +428,10 @@ function resolvedEdgeMechanism(realization: ResolvedEdgeRealization | undefined)
   if (realization?.kind === "legacy_observed_term") {
     return normalizeEdgeMechanism({ kind: "table_lookup", enabled: true, dataset: realization.datasetId, dataColumn: realization.dataColumn });
   }
-  return normalizeEdgeMechanism({ kind: "copula_draw", enabled: realization?.kind !== "legacy_noop" });
+  return normalizeEdgeMechanism({
+    kind: "copula_draw",
+    enabled: realization?.kind !== "structural_only" && realization?.kind !== "legacy_noop"
+  });
 }
 
 function resolvedEdgeContribution(

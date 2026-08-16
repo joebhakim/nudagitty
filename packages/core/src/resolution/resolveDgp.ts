@@ -285,6 +285,8 @@ export function resolveDgp(
       edgeRealizations[edgeId] = { kind: "equation", edgeId, mechanism: equations.edges[edgeId]! };
     } else if (realization.kind === "source_relation") {
       edgeRealizations[edgeId] = { ...realization };
+    } else if (realization.kind === "structural_only") {
+      edgeRealizations[edgeId] = { kind: "structural_only", edgeId };
     } else if (realization.kind === "legacy_noop") {
       edgeRealizations[edgeId] = { kind: "legacy_noop", edgeId };
     } else {

@@ -159,7 +159,8 @@ export function migrateGraphDocumentV2(
       materialization: { status: "current", parameters: [], artifacts: [], fits: {}, constraints: {} },
       metadata: {
         longitudinal: deepClone(input.metadata.longitudinal),
-        sources: deepClone(input.metadata.sources)
+        sources: deepClone(input.metadata.sources),
+        causal: deepClone(input.metadata.causal)
       },
       updatedAt: input.updatedAt
   };
@@ -287,7 +288,12 @@ function reconstructEdgeRealizations(
     if (mechanism.kind === "copula_draw") {
       return [edge.id, { kind: "legacy_noop", edgeId: edge.id, reason: "attachment_only" }];
     }
-    if (!mechanism.enabled) return [edge.id, { kind: "legacy_noop", edgeId: edge.id, reason: "disabled" }];
+    if (!mechanism.enabled) {
+      const assertion = document.metadata?.causal?.edgeAssertions?.[edge.id];
+      return assertion
+        ? [edge.id, { kind: "structural_only", edgeId: edge.id }]
+        : [edge.id, { kind: "legacy_noop", edgeId: edge.id, reason: "disabled" }];
+    }
     return [edge.id, { kind: "equation", edgeId: edge.id, template: { ...mechanism, enabled: true } }];
   }));
 }

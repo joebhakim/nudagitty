@@ -143,8 +143,39 @@ export function normalizeGraphDocumentMetadata(metadata: Partial<GraphDocumentMe
       : [],
     pins: Array.isArray(raw.pins) ? raw.pins.filter((pin): pin is string => typeof pin === "string") : [],
     authored: Array.isArray(raw.authored) ? raw.authored.filter((key): key is string => typeof key === "string") : [],
+    causal: normalizeCausalModel(raw.causal),
     // Emit only when set, so documents without an imposed effect stay byte-identical.
     ...(normalizeImposedEffect(raw.imposedEffect) ? { imposedEffect: normalizeImposedEffect(raw.imposedEffect)! } : {})
+  };
+}
+
+function normalizeCausalModel(rawValue: unknown): GraphDocumentMetadata["causal"] {
+  const raw = rawValue && typeof rawValue === "object" ? rawValue as Record<string, unknown> : {};
+  const edgeAssertions: GraphDocumentMetadata["causal"]["edgeAssertions"] = {};
+  if (raw.edgeAssertions && typeof raw.edgeAssertions === "object") {
+    for (const [edgeId, value] of Object.entries(raw.edgeAssertions as Record<string, unknown>)) {
+      if (!value || typeof value !== "object") continue;
+      const assertion = value as Record<string, unknown>;
+      edgeAssertions[edgeId] = {
+        origin: assertion.origin === "source_supported" || assertion.origin === "analyst_authored" || assertion.origin === "user_authored" ? assertion.origin : "legacy_unspecified",
+        support: assertion.support === "explicit" || assertion.support === "interpretive" ? assertion.support : "none",
+        certainty: assertion.certainty === "timing_uncertain" ? "timing_uncertain" : "asserted",
+        sourceIds: stringListOr(assertion.sourceIds),
+        ...(typeof assertion.note === "string" && assertion.note ? { note: assertion.note } : {})
+      };
+    }
+  }
+  const completeFor = Array.isArray(raw.completeFor) ? raw.completeFor.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const scope = value as Record<string, unknown>;
+    const treatments = stringListOr(scope.treatments);
+    const outcomes = stringListOr(scope.outcomes);
+    return treatments.length && outcomes.length ? [{ treatments, outcomes }] : [];
+  }) : [];
+  return {
+    status: raw.status === "working_complete" ? "working_complete" : "partial",
+    completeFor,
+    edgeAssertions
   };
 }
 

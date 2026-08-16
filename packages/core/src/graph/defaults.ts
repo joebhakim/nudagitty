@@ -60,7 +60,8 @@ export function defaultGraphDocumentMetadata(): GraphDocumentMetadata {
     },
     sources: [],
     pins: [],
-    authored: []
+    authored: [],
+    causal: { status: "partial", completeFor: [], edgeAssertions: {} }
   };
 }
 

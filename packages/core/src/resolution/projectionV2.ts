@@ -40,6 +40,7 @@ function project(document: GraphDocumentV3, includeLegacyAuthority: boolean, req
       ? keyForRef(parameter.ref, "fitted") : []) : [],
     authored: includeLegacyAuthority ? document.dgp.parameters.flatMap((parameter) => parameter.authority.kind === "authored"
       ? keyForRef(parameter.ref, "authored") : []) : [],
+    causal: structuredClone(document.metadata.causal),
     ...(constraint ? {
       imposedEffect: {
         target: constraint.target,

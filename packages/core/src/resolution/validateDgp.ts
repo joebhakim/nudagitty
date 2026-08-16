@@ -80,12 +80,12 @@ export function validateDgpStructure(
     if (!document.data.datasets[block.datasetId] || block.members.length === 0) {
       diagnostics.push(error("invalid_block", `Empirical block ${block.id} has no valid dataset or members.`, { blockId: block.id }));
     }
-    if (block.sampling === "joint_rows" && block.members.length > 1) {
-      const source = block.sourceNodeId ? document.graph.nodes.find((node) => node.id === block.sourceNodeId) : undefined;
+    if (block.sampling === "joint_rows" && block.members.length > 1 && block.sourceNodeId) {
+      const source = document.graph.nodes.find((node) => node.id === block.sourceNodeId);
       const linked = source && block.members.every((member) => document.graph.edges.some((edge) =>
         edge.kind === "directed" && edge.source === source.id && edge.target === member.nodeId));
       if (!source?.roles.latent || !linked) {
-        diagnostics.push(error("invalid_block", `Joint empirical block ${block.id} requires a visible latent source and member arrows.`, { blockId: block.id }));
+        diagnostics.push(error("invalid_block", `Visible joint empirical source ${block.id} requires a latent source and member arrows.`, { blockId: block.id }));
       }
     }
     for (const member of block.members) {

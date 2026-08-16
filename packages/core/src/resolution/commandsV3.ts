@@ -38,6 +38,7 @@ export type DgpAuthoringCommand =
   | { kind: "set_edge_equation"; edgeId: string; template: EdgeMechanism; authorCoefficient?: boolean }
   | { kind: "update_scenario"; scenario: GraphDocumentV3["scenario"] }
   | { kind: "update_analysis"; analysis: GraphDocumentV3["analysis"] }
+  | { kind: "set_causal_model"; causal: GraphDocumentV3["metadata"]["causal"] }
   | { kind: "set_copula_block"; block: CopulaBlock | null }
   | { kind: "set_empirical_sampling"; datasetId: string; sampling: EmpiricalSourceBlock["sampling"] }
   | { kind: "attach_observed_data"; dataset: DatasetDescriptor; attachment: ColumnAttachment; rebind?: boolean }
@@ -127,7 +128,7 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
     }
     case "set_edge_equation": {
       const current = document.dgp.edgeRealizations[command.edgeId];
-      if (!current || (current.kind !== "equation" && current.kind !== "legacy_noop")) {
+      if (!current || (current.kind !== "equation" && current.kind !== "structural_only" && current.kind !== "legacy_noop")) {
         return { code: "invalid_command", message: `Edge ${command.edgeId} is not an authored equation edge.` };
       }
       document.dgp.edgeRealizations[command.edgeId] = {
@@ -155,6 +156,24 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       const diagnostics = validateAnalysisIntent(command.analysis, document.graph);
       if (diagnostics.length > 0) return { code: "invalid_command", message: diagnostics[0]!.message };
       document.analysis = normalizeAnalysisIntent(command.analysis, document.graph);
+      return null;
+    }
+    case "set_causal_model": {
+      const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
+      const edgeIds = new Set(document.graph.edges.map((edge) => edge.id));
+      document.metadata.causal = {
+        status: command.causal.status,
+        completeFor: command.causal.completeFor
+          .filter((scope) => scope.treatments.length > 0 && scope.outcomes.length > 0)
+          .filter((scope) => [...scope.treatments, ...scope.outcomes].every((id) => nodeIds.has(id)))
+          .map((scope) => ({ treatments: [...scope.treatments], outcomes: [...scope.outcomes] })),
+        edgeAssertions: Object.fromEntries(Object.entries(command.causal.edgeAssertions)
+          .filter(([edgeId]) => edgeIds.has(edgeId))
+          .map(([edgeId, assertion]) => [edgeId, clone(assertion)]))
+      };
+      if (document.metadata.causal.status === "working_complete" && document.metadata.causal.completeFor.length === 0) {
+        return { code: "invalid_command", message: "A working-complete causal graph must name at least one exposure/outcome question." };
+      }
       return null;
     }
     case "set_copula_block": {
@@ -487,12 +506,25 @@ function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void 
     document.dgp.edgeRealizations[edge.id] = edge.kind === "directed"
       ? { kind: "equation", edgeId: edge.id, template: defaultEdgeMechanism("linear") }
       : { kind: "legacy_noop", edgeId: edge.id, reason: "non_directed" };
+    document.metadata.causal.edgeAssertions[edge.id] = {
+      origin: "user_authored",
+      support: "none",
+      certainty: "asserted",
+      sourceIds: [],
+      note: "Arrow added in the workbench; numerical parameter authority is tracked separately."
+    };
   }
   for (const edgeId of previousEdges) {
     if (nextEdges.has(edgeId)) continue;
     delete document.dgp.edgeRealizations[edgeId];
+    delete document.metadata.causal.edgeAssertions[edgeId];
     document.dgp.parameters = document.dgp.parameters.filter((item) =>
       item.ref.kind !== "edge_coefficient" || item.ref.edgeId !== edgeId);
+  }
+  if (previousNodes.size !== nextNodes.size || previousEdges.size !== nextEdges.size ||
+      [...previousNodes].some((id) => !nextNodes.has(id)) || [...previousEdges].some((id) => !nextEdges.has(id))) {
+    document.metadata.causal.status = "partial";
+    document.metadata.causal.completeFor = [];
   }
   const unsetObservedEdges = new Set(graph.edges
     .filter((edge) => !previousEdges.has(edge.id) && document.data.attachments.some((attachment) => attachment.nodeId === edge.target))

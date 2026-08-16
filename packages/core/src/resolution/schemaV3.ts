@@ -8,6 +8,7 @@ import type {
   NodeMechanism,
   SimulationSelectionCondition,
   SourceCitation,
+  CausalModelMetadata,
   VariableSimulationView
 } from "../types";
 
@@ -108,6 +109,16 @@ export interface SourceRelationEdgeIntent {
 }
 
 /**
+ * A directed causal/structural assertion used by graph analysis, with no claimed numerical
+ * contribution to data generation. This is the native representation for literature DAG arrows
+ * when the publication identifies a relation but does not specify a simulation equation.
+ */
+export interface StructuralOnlyEdgeIntent {
+  kind: "structural_only";
+  edgeId: string;
+}
+
+/**
  * Migration-only representation of the old lookup-plus-interaction hybrid. Native v4 authoring never creates
  * one; it exists so decoding a v2 document does not silently change its seeded equation.
  */
@@ -127,6 +138,7 @@ export interface LegacyNoopEdgeIntent {
 export type EdgeRealizationIntent =
   | EquationEdgeIntent
   | SourceRelationEdgeIntent
+  | StructuralOnlyEdgeIntent
   | LegacyObservedTermEdgeIntent
   | LegacyNoopEdgeIntent;
 
@@ -320,6 +332,7 @@ export interface ResolutionMaterialization {
 export interface DocumentMetadataV3 {
   longitudinal: LongitudinalMetadata;
   sources: SourceCitation[];
+  causal: CausalModelMetadata;
   migrationNotices?: string[];
 }
 

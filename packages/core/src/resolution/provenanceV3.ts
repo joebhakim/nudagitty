@@ -53,6 +53,10 @@ export function documentDgpProvenance(document: GraphDocumentV3): DgpDocumentPro
       edges.set(edge.id, "data");
       continue;
     }
+    if (realization?.kind === "structural_only" || realization?.kind === "legacy_noop") {
+      edges.set(edge.id, "not-learned");
+      continue;
+    }
     const parameter = document.dgp.parameters.find((candidate) =>
       candidate.ref.kind === "edge_coefficient" && candidate.ref.edgeId === edge.id);
     const authority = parameter?.authority;

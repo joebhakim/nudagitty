@@ -29,7 +29,7 @@ export function lowerResolvedDgp(resolved: ResolvedDgp, scenario: ScenarioSpec):
   const aliases = Object.fromEntries(Object.keys(resolved.datasets).map((datasetId) => [datasetId, `resolved:${datasetId}`]));
   const edges = Object.fromEntries(graph.edges.map((edge) => {
     const realization = resolved.edgeRealizations[edge.id];
-    if (!realization || realization.kind === "legacy_noop") {
+    if (!realization || realization.kind === "structural_only" || realization.kind === "legacy_noop") {
       return [edge.id, { ...defaultEdgeMechanism("linear"), enabled: false }];
     }
     if (realization.kind === "equation") return [edge.id, { ...realization.mechanism, enabled: true }];
