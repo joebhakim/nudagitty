@@ -471,8 +471,6 @@ export function App() {
   const [dgpTab, setDgpTab] = useState<"structural" | "joint" | "replay">("structural");
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
   const [couplingHint, setCouplingHint] = useState<string | null>(null);
-  // When you wire an edge INTO a data variable, its dependence lands "not learned" — offer to fit it.
-  const [wirePrompt, setWirePrompt] = useState<string | null>(null);
   const [relationPrompt, setRelationPrompt] = useState<{ edgeIds: string[]; targetId: string } | null>(null);
   const [showGlossary, setShowGlossary] = useState(false);
   const [showOverlap, setShowOverlap] = useState(false);
@@ -993,10 +991,11 @@ export function App() {
   const openGraphInference = useCallback(() => {
     const factors = Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {});
     const available = new Set(factors.map((factor) => factor.nodeId));
-    let chosen = inferenceSelectionIds.filter((id) => available.has(id));
-    if (chosen.length === 0 && selection?.kind === "node" && available.has(selection.id)) chosen = [selection.id];
-    if (chosen.length === 0) {
-      const observed = new Set(authoringDocument.data.attachments.map((attachment) => attachment.nodeId));
+    const observed = new Set(authoringDocument.data.attachments.map((attachment) => attachment.nodeId));
+    const selectable = (id: string) => observed.has(id) && (available.size === 0 || available.has(id));
+    let chosen = inferenceSelectionIds.filter(selectable);
+    if (chosen.length === 0 && selection?.kind === "node" && selectable(selection.id)) chosen = [selection.id];
+    if (chosen.length === 0 && available.size > 0) {
       chosen = factors.filter((factor) => observed.has(factor.nodeId)).map((factor) => factor.nodeId);
     }
     setInferencePanelNodeIds(chosen);
@@ -1006,7 +1005,6 @@ export function App() {
   const createOrSelectEdge = useCallback((target: string) => {
     if (!edgeSource) {
       setEdgeSource(target);
-      setWirePrompt(null);
       return;
     }
     if (edgeSource === target) {
@@ -1019,7 +1017,6 @@ export function App() {
     selectEdge(id);
     setEdgeSource(null);
     replaceGraph(graph);
-    setWirePrompt(null);
     setRelationPrompt({ edgeIds: [id], targetId: target });
   }, [document.graph, edgeSource, replaceGraph, selectEdge]);
 
@@ -1031,11 +1028,8 @@ export function App() {
       statistical,
       causal
     })));
-    const attached = authoringDocument.data.attachments.some((attachment) => attachment.nodeId === relationPrompt.targetId);
-    const readsRows = authoringDocument.dgp.nodeSources[relationPrompt.targetId]?.kind === "empirical";
-    setWirePrompt(statistical && attached && readsRows ? relationPrompt.targetId : null);
     setRelationPrompt(null);
-  }, [authoringDocument.data.attachments, authoringDocument.dgp.nodeSources, commitCommands, relationPrompt]);
+  }, [commitCommands, relationPrompt]);
 
   const updateModelFromText = useCallback(() => {
     const parsed = parseModel(modelText, document.title);
@@ -1645,22 +1639,41 @@ export function App() {
   // it only becomes a problem once you draw a structural edge into it and expect that edge to do something.
   const replay = useMemo(() => {
     const state = replayState(document);
-    const targets = [...new Set(state.inertEdges
+    const factorGenerated = new Set(Object.entries(authoringDocument.scenario.valueSources ?? {}).flatMap(([nodeId, source]) =>
+      source.kind === "statistical_model" || source.kind === "fitted_model" ? [nodeId] : []));
+    const replayNodes = state.replayNodes.filter((nodeId) => !factorGenerated.has(nodeId));
+    const replaying = new Set(replayNodes);
+    const inertEdges = state.inertEdges.filter((id) => {
+      const target = document.graph.edges.find((edge) => edge.id === id)?.target;
+      return target !== undefined && replaying.has(target);
+    });
+    const outcome = document.graph.nodes.find((node) => node.roles?.outcome)?.id;
+    const outcomeReplays = outcome !== undefined && replaying.has(outcome);
+    const targets = [...new Set(inertEdges
       .map((id) => document.graph.edges.find((e) => e.id === id)?.target)
       .filter((t): t is string => t !== undefined))];
-    return { ...state, targets, any: targets.length > 0 };
+    return { ...state, replayNodes, inertEdges, outcomeReplays, targets, any: targets.length > 0 || outcomeReplays };
   }, [activeExampleId, authoringDocument, inferenceArtifacts]);
   const labelOf = useCallback(
     (id: string) => document.graph.nodes.find((n) => n.id === id)?.label ?? id,
     [document]
   );
-  const fitReplayTargetsIntent = useCallback((ids: string[]) => {
-    const commands = ids.flatMap((id) => {
-      const command = equationFitCommandForNode(authoringDocument, document, id);
-      return command ? [command] : [];
-    });
-    if (commands.length > 0) commitCommands(commands);
-  }, [authoringDocument, commitCommands, document]);
+  const modelReplayTargets = useCallback((ids: string[]) => {
+    const requested = new Set(ids);
+    for (const edge of authoringDocument.graph.edges) {
+      if (edge.kind !== "directed" || !requested.has(edge.target)) continue;
+      if (authoringDocument.dgp.edgeRealizations[edge.id]?.kind !== "equation") continue;
+      if (authoringDocument.data.attachments.some((attachment) => attachment.nodeId === edge.source)) {
+        requested.add(edge.source);
+      }
+    }
+    const selected = authoringDocument.graph.nodes
+      .map((node) => node.id)
+      .filter((id) => requested.has(id) && authoringDocument.data.attachments.some((attachment) => attachment.nodeId === id));
+    setInferenceSelectionIds(selected);
+    setInferencePanelNodeIds(selected);
+    setShowInference(true);
+  }, [authoringDocument.data.attachments, authoringDocument.dgp.edgeRealizations, authoringDocument.graph.edges, authoringDocument.graph.nodes]);
   const fitDgpIntent = useCallback(() => {
     const nodeIds = Object.entries(authoringDocument.dgp.nodeSources).flatMap(([nodeId, source]) => {
       if (source.kind !== "empirical") return [];
@@ -1740,26 +1753,13 @@ export function App() {
           </div>
         );
       })()}
-      {wirePrompt && (() => {
-        const wired = document.graph.nodes.find((n) => n.id === wirePrompt);
-        if (!wired) return null;
-        const model = normalizeVariableModel(wired.variable).valueType === "binary" ? "logistic" : "linear (OLS)";
-        return (
-          <div className="wire-prompt" role="status">
-            <span><b>{wired.label}</b> is a data variable — its new arrow is <b>not learned</b> yet.</span>
-            <div className="wire-prompt-actions">
-              <button type="button" className="wp-fit" onClick={() => { setNodeDataModeIntent(wirePrompt, "fit"); setWirePrompt(null); }}>Fit {wired.label} from data ({model}) →</button>
-              <button type="button" className="wp-leave" onClick={() => setWirePrompt(null)}>Leave not learned</button>
-            </div>
-          </div>
-        );
-      })()}
       {/* REPLAY — the loudest thing on the canvas, because it is the quietest failure in the app.
           Every imported node replays its data column, which DISCARDS its incoming structural edges. So a
           freshly drawn DAG generates nothing, and if the OUTCOME is replaying then do() is exactly 0 — a
           precise, confident, structurally-guaranteed-wrong causal effect. Not dismissible: the state is not
-          a notification, it is what the model currently IS. It clears when you fit. */}
-      {replay.any && (
+          a notification, it is what the model currently IS. It clears when an equation or probability
+          factor explicitly becomes the scenario source. */}
+      {replay.any && !relationPrompt && (
         <div className="wire-prompt replay" role="status">
           <span>
             {replay.outcomeReplays ? (
@@ -1789,8 +1789,8 @@ export function App() {
             )}
           </span>
           <div className="wire-prompt-actions">
-            <button type="button" className="wp-fit" onClick={() => fitReplayTargetsIntent(replay.targets)}>
-              Fit {replay.targets.map((t) => labelOf(t)).join(" + ")} from data →
+            <button type="button" className="wp-fit" onClick={() => modelReplayTargets(replay.targets)}>
+              Model / fit {replay.targets.map((t) => labelOf(t)).join(" + ")} →
             </button>
           </div>
         </div>

@@ -53,22 +53,24 @@ export function GraphInferencePanel(props: {
   const [running, setRunning] = useState(false);
   const [response, setResponse] = useState<InferenceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [activeNodeIds, setActiveNodeIds] = useState(() => props.selectedNodeIds.slice());
   const [realization, setRealization] = useState<ParameterRealizationPolicy>("posterior_draw_per_dataset");
   const [templateId, setTemplateId] = useState(PROBABILISTIC_EXAMPLES.find((example) => example.id === "old-faithful-joint")?.id ?? PROBABILISTIC_EXAMPLES[0]!.id);
   const [modelJson, setModelJson] = useState(() => JSON.stringify(props.document.dgp.statisticalModel, null, 2));
   const [editorMessage, setEditorMessage] = useState<string | null>(null);
   useEffect(() => {
+    setActiveNodeIds(props.selectedNodeIds.slice());
     setModelJson(JSON.stringify(props.document.dgp.statisticalModel, null, 2));
     setEditorMessage(null);
     setResponse(null);
   }, [props.document.id]);
   const compilation = useMemo(() => {
     try {
-      return { value: compileGraphInference(props.document, props.selectedNodeIds), error: null };
+      return { value: compileGraphInference(props.document, activeNodeIds), error: null };
     } catch (caught) {
       return { value: null, error: caught instanceof Error ? caught.message : String(caught) };
     }
-  }, [props.document, props.selectedNodeIds]);
+  }, [activeNodeIds, props.document]);
   const hasLatents = compilation.value?.model.variables.some((variable) => variable.role === "latent") ?? false;
 
   const execute = async () => {
@@ -181,14 +183,15 @@ export function GraphInferencePanel(props: {
   const seedFromSem = () => {
     try {
       const observed = new Set(props.document.data.attachments.map((attachment) => attachment.nodeId));
-      const requested = props.selectedNodeIds.length > 0
-        ? props.selectedNodeIds
+      const requested = activeNodeIds.length > 0
+        ? activeNodeIds
         : props.document.graph.nodes.filter((node) => observed.has(node.id)).map((node) => node.id);
       if (requested.length === 0) throw new Error("Select at least one variable, or attach observed columns first.");
       const model = statisticalModelFromEquationDgp(props.document, requested);
       const result = applyDgpCommand(props.document, { kind: "set_statistical_model", model });
       if (!result.ok) throw new Error(result.conflict.message);
       setModelJson(JSON.stringify(model, null, 2));
+      setActiveNodeIds(requested);
       setEditorMessage("Selected SEM equations are now probability factors. Add priors below or run MLE as written.");
       props.onCommit(result.document);
     } catch (caught) {
@@ -196,7 +199,7 @@ export function GraphInferencePanel(props: {
     }
   };
 
-  const selectedLabels = props.selectedNodeIds.map((id) => props.document.graph.nodes.find((node) => node.id === id)?.label ?? id);
+  const selectedLabels = activeNodeIds.map((id) => props.document.graph.nodes.find((node) => node.id === id)?.label ?? id);
 
   return (
     <div className="explanation-overlay graph-inference-overlay" role="dialog" aria-modal="true" aria-label="Fit selected graph factors" onClick={props.onClose}>
