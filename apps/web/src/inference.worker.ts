@@ -1,4 +1,4 @@
-import { runInference } from "@nudagitty/analysis-worker";
+import { runInference } from "@nudagitty/core";
 import type { InferenceRequest, InferenceResponse } from "@nudagitty/core";
 
 export type InferenceWorkerMessage =

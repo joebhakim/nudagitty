@@ -23,7 +23,10 @@ Clean-room TypeScript causal graph workbench inspired by DAGitty's public behavi
 npm install
 npm run dev               # Vite dev server (--host 0.0.0.0); pass -- --port <n> to choose the port
 npm run typecheck         # tsc -b across the monorepo
-npm test                  # vitest run (core + web); add --disable-console-intercept to see console.log
+npm test                  # routine core + web contracts
+npm run test:scientific   # numerical/reference examples
+npm run test:compatibility # legacy document and share formats
+npm run test:all           # all three suites
 npm run build
 npm run test:e2e          # Playwright (apps/web); config starts its own server on :5173
 npm run screenshots:examples   # regenerate example screenshots (NUDAGITTY_SCREENSHOTS=1)

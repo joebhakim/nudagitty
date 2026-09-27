@@ -1,9 +1,8 @@
 # Active cleanup plan
 
-Status: preparation on `code-cleanup`, based on `58fc8f1` (2026-09-27).
+Status: cleanup in progress on `code-cleanup`, based on `58fc8f1` (2026-09-27).
 This file is the single active backlog. The previous 608-line history is preserved at
-`checkpoint/pre-cleanup-2026-09-27:ROLLING_TODOS.md`; `RUNNING_TODOS.md` and
-`WORKING_MEMORY.md` are historical inputs awaiting review in stage 1.
+`checkpoint/pre-cleanup-2026-09-27:ROLLING_TODOS.md`. Superseded TODO/memory files were removed after triage.
 
 ## Scope and checkpoints
 
@@ -67,13 +66,15 @@ Do not freeze another whole application snapshot before refactoring.
 
 ## 1. Retire debris and establish verification boundaries
 
-- [ ] Delete __probe_glyph.test.ts and other proven temporary artifacts; inspect callers before deleting exports/packages.
-- [ ] Remove empty worker-package indirection after migrating its remaining imports.
-- [ ] Make uilab-shot.spec.ts optional and use configured browser/base URL settings.
-- [ ] Separate routine contracts, scientific references, compatibility checks, and browser workflows with explicit commands.
-- [ ] Compute repeated outcome-learner results once; remove duplicate assertions and incidental catalogue-order checks.
-- [ ] Review historical memory/TODO files; keep real unresolved tasks here, then remove redundant files.
-- [ ] Delete superseded inventories; retain only useful historical reasoning and scientific provenance.
+- [x] Delete __probe_glyph.test.ts and other proven temporary artifacts; inspect callers before deleting exports/packages.
+- [x] Remove empty worker-package indirection after migrating its remaining imports.
+- [x] Make uilab-shot.spec.ts optional and use configured browser/base URL settings.
+- [x] Separate routine contracts, scientific references, compatibility checks, and browser workflows with explicit commands.
+- [x] Compute repeated outcome-learner results once; remove duplicate assertions and incidental catalogue-order checks.
+- [x] Review historical memory/TODO files; keep real unresolved tasks here, then remove redundant files.
+- [x] Delete superseded inventories; retain only useful historical reasoning and scientific provenance.
+
+Stage 1 validation: 559 tests across 103 files passed in 109.2s; typecheck/build and five browser checks passed. All 15 retained golden entries are byte-identical.
 
 Exit: a smaller, clearly defined routine suite; no diagnostic-only tests or competing active plans.
 Move-only changes do not count as test reduction. Keep enough existing coverage for later refactors.
@@ -150,3 +151,10 @@ Exit: fewer repeated cases and expensive runs, current documentation, and an exp
   are in [plan-distribution-sources.md](docs/plan-distribution-sources.md).
 - Prior unresolved ideas remain recoverable from the checkpoint backlog and archived Aladynoulli branch;
   stage 1 will triage them instead of importing the whole historical diary into this plan.
+
+## Deferred issues retained from historical notes
+
+- Audit unsupported public value kinds (vector/time_series) and surface graph-search truncation limits.
+- Variable-bound conditioning remains rejection-only; preserve its semantics and diagnostics.
+- Longitudinal ICE/positivity teaching, pooled-logistic nuisance models, causal survival and stochastic strategies need separate statistical design.
+- Reproducible analysis exports, alternate-DAG comparison and assumption-ledger UI are future product work.

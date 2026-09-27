@@ -6,7 +6,7 @@ we fit outcomes the way we do — improve the model, keep the diagnostics falsif
 economists already do to the same distributions, so the tool can speak their language.
 
 Machine-readable references: `docs/references/outcome-marginals-earnings.bib`. Sibling notes:
-`docs/data-generating-mechanisms.md`, `docs/track-b-benchmark-mode.md`,
+`checkpoint/pre-cleanup-2026-09-27:docs/data-generating-mechanisms.md` (historical), `docs/track-b-benchmark-mode.md`,
 `docs/lalonde-recover-rct.md`.
 
 > ## ⚠️ PARTIALLY SUPERSEDED — read `docs/lalonde-specification.md` first

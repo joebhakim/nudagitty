@@ -40,9 +40,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@nudagitty/core": resolve(root, "../../packages/core/src/index.ts"),
-      "@nudagitty/analysis-worker": resolve(root, "../../packages/analysis-worker/src/index.ts"),
-      "@nudagitty/sim-worker": resolve(root, "../../packages/sim-worker/src/index.ts")
+      "@nudagitty/core": resolve(root, "../../packages/core/src/index.ts")
     }
   },
   server: {

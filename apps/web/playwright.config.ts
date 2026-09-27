@@ -6,6 +6,7 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "./tests",
   testIgnore: [
+    ...(process.env.NUDAGITTY_UILAB === "1" ? [] : ["**/uilab-shot.spec.ts"]),
     ...(process.env.NUDAGITTY_SCREENSHOTS === "1" ? [] : ["**/example-screenshots.spec.ts"]),
     ...(process.env.NUDAGITTY_RESPONSIVE === "1" ? [] : ["**/responsive-screenshots.spec.ts"]),
     ...(process.env.NUDAGITTY_GALLERY === "1" ? [] : ["**/gallery.spec.ts"]),

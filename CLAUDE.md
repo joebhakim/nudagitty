@@ -20,12 +20,10 @@ Two complementary loops:
 For code changes, run the affected behavioral tests and `npx tsc -b`. Changes to shared
 numerics, document lifecycle, source precedence, or simulation execution also require the
 full suite. Run the full suite, production build, and relevant browser workflows at the
-end of a cleanup stage. The current full-suite baseline command is
-`npx vitest run --testTimeout=60000 --maxWorkers=2`; existing outcome-learner experiments
-can exceed the default timeout. Document failures rather than weakening assertions.
+end of a cleanup stage. Use `npm test` for routine contracts, `npm run test:scientific` for numerical references,
+and `npm run test:compatibility` for old formats. `npm run test:all` runs their union. Document failures rather than weakening assertions.
 For documentation-only changes, check links, paths, and `git diff --check`.
-Remove throwaway probes and `apps/web/test-results/` afterward. The planned test split
-in `ROLLING_TODOS.md` is not implemented yet; do not claim new suite commands exist.
+Remove throwaway probes and `apps/web/test-results/` afterward. Tests are assigned to one suite in `vitest.config.ts`.
 
 ## Driving the web app for visual verification
 

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, exampleDocument } from "../examples";
+import { exampleDocument } from "../examples";
 import { analyzeGraph } from "../analysis";
 import { runResolvedSimulation } from "../simulation/core";
-import { exampleDocumentV3 } from "./examplesV3";
 import { hydrateGraphDocumentV3 } from "./lifecycleV3";
 import { migrateGraphDocumentV2 } from "./migrateV2";
 import { resolveDgp } from "./resolveDgp";
@@ -47,12 +46,4 @@ describe("canonical document lifecycle", () => {
     expect(resolveDgp(second.document).materialization).toEqual(second.document.materialization);
   });
 
-  it("constructs every curated example with a current executable materialization", () => {
-    for (const example of EXAMPLES) {
-      const document = exampleDocumentV3(example.id)!;
-      expect(document.materialization.status, example.id).toBe("current");
-      const resolution = resolveDgp(document);
-      expect(resolution.execution.ok, `${example.id}: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`).toBe(true);
-    }
-  }, 120000);
 });

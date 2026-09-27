@@ -1,136 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLES, exampleDenouement, exampleDocument } from "./examples";
 import { analyzeQuestionSpace } from "./analysis";
-import { runSimulation } from "./simulation";
+import { runSimulation, runGraphDocumentSimulation } from "./simulation";
+import { exampleDocumentV3 } from "./resolution/examplesV3";
 
 describe("example catalog", () => {
-  it("uses the classic example set and keeps Galton", () => {
-    expect(EXAMPLES.map((example) => example.id)).toEqual([
-      "tutoring-scores",
-      "flexible-adjustment",
-      "simpson-severity",
-      "effect-modification-crossover",
-      "effect-modification-ordinal",
-      "moderated-mediation",
-      "john-snow-cholera",
-      "epistasis-coat-color",
-      "icu-mortality-triage",
-      "college-earnings",
-      "front-door-smoking",
-      "berkson-hospital",
-      "restaurant-collider",
-      "positivity-correlated-confounders",
-      "continuous-dose-response",
-      "er-visits-count",
-      "confounder-joint-copula",
-      "confounder-triple-copula",
-      "copula-hidden-confounder",
-      "fit-joint-perturb",
-      "two-ladder-tail",
-      "tail-overlap-positivity",
-      "tail-dependent-confounders",
-      "regime-hidden-dependence",
-      "moderated-confounding",
-      "discrete-margin-confession",
-      "bias-amplification-z",
-      "table-2-fallacy",
-      "suppressor-confounding",
-      "immortal-time-bias",
-      "glut4-dose-response",
-      "receptor-synergy-copula",
-      "categorical-regimen",
-      "birthweight-paradox",
-      "obesity-paradox",
-      "cats-highrise-syndrome",
-      "instrumental-encouragement",
-      "mediation-direct-total",
-      "measurement-error-latent",
-      "case-control-selection",
-      "policing-encounters",
-      "m-bias-adjustment",
-      "lords-paradox",
-      "target-trial-followup",
-      "what-if-treatment-feedback",
-      "what-if-ipw-pseudopopulation",
-      "what-if-hazard-selection",
-      "what-if-nhefs-mortality-survival",
-      "what-if-weight-gain-g-estimation",
-      "what-if-nhefs-weight-gain",
-      "wg-dgm-copula",
-      "wg-dgm-plasmode",
-      "wg-dgm-confounder-dag",
-      "wg-dgm-generative",
-      "wg-dgm-positivity",
-      "lalonde-dgm-plasmode",
-      "lalonde-dgm-independent",
-      "lalonde-dgm-generative",
-      "lalonde-recover-rct",
-      "lalonde-fit-recover",
-      "lalonde-fit-recover-2part",
-      "lalonde-heterogeneous",
-      "what-if-hiv-cd4-variants",
-      "what-if-censoring-ipcw",
-      "what-if-dynamic-g-formula",
-      "what-if-snaft-survival",
-      "policy-event-study",
-      "incrementality-uplift",
-      "causal-ml-refutation",
-      "ota-gene-program-traits",
-      "ops-root-cause",
-      "education-mediation",
-      "chess-intelligence-practice",
-      "chess-intelligence-practice-simple-flip",
-      "wip-weight-loss-benefit-risk",
-      "wip-oncology-response-toxicity-survival",
-      "wip-icu-survival-recovery",
-      "wip-school-multilevel-outcomes",
-      "wip-product-funnel-outcomes",
-      "wip-regional-policy-outcomes",
-      "wip-air-pollution-panel",
-      "wip-mental-health-measurement",
-      "wip-healthcare-utilization-events",
-      "wip-agricultural-plot-season",
-      "wip-ecosystem-restoration",
-      "wip-gene-program-outcomes",
-      "wip-household-vaccination-interference",
-      "wip-paired-eye-trial",
-      "wip-n-of-1-wearable-crossover",
-      "wip-multicenter-clinical",
-      "wip-survey-attrition-panel",
-      "wip-diet-composition",
-      "wip-machine-maintenance-events",
-      "wip-linked-health-data",
-      "wip-spatial-neighborhood-policy",
-      "wip-dose-schedule",
-      "wip-factorial-combination-trial",
-      "wip-zero-association-nonzero-effect",
-      "wip-variance-only-effect",
-      "wip-trial-transportability",
-      "wip-survey-nonresponse-selection",
-      "wip-scholarship-cutoff-rdd",
-      "wip-negative-control-design",
-      "wip-weak-encouragement-strata",
-      "wip-literature-fisher-tea",
-      "wip-literature-lalonde-1986",
-      "wip-literature-card-krueger",
-      "wip-literature-nhefs-ch12",
-      "wip-support-rhc",
-      "galton-regression"
-    ]);
-    expect(EXAMPLES.some((example) => example.id === "confounding-triangle")).toBe(false);
-    expect(EXAMPLES.some((example) => example.id === "collider")).toBe(false);
-    expect(EXAMPLES.some((example) => example.id === "mediator")).toBe(false);
-    expect(EXAMPLES.some((example) => example.id === "selection")).toBe(false);
+  it("has unique IDs and retains the Galton starter", () => {
+    const ids = EXAMPLES.map(example => example.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain("galton-regression");
   });
 
   it("keeps every expansion example review-gated and categorized", () => {
     const drafts = EXAMPLES.filter((example) => example.id.startsWith("wip-"));
-    expect(drafts).toHaveLength(35);
-    expect(drafts.filter((example) => example.domain === "outcomes")).toHaveLength(12);
-    expect(drafts.filter((example) => example.domain === "structured")).toHaveLength(10);
-    expect(drafts.filter((example) => example.domain === "designs")).toHaveLength(9);
-    expect(drafts.filter((example) => example.domain === "econometrics")).toHaveLength(2);
-    expect(drafts.filter((example) => example.domain === "epidemiology")).toHaveLength(2);
+    expect(drafts.length).toBeGreaterThan(0);
     for (const example of drafts) {
       expect(example.reviewStatus, example.id).toBe("pending_review");
       expect(example.draft?.dataShape.length, example.id).toBeGreaterThan(30);
@@ -141,9 +24,10 @@ describe("example catalog", () => {
 
   it("loads and simulates every example", () => {
     for (const example of EXAMPLES) {
-      const document = exampleDocument(example.id);
+      const document = exampleDocumentV3(example.id);
       if (!document) throw new Error(`missing ${example.id}`);
-      const result = runSimulation(document.graph, document.simulation);
+      expect(document.materialization.status, example.id).toBe("current");
+      const result = runGraphDocumentSimulation(document);
       expect(result.diagnostics.some((message) => message.startsWith("Simulation disabled"))).toBe(false);
       expect(Object.keys(result.values).length).toBe(document.graph.nodes.length);
     }

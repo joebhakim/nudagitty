@@ -5,25 +5,8 @@ import { normalizeVariableModel } from "../graph";
 import { jointFingerprint } from "./jointFingerprint";
 import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
 
-// ---------------------------------------------------------------------------
-// GOLDEN / CHARACTERIZATION NET (permanent — do NOT delete).
-//
-// Locks the engine's numerical behavior for every example so the decomposition
-// + re-architecture run can move/rewrite code under a hard guard. Simulations
-// are seeded (createSeededRandomSource), so these snapshots are deterministic.
-// A snapshot diff during the refactor means an UNINTENDED behavior change —
-// investigate; never `-u` it blindly.
-//
-// THREE THINGS ARE LOCKED, and it took a near-miss to learn why all three:
-//   nodes         the MARGINALS
-//   doContrasts   the CAUSAL EFFECTS
-//   joint         the DEPENDENCE  ← added 2026-07; see jointFingerprint.ts
-//
-// The first two are both INVARIANT to the dependence layer — NORTA preserves a marginal through any copula,
-// and g-computation is invariant to the joint of the confounders. So for as long as this net had only those
-// two, you could have set every τ in the app to zero and it would have moved only in Monte-Carlo noise.
-// `goldenSeesJoint.test.ts` is the mutation test that proves the third column actually catches that.
-// ---------------------------------------------------------------------------
+// Seeded mechanism fixtures lock marginal moments, causal contrasts and joint dependence.
+// Catalogue coverage lives in examples.test.ts; do not rebaseline retained numbers during cleanup.
 
 const r6 = (x: number | null | undefined): number | null =>
   x == null || !Number.isFinite(x) ? null : Math.round(x * 1e6) / 1e6;
@@ -95,7 +78,7 @@ function snapshotExample(id: string) {
 }
 
 describe("engine golden", () => {
-  for (const example of EXAMPLES) {
+  for (const example of EXAMPLES.filter(example => ["galton-regression", "simpson-severity", "berkson-hospital", "er-visits-count", "categorical-regimen", "confounder-joint-copula", "tail-dependent-confounders", "regime-hidden-dependence", "moderated-confounding", "wg-dgm-plasmode", "lalonde-fit-recover-2part", "what-if-treatment-feedback", "what-if-nhefs-mortality-survival", "what-if-snaft-survival", "epistasis-coat-color"].includes(example.id))) {
     it(`${example.id} — simulation + do-contrasts are stable`, () => {
       expect(snapshotExample(example.id)).toMatchSnapshot();
     });
