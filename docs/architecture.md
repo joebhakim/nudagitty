@@ -1,0 +1,93 @@
+# Architecture
+
+The application authors one `ModelDocument` (schema 5). Observations, generating mechanisms,
+causal assertions and analysis questions are separate facts. A fitted joint distribution can
+supply values to existing SEM equations without creating a second editable model.
+
+## Ownership
+
+| Owner | Responsibility |
+| --- | --- |
+| `packages/core/src/data/` | Dataset registry, asset identity, fingerprints, columns, observed bindings and import |
+| `model/` | Current document construction, command transactions, scenario/analysis intent and provenance |
+| `model/sources/` | Copula and fitted-distribution activation, membership, replacement and restoration |
+| `compatibility/` | Old-document migration, legacy computation projections, old fit/replay adapters |
+| `resolution/` | Validate/materialize authoring intent into scenario-independent `ResolvedDgp` |
+| `fit/` | Equation, outcome, propensity, Gaussian and copula fitting |
+| `stats/` | Shared numerical kernels with explicit missing-value, regularization and failure contracts |
+| `simulation/` | Preparation, source providers, scalar/optimized execution and conditioning |
+| `analysis/`, `longitudinal/` | Identification, estimators and literature-specific analyses |
+| `probabilistic/` | Factor compilation, likelihood/posterior inference, run compatibility and binding |
+| `examples/` | Catalogue, fixture loading, built-in picker metadata and demonstrations |
+| `apps/web/src/store/` | Current document, history, selection and UI settings |
+| `app/`, `canvas/`, `editors/` | Workspace composition and cohesive command/interaction workflows |
+| `persistence/` | Snapshot/share formats, decoding, project actions and workspace initialization |
+| `hooks/workerTask.ts` | Worker completion, cancellation, timeout and synchronous fallback lifecycle |
+| `outputs/`, `charts/`, `sources/` | Result selection, interpretation and rendering |
+
+The root core barrel is the web app's package API. Internal core code imports owners directly.
+`npm run check:boundaries` rejects core-to-web imports, internal use of the public barrel,
+runtime import cycles, and upward dependencies from data registry/identity or generic construction.
+The constructor does not load the example catalogue. Compatibility code is retained where a real
+old-format or estimator caller needs it; it is not a second authoring lifecycle.
+
+## Document lifecycle and parameter authority
+
+`createModelDocument` creates current intent. `hydrateModelDocument` migrates saved versions and
+validates persisted materialization; loading never silently estimates or activates a fit.
+`applyDgpCommand` is the transaction boundary. Successful edits commit once to the workbench store,
+including undo history. Invalid transactions report a conflict without partially changing the model.
+
+Every parameter slot has an authority: authored, fitted, derived or unset. Fits retain recipes,
+input identities and materialized results. Constraints such as an imposed effect derive their
+owned coefficients. Editing a fitted functional form makes the fit stale; explicit refitting
+recomputes it. Dragging nodes changes layout without changing simulation signatures.
+
+`legacyComputationDocument` is a read projection for existing estimators and output modules.
+It derives legacy roles and resolved values from current intent. It does not accept live authoring
+writes. Versioned compatibility names remain on actual serialized formats and migration functions.
+
+## Observations, sources and execution
+
+Attached rows remain observations regardless of generation mode. Importing or fitting a candidate
+does not activate it. Distribution activation validates data identity and complete membership,
+replaces overlaps atomically, and remembers earlier policies for restoration. Source membership is
+shared by the canvas, mechanism inspector and result panel. Source clouds do not assert causality.
+
+The canonical path is document → resolution → preparation → scenario binding → execution.
+Scenario-dependent providers are explicit inputs alongside `ResolvedDgp`; see the
+[execution contract](simulation-execution-contract.md). Interventions take precedence over providers.
+A missing/incompatible active source refuses simulation rather than supplying invented fitted values.
+
+The bounded [distribution workflow](distribution-sources.md) is the main fitting surface.
+[Advanced factor inference](probabilistic-modeling-inference.md) remains available for existing and
+advanced models. Arbitrary fitted-source causal estimation remains a separate integration task.
+
+## Results and presentation
+
+Core returns estimates and diagnostics. Web computation adapters collect simulation rows and attach
+labels/plot domains. Example interpretation is separate from estimator kernels; study-specific
+assumptions and longitudinal versus cross-sectional methods remain distinct. Equivalent Demo/Pro
+pair requests reuse the same computed result.
+
+A source-node histogram shows observed density. Its dashed curve is the fitted unconditional marginal,
+using component means and covariance diagonals on the same density scale. It is unchanged by scenario
+interventions or filtering. The source result plot compares observations with current generated rows;
+the fit preview uses candidate-generated rows. Ordinary SEM mini-plots describe simulation output.
+Histogram assignment is shared; callers explicitly choose count, probability-mass or density weights.
+See [chart contracts](chart-layout-invariants.md) and [causal operations](causal-operations.md).
+
+## Verification
+
+- `npm test`: routine behavior contracts.
+- `npm run test:scientific`: retained golden mechanisms and numerical/literature references.
+- `npm run test:compatibility`: old documents, projections and share formats.
+- `npm run test:all`: the union, with no duplicate suite membership.
+- `npm run typecheck`, `npm run check:boundaries`, `npm run build`.
+- Built-preview Playwright checks: source/inference, SEM editing, history, worker fallback, routing,
+  persistence and responsive layouts. Optional simulation/authoring oracle specs use `NUDAGITTY_A6=1`
+  and `NUDAGITTY_B4=1`.
+
+There is one all-catalogue smoke pass. Golden fixtures cover representative mechanisms; numerical
+reference changes require an explanation. Research notes retain scientific provenance, not current
+implementation instructions. [ROLLING_TODOS.md](../ROLLING_TODOS.md) is the only active backlog.

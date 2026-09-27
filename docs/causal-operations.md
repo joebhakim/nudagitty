@@ -69,7 +69,7 @@ variable is classified against the target estimand as one of:
   to that plan's covariates; estimator settings never live on `VariableModel` or in a separate sidecar.
 - `ScenarioSpec.overrides` owns interventions.
 - `ScenarioSpec.selections` owns sample-inclusion conditions.
-- V3 authoring graphs persist no exposure/outcome/adjusted/selected/instrument decoration. The v2
+- Current authoring graphs persist no exposure/outcome/adjusted/selected/instrument decoration. The v2
   compatibility projection derives those flags for legacy computation modules at one boundary.
 - `VariableModel` describes the variable itself; it has no `analysisOperation`.
 

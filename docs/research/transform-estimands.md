@@ -1,5 +1,10 @@
 # SPUR — Chen–Roth: `log(Y+c)` is not an estimand (a standalone example)
 
+Historical research/design record, retained for scientific reasoning and measured results.
+Implementation paths and completion notes below describe the original work. Current ownership is in
+[architecture](../architecture.md); pending product work is in the [active backlog](../../ROLLING_TODOS.md).
+
+
 > **Spur** = a deliberate branch-off, parked with enough design that it can be picked up cold. Not part of
 > `feat/imposed-estimand`; it wants to be its **own example**, not a widget bolted onto the pad.
 
@@ -81,13 +86,13 @@ hiding from you — now go answer it on purpose."*
 - [ ] The chart: swinging curve + the stable reference lines + the `c=1` / `asinh` ticks.
 - [ ] Example entry + denouement; domain `refutation` (or reuse `dgm`).
 - [ ] Copy that names the paper and states the theorem in one sentence.
-- [ ] Links: the two-part example (the constructive answer), `docs/fitting-outcome-marginals.md` §7,
+- [ ] Links: the two-part example (the constructive answer), `docs/research/fitting-outcome-marginals.md` §7,
       and `/effects.html` once it exists.
 
 ## Related, already done
 
-- `docs/fitting-outcome-marginals.md` §6–8 — the full econ literature (Mincer, Duan, Manning,
+- `docs/research/fitting-outcome-marginals.md` §6–8 — the full econ literature (Mincer, Duan, Manning,
   Santos Silva–Tenreyro PPML/Jensen, Cragg two-part, Tobit, Chen–Roth, Bellemare–Wichman).
 - The `semicontinuous` two-part family + `lalonde-fit-recover-2part`.
-- The imposed-estimand work (`docs/plan-imposed-estimand.md`) — author the estimand, derive the coefficient;
+- The imposed-estimand work (`docs/research/imposed-estimand.md`) — author the estimand, derive the coefficient;
   the γ/δ manifold and its feasibility wall.

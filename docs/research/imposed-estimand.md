@@ -1,4 +1,9 @@
-# Plan: author the ESTIMAND, derive the coefficients
+# Research note: author the ESTIMAND, derive the coefficients
+
+Historical research/design record, retained for scientific reasoning and measured results.
+Implementation paths and completion notes below describe the original work. Current ownership is in
+[architecture](../architecture.md); pending product work is in the [active backlog](../../ROLLING_TODOS.md).
+
 
 Branch `feat/imposed-estimand` (worktree `/home/joe/skunks/nudagitty-estimand`, cut from `refactor/decompose`).
 
@@ -136,8 +141,8 @@ The nuance currently sits in a doc nobody opens. Surface it *at the point of con
   (*fitting the exposure→outcome edge destroys the imposed truth*).
 - **`/effects.html` explainer page** (precedent: the copula explainer pages) hosting the long form — the
   honesty spectrum, bias-vs-variance, **Chen–Roth `log(Y+c)`**, PPML/Jensen, Cragg/Tobit/Duan/Mincer, and the
-  γ/δ manifold. Source: `docs/fitting-outcome-marginals.md`.
-- ~~The `log(Y+c)` refutation widget~~ — **SPURRED OUT** to its own example: `docs/spur-chen-roth-refutation.md`.
+  γ/δ manifold. Source: `docs/research/fitting-outcome-marginals.md`.
+- ~~The `log(Y+c)` refutation widget~~ — **SPURRED OUT** to its own example: `docs/research/transform-estimands.md`.
   It is the one piece of nuance best taught by *doing*, and it deserves a whole example (with a dollars/cents
   toggle that moves the entire curve), not a widget bolted onto the pad. Note the pad is already the
   CONSTRUCTIVE answer to Chen–Roth: with zeros, "the effect" is a one-parameter family, and the pad makes
@@ -154,6 +159,6 @@ The nuance currently sits in a doc nobody opens. Surface it *at the point of con
 5. **(b2)** free mode
 6. **(c1)** ⓘ dots
 7. **(c2)** `/effects.html`
-8. ~~**(c3)** `log(Y+c)` refutation widget~~ → **spur**: `docs/spur-chen-roth-refutation.md`
+8. ~~**(c3)** `log(Y+c)` refutation widget~~ → **spur**: `docs/research/transform-estimands.md`
 
 Each step: `tsc -b` + `vitest run` green, golden reviewed, then commit.

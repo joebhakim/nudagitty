@@ -29,13 +29,16 @@ Remove throwaway probes and `apps/web/test-results/` afterward. Tests are assign
 
 `apps/web/playwright.config.ts` starts its own dev server on :5173 with `reuseExistingServer`,
 so a throwaway spec under `apps/web/tests/*.spec.ts` run via
-`npx playwright test tests/<file>.spec.ts --project=chromium` just works. Pattern:
+`NUDAGITTY_E2E_PORT=4173 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e -- --workers=2`
+from the repository root checks the built preview. Use `npx playwright test tests/<file>.spec.ts`
+in `apps/web` for a focused pass. Pattern:
 
-1. `page.goto("/")`, then click the **Pro** mode button (the toggle is Demo / Pro) — the rich
-   output (ScatterplotPanel, the operation panel) only renders in Pro.
-2. Open an example: `getByLabel("Examples")` → `getByRole("menuitem")` filtered by exact title.
-   Non-basic examples appear only in Pro (`BASIC_EXAMPLE_IDS` gates the Demo menu).
-3. Select a node: `page.locator(".react-flow__node", { hasText: "<label>" })`.
+1. Open an explicit `/examples/<slug>` or `/workbench` route. The current UI is Pro-only;
+   the Demo/Pro toggle is hidden. Do not select a partial text match for "Pro".
+2. Open an example: `getByLabel("Examples", { exact: true })` → `getByRole("menuitem")` filtered by exact title.
+   The example picker is categorized; select its domain or use a direct canonical route.
+3. Fit the graph with **Fit View**, then click `.react-flow__node[data-id="<id>"]`.
+   Forced clicks on clipped SVG labels can hit the canvas instead.
 4. **Read state, don't just screenshot**: `.textContent()` of `.scatterplot-panel` exposes the
    simulated means / correlation; the inference banner shows the active conditions and sampling
    method (e.g. rejection vs forward).
@@ -58,10 +61,9 @@ tool `apps/web/tests/responsive-screenshots.spec.ts` (gated, so normal runs skip
 cd apps/web && npm run screenshots:responsive
 ```
 
-It drives the app to a target view and shoots it at three sizes — desktop (1440×900), tablet
-(834×1112), and a mainline iPhone (393×852, real mobile emulation) — into
+It drives the app to a target view and shoots it at phone (393×852), laptop (1440×900), 1080p and 4K sizes — into
 `apps/web/screenshots/responsive/`. Parameterize via env without editing the file:
-`SHOT_EXAMPLE` (title filter, `""` to skip), `SHOT_MODE` (`pro`|`demo`), `SHOT_SELECT_NODE=0`,
+`SHOT_EXAMPLE` (ID or title filter, `""` to skip), `SHOT_SELECT_NODE=0`,
 `SHOT_SELECTOR` (shoot one element), `SHOT_FULLPAGE=1`, `SHOT_NAME` (file prefix). E.g.
 `SHOT_NAME=edge SHOT_SELECTOR=".connection-editor" npm run screenshots:responsive`.
 

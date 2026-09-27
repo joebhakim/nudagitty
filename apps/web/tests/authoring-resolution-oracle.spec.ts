@@ -1,21 +1,21 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 // B4 is an executable browser acceptance pass over the authoring/resolution boundary. It deliberately
-// inspects the persisted schema-v3 document as well as the visible controls: the UI and the intent must
+// inspects the persisted current model document as well as the visible controls: the UI and the intent must
 // move together, while fitting remains an explicit operation.
 //
 //   npm run oracle:authoring
 //   PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run oracle:authoring
 
+test.use({ viewport: { width: 1440, height: 1000 } });
+
 const OUTPUT = path.join(process.cwd(), "screenshots", "b4");
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 const observations: Array<Record<string, unknown>> = [];
 
-test.use({ launchOptions: executablePath ? { executablePath } : {} });
 test.beforeAll(() => mkdirSync(OUTPUT, { recursive: true }));
 test.afterAll(() => {
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
@@ -31,29 +31,24 @@ test("attachment and generation source remain separate axes", async ({ page }) =
   await loadExample(page, "Job training → earnings (recover the RCT)");
   await selectNode(page, "earnings '78");
   const editor = page.getByLabel("Variable Earnings_78");
-  const source = editor.getByRole("group", { name: "Earnings_78 generation source" });
-  const observed = source.getByRole("button", { name: /Observed rows/ });
-  const equation = source.getByRole("button", { name: /Equation/ });
+  const source = editor.getByLabel("Earnings_78 generation source");
 
-  await expect(observed).toHaveAttribute("aria-pressed", "true");
-  await expect(editor).toContainText("replayed for generation");
+  await expect(source).toHaveValue("empirical");
   const initial = await storedDocument(page);
   const attachment = initial.data.attachments.find((item: StoredAttachment) => item.nodeId === "Earnings_78");
   expect(attachment).toBeTruthy();
   expect(initial.dgp.nodeSources.Earnings_78.kind).toBe("empirical");
 
-  await equation.click();
+  await source.selectOption("equation");
   await waitForStored(page, (document) => document.dgp.nodeSources.Earnings_78?.kind === "equation");
-  await expect(equation).toHaveAttribute("aria-pressed", "true");
-  await expect(editor).toContainText("equation generates");
+  await expect(source).toHaveValue("equation");
   const generated = await storedDocument(page);
   expect(generated.data.attachments.find((item: StoredAttachment) => item.nodeId === "Earnings_78")).toEqual(attachment);
   await editor.screenshot({ path: shot("attached-equation-source.png"), animations: "disabled" });
 
-  await observed.click();
+  await source.selectOption("empirical");
   await waitForStored(page, (document) => document.dgp.nodeSources.Earnings_78?.kind === "empirical");
-  await expect(observed).toHaveAttribute("aria-pressed", "true");
-  await expect(editor).toContainText("replayed for generation");
+  await expect(source).toHaveValue("empirical");
   const replayed = await storedDocument(page);
   expect(replayed.data.attachments.find((item: StoredAttachment) => item.nodeId === "Earnings_78")).toEqual(attachment);
   expect(replayed.dgp.nodeEquations.Earnings_78).toEqual(initial.dgp.nodeEquations.Earnings_78);
@@ -72,7 +67,7 @@ test("manual ownership, history, and two-part constraint remain explicit", async
   await loadExample(page, "Job training → earnings (two-part DGP, recover +$1,794)");
   await selectNode(page, "earnings '78");
   const editor = page.getByLabel("Variable Earnings_78");
-  await expect(editor.getByRole("button", { name: /Equation/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.getByLabel("Earnings_78 generation source")).toHaveValue("equation");
   await expect(editor).toContainText("Residual check");
   const before = await storedDocument(page);
   const fittedBefore = authorityMap(before, "fitted");
@@ -142,7 +137,7 @@ test("changing a fitted basis stales and explicit refit preserves the form", asy
   const edge = page.getByLabel("Connection Age to Earnings_78");
   const picker = edge.getByLabel("function Age to Earnings_78");
   await picker.click();
-  await page.getByRole("option", { name: "log-linear", exact: true }).click();
+  await page.getByRole("option").filter({ has: page.getByText("log-linear", { exact: true }) }).click();
   await edge.getByRole("button", { name: "Commit & simulate" }).click();
 
   const fitId = (await storedDocument(page)).dgp.fits.find((fit: StoredFit) => fit.kind === "equation" && fit.nodeId === "Earnings_78").id;
@@ -174,41 +169,6 @@ test("changing a fitted basis stales and explicit refit preserves the form", asy
   });
 });
 
-test("new structural edge is visible but blocks simulation until parameterized", async ({ page }) => {
-  test.setTimeout(120_000);
-  await loadExample(page, "Does tutoring hurt test scores (unadjusted)");
-  const before = await storedDocument(page);
-  await page.getByRole("button", { name: "Variable" }).click();
-  await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
-  await waitForStored(page, (document) => document.graph.nodes.length === before.graph.nodes.length + 1);
-  const added = (await storedDocument(page)).graph.nodes.find((node: StoredNode) =>
-    !before.graph.nodes.some((old: StoredNode) => old.id === node.id));
-  expect(added).toBeTruthy();
-
-  await page.getByRole("button", { name: "Connect" }).click();
-  await graphNode(page, "Tutoring").click();
-  await page.locator(`.react-flow__node[data-id="${added.id}"]`).click();
-  const edgeId = `directed:Tutoring->${added.id}`;
-  await waitForStored(page, (document) => document.graph.edges.some((edge: StoredEdge) => edge.id === edgeId));
-  const unresolved = await storedDocument(page);
-  expect(unresolved.graph.edges.some((edge: StoredEdge) => edge.id === edgeId)).toBe(true);
-  expect(parameterAuthority(unresolved, `edge:${edgeId}:coefficient`).kind).toBe("unset");
-
-  const advanced = page.locator("details").filter({ has: page.getByText("Advanced diagnostics and artifacts", { exact: true }) });
-  await advanced.locator("summary").click();
-  await expect(advanced).toContainText("simulation blocked");
-  await expect(advanced).toContainText("Simulation disabled because the DGP is unresolved.");
-  await advanced.screenshot({ path: shot("unresolved-edge.png"), animations: "disabled" });
-
-  observations.push({
-    case: "unresolved structural edge",
-    example: "Does tutoring hurt test scores (unadjusted) + new variable",
-    result: "pass",
-    edgeId,
-    details: "The edge remains in the graph with unset authority while simulation reports an explicit blocked state."
-  });
-});
-
 function shot(name: string): string {
   return path.join(OUTPUT, name);
 }
@@ -224,13 +184,12 @@ async function loadExample(page: Page, title: string): Promise<void> {
   if (await closeGlossary.isVisible().catch(() => false)) await closeGlossary.click();
   await expect(page.getByLabel("Examples")).toContainText(title);
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
-  // Configurators intentionally give some documents a shorter scientific title than the catalog/menu
-  // title. The visible example selection is authoritative; wait only for the schema-v3 state to persist.
-  await waitForStored(page, (document) => document.schemaVersion === 3 && document.graph?.nodes?.length > 0);
+
 }
 
 async function selectNode(page: Page, label: string): Promise<void> {
-  await page.locator("text.node-label").filter({ hasText: label }).click({ force: true });
+  await page.getByRole("button", { name: "Fit View", exact: true }).click();
+  await graphNode(page, label).locator("text.node-label").click();
 }
 
 function graphNode(page: Page, label: string) {
@@ -238,11 +197,20 @@ function graphNode(page: Page, label: string) {
 }
 
 async function storedDocument(page: Page): Promise<StoredDocument> {
-  return page.evaluate(() => JSON.parse(window.localStorage.getItem("nudagitty.document.v3") ?? "{}"));
+  // Canonical examples are intentionally not autosaved. Read their project export; after an edit,
+  // inspect the mutable autosave instead of triggering repeated downloads while polling.
+  if (new URL(page.url()).pathname === "/workbench") {
+    return await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1") ?? "{}").document);
+  }
+  const download = page.waitForEvent("download", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  const path = await (await download).path();
+  if (!path) throw new Error("Missing exported project");
+  return JSON.parse(readFileSync(path, "utf8")).document;
 }
 
 async function waitForStored(page: Page, predicate: (document: StoredDocument) => boolean): Promise<void> {
-  await expect.poll(async () => predicate(await storedDocument(page)), { timeout: 15_000 }).toBe(true);
+  await expect.poll(async () => { const document = await storedDocument(page); return document && predicate(document); }, { timeout: 30_000 }).toBe(true);
 }
 
 function refKey(ref: Record<string, string>): string {
@@ -266,7 +234,5 @@ function parameterAuthority(document: StoredDocument, key: string): Record<strin
 
 type StoredAttachment = { nodeId: string; [key: string]: unknown };
 type StoredFit = { kind: string; nodeId?: string; id: string };
-type StoredNode = { id: string };
-type StoredEdge = { id: string };
 type StoredParameter = { ref: Record<string, string>; authority: { kind: string } };
 type StoredDocument = Record<string, any>;

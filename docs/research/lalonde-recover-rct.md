@@ -1,9 +1,14 @@
 # LaLonde "recover the RCT" — the measured finding (and why it fails)
 
+Historical research/design record, retained for scientific reasoning and measured results.
+Implementation paths and completion notes below describe the original work. Current ownership is in
+[architecture](../architecture.md); pending product work is in the [active backlog](../../ROLLING_TODOS.md).
+
+
 This note records what the data actually shows for the LaLonde benchmark replay
 (`lalonde-recover-rct`, Track B). It is the raw material for the example's explainer text and for
 the overlap/positivity output module. Numbers are measured on the embedded `lalonde-obs` rows; see
-`docs/track-b-benchmark-mode.md` for the architecture.
+`docs/architecture.md` for the architecture.
 
 ## The setup
 

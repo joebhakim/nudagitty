@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
-test.use({ launchOptions: executablePath ? { executablePath } : {} });
 
 test("the model toolbar wraps instead of overflowing", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });

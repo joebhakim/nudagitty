@@ -1,4 +1,9 @@
-# Plan: teaching longitudinal g-methods — ICE vs plug-in, and positivity decay over time
+# Research note: teaching longitudinal g-methods — ICE vs plug-in, and positivity decay over time
+
+Historical research/design record, retained for scientific reasoning and measured results.
+Implementation paths and completion notes below describe the original work. Current ownership is in
+[architecture](../architecture.md); pending product work is in the [active backlog](../../ROLLING_TODOS.md).
+
 
 Status: design / not started. Spun out of vetting `what-if-hiv-cd4-variants` (see "Origin").
 These concepts do NOT belong inside that example — they need dedicated, carefully-staged

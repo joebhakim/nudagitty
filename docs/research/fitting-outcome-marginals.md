@@ -1,15 +1,20 @@
 # Fitting outcome marginals: the honest-fit philosophy, the earnings problem, and the econ literature
 
+Historical research/design record, retained for scientific reasoning and measured results.
+Implementation paths and completion notes below describe the original work. Current ownership is in
+[architecture](../architecture.md); pending product work is in the [active backlog](../../ROLLING_TODOS.md).
+
+
 This note records the design thinking behind Nudagitty's **family-aware fit** (tasks #93/#94/#95)
 and the econometrics literature it should eventually surface in-app. It is the reference for *why*
 we fit outcomes the way we do — improve the model, keep the diagnostics falsifiable — and *what*
 economists already do to the same distributions, so the tool can speak their language.
 
 Machine-readable references: `docs/references/outcome-marginals-earnings.bib`. Sibling notes:
-`checkpoint/pre-cleanup-2026-09-27:docs/data-generating-mechanisms.md` (historical), `docs/track-b-benchmark-mode.md`,
-`docs/lalonde-recover-rct.md`.
+`checkpoint/pre-cleanup-2026-09-27:docs/data-generating-mechanisms.md` (historical), `docs/architecture.md`,
+`docs/research/lalonde-recover-rct.md`.
 
-> ## ⚠️ PARTIALLY SUPERSEDED — read `docs/lalonde-specification.md` first
+> ## ⚠️ PARTIALLY SUPERSEDED — read `docs/research/lalonde-specification.md` first
 >
 > The **philosophy** in this note stands (improve the model, never force the marginal; keep the
 > diagnostics falsifiable). The **specific earnings model it recommends does not.**
@@ -28,7 +33,7 @@ Machine-readable references: `docs/references/outcome-marginals-earnings.bib`. S
 > uses `ln(1 + earn75)` as a regressor as his *cautionary example on this exact dataset*.
 >
 > The corrected recommendation — two-part gate on the canonical vector **with `u74`/`u75`**, intensive
-> margin **linear in levels** (no log link), **gamma** noise — is in `docs/lalonde-specification.md`,
+> margin **linear in levels** (no log link), **gamma** noise — is in `docs/research/lalonde-specification.md`,
 > with the tables and citations.
 
 ---
@@ -236,7 +241,7 @@ their own toolkit (§8).
   matching *partly* recovers the benchmark on a subsample; sparked PS-methods optimism.
 - **Smith & Todd (2005)** `smith2005does` — that recovery is **fragile** to subsample/specification;
   matching does *not* robustly overcome LaLonde's critique. This is precisely the measured finding in
-  `docs/lalonde-recover-rct.md`: *nothing fully recovers, and overlap is the tell.*
+  `docs/research/lalonde-recover-rct.md`: *nothing fully recovers, and overlap is the tell.*
 
 ## 8. Roadmap — the "mechanically include for economists" menu
 

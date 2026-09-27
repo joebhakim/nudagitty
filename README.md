@@ -2,20 +2,18 @@
 
 Clean-room TypeScript causal graph workbench inspired by DAGitty's public behavior, without copying DAGitty source, assets, examples, parser grammar, or UI styling.
 
-## What Works
+## What works
 
-- DAGitty-compatible model-code import/export for common DAG syntax.
-- Custom SVG graph editor: add, drag, rename, delete variables; create/delete/bend edges; keyboard role toggles.
-- Variable roles: exposure, outcome, adjusted, selected, latent.
-- Views: normal, moral graph, correlation graph, equivalence class.
-- Zoomable SVG graph canvas.
-- Causal diagnostics: cycles, causal/biasing paths, adjustment reports, instruments, testable implications.
-- Browser-worker analysis and SEM simulation.
-- Form-based SEM controls: node distributions, intercepts, edge coefficients, manual value overrides, live propagation.
-- Separate hard/manual overrides from conditioning filters, with analytic linear-Gaussian conditioning for simple cases and importance sampling for noisy continuous evidence.
-- Per-node distribution mini-plots with analytic curves when available and empirical simulation histograms.
-- Built-in Galton regression-to-the-mean SEM example.
-- Local autosave, encoded share URLs, SVG/PNG/JPEG/TikZ/model-code export.
+- React Flow graph editing and the existing SEM controls: distributions, response families, edge mechanisms, interventions, sample selection and undo/redo.
+- Graph identification, adjustment and longitudinal estimators, with example and literature-specific diagnostics.
+- CSV and built-in data import, separate observed attachments, empirical replay and copula sources.
+- Normal, multivariate Gaussian and two-component Gaussian-mixture fitting, candidate previews, explicit source activation and downstream SEM generation.
+- Observed histograms with dashed fitted marginal densities on source nodes; separate observed/generated result plots.
+- Advanced factor-based MLE, MAP and reference posterior inference, immutable runs and explicit activation.
+- Local workspace recovery, canonical example routes, saved projects with data/artifacts, old share-link decoding and graph exports.
+
+See [architecture](docs/architecture.md), [distribution sources](docs/distribution-sources.md) and
+[causal operations](docs/causal-operations.md) for ownership, semantics and capability boundaries.
 
 ## Commands
 
@@ -23,6 +21,7 @@ Clean-room TypeScript causal graph workbench inspired by DAGitty's public behavi
 npm install
 npm run dev               # Vite dev server (--host 0.0.0.0); pass -- --port <n> to choose the port
 npm run typecheck         # tsc -b across the monorepo
+npm run check:boundaries  # import ownership and runtime cycles
 npm test                  # routine core + web contracts
 npm run test:scientific   # numerical/reference examples
 npm run test:compatibility # legacy document and share formats
@@ -52,7 +51,12 @@ primary checkout or publish a cleanup branch as part of local preparation.
 ## Current work
 
 - [Cleanup sequence and active backlog](ROLLING_TODOS.md)
-- [Distribution-source behavior and remaining product work](docs/plan-distribution-sources.md)
+- [Distribution-source behavior and remaining product work](docs/distribution-sources.md)
+- [Current architecture and verification](docs/architecture.md)
+- [Scientific fixture provenance](docs/literature-replication-fixtures.md)
+
+Historical scientific notes live in `docs/research/`. Completed implementation plans have been retired;
+the pre-cleanup tag preserves their full history.
 
 The old canary and Aladynoulli worktree directories were retired. Their recovery refs
 and the pre-cleanup checkpoint are recorded in the active backlog.

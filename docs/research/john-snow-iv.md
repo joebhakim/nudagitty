@@ -1,4 +1,9 @@
-# Plan: John Snow's cholera study — the canonical instrument, done right
+# Research note: John Snow's cholera study — the canonical instrument, done right
+
+Historical research/design record, retained for scientific reasoning and measured results.
+Implementation paths and completion notes below describe the original work. Current ownership is in
+[architecture](../architecture.md); pending product work is in the [active backlog](../../ROLLING_TODOS.md).
+
 
 ## Why this example
 

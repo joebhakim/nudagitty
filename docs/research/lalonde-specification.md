@@ -1,8 +1,13 @@
 # Modelling LaLonde: what the literature says, what we did wrong, and what the data says
 
+Historical research/design record, retained for scientific reasoning and measured results.
+Implementation paths and completion notes below describe the original work. Current ownership is in
+[architecture](../architecture.md); pending product work is in the [active backlog](../../ROLLING_TODOS.md).
+
+
 **Status:** ✅ **BUILT** (commit following). Findings, autopsy, and the specification we now ship.
-**Companion to:** [`fitting-outcome-marginals.md`](fitting-outcome-marginals.md) (the honest-fit philosophy).
-**Bibliography:** [`references/outcome-marginals-earnings.bib`](references/outcome-marginals-earnings.bib).
+**Companion to:** [`fitting-outcome-marginals.md`](../research/fitting-outcome-marginals.md) (the honest-fit philosophy).
+**Bibliography:** [`references/outcome-marginals-earnings.bib`](../references/outcome-marginals-earnings.bib).
 
 ---
 

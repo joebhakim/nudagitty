@@ -1,8 +1,7 @@
 # Probabilistic modeling and inference
 
-Status: graph-native vertical slice implemented on `model-integration`, 2026-08-16. The current browser backend is
-intended for teaching, model characterization, and small models. Its capability refusals are part of the
-contract; it is not presented as a replacement for a mature HMC/NUTS system.
+The advanced graph-factor workflow is retained alongside the simpler distribution-source panel.
+The browser backend supports teaching and small models; its capability refusals are part of the contract.
 
 ## The three meanings of “Bayesian” stay separate
 
@@ -18,7 +17,7 @@ joint density.
 ## Implemented graph-native boundary
 
 ```text
-one GraphDocument
+one ModelDocument
  ├── graph relations ─────────────── shared visual vocabulary
  ├── data attachments / row plates ─ what is observed
  ├── statistical factors + priors ── how the joint density factorizes
@@ -36,7 +35,7 @@ one GraphDocument
  fitted factor draws ────────────── downstream authored equations / factors
 ```
 
-The canonical factor/plate/scenario objects are in `resolution/schemaV3.ts`; backend-neutral compiler and run
+The canonical factor/plate/scenario objects are in `model/types.ts`; backend-neutral compiler and run
 objects are in `probabilistic/types.ts`:
 
 - `StatisticalModelIntent`: graph-node factors, parameter/prior blocks, and row plates;
@@ -104,7 +103,7 @@ an undifferentiated quality claim.
 
 ## Browser workflow
 
-Model assumptions are authored on the main graph. **Fit / infer selected model** only executes and inspects a
+Model assumptions are authored on the main graph. **Advanced inference** only executes and inspects a
 model that the graph already defines.
 
 1. Attach/import data. Select a variable and use **Add probability law** in **How it’s generated**. Observation

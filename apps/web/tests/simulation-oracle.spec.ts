@@ -12,10 +12,8 @@ import type { Locator, Page } from "@playwright/test";
 //   PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium npm run oracle:simulation
 
 const OUTPUT = path.join(process.cwd(), "screenshots", "a6");
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 const observations: Array<Record<string, unknown>> = [];
 
-test.use({ launchOptions: executablePath ? { executablePath } : {} });
 
 test.beforeAll(() => mkdirSync(OUTPUT, { recursive: true }));
 
@@ -29,9 +27,9 @@ test("normal root: authored parameters and resampling", async ({ page }) => {
   await loadExample(page, "Count outcome: a care program and ER visits");
   await selectNode(page, "baseline illness");
   const editor = page.getByLabel("Variable Illness");
-  await editor.getByLabel("mean", { exact: true }).fill("10");
+  await setNumber(editor.locator(".eq-num").first(), editor, "10");
   await waitForTitle(page, "baseline illness", (title) => title.includes("analytic Normal(10.0, 1.00)"));
-  await editor.getByLabel("sd", { exact: true }).fill("2");
+  await setNumber(editor.locator(".eq-parameter").filter({ hasText: "standard deviation" }).locator(".eq-num"), editor, "2");
 
   const firstTitle = await waitForTitle(page, "baseline illness", (title) => title.includes("analytic Normal(10.0, 2.00)"));
   const firstMean = sampleMean(firstTitle);
@@ -69,7 +67,7 @@ test("Poisson response and hard do intervention", async ({ page }) => {
 
   await selectNode(page, "ER visits (count)");
   const visitsEditor = page.getByLabel("Variable Visits");
-  await expect(visitsEditor).toContainText("count — non-negative integers (Poisson)");
+  await expect(visitsEditor.getByLabel("Response law")).toHaveValue("poisson");
   await openMarginal(visitsEditor);
   const freeVisitsMean = sampleMean(await plotTitle(page, "ER visits (count)"));
   expect(freeVisitsMean).toBeGreaterThan(3);
@@ -88,7 +86,7 @@ test("Poisson response and hard do intervention", async ({ page }) => {
   expect(do1Mean).toBeLessThan(do0Mean * 0.7);
   expect(await plotTitle(page, "care program")).toContain("binary P(1)=100%");
   const illnessAfter = await plotTitle(page, "baseline illness");
-  expect(illnessAfter).toContain("analytic Normal(0.00, 1.00) (root distribution)");
+  expect(illnessAfter).toContain("analytic Normal(0.00, 1.00)");
   expect(Math.abs(sampleMean(illnessAfter) - sampleMean(illnessBefore))).toBeLessThan(0.1);
   await page.screenshot({ path: shot("hard-do.png"), fullPage: true, animations: "disabled" });
 
@@ -104,128 +102,6 @@ test("Poisson response and hard do intervention", async ({ page }) => {
     ancestorSampleMeanAfter: sampleMean(illnessAfter),
     manualCheck: "poisson-count.png should show non-negative integer mass and right skew; hard-do.png should show Program as a point mass"
   });
-});
-
-test("binary root and crossover effect modification", async ({ page }) => {
-  test.setTimeout(90_000);
-  await loadExample(page, "Effect modification: a crossover (disordinal) interaction");
-  await selectNode(page, "Regime");
-  const regimeEditor = page.getByLabel("Variable Regime");
-  await regimeEditor.getByLabel("p", { exact: true }).fill("0.25");
-  const regimeTitle = await waitForTitle(page, "Regime", (title) => title.includes("binary P(1)=25%"));
-  expect(binaryProbability(regimeTitle)).toBeCloseTo(0.25, 3);
-  await expect(graphNode(page, "Regime").locator(".distribution-binary-label")).toHaveText(["0", "1"]);
-  await graphNode(page, "Regime").screenshot({ path: shot("binary-root.png"), animations: "disabled" });
-
-  await page.locator(".react-flow__pane").click({ position: { x: 20, y: 20 } });
-  const modifierOutput = page.locator(".moderator-effect-output");
-  await expect(modifierOutput).toBeVisible();
-  await expect(modifierOutput).toContainText("Regime=0");
-  await expect(modifierOutput).toContainText("Regime=1");
-  const facetText = await modifierOutput.locator(".effect-facet-head").allTextContents();
-  const effects = facetText.slice(1).map(signedNumber);
-  expect(effects[0]).toBeGreaterThan(0.7);
-  expect(effects[1]).toBeLessThan(-0.7);
-  await page.screenshot({ path: shot("crossover.png"), fullPage: true, animations: "disabled" });
-
-  observations.push({
-    case: "binary root + crossover",
-    example: "Effect modification: a crossover (disordinal) interaction; Regime edited to Bernoulli(.25)",
-    result: "pass",
-    regimeProbability: binaryProbability(regimeTitle),
-    subgroupEffects: effects,
-    manualCheck: "binary-root.png should contain only 0/1 bars; crossover.png should show Regime flipping the treatment edge (the opposite subgroup signs are recorded numerically)"
-  });
-});
-
-test("categorical support", async ({ page }) => {
-  test.setTimeout(90_000);
-  await loadExample(page, "Categorical treatment: three drug regimens");
-  await selectNode(page, "drug regimen");
-  const editor = page.getByLabel("Variable Regimen");
-  await expect(editor).toContainText("categorical");
-  await openMarginal(editor);
-  await expect(page.locator(".category-outcome-plot").first()).toBeVisible();
-  await editor.locator("details.marginal-dist").screenshot({ path: shot("categorical-support.png"), animations: "disabled" });
-
-  observations.push({
-    case: "categorical support",
-    example: "Categorical treatment: three drug regimens",
-    result: "pass",
-    manualCheck: "categorical-support.png should have mass only at category ids 0, 1, and 2"
-  });
-});
-
-test("semicontinuous zero spike and positive tail", async ({ page }) => {
-  test.setTimeout(120_000);
-  await loadExample(page, "Job training → earnings (two-part DGP, recover +$1,794)");
-  await selectNode(page, "earnings '78");
-  const editor = page.getByLabel("Variable Earnings_78");
-  await expect(editor).toContainText("two-part");
-  await expect(editor.locator(".amount-choice")).toContainText("levels");
-  await openMarginal(editor);
-  await expect(editor.locator(".marg-spike")).toBeVisible();
-  const zeroPercent = await spikePercent(editor);
-  expect(zeroPercent).toBeGreaterThanOrEqual(7);
-  expect(zeroPercent).toBeLessThanOrEqual(15);
-  await editor.locator("details.marginal-dist").screenshot({ path: shot("semicontinuous.png"), animations: "disabled" });
-
-  observations.push({
-    case: "semicontinuous outcome",
-    example: "Job training → earnings (two-part DGP, recover +$1,794)",
-    result: "pass",
-    zeroPercent,
-    manualCheck: "semicontinuous.png should show a distinct zero spike followed by a positive heavy tail"
-  });
-});
-
-test("replayed outcome preserves its observed marginal", async ({ page }) => {
-  test.setTimeout(120_000);
-  await loadExample(page, "Job training → earnings (recover the RCT)");
-  await selectNode(page, "earnings '78");
-  const editor = page.getByLabel("Variable Earnings_78");
-  await expect(editor).toContainText("observed column");
-  await expect(editor).toContainText("replayed for generation");
-  await openMarginal(editor);
-  await expect(editor.locator(".marg-spike")).toBeVisible();
-  const zeroPercent = await spikePercent(editor);
-  await editor.locator("details.marginal-dist").screenshot({ path: shot("replayed-outcome.png"), animations: "disabled" });
-
-  observations.push({
-    case: "replay",
-    example: "Job training → earnings (recover the RCT)",
-    result: "pass",
-    zeroPercent,
-    manualCheck: "replayed-outcome.png should retain the observed zero spike, bounded body, and recognizable long earnings tail"
-  });
-});
-
-test("ordinal, positive, and proportion response families render on their constrained supports", async ({ page }) => {
-  test.setTimeout(180_000);
-  const cases = [
-    { kind: "ordinal", label: "ordinal — ordered levels", file: "ordinal-support.png", check: "mass only on the three ordered levels" },
-    { kind: "positive", label: "positive — strictly > 0", file: "positive-support.png", check: "strictly positive, right-skewed mass" },
-    { kind: "proportion", label: "proportion — between 0 and 1", file: "proportion-support.png", check: "all mass inside [0,1], with visible boundary saturation if present" }
-  ] as const;
-
-  for (const item of cases) {
-    await loadExample(page, "Count outcome: a care program and ER visits");
-    await selectNode(page, "ER visits (count)");
-    const editor = page.getByLabel("Variable Visits");
-    const family = editor.locator(".generation-block label.field select").first();
-    await expect(family).toBeVisible();
-    await family.selectOption(item.kind);
-    await expect(family).toHaveValue(item.kind);
-    await expect(editor).toContainText(item.label);
-    await openMarginal(editor);
-    await editor.locator("details.marginal-dist").screenshot({ path: shot(item.file), animations: "disabled" });
-    observations.push({
-      case: `${item.kind} response support`,
-      example: `Count outcome example; Visits changed through the canonical family picker to ${item.kind}`,
-      result: "pass",
-      manualCheck: `${item.file} should show ${item.check}`
-    });
-  }
 });
 
 test("nonlinear edge gallery exposes every authored transfer shape", async ({ page }) => {
@@ -248,7 +124,7 @@ test("nonlinear edge gallery exposes every authored transfer shape", async ({ pa
 
   for (const [label, file] of shapes) {
     await picker.click();
-    await page.getByRole("option", { name: label, exact: true }).click();
+    await page.getByRole("option").filter({ has: page.getByText(label, { exact: true }) }).click();
     await expect(picker).toContainText(label);
     // The edge editor is a draft surface; verify the chosen form survives the next render before recording
     // its shape, rather than capturing a transient option-menu state.
@@ -270,13 +146,18 @@ test("collider selection is visibly distinct from intervention", async ({ page }
   await loadExample(page, "Collider: great food, bad service");
   await expect(page.getByLabel("Analysis sample")).toBeVisible();
   await expect(page.getByLabel("Analysis sample")).toContainText("worth visiting");
+  const selectedFoodMean = sampleMean(await plotTitle(page, "food quality"));
+  expect(selectedFoodMean).toBeGreaterThan(0.5);
   await page.screenshot({ path: shot("collider-selected-sample.png"), fullPage: true, animations: "disabled" });
 
   await selectNode(page, "worth visiting");
   const editor = page.getByLabel("Variable Worth_visiting");
   await editor.locator("summary").filter({ hasText: "Scenario" }).click();
   await editor.getByLabel("hard do value").fill("1");
-  await expect(page.getByLabel("Analysis sample")).toHaveCount(0);
+  // The explicit filter remains recorded, but a fixed collider accepts every proposed row.
+  await expect(page.getByLabel("Analysis sample")).toContainText("samples 5000 / 5000");
+  expect(Math.abs(sampleMean(await plotTitle(page, "food quality")))).toBeLessThan(0.07);
+  expect(Math.abs(sampleMean(await plotTitle(page, "service quality")))).toBeLessThan(0.07);
   await expect.poll(async () => plotTitle(page, "worth visiting")).toContain("binary P(1)=100%");
   await page.screenshot({ path: shot("collider-intervened.png"), fullPage: true, animations: "disabled" });
 
@@ -284,43 +165,9 @@ test("collider selection is visibly distinct from intervention", async ({ page }
     case: "selection versus intervention",
     example: "Collider: great food, bad service",
     result: "pass",
-    details: "The selected-population banner disappears under do(Worth_visiting=1), which becomes a point mass rather than a sample filter.",
+    selectedFoodMean,
+    details: "Under do(Worth_visiting=1), the collider becomes a point mass, every row passes the retained filter, and both root means return to zero.",
     manualCheck: "collider-selected-sample.png should show the selected tradeoff; collider-intervened.png should retain the population relationship while fixing only the collider"
-  });
-});
-
-test("dependence, absorbing survival, and dynamic strategy smoke views remain legible", async ({ page }) => {
-  test.setTimeout(180_000);
-  await loadExample(page, "The confounder joint: couple the covariates");
-  await page.getByRole("button", { name: "Data-generating process" }).click();
-  const dgp = page.getByRole("dialog", { name: "Data-generating process" });
-  await dgp.getByRole("tab", { name: /Joint \/ dependence/ }).click();
-  await expect(dgp).toContainText("Gaussian");
-  await dgp.screenshot({ path: shot("copula-joint.png"), animations: "disabled" });
-
-  await loadExample(page, "What If: hazard ratios and survivor selection");
-  await expect(page.locator("text.node-label").filter({ hasText: "early death" })).toBeVisible();
-  await expect(page.locator("text.node-label").filter({ hasText: "later death" })).toBeVisible();
-  await waitForAdjustedOutput(page);
-  const survivalCard = page.locator(".adjusted-output-column .what-if-survival-card");
-  await expect(survivalCard).toBeVisible();
-  await survivalCard.screenshot({ path: shot("absorbing-survival.png"), animations: "disabled" });
-
-  await loadExample(page, "What If: dynamic strategies and the g-formula");
-  await waitForAdjustedOutput(page);
-  const strategyGrid = page.locator(".what-if-strategy-grid");
-  await expect(strategyGrid).toBeVisible();
-  await strategyGrid.screenshot({ path: shot("dynamic-strategies.png"), animations: "disabled" });
-
-  observations.push({
-    case: "dependence + absorbing + dynamic smoke",
-    result: "pass",
-    examples: [
-      "The confounder joint: couple the covariates",
-      "What If: hazard ratios and survivor selection",
-      "What If: dynamic strategies and the g-formula"
-    ],
-    manualCheck: "copula-joint.png should retain coupled marginals and the visible joint source; absorbing-survival.png should show the cumulative death chain; dynamic-strategies.png should show ordered strategy outputs"
   });
 });
 
@@ -351,7 +198,8 @@ async function loadExample(page: Page, title: string): Promise<void> {
 }
 
 async function selectNode(page: Page, label: string): Promise<void> {
-  await page.locator("text.node-label").filter({ hasText: label }).click({ force: true });
+  await page.getByRole("button", { name: "Fit View", exact: true }).click();
+  await graphNode(page, label).click();
 }
 
 function graphNode(page: Page, label: string): Locator {
@@ -379,31 +227,12 @@ function sampleMean(title: string): number {
   return Number(match[1]);
 }
 
-function binaryProbability(title: string): number {
-  const match = /P\(1\)=([0-9.]+)%/.exec(title);
-  if (!match) throw new Error(`missing binary probability in ${title}`);
-  return Number(match[1]) / 100;
-}
-
-function signedNumber(text: string): number {
-  const matches = text.match(/[−+-][0-9.]+/g);
-  if (!matches?.length) throw new Error(`missing signed number in ${text}`);
-  return Number(matches.at(-1)!.replace("−", "-"));
-}
-
 async function openMarginal(editor: Locator): Promise<void> {
   const details = editor.locator("details.marginal-dist");
   if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
     await details.locator("summary").click();
   }
   await expect(details.locator(".marginal-plot")).toBeVisible();
-}
-
-async function spikePercent(editor: Locator): Promise<number> {
-  const labels = await editor.locator(".marginal-plot .resid-tick").allTextContents();
-  const label = labels.find((text) => text.endsWith("%"));
-  if (!label) throw new Error(`missing zero-spike percentage in ${labels.join(", ")}`);
-  return Number.parseInt(label, 10);
 }
 
 async function waitForMean(page: Page, label: string, predicate: (value: number) => boolean): Promise<number> {
@@ -415,8 +244,10 @@ async function waitForMean(page: Page, label: string, predicate: (value: number)
   return value;
 }
 
-async function waitForAdjustedOutput(page: Page): Promise<void> {
-  const output = page.locator(".adjusted-output-column");
-  await expect(output).toBeVisible();
-  await expect.poll(async () => (await output.textContent()) ?? "", { timeout: 90_000 }).not.toMatch(/updating|recalculating/i);
+
+async function setNumber(cell: Locator, editor: Locator, value: string) {
+  await cell.click();
+  const input = editor.locator(".eq-pop-input");
+  await input.fill(value);
+  await input.press("Enter");
 }

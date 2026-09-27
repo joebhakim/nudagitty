@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
-test.use({ launchOptions: executablePath ? { executablePath } : {} });
 
 test("renders the example catalog as compact boxless setup scripts", async ({ page }) => {
   await page.goto("/setup-summary.html");
