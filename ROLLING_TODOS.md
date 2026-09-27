@@ -5,7 +5,19 @@ Keep lightweight follow-ups here when a branch is reviewable but still needs pro
 > Consolidated 2026-07-10: the old lowercase `ROLLING_TODOs.md` (a case-collision hazard on
 > case-insensitive checkouts) was merged into this file as the "Active thread" section below.
 
-## Active checkpoint: graph-native probabilistic modeling + inference (2026-08-15)
+## Current direction: distribution sources (2026-09-27)
+
+The next version narrows new modeling to **data → fitted distribution → generated values → existing SEM**.
+The agreed scope, implementation sequence, compatibility requirements and acceptance checks are in
+**[docs/plan-distribution-sources.md](docs/plan-distribution-sources.md)**. Implementation has not started.
+
+Checkpoint `1178928` on `model-integration` preserves the existing inference work plus the activation,
+replacement-fit and fitted-edge-display fixes. New work is on `distribution-sources`. The broader inference
+items below are historical/deferred context, not prerequisites for this smaller release. Preserve the SEM
+panel and old projects. The first new acceptance target is a genuine bivariate Gaussian mixture for Old
+Faithful, not the existing marginal-mixture/shared-regression example.
+
+## Previous checkpoint: graph-native probabilistic modeling + inference (2026-08-15)
 
 The first end-to-end graph-native framework is implemented on `model-integration`. Architecture, semantics,
 manual checks, and the deliberate backend boundary are in **`docs/probabilistic-modeling-inference.md`**.
