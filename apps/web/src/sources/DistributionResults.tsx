@@ -1,9 +1,9 @@
+import type { ModelDocument, SimulationResult } from '@nudagitty/core';
 import { activeDistributionSources, distributionData } from '@nudagitty/core';
-import type { GraphDocumentV3, SimulationResult } from '@nudagitty/core';
-import { DistributionPlot } from './DistributionPlot';
 import { formatValue } from '../shared/formatting';
+import { DistributionPlot } from './DistributionPlot';
 
-export function DistributionResults({ document, simulation }: { document: GraphDocumentV3; simulation: SimulationResult }) {
+export function DistributionResults({ document, simulation }: { document: ModelDocument; simulation: SimulationResult }) {
   const sources = activeDistributionSources(document);
   const hidden = new Set(Object.values(document.dgp.empiricalBlocks).filter(b => b.members.every(m => document.scenario.valueSources?.[m.nodeId]?.kind === 'distribution_source')).map(b => b.sourceNodeId));
   return <div className="distribution-results">

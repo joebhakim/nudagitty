@@ -1,10 +1,10 @@
+import { legacyExampleDocument, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
-import { exampleDocument, runSimulation } from "@nudagitty/core";
 import { stratifyRiskCurves } from "./stratify";
 
 describe("stratifyRiskCurves on the cats collider", () => {
   it("reproduces the all / S=1 / S=0 survival contrast and a biased standardized curve", () => {
-    const document = exampleDocument("cats-highrise-syndrome");
+    const document = legacyExampleDocument("cats-highrise-syndrome");
     if (!document) throw new Error("missing");
     // unconditioned population (the only place every stratum is observable)
     const full = runSimulation(document.graph, { ...document.simulation, selections: {} });

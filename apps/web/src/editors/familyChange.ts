@@ -1,10 +1,10 @@
+import type { LegacyGraphDocument, VariableModel } from "@nudagitty/core";
 import { cloneDocument, defaultResponseLaw, normalizeNodeMechanism, normalizeVariableModel } from "@nudagitty/core";
-import type { GraphDocument, VariableModel } from "@nudagitty/core";
 
 type Family = VariableModel["valueType"];
 
 /** Change the display family and its executable response law as one transaction. */
-export function applyFamilyChange(document: GraphDocument, nodeId: string, kind: Family): GraphDocument {
+export function applyFamilyChange(document: LegacyGraphDocument, nodeId: string, kind: Family): LegacyGraphDocument {
   const node = document.graph.nodes.find((candidate) => candidate.id === nodeId);
   if (!node) return document;
   const next = cloneDocument(document);

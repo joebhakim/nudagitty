@@ -1,4 +1,7 @@
-import { createSeededRandomSource } from "../distributions";
+import type { PreparedCopulaBlock } from "../stats/copula/vine";
+import { drawCopulaBlockSample } from "../stats/copula/vine";
+import { createSeededRandomSource } from "../stats/distributions";
+import { choleskyDecomposition } from "../stats/linalg";
 import type {
   GraphModel,
   NodeDistribution,
@@ -10,12 +13,9 @@ import type {
 } from "../types";
 import type { LinearGaussianJoint } from "./analytic";
 import { buildPreparedLinearGaussianJointResult } from "./analytic";
-import {
-  capabilityFailure,
-  capabilityReason,
-  capabilitySuccess
-} from "./capabilities";
 import type { CapabilityResult } from "./capabilities";
+import { capabilityFailure, capabilityReason, capabilitySuccess } from "./capabilities";
+import { compilePreparedModelResult, runPreparedCompiledForward } from "./compiled";
 import {
   computeEffectiveSampleSize,
   formatSelectionCondition,
@@ -26,18 +26,13 @@ import {
   selectionConditionUsesRef,
   shouldUseImportanceSampling
 } from "./conditioning";
-import { compilePreparedModelResult, runPreparedCompiledForward } from "./compiled";
-import { drawCopulaBlockSample } from "../copulaVine";
-import type { PreparedCopulaBlock } from "../copulaVine";
 import { VARIANCE_EPSILON } from "./constants";
-import { evaluatePreparedNode } from "./evaluator";
-import type { NodeProposal, ProposedDraw } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
+import type { NodeProposal, ProposedDraw, RootValueProvider } from "./evaluator";
+import { evaluatePreparedNode } from "./evaluator";
 import { clampProbability, inverseStandardNormalCdf, standardNormalCdf } from "./math";
-import { choleskyDecomposition } from "../stats/linalg";
-import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp } from "./prepare";
-import type { RootValueProvider } from "./evaluator";
+import { prepareLegacyDgp } from "./prepare";
 
 export interface EmpiricalSimulation {
   byNode: Record<string, SimulatedEmpiricalDistribution>;

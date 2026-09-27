@@ -1,7 +1,7 @@
-import type { GraphDocument } from "../types";
-import { cloneDocument, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
-import type { DatasetAccess } from "../fit/datasetAccess";
+import type { DatasetAccess } from "../data/identity";
 import { edgeKey } from "../fit/keys";
+import { cloneDocument, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
+import type { LegacyGraphDocument } from "../types";
 import { imposedEffectContextWithDatasets } from "./solver";
 
 export interface EffectPatch {
@@ -14,7 +14,7 @@ export interface EffectPatch {
 }
 
 /** Derive imposed-effect coefficients from the current fit without mutating the document. */
-export function solveImposedPatch(document: GraphDocument, datasets: DatasetAccess): EffectPatch | null {
+export function solveImposedPatch(document: LegacyGraphDocument, datasets: DatasetAccess): EffectPatch | null {
   const context = imposedEffectContextWithDatasets(document, datasets);
   if (!context) return null;
   if (new Set(document.metadata.pins ?? []).has(edgeKey(context.edgeId))) return null;
@@ -32,8 +32,8 @@ export function solveImposedPatch(document: GraphDocument, datasets: DatasetAcce
 }
 
 /** Apply a derived effect by its resolved edge ID. This is the only effect-patch mutation point. */
-export function applyEffectPatch(input: GraphDocument, patch: EffectPatch | null): {
-  document: GraphDocument;
+export function applyEffectPatch(input: LegacyGraphDocument, patch: EffectPatch | null): {
+  document: LegacyGraphDocument;
   changed: string[];
   applied: boolean;
 } {

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { exampleDocument } from "../examples";
-import { runSimulation } from "../simulation";
+import { legacyExampleDocument } from "../examples/index";
+import { copulaCorrelation, setCopulaBlock, setCopulaCorrelation } from "../model/sources/copulaCommands";
+import { runSimulation } from "../simulation/index";
+import { simpleEdge } from "../stats/copula/vine";
+import type { CopulaBlock, LegacyGraphDocument } from "../types";
 import { jointFingerprint } from "./jointFingerprint";
-import { simpleEdge } from "../copulaVine";
-import { setCopulaBlock } from "../copula";
-import { copulaCorrelation, setCopulaCorrelation } from "../copula";
-import type { CopulaBlock, GraphDocument } from "../types";
 
 /**
  * THE MUTATION TEST — the exit criterion for "the golden net can see the joint".
@@ -27,25 +26,25 @@ import type { CopulaBlock, GraphDocument } from "../types";
  *
  * If (1) ever stops holding, the net has gone blind again and the redesign is unguarded. Do not delete this.
  */
-const spearman = (doc: GraphDocument, a: string, b: string) => {
+const spearman = (doc: LegacyGraphDocument, a: string, b: string) => {
   const result = runSimulation(doc.graph, doc.simulation);
   const fp = jointFingerprint(doc.graph, result);
   return fp[`${a}~${b}`] ?? fp[`${b}~${a}`] ?? 0;
 };
-const meanOf = (doc: GraphDocument, id: string) =>
+const meanOf = (doc: LegacyGraphDocument, id: string) =>
   runSimulation(doc.graph, doc.simulation).nodeStates[id]!.empirical.mean ?? NaN;
-const sdOf = (doc: GraphDocument, id: string) =>
+const sdOf = (doc: LegacyGraphDocument, id: string) =>
   Math.sqrt(runSimulation(doc.graph, doc.simulation).nodeStates[id]!.empirical.variance ?? NaN);
 
 describe("the golden net can SEE a dependence regression", () => {
   it("VINE: killing the copula (τ → 0) moves the joint, and barely moves the marginals", () => {
-    const live = exampleDocument("confounder-joint-copula")!;
+    const live = legacyExampleDocument("confounder-joint-copula")!;
     const block = live.simulation.copulaBlocks![0]!;
     const [a, b] = [block.nodes[0]!, block.nodes[1]!];
 
     // The mutation: same block, same everything, τ = 0. The dependence layer is now a no-op.
     const dead: CopulaBlock = { ...block, edges: [[simpleEdge("gaussian", 0)]] };
-    const killed = setCopulaBlock(JSON.parse(JSON.stringify(live)) as GraphDocument, dead);
+    const killed = setCopulaBlock(JSON.parse(JSON.stringify(live)) as LegacyGraphDocument, dead);
 
     const before = spearman(live, a, b);
     const after = spearman(killed, a, b);
@@ -63,7 +62,7 @@ describe("the golden net can SEE a dependence regression", () => {
   }, 60000);
 
   it("ONE-FACTOR: dropping ρ to 0 moves the joint, and barely moves the marginals", () => {
-    const live = exampleDocument("positivity-correlated-confounders")!;
+    const live = legacyExampleDocument("positivity-correlated-confounders")!;
     expect(copulaCorrelation(live)).toBeGreaterThan(0.8);          // λ = 0.95 ⇒ ρ ≈ 0.90
     const killed = setCopulaCorrelation(live, 0);
 
@@ -83,11 +82,11 @@ describe("the golden net can SEE a dependence regression", () => {
     // Why Spearman and not Pearson. Take the coupled example and change ONE marginal (normal → lognormal,
     // a monotone transform). The copula is untouched, so the dependence is untouched — and a rank statistic
     // must say so. Pearson would move, and a net built on it would cry regression at a marginal edit.
-    const live = exampleDocument("confounder-joint-copula")!;
+    const live = legacyExampleDocument("confounder-joint-copula")!;
     const block = live.simulation.copulaBlocks![0]!;
     const [a, b] = [block.nodes[0]!, block.nodes[1]!];
 
-    const warped: GraphDocument = JSON.parse(JSON.stringify(live));
+    const warped: LegacyGraphDocument = JSON.parse(JSON.stringify(live));
     const mech = warped.simulation.nodes[a]!;
     warped.simulation.nodes[a] = { ...mech, distribution: { kind: "lognormal", meanLog: 0, sdLog: 1 } };
 

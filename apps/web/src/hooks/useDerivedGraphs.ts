@@ -1,11 +1,7 @@
+import type { GraphModel, LegacyGraphDocument, ViewMode } from "@nudagitty/core";
 import { useMemo, useState } from "react";
-import type { GraphDocument, GraphModel, ViewMode } from "@nudagitty/core";
 import type { ResultPendingState } from "../app/types";
-import {
-  graphAnalysisSignature,
-  graphOutputSignature,
-  graphSimulationSignature
-} from "../compute/graphSignatures";
+import { graphAnalysisSignature, graphOutputSignature, graphSimulationSignature } from "../compute/graphSignatures";
 import { transformView } from "../compute/viewTransforms";
 
 // The signature-stable graph/simulation snapshots that gate the analysis, simulation, and
@@ -13,7 +9,7 @@ import { transformView } from "../compute/viewTransforms";
 // the last settled one. Extracted verbatim from App() as a contiguous run of hooks — call
 // order and dependency arrays are unchanged.
 export function useDerivedGraphs(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   viewMode: ViewMode,
   nativeSimulationIntent?: unknown,
   causalAnalysisGraph: GraphModel = document.graph
@@ -33,7 +29,7 @@ export function useDerivedGraphs(
   const simulationPending = simulationResultSignature !== simulationSignature;
   const resultsPending: ResultPendingState = { analysis: analysisPending, simulation: simulationPending };
   const pairwisePending: ResultPendingState = { analysis: false, simulation: simulationPending };
-  const computationDocument = useMemo<GraphDocument>(() => ({
+  const computationDocument = useMemo<LegacyGraphDocument>(() => ({
     ...document,
     graph: outputGraph,
     simulation: outputSimulation

@@ -1,12 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { analyzeQuestionSpace, legacyExampleDocument, runSimulation } from "@nudagitty/core";
 import { renderToStaticMarkup } from "react-dom/server";
-import { analyzeQuestionSpace, exampleDocument, runSimulation } from "@nudagitty/core";
+import { describe, expect, it } from "vitest";
 import { buildSimulationDerivedCache } from "../compute/scatterStats";
 import { QuestionSpacePanel } from "./QuestionSpacePanel";
 
 describe("QuestionSpacePanel", () => {
   it("renders every atomic endpoint and the declared dose-regimen comparisons", () => {
-    const document = exampleDocument("wip-dose-schedule");
+    const document = legacyExampleDocument("wip-dose-schedule");
     if (!document) throw new Error("missing dose schedule example");
     const simulation = runSimulation(document.graph, document.simulation);
     const html = renderToStaticMarkup(

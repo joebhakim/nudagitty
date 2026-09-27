@@ -1,10 +1,10 @@
+import { applyDgpCommand, exampleModelDocument } from "@nudagitty/core";
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyDgpCommand, exampleDocumentV3 } from "@nudagitty/core";
 import { useWorkbenchStore } from "./workbenchStore";
 
 describe("schema-v3 workbench history", () => {
   beforeEach(() => {
-    const document = exampleDocumentV3("lalonde-fit-recover")!;
+    const document = exampleModelDocument("lalonde-fit-recover")!;
     useWorkbenchStore.setState({
       document,
       activeExampleId: "lalonde-fit-recover",

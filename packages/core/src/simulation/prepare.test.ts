@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { topologicalOrder } from "../analysis";
-import { copulaBlockStatuses } from "../copulaActivation";
-import { createSeededRandomSource } from "../distributions";
+import { topologicalOrder } from "../analysis/graph";
+import { lookupDataset } from "../data/registry";
 import {
   defaultEdgeMechanism,
   directedParents,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
   normalizeVariableModel
-} from "../graph";
-import { lookupDataset } from "../datasets";
-import { parseModel } from "../parser";
+} from "../graph/index";
+import { parseModel } from "../graph/parser";
+import { copulaBlockStatuses } from "../model/sources/copulaPolicy";
+import { createSeededRandomSource } from "../stats/distributions";
 import type { GraphEdge } from "../types";
 import { buildLinearGaussianJoint } from "./analytic";
 import { compileModel, runCompiledForward } from "./compiled";

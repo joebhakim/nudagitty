@@ -1,23 +1,17 @@
-import { Check, FlaskConical, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import {
-  applyDgpCommand,
-  bindInferenceRun,
-  compileGraphInference,
-  createInferenceRunArtifact,
-  runInference
-} from "@nudagitty/core";
 import type {
-  GraphDocumentV3,
   InferencePlan,
   InferenceRequest,
   InferenceResponse,
+  ModelDocument,
   ParameterRealizationPolicy,
   StatisticalModelIntent
 } from "@nudagitty/core";
+import { applyDgpCommand, bindInferenceRun, compileGraphInference, createInferenceRunArtifact, runInference } from "@nudagitty/core";
+import { Check, FlaskConical, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import type { InferenceWorkerMessage } from "../inference.worker";
-import { saveInferenceResult } from "./runStore";
 import { PredictiveHistogram } from "./PredictiveHistogram";
+import { saveInferenceResult } from "./runStore";
 
 async function runOffThread(request: InferenceRequest): Promise<InferenceResponse> {
   return new Promise((resolve, reject) => {
@@ -39,9 +33,9 @@ async function runOffThread(request: InferenceRequest): Promise<InferenceRespons
 }
 
 export function GraphInferencePanel(props: {
-  document: GraphDocumentV3;
+  document: ModelDocument;
   selectedNodeIds: string[];
-  onCommit: (document: GraphDocumentV3) => void;
+  onCommit: (document: ModelDocument) => void;
   onClose: () => void;
 }) {
   const [method, setMethod] = useState<InferencePlan["method"]>("mle");

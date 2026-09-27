@@ -1,7 +1,4 @@
-import { adjusted, selected } from "@nudagitty/core";
-import type { GraphDocument, SimulationResult } from "@nudagitty/core";
-import type { OutputContext } from "../outputs/types";
-import type { ScatterPair } from "../shared/pairs";
+import type { LegacyGraphDocument, SimulationResult } from "@nudagitty/core";
 import type {
   AdjustmentStratumCondition,
   BinaryAdjustmentOutput,
@@ -9,6 +6,8 @@ import type {
   BinnedAdjustmentNode,
   SimulationDerivedCache
 } from "../app/types";
+import type { OutputContext } from "../outputs/types";
+import type { ScatterPair } from "../shared/pairs";
 import { computeStabilizedIpw } from "./ipw";
 import { isBinaryGraphNode, isStabilizedIpwNode, pairDerivedSummary } from "./scatterStats";
 import {
@@ -115,7 +114,7 @@ export function computeBinaryContinuousAdjustmentOutput(context: OutputContext, 
   };
 }
 
-export function shouldShowAdjustedOutputColumn(document: GraphDocument, simulation: SimulationResult, moduleId: string | null, pair: ScatterPair): boolean {
+export function shouldShowAdjustedOutputColumn(document: LegacyGraphDocument, simulation: SimulationResult, moduleId: string | null, pair: ScatterPair): boolean {
   if (moduleId) return true;
   const exposure = document.graph.nodes.find((node) => node.id === pair.x);
   const outcome = document.graph.nodes.find((node) => node.id === pair.y);

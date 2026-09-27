@@ -1,14 +1,10 @@
-import { normalizeVariableModel } from "../graph";
-import { assetMatchesDescriptor, documentDatasetAssets } from "../resolution/datasetAssets";
+import { assetMatchesDescriptor, documentDatasetAssets } from "../data/assets";
+import { normalizeVariableModel } from "../graph/index";
+import type { ImposedEffectConstraint, ModelDocument } from "../model/types";
+import { parameterRefKey } from "../model/types";
 import { materializeEquations } from "../resolution/parameterSlots";
-import type { GraphDocumentV3, ImposedEffectConstraint, ParameterRef } from "../resolution/schemaV3";
-import { parameterRefKey } from "../resolution/schemaV3";
+import { estimateDataImpliedEffect, type DataImpliedEffect, type ShareSuggestion } from "./estimation";
 import { buildImposedEffectContext, type ImposedEffectContext } from "./kernel";
-import {
-  estimateDataImpliedEffect,
-  type DataImpliedEffect,
-  type ShareSuggestion
-} from "./estimation";
 import type { ImposedEffectFamily } from "./query";
 
 export interface ImposedEffectCandidateV3 {
@@ -24,7 +20,7 @@ export interface ImposedEffectEdgeV3 {
   edgeId: string;
 }
 
-export function imposedEffectEdgeV3(document: GraphDocumentV3): ImposedEffectEdgeV3 | null {
+export function imposedEffectEdgeV3(document: ModelDocument): ImposedEffectEdgeV3 | null {
   const constraint = document.dgp.constraints.find((candidate) =>
     candidate.kind === "imposed_effect" && Number.isFinite(candidate.target));
   if (!constraint) return null;
@@ -34,7 +30,7 @@ export function imposedEffectEdgeV3(document: GraphDocumentV3): ImposedEffectEdg
 }
 
 /** Native v3 eligibility query: observed bindings and equation realizations are explicit. */
-export function imposableEffectV3(document: GraphDocumentV3, edgeId: string): ImposedEffectCandidateV3 | null {
+export function imposableEffectV3(document: ModelDocument, edgeId: string): ImposedEffectCandidateV3 | null {
   const edge = document.graph.edges.find((candidate) => candidate.id === edgeId);
   if (!edge || edge.kind !== "directed" || document.dgp.constraints.length > 0) return null;
   if (document.dgp.edgeRealizations[edge.id]?.kind !== "equation") return null;
@@ -58,7 +54,7 @@ export function imposableEffectV3(document: GraphDocumentV3, edgeId: string): Im
 
 /** Build the editor's estimand surface from v3 intent/materialization, never from projected metadata. */
 export function imposedEffectContextV3(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   override?: { exposure: string; outcome: string; target: number }
 ): ImposedEffectContext | null {
   const active = imposedEffectEdgeV3(document);
@@ -96,7 +92,7 @@ export function imposedEffectContextV3(
 }
 
 export function dataImpliedEffectV3(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   exposure: string,
   outcome: string
 ): DataImpliedEffect | null {
@@ -120,7 +116,7 @@ export function dataImpliedEffectV3(
 }
 
 export function suggestImposedShareV3(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   exposure: string,
   outcome: string,
   target: number,
@@ -146,7 +142,7 @@ export function suggestImposedShareV3(
   return { share: 0, basis: "none", implied, clamped: false };
 }
 
-function materializedValues(document: GraphDocumentV3): Map<string, number> {
+function materializedValues(document: ModelDocument): Map<string, number> {
   const values = new Map(document.materialization.parameters.map((parameter) => [parameterRefKey(parameter.ref), parameter.value]));
   for (const parameter of document.dgp.parameters) {
     if (parameter.authority.kind === "authored") values.set(parameterRefKey(parameter.ref), parameter.authority.value);
@@ -154,18 +150,18 @@ function materializedValues(document: GraphDocumentV3): Map<string, number> {
   return values;
 }
 
-function attachmentFor(document: GraphDocumentV3, nodeId: string, datasetId?: string) {
+function attachmentFor(document: ModelDocument, nodeId: string, datasetId?: string) {
   return document.data.attachments.find((attachment) => attachment.nodeId === nodeId &&
     (datasetId === undefined || attachment.datasetId === datasetId));
 }
 
-function exactAsset(document: GraphDocumentV3, datasetId: string) {
+function exactAsset(document: ModelDocument, datasetId: string) {
   const descriptor = document.data.datasets[datasetId];
   const asset = documentDatasetAssets(document).resolve(datasetId);
   return descriptor && asset && assetMatchesDescriptor(asset, descriptor) ? asset : null;
 }
 
-function observationsForDataset(document: GraphDocumentV3, datasetId: string): Array<Record<string, number>> {
+function observationsForDataset(document: ModelDocument, datasetId: string): Array<Record<string, number>> {
   const asset = exactAsset(document, datasetId);
   if (!asset) return [];
   const columns = document.data.attachments.filter((attachment) => attachment.datasetId === datasetId).flatMap((attachment) => {

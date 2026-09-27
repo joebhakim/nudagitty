@@ -1,5 +1,5 @@
+import { exampleModelDocument, EXAMPLES, legacyExampleDocument, projectGraphDocumentV3ToV2, withAnalysisPlan } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, exampleDocument, exampleDocumentV3, projectGraphDocumentV3ToV2, withAnalysisPlan } from "@nudagitty/core";
 import {
   createWorkbenchAutosave,
   decodeCompactShareDocument,
@@ -29,7 +29,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("distinguishes a pristine example from a workspace based on it", () => {
-    const document = exampleDocumentV3("simpson-severity")!;
+    const document = exampleModelDocument("simpson-severity")!;
     expect(documentMatchesExample(document, "simpson-severity")).toBe(true);
     expect(inferCanonicalExampleId(document)).toBe("simpson-severity");
 
@@ -45,7 +45,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it.each(CASES)("%s survives encode -> decode -> encode unchanged", async (id) => {
-    const document = exampleDocumentV3(id)!;
+    const document = exampleModelDocument(id)!;
     const once = await encodeCompactShareDocument(document, id);
     const decoded = await decodeCompactShareDocument(once);
     expect(decoded).toBeTruthy();
@@ -54,7 +54,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("carries mixed authority and the imposed estimand without rounding materialized values", async () => {
-    const document = exampleDocumentV3("lalonde-fit-recover-2part")!;
+    const document = exampleModelDocument("lalonde-fit-recover-2part")!;
     const decoded = (await decodeCompactShareDocument(await encodeCompactShareDocument(document, null)))!.document;
     expect(decoded.dgp.parameters.some((parameter) => parameter.authority.kind === "fitted")).toBe(true);
     expect(decoded.dgp.parameters.some((parameter) => parameter.authority.kind === "derived")).toBe(true);
@@ -69,14 +69,14 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("carries copula intent and materialization", async () => {
-    const document = exampleDocumentV3("confounder-joint-copula")!;
+    const document = exampleModelDocument("confounder-joint-copula")!;
     const decoded = (await decodeCompactShareDocument(await encodeCompactShareDocument(document, null)))!.document;
     expect(decoded.dgp.copulaBlocks).toEqual(document.dgp.copulaBlocks);
     expect(decoded.materialization.artifacts).toEqual(document.materialization.artifacts);
   });
 
   it("carries pair-scoped outcome models inside the canonical analysis plan", async () => {
-    const document = exampleDocumentV3("simpson-severity")!;
+    const document = exampleModelDocument("simpson-severity")!;
     const plan = document.analysis.plans[0]!;
     document.analysis = withAnalysisPlan(document.analysis, {
       ...plan,
@@ -92,7 +92,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("detects a dataset omitted from a link without erasing its attachment intent", async () => {
-    const document = exampleDocumentV3("lalonde-fit-recover-2part")!;
+    const document = exampleModelDocument("lalonde-fit-recover-2part")!;
     expect(missingDatasets(document)).toEqual([]);
     expect(shareDropsImportedData(document)).toBe(false);
 
@@ -125,7 +125,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("decodes schema-v2 documents and snapshot-v1 files through migration", () => {
-    const legacy = exampleDocument("simpson-severity")!;
+    const legacy = legacyExampleDocument("simpson-severity")!;
     expect(normalizeGraphDocument(legacy)?.schemaVersion).toBe(5);
     const loaded = parseWorkbenchSnapshotText(JSON.stringify({
       kind: "nudagitty.snapshot",
@@ -138,7 +138,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("loads content-addressed inference artifacts carried by a project snapshot", () => {
-    const document = exampleDocumentV3("simpson-severity")!;
+    const document = exampleModelDocument("simpson-severity")!;
     const loaded = parseWorkbenchSnapshotText(JSON.stringify({
       kind: "nudagitty.snapshot",
       version: 3,
@@ -155,7 +155,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("compresses schema-v3 and preserves the exact seed and compatibility projection", async () => {
-    const document = exampleDocumentV3("lalonde-fit-recover-2part")!;
+    const document = exampleModelDocument("lalonde-fit-recover-2part")!;
     const encoded = await encodeCompactShareDocument(document, null);
     expect(encoded.length).toBeLessThan(JSON.stringify(document).length);
     const decoded = (await decodeCompactShareDocument(encoded))!.document;

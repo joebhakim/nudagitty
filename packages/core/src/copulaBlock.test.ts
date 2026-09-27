@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseModel } from "./parser";
-import { setExampleSampleSize, setNode, setVariable } from "./examples/builders";
-import { runSimulation } from "./simulation";
-import { simpleEdge, type CopulaBlock } from "./copulaVine";
-import { analyzeContinuousEffect } from "./continuousEffect";
-import { setLinearCoefficient } from "./examples/builders";
+import { analyzeContinuousEffect } from "./analysis/continuousEffect";
+import { setExampleSampleSize, setLinearCoefficient, setNode, setVariable } from "./examples/builders";
+import { parseModel } from "./graph/parser";
+import { runSimulation } from "./simulation/index";
+import { simpleEdge, type CopulaBlock } from "./stats/copula/vine";
 
 function pearson(xs: number[], ys: number[]): number {
   const n = Math.min(xs.length, ys.length);

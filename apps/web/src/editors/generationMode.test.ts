@@ -1,18 +1,18 @@
+import { defaultEdgeMechanism, type ModelDocument } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
-import { defaultEdgeMechanism, type GraphDocumentV3 } from "@nudagitty/core";
 import { nodeGenerationMode } from "./generationMode";
 
 function documentWith(
-  source: GraphDocumentV3["dgp"]["nodeSources"][string],
-  realization?: GraphDocumentV3["dgp"]["edgeRealizations"][string]
-): GraphDocumentV3 {
+  source: ModelDocument["dgp"]["nodeSources"][string],
+  realization?: ModelDocument["dgp"]["edgeRealizations"][string]
+): ModelDocument {
   return {
     graph: { nodes: [], edges: realization ? [{ id: "e", source: "X", target: "Y", kind: "directed" }] : [] },
     dgp: {
       nodeSources: { Y: source },
       edgeRealizations: realization ? { e: realization } : {}
     }
-  } as unknown as GraphDocumentV3;
+  } as unknown as ModelDocument;
 }
 
 describe("node generation mode", () => {

@@ -1,6 +1,6 @@
-import type { GraphDocument, TreatmentStrategy } from "../../../types";
+import { REPLAY_ORACLE_REFUSAL, replayState } from "../../../compatibility/replay";
+import type { LegacyGraphDocument, TreatmentStrategy } from "../../../types";
 import type { GMethodEstimate, StrategyEvaluation } from "../../types";
-import { REPLAY_ORACLE_REFUSAL, replayState } from "../../../replay";
 import { armSummary, difference, outcomeSamplePoints } from "../shared";
 
 /**
@@ -16,7 +16,7 @@ import { armSummary, difference, outcomeSamplePoints } from "../shared";
  * So it REFUSES — `estimate: null` plus the reason — exactly as the gamma-log learner refuses an outcome with
  * a zero spike. A model declining to describe your world is an informative answer; a confident 0 is not.
  */
-export function gFormulaEstimate(left: TreatmentStrategy, right: TreatmentStrategy, evaluations: [StrategyEvaluation, StrategyEvaluation], document?: GraphDocument): GMethodEstimate {
+export function gFormulaEstimate(left: TreatmentStrategy, right: TreatmentStrategy, evaluations: [StrategyEvaluation, StrategyEvaluation], document?: LegacyGraphDocument): GMethodEstimate {
   const [leftEvaluation, rightEvaluation] = evaluations;
   const hasDynamicStrategy = [left, right].some((strategy) => strategy.kind !== "static" || strategy.rules.length > 0);
   const inert = document ? replayState(document).outcomeReplays : false;

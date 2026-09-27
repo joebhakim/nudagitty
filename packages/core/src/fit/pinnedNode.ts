@@ -1,10 +1,11 @@
-import type { EdgeMechanism, GraphDocument, NodeDistribution, NodeGate, NodeMechanism } from "../types";
-import { documentObservedData, selectedColumnSignature, type DocumentObservedData } from "../data/observedData";
-import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { ZERO_NOISE } from "../simulation/specEditing";
+import { legacyObservedData, type DocumentObservedData } from "../compatibility/observedData";
+import type { DatasetAccess } from "../data/identity";
+import { selectedColumnSignature } from "../data/observedData";
+import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
 import { edgeBaseline, edgeBasis, edgeContribution, interactionContribution } from "../simulation/interpreter";
+import { ZERO_NOISE } from "../simulation/specEditing";
+import type { EdgeMechanism, LegacyGraphDocument, NodeDistribution, NodeGate, NodeMechanism } from "../types";
 import { drawnDataParents } from "./dataBinding";
-import type { DatasetAccess } from "./datasetAccess";
 import { edgeKey, interceptKey, noiseKey } from "./keys";
 import { applyLink, linkForValueType } from "./links";
 import { fitLinearModel } from "./regression";
@@ -63,7 +64,7 @@ function fitFormSignature(mechanism: EdgeMechanism): string {
 }
 
 function interactionOffsets(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   mechanism: NodeMechanism,
   rows: number[][],
   observed: DocumentObservedData,
@@ -108,11 +109,11 @@ interface FitDesign {
  * Compute one fitted equation without mutating the document. Cache entries contain solved values, not a
  * permission to skip comparison with the current document, so a cache hit can repair tampered output.
  */
-export function fitPinnedNode(document: GraphDocument, nodeId: string, policy: FitPolicy): FitPatch | null {
+export function fitPinnedNode(document: LegacyGraphDocument, nodeId: string, policy: FitPolicy): FitPatch | null {
   const pinSet = new Set(document.metadata.pins ?? []);
   const authoredSet = new Set(document.metadata.authored ?? []);
   const node = document.graph.nodes.find((candidate) => candidate.id === nodeId);
-  const observed = documentObservedData(document, policy.datasets);
+  const observed = legacyObservedData(document, policy.datasets);
   const column = observed.column(nodeId);
   if (!node || !column) return null;
   const resolved = observed.resolve(column);
@@ -309,7 +310,7 @@ export function fitPinnedNode(document: GraphDocument, nodeId: string, policy: F
   };
 }
 
-function writeFittedCoefficient(document: GraphDocument, edgeId: string, coefficient: number): void {
+function writeFittedCoefficient(document: LegacyGraphDocument, edgeId: string, coefficient: number): void {
   const mechanism = normalizeEdgeMechanism(document.simulation.edges[edgeId]);
   if (mechanism.kind === "linear" || mechanism.kind === "log_linear" || mechanism.kind === "power_law") {
     document.simulation.edges[edgeId] = { ...mechanism, coefficient };
@@ -321,7 +322,7 @@ function sameValue(left: unknown, right: unknown): boolean {
 }
 
 /** The sole mutation point for fitted-equation patches. Clones lazily and preserves no-op identity. */
-export function applyFitPatches(input: GraphDocument, patches: readonly FitPatch[]): { document: GraphDocument; changed: string[] } {
+export function applyFitPatches(input: LegacyGraphDocument, patches: readonly FitPatch[]): { document: LegacyGraphDocument; changed: string[] } {
   let document = input;
   const ensureClone = () => { if (document === input) document = cloneDocument(input); };
   const changed: string[] = [];

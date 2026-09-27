@@ -1,15 +1,15 @@
 import type {
   EdgeKind,
-  GraphDocument,
   GraphEdge,
   GraphKind,
   GraphModel,
   GraphNode,
+  LegacyGraphDocument,
   NodeRoleFlags,
   SimulationSpec
 } from "../types";
-import { DEFAULT_ROLES } from "./constants";
 import { cloneEdge, cloneGraph, cloneNode, cloneSimulationSpec } from "./clone";
+import { DEFAULT_ROLES } from "./constants";
 import { defaultEdgeMechanism, defaultNodeMechanism, edgeId, nowIso } from "./defaults";
 import { normalizeEdgeMechanism, normalizeNodeMechanism } from "./normalize";
 
@@ -44,7 +44,7 @@ export function reconcileSimulationSpec(graph: GraphModel, spec: SimulationSpec)
   return next;
 }
 
-export function withGraph(document: GraphDocument, graph: GraphModel): GraphDocument {
+export function withGraph(document: LegacyGraphDocument, graph: GraphModel): LegacyGraphDocument {
   return {
     ...document,
     graph: cloneGraph(graph),

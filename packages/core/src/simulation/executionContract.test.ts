@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { topologicalOrder } from "../analysis";
-import { createSeededRandomSource } from "../distributions";
-import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { parseModel } from "../parser";
-import type { GraphDocument } from "../types";
+import { topologicalOrder } from "../analysis/graph";
+import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
+import { parseModel } from "../graph/parser";
+import { createSeededRandomSource } from "../stats/distributions";
+import type { LegacyGraphDocument } from "../types";
 import { compileModel, runCompiledForward } from "./compiled";
 import { runIntervenedEmpiricalSimulation, runSimulation } from "./core";
 import { runInterpretedForward } from "./forward";
 
-function representativeDocument(): GraphDocument {
+function representativeDocument(): LegacyGraphDocument {
   const document = parseModel(`dag {
     X
     Binary
@@ -36,7 +36,7 @@ function representativeDocument(): GraphDocument {
   return document;
 }
 
-function conditionedReplayDocument(): { document: GraphDocument; rows: number[][] } {
+function conditionedReplayDocument(): { document: LegacyGraphDocument; rows: number[][] } {
   const document = parseModel(`dag {
     Row
     Selector
@@ -104,7 +104,7 @@ function conditionedReplayDocument(): { document: GraphDocument; rows: number[][
   return { document, rows: dataset.rows };
 }
 
-function discreteInterventionDocument(): GraphDocument {
+function discreteInterventionDocument(): LegacyGraphDocument {
   const document = parseModel(`dag {
     Count
     Ordinal

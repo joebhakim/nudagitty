@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
 import { runSimulation } from "./index";
 
 // REGRESSION (2026-07-11): a data-backed node (enabled table_lookup, no interactions) IS its data cell.
@@ -12,7 +12,7 @@ describe("plasmode passthrough ignores a stale fitted marginal on a data column"
   // ONE simulation per document, then read every covariate out of it. The two-part example bails to the
   // interpreted path (compiled.ts can't do the gate), so each run is expensive — four of them blew vitest's
   // 5s default under suite load.
-  function covariates(doc: NonNullable<ReturnType<typeof exampleDocument>>) {
+  function covariates(doc: NonNullable<ReturnType<typeof legacyExampleDocument>>) {
     const sim = runSimulation(doc.graph, doc.simulation);
     const stat = (id: string) => {
       const s = sim.nodeStates[id]?.empirical.samples ?? [];
@@ -24,10 +24,10 @@ describe("plasmode passthrough ignores a stale fitted marginal on a data column"
   }
 
   it("a polluted covariate simulates identically to a clean one", () => {
-    const clean = covariates(exampleDocument("lalonde-fit-recover-2part")!);
+    const clean = covariates(legacyExampleDocument("lalonde-fit-recover-2part")!);
 
     // Pollute exactly as the UI would after a stray "fit" on the column.
-    const dirtyDoc = exampleDocument("lalonde-fit-recover-2part")!;
+    const dirtyDoc = legacyExampleDocument("lalonde-fit-recover-2part")!;
     dirtyDoc.simulation.nodes["Age"] = { ...dirtyDoc.simulation.nodes["Age"], intercept: 34.2257943925, noise: { kind: "normal", mean: 0, sd: 10.4978790948 } } as never;
     dirtyDoc.simulation.nodes["Black"] = { ...dirtyDoc.simulation.nodes["Black"], intercept: -0.8876801962, combiner: "bernoulli_logit" } as never;
     const dirty = covariates(dirtyDoc);

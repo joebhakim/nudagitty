@@ -1,17 +1,11 @@
-import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph";
-import type { GraphDocument, TreatmentStrategy } from "../types";
-import type { AnalysisPlan } from "../analysisPlan";
-import { analysisViewCovariateIds, reconcileAnalysisOutcomeModel } from "../analysisPlan";
-import type {
-  AdjustmentSpec,
-  GMethodsComparison,
-  GMethodsComparisonConfig,
-  OverlapDiagnostic,
-  PositivityStatus
-} from "./types";
-import { simulateLongitudinalCohort } from "./extract";
+import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph/index";
+import type { AnalysisPlan } from "../model/analysisPlan";
+import { analysisViewCovariateIds, reconcileAnalysisOutcomeModel } from "../model/analysisPlan";
+import type { LegacyGraphDocument, TreatmentStrategy } from "../types";
 import { compareLongitudinalGMethods } from "./estimation";
+import { simulateLongitudinalCohort } from "./extract";
 import { binaryProbabilityTable, effectiveSampleSize, matchesStrategy, probabilityFromTable } from "./internal";
+import type { AdjustmentSpec, GMethodsComparison, GMethodsComparisonConfig, OverlapDiagnostic, PositivityStatus } from "./types";
 
 function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, TreatmentStrategy] {
   const make = (id: string, label: string, value: number): TreatmentStrategy => ({
@@ -26,7 +20,7 @@ function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, T
 }
 
 export function deriveAdjustmentSpec(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   override?: { exposure?: string; outcome?: string }
 ): AdjustmentSpec | null {
   const meta = normalizeGraphDocumentMetadata(document.metadata).longitudinal;
@@ -84,7 +78,7 @@ export function deriveAdjustmentSpec(
 }
 
 /** Compile canonical pair-level analysis intent into the estimator's existing execution contract. */
-export function deriveAdjustmentSpecFromPlan(document: GraphDocument, plan: AnalysisPlan): AdjustmentSpec | null {
+export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan: AnalysisPlan): AdjustmentSpec | null {
   const base = deriveAdjustmentSpec(document, { exposure: plan.treatments[0], outcome: plan.outcome });
   if (!base) return null;
   const covariateIds = analysisViewCovariateIds(plan.view);
@@ -99,7 +93,7 @@ export function deriveAdjustmentSpecFromPlan(document: GraphDocument, plan: Anal
   };
 }
 
-export function analyzeAdjustment(document: GraphDocument, spec: AdjustmentSpec): GMethodsComparison | null {
+export function analyzeAdjustment(document: LegacyGraphDocument, spec: AdjustmentSpec): GMethodsComparison | null {
   return compareLongitudinalGMethods(document, {
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
@@ -113,7 +107,7 @@ export function analyzeAdjustment(document: GraphDocument, spec: AdjustmentSpec)
   });
 }
 
-export function computeOverlapDiagnostic(document: GraphDocument, config: GMethodsComparisonConfig): OverlapDiagnostic | null {
+export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: GMethodsComparisonConfig): OverlapDiagnostic | null {
   const treatment = config.treatmentVariables[0];
   if (!treatment || config.timeVaryingCovariates.length === 0 || !config.strategies) return null;
   const cohort = simulateLongitudinalCohort(document);
@@ -145,7 +139,7 @@ export function computeOverlapDiagnostic(document: GraphDocument, config: GMetho
   };
 }
 
-export function adjustmentOverlap(document: GraphDocument, spec: AdjustmentSpec): OverlapDiagnostic | null {
+export function adjustmentOverlap(document: LegacyGraphDocument, spec: AdjustmentSpec): OverlapDiagnostic | null {
   return computeOverlapDiagnostic(document, {
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,

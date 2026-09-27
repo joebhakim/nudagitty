@@ -1,9 +1,9 @@
-import type { GraphDocumentV3, DgpConstraint, FitSpec, ParameterRef } from "./schemaV3";
-import { parameterRefKey } from "./schemaV3";
+import type { DgpConstraint, FitSpec, ModelDocument, ParameterRef } from "../model/types";
+import { parameterRefKey } from "../model/types";
 import { dependencySignature } from "./signature";
 
 export function fitDependencySignature(
-  document: Pick<GraphDocumentV3, "graph" | "data" | "dgp">,
+  document: Pick<ModelDocument, "graph" | "data" | "dgp">,
   fit: FitSpec,
   values: ReadonlyMap<string, number>
 ): string {
@@ -26,7 +26,7 @@ export function fitDependencySignature(
 }
 
 export function constraintDependencySignature(
-  document: Pick<GraphDocumentV3, "graph" | "data" | "dgp">,
+  document: Pick<ModelDocument, "graph" | "data" | "dgp">,
   constraint: DgpConstraint,
   values: ReadonlyMap<string, number>
 ): string {
@@ -51,7 +51,7 @@ export function constraintDependencySignature(
 }
 
 export function unitInputParameterRefs(
-  document: Pick<GraphDocumentV3, "graph" | "dgp">,
+  document: Pick<ModelDocument, "graph" | "dgp">,
   nodeId: string,
   outputs: readonly ParameterRef[]
 ): ParameterRef[] {
@@ -66,7 +66,7 @@ export function unitInputParameterRefs(
 }
 
 function selectedColumnIdentities(
-  document: Pick<GraphDocumentV3, "data">,
+  document: Pick<ModelDocument, "data">,
   attachmentIds: readonly string[]
 ): Array<[string, string, string, string | null]> {
   const attachments = new Map(document.data.attachments.map((attachment) => [attachment.id, attachment]));

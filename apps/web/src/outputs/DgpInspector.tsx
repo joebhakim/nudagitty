@@ -1,18 +1,27 @@
-import { activeDistributionSources, sourceFamilyLabel } from "@nudagitty/core";
-import { DistributionSummary } from "../sources/DistributionSummary";
-import { dependenceState, DEPENDENCE_LADDER, nodeDgpAxes, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, topologicalOrder } from "@nudagitty/core";
-import { InfoDot } from "../controls";
 import type {
   EdgeMechanism,
-  GraphDocument,
-  GraphDocumentV3,
   GraphEdge,
+  LegacyGraphDocument,
+  ModelDocument,
   NodeCombinerKind,
   NodeDistribution,
   NodeMechanism,
   SimulationResult
 } from "@nudagitty/core";
+import {
+  activeDistributionSources,
+  DEPENDENCE_LADDER,
+  dependenceState,
+  nodeDgpAxes,
+  normalizeEdgeMechanism,
+  normalizeNodeMechanism,
+  normalizeVariableModel,
+  sourceFamilyLabel,
+  topologicalOrder
+} from "@nudagitty/core";
+import { InfoDot } from "../controls";
 import { formatValue } from "../shared/formatting";
+import { DistributionSummary } from "../sources/DistributionSummary";
 
 // A holistic, read-only view of the EXACT data-generating process behind the current graph:
 // the structural equations, the marginals, the joint-dependence (correlation matrix + the
@@ -110,7 +119,7 @@ function corrColor(r: number): string {
 const LADDER_TIP =
   "The exogenous variables co-vary, and that co-variation — the JOINT — is a modelling choice with its own ladder, ordered by hypothesis class exactly like the outcome model. Smallest first: independent, then one Gaussian ρ, then a per-pair vine, then tail-dependent families, then regime-varying dependence, and finally REPLAY (the real data's joint — nonparametric, exact, and un-tunable). Climbing does not make you more right; it changes the kind of assumption, and a bigger class fit to thin data invents dependence that isn't there. A copula never touches the marginals — it couples the ranks — so you can turn the correlation knob and watch overlap tighten with every histogram fixed. And because a coupling is a real latent node now, the identification layer SEES it: a copula between a treatment-predictor and an outcome-predictor is confounding, and the DAG will say so. Full explainer: /dependence.html.";
 
-export function DgpInspector(props: { document: GraphDocument; intent?: GraphDocumentV3; simulation: SimulationResult; sections?: "all" | "structural" | "dependence"; pair?: { x: string; y: string } }) {
+export function DgpInspector(props: { document: LegacyGraphDocument; intent?: ModelDocument; simulation: SimulationResult; sections?: "all" | "structural" | "dependence"; pair?: { x: string; y: string } }) {
   // The DGP module hosts this across tabs: "structural" = mechanism/equations/marginals/link/truth,
   // "dependence" = the rung ladder + τ control + empirical joint correlation. "all" = the legacy single view.
   const sections = props.sections ?? "all";

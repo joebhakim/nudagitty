@@ -1,6 +1,15 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
-import { pinNumber, unpinKey, pinKeys, reconcilePins, imposedEffectContext, normalizeEdgeMechanism, imposedEffectEdge, normalizeNodeMechanism, pinNodeEquation
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
+import {
+  imposedEffectContext,
+  imposedEffectEdge,
+  normalizeEdgeMechanism,
+  normalizeNodeMechanism,
+  pinKeys,
+  pinNodeEquation,
+  pinNumber,
+  reconcilePins,
+  unpinKey
 } from "./index";
 
 // THE TRAP (hit by a real user): they FITTED the exposure→outcome edge instead of authoring it. That learns
@@ -8,7 +17,7 @@ import { pinNumber, unpinKey, pinKeys, reconcilePins, imposedEffectContext, norm
 // — so do() just replays the bias and there is no imposed truth left to recover. The UI made "fit everything"
 // the easy path and said nothing. Now the editor warns, and offers "Author it instead" (unpinKey).
 describe("fitting the exposure→outcome edge destroys the imposed truth", () => {
-  const doc = exampleDocument("lalonde-fit-recover-2part")!;
+  const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
   const effect = doc.graph.edges.find((e) => e.source === "In_program" && e.target === "Earnings_78")!;
   const key = pinKeys.edge(effect.id);
   const deltaOf = (d: typeof doc) => {
@@ -61,7 +70,7 @@ describe("the trap re-entered: 'Fit all from data' AFTER imposing", () => {
     //
     // The original fit-vs-author trap was "fit the effect edge by hand". This is the same trap through a
     // different door: "fit everything, twice".
-    const doc = exampleDocument("lalonde-fit-recover-2part")!;
+    const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
     const effect = imposedEffectEdge(doc)!;
     const key = pinKeys.edge(effect.edgeId);
 

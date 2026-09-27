@@ -1,35 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  clamp,
-  formatPercent,
-  formatValue
-} from "../shared/formatting";
+import { clamp, formatPercent, formatValue } from "../shared/formatting";
 import { SvgAxisName } from "../shared/NodeNames";
+import { categoryOutcomeGroupTickLabel, deterministicCategoryOutcomeJitter, roundBandEdge } from "./categoryOutcomePlotHelpers";
+import type { CategoryOutcomeKind, CategoryOutcomeSummary, RiskBin, ScatterPoint } from "./categoryOutcomePlotTypes";
 import { chartFrame, niceTicks, paddedDomain } from "./chartFrame";
-import type {
-  CategoryOutcomeKind,
-  CategoryOutcomeSummary,
-  RiskBin,
-  ScatterPoint
-} from "./categoryOutcomePlotTypes";
-import {
-  categoryOutcomeGroupTickLabel,
-  deterministicCategoryOutcomeJitter,
-  roundBandEdge
-} from "./categoryOutcomePlotHelpers";
 
 // Keep the type + helper exports resolvable from "../charts/CategoryOutcomePlot" for the many
 // existing importers, even though they now live in sibling files.
-export type { CategoryOutcomeSummary, RiskBin, ScatterPoint } from "./categoryOutcomePlotTypes";
 export {
-  binaryOutcomeSummaries,
-  binnedBinaryRiskSummaries,
-  categoryOutcomeDomain,
-  continuousOutcomeSummaries,
-  multiLevelContinuousSummaries,
-  weightedPointMoments,
-  wilsonInterval
+binaryOutcomeSummaries,
+binnedBinaryRiskSummaries,
+categoryOutcomeDomain,
+continuousOutcomeSummaries,
+multiLevelContinuousSummaries,
+weightedPointMoments,
+wilsonInterval
 } from "./categoryOutcomePlotHelpers";
+export type { CategoryOutcomeSummary,RiskBin,ScatterPoint } from "./categoryOutcomePlotTypes";
 
 // Measure a container so a chart can render at its actual pixel size (and fill it) instead
 // of being locked to a fixed viewBox aspect ratio that leaves whitespace.

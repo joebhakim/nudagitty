@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { fitDistribution, distributionData, activateDistributionSource, deactivateDistributionSource, distributionSampler, distributionResponsibilities, createDistributionSourceProvider } from './distributionSource';
-import type { DistributionSource } from './distributionSource';
-import { OLD_FAITHFUL_DATASET } from './data/old-faithful';
-import { documentFromDataFrameV3 } from './dataImport';
-import { csvFromDataset } from './datasets';
-import { parseCsvToDataFrame } from './dataframe';
+import { csvFromDataset } from "./data/csv";
 import reference from './data/faithful-mixture-reference.json';
-import { runGraphDocumentSimulation } from './simulation';
-import { causalGraphProjection } from './resolution/semanticProjection';
-import { applyDgpCommand } from './resolution/commandsV3';
-import { createNode, defaultNodeMechanism, defaultEdgeMechanism, edgeId } from './graph';
-import { hydrateGraphDocumentV3 } from './resolution/lifecycleV3';
+import { parseCsvToDataFrame } from './data/frame';
+import { documentFromDataFrameV3 } from './data/import';
+import { OLD_FAITHFUL_DATASET } from './data/old-faithful';
+import type { DistributionSource } from './distributionSource';
+import {
+  activateDistributionSource,
+  createDistributionSourceProvider,
+  deactivateDistributionSource,
+  distributionData,
+  distributionResponsibilities,
+  distributionSampler,
+  fitDistribution
+} from './distributionSource';
+import { createNode, defaultEdgeMechanism, defaultNodeMechanism, edgeId } from "./graph/index";
+import { applyDgpCommand } from './model/commands';
+import { hydrateModelDocument } from './model/lifecycle';
+import { causalGraphProjection } from './model/semantics';
+import { runGraphDocumentSimulation } from './simulation/index';
 
 export function faithfulSource() {
   const document = documentFromDataFrameV3(parseCsvToDataFrame(csvFromDataset('old-faithful')!));
@@ -85,7 +93,7 @@ describe('fitted distribution sources', () => {
     expect(active.scenario.distributionSources![source.id]!.fit.family).toBe('gaussian_mixture');
     const restored = deactivateDistributionSource(replacement, source.id);
     expect(restored.scenario.valueSources).toEqual(document.scenario.valueSources ?? {});
-    const hydrated = hydrateGraphDocumentV3(JSON.parse(JSON.stringify(active)))!;
+    const hydrated = hydrateModelDocument(JSON.parse(JSON.stringify(active)))!;
     expect(hydrated).not.toBeNull();
     expect(runGraphDocumentSimulation(hydrated.document).nodeStates.waiting!.empirical.samples).toEqual(ys);
     const corrupted = structuredClone(active); corrupted.scenario.distributionSources![source.id]!.fit.components[0]!.covariance[0]![0] = -1;

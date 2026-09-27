@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import type { FamilyWarning, LegacyGraphDocument, VariableModel } from "@nudagitty/core";
 import { familyWarnings } from "@nudagitty/core";
-import type { FamilyWarning, GraphDocument, VariableModel } from "@nudagitty/core";
+import { useMemo } from "react";
 import { InfoDot } from "../controls";
 
 const GUARD_TIP =
@@ -81,7 +81,7 @@ function Body({ w, label }: { w: FamilyWarning; label: string }) {
  * outcome is worse than no benchmark at all.
  */
 export function FamilyGuardrail(props: {
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   nodeId: string;
   samples?: readonly number[];
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;

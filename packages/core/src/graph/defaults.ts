@@ -3,8 +3,6 @@ import type {
   EdgeMechanism,
   EdgeMechanismKind,
   GraphDocumentMetadata,
-  GraphDocument,
-  GraphModel,
   GraphNode,
   NodeDistribution,
   NodeMechanism,
@@ -13,9 +11,7 @@ import type {
   Point,
   VariableModel
 } from "../types";
-import { DEFAULT_ROLES, GRAPH_DOCUMENT_SCHEMA_VERSION } from "./constants";
-import { cloneEdge, cloneNode } from "./clone";
-import { defaultSimulationSpec } from "./manipulate";
+import { DEFAULT_ROLES } from "./constants";
 
 export function roles(overrides: Partial<NodeRoleFlags> = {}): NodeRoleFlags {
   return { ...DEFAULT_ROLES, ...overrides };
@@ -164,22 +160,5 @@ export function createNode(id: string, position: Point, roleOverrides: Partial<N
     position,
     roles: roles(roleOverrides),
     variable: defaultVariableModel()
-  };
-}
-
-export function createGraphDocument(graph?: Partial<GraphModel>, title = "Untitled model"): GraphDocument {
-  const model: GraphModel = {
-    kind: graph?.kind ?? "dag",
-    nodes: graph?.nodes ? graph.nodes.map(cloneNode) : [],
-    edges: graph?.edges ? graph.edges.map(cloneEdge) : []
-  };
-  return {
-    schemaVersion: GRAPH_DOCUMENT_SCHEMA_VERSION,
-    id: `model-${Math.random().toString(36).slice(2, 10)}`,
-    title,
-    graph: model,
-    simulation: defaultSimulationSpec(model),
-    metadata: defaultGraphDocumentMetadata(),
-    updatedAt: nowIso()
   };
 }

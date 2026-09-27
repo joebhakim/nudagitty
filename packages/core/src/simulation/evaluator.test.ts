@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { setCopulaBlock } from "../copula";
-import { simpleEdge } from "../copulaVine";
-import { createSeededRandomSource } from "../distributions";
-import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { parseModel } from "../parser";
+import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
+import { parseModel } from "../graph/parser";
+import { setCopulaBlock } from "../model/sources/copulaCommands";
+import { simpleEdge } from "../stats/copula/vine";
+import { createSeededRandomSource } from "../stats/distributions";
 import { compilePreparedModel, runPreparedCompiledForward } from "./compiled";
-import { evaluatePreparedNode } from "./evaluator";
+import { runSimulation } from "./core";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
+import { evaluatePreparedNode } from "./evaluator";
 import { runPreparedCanonicalForward } from "./forward";
 import { prepareLegacyDgp as prepareDgp } from "./prepare";
-import { runSimulation } from "./core";
 
 function precedenceFixture() {
   const document = parseModel(`dag {

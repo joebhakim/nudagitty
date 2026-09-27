@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { runGraphDocumentSimulation } from "../simulation";
+import { describeDatasetAsset } from "../data/assets";
+import { OLD_FAITHFUL_DATASET } from "../data/old-faithful";
+import { createNode, edgeId } from "../graph/index";
+import { createModelDocument } from "../model/document";
+import { causalGraphProjection } from "../model/semantics";
+import { updateStatisticalRelation } from "../model/statisticalModel";
+import { runGraphDocumentSimulation } from "../simulation/index";
+import { EIGHT_SCHOOLS_MODEL, OLD_FAITHFUL_JOINT_MODEL, PROBABILISTIC_EXAMPLES } from "./examples";
 import {
   bindInferenceRun,
   compileGraphInference,
   probabilisticModelToGraphDocument,
-  statisticalModelFromEquationDgp,
-  statisticalCompatibilitySignature
+  statisticalCompatibilitySignature,
+  statisticalModelFromEquationDgp
 } from "./graphDocument";
-import { EIGHT_SCHOOLS_MODEL, OLD_FAITHFUL_JOINT_MODEL, PROBABILISTIC_EXAMPLES } from "./examples";
 import { runInference } from "./inference";
 import type { InferenceRun, InferenceRunArtifact, ModelData, ProbabilisticModel } from "./types";
-import { OLD_FAITHFUL_DATASET } from "../data/old-faithful";
-import { causalGraphProjection } from "../resolution/semanticProjection";
-import { createGraphDocumentV3 } from "../resolution/examplesV3";
-import { createNode, edgeId } from "../graph";
-import { describeDatasetAsset } from "../resolution/datasetAssets";
-import { updateStatisticalRelation } from "../resolution/statisticalModel";
 
 const constant = (value: number) => ({ kind: "constant" as const, value });
 const parameter = (parameterId: string) => ({ kind: "parameter" as const, parameterId });
@@ -23,7 +23,7 @@ const parameter = (parameterId: string) => ({ kind: "parameter" as const, parame
 describe("graph-native probability factors", () => {
   it("promotes a selected ordinary linear-normal SEM equation into a fit-ready factor", () => {
     const edge = { id: edgeId("X", "Y", "directed"), source: "X", target: "Y", kind: "directed" as const };
-    const document = createGraphDocumentV3({
+    const document = createModelDocument({
       kind: "dag",
       nodes: [createNode("X", { x: 0, y: 0 }), createNode("Y", { x: 160, y: 0 })],
       edges: [edge]

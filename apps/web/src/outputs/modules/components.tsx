@@ -1,19 +1,39 @@
+import type { GMethodEstimate, GMethodsComparison, LegacyGraphDocument, OutcomeModelSpec } from "@nudagitty/core";
 import type React from "react";
 import { Fragment, memo, useState } from "react";
-import { formatPercent, formatPercentagePointMagnitude, formatPercentagePoints, formatSignedValue, formatValue, formatWeightedCount } from "../../shared/formatting";
-import { HighlightNames, NodeText } from "../../shared/NodeNames";
+import type { CategoryOutcomeSummary, ScatterPoint } from "../../charts/CategoryOutcomePlot";
+import {
+  binaryOutcomeSummaries,
+  CategoryOutcomePlot,
+  continuousOutcomeSummaries,
+  wilsonInterval
+} from "../../charts/CategoryOutcomePlot";
+import { SERIES_COLORS } from "../../charts/chartColors";
 import { chartFrame } from "../../charts/chartFrame";
 import { deterministicJitter } from "../../charts/jitter";
-import { SERIES_COLORS } from "../../charts/chartColors";
-import { CategoryOutcomePlot, binaryOutcomeSummaries, continuousOutcomeSummaries, wilsonInterval } from "../../charts/CategoryOutcomePlot";
+import {
+  formatPercent,
+  formatPercentagePointMagnitude,
+  formatPercentagePoints,
+  formatSignedValue,
+  formatValue,
+  formatWeightedCount
+} from "../../shared/formatting";
+import { HighlightNames, NodeText } from "../../shared/NodeNames";
 import { OutcomeModelEditor } from "../OutcomeModelEditor";
-import type { GraphDocument, GMethodEstimate, GMethodsComparison, OutcomeModelSpec } from "@nudagitty/core";
-import type { CategoryOutcomeSummary, ScatterPoint } from "../../charts/CategoryOutcomePlot";
 import type { CompletedOutputRenderOptions } from "../types";
 import type {
-  ComputedCompletedOutput, HuhCompletedOutput, HuhShift, IcuCompletedOutput, CollegeCompletedOutput,
-  SimpsonCompletedOutput, TutoringCompletedOutput, WhatIfAdvancedOutput, WhatIfOutputScale,
-  WhatIfStrategySurvivalSummary, WhatIfSurvivalSummary
+  CollegeCompletedOutput,
+  ComputedCompletedOutput,
+  HuhCompletedOutput,
+  HuhShift,
+  IcuCompletedOutput,
+  SimpsonCompletedOutput,
+  TutoringCompletedOutput,
+  WhatIfAdvancedOutput,
+  WhatIfOutputScale,
+  WhatIfStrategySurvivalSummary,
+  WhatIfSurvivalSummary
 } from "./types";
 
 export function renderSimpsonOutput(output: SimpsonCompletedOutput, options?: CompletedOutputRenderOptions) {
@@ -564,7 +584,7 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   );
 }
 
-export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props: { identified?: boolean; comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; defaultOpen?: boolean; primaryId?: GMethodEstimate["id"]; onPrimaryChange?: (id: GMethodEstimate["id"]) => void; outcomeModelSpec?: OutcomeModelSpec; onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void; document?: GraphDocument; points?: ScatterPoint[]; treatmentId?: string; focusedPredictorId?: string }) {
+export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props: { identified?: boolean; comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; defaultOpen?: boolean; primaryId?: GMethodEstimate["id"]; onPrimaryChange?: (id: GMethodEstimate["id"]) => void; outcomeModelSpec?: OutcomeModelSpec; onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void; document?: LegacyGraphDocument; points?: ScatterPoint[]; treatmentId?: string; focusedPredictorId?: string }) {
   const { comparison, outcomeScale, outcomeUnit } = props;
   // Units go in the column headers, not redundantly in every cell (risk shows % inline, so no
   // suffix there).
@@ -688,7 +708,7 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
 // Shared readout used by the classic (non-what-if) adjustment output: the effect graph + the
 // methods table, with one selected method linking the two. (The what-if path composes the same
 // pieces inline.) This is how the redesign reaches every adjustment example, not just what-if.
-export function UnifiedAdjustmentReadout(props: { mode?: "demo" | "normal"; identified?: boolean; comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; points?: ScatterPoint[]; treatmentId?: string; outcomeModelSpec?: OutcomeModelSpec; onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void; document?: GraphDocument; focusedPredictorId?: string }) {
+export function UnifiedAdjustmentReadout(props: { mode?: "demo" | "normal"; identified?: boolean; comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; points?: ScatterPoint[]; treatmentId?: string; outcomeModelSpec?: OutcomeModelSpec; onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void; document?: LegacyGraphDocument; focusedPredictorId?: string }) {
   const [primaryId, setPrimaryId] = useState<GMethodEstimate["id"]>(() => defaultPrimaryMethod(props.comparison));
   const primary = props.comparison.estimates.find((estimate) => estimate.id === primaryId && estimate.estimate !== null)
     ?? props.comparison.estimates.find((estimate) => estimate.id !== "g_formula" && estimate.estimate !== null)

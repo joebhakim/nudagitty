@@ -1,13 +1,13 @@
-import type { GraphDocument } from "../types";
-import { documentObservedData } from "../data/observedData";
-import { normalizeNodeMechanism, normalizeVariableModel } from "../graph";
+import { legacyObservedData } from "../compatibility/observedData";
 import { drawnDataParents } from "../fit/dataBinding";
 import { edgeKey } from "../fit/keys";
+import { normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
+import type { LegacyGraphDocument } from "../types";
 
 export type ImposedEffectFamily = "additive" | "log" | "two_part";
 
 /** Which edge an imposed effect lives on. Cheap — no dataset reads (unlike imposedEffectContext). */
-export function imposedEffectEdge(document: GraphDocument): { exposure: string; outcome: string; edgeId: string } | null {
+export function imposedEffectEdge(document: LegacyGraphDocument): { exposure: string; outcome: string; edgeId: string } | null {
   const imposed = document.metadata.imposedEffect;
   if (!imposed || !Number.isFinite(imposed.target)) return null;
   const exposure = imposed.exposure ?? document.graph.nodes.find((n) => n.roles?.exposure)?.id;
@@ -38,7 +38,7 @@ export function imposedEffectEdge(document: GraphDocument): { exposure: string; 
  * parent) would need real keys — logged, not built.
  */
 export type GateNumberState = "derived" | "fitted" | "authored" | "not-learned";
-export function gateCoefficientState(document: GraphDocument, nodeId: string, parentId: string): GateNumberState {
+export function gateCoefficientState(document: LegacyGraphDocument, nodeId: string, parentId: string): GateNumberState {
   const node = document.graph.nodes.find((n) => n.id === nodeId);
   if (!node || normalizeVariableModel(node.variable).valueType !== "semicontinuous") return "not-learned";
   const edge = document.graph.edges.find((e) => e.source === parentId && e.target === nodeId && e.kind === "directed");
@@ -58,11 +58,11 @@ export function gateCoefficientState(document: GraphDocument, nodeId: string, pa
 }
 
 /** Can this edge carry an imposed effect? (Both ends must be data columns; the target must be fittable.) */
-export function imposableEffect(document: GraphDocument, edgeId: string): { exposure: string; outcome: string; family: ImposedEffectFamily } | null {
+export function imposableEffect(document: LegacyGraphDocument, edgeId: string): { exposure: string; outcome: string; family: ImposedEffectFamily } | null {
   const edge = document.graph.edges.find((e) => e.id === edgeId);
   if (!edge || edge.kind !== "directed") return null;
   if (document.metadata.imposedEffect) return null;                       // one at a time — already imposed
-  const observed = documentObservedData(document);
+  const observed = legacyObservedData(document);
   if (!observed.column(edge.source) || !observed.column(edge.target)) return null;
   if (drawnDataParents(document, edge.target, observed).length === 0) return null;  // nothing fitted to impose ON TOP OF
   const node = document.graph.nodes.find((n) => n.id === edge.target);

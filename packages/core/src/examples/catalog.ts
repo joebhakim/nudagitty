@@ -1,11 +1,86 @@
-import { parseModel } from "../parser";
-import { analyzeGraph } from "../analysis";
-import { datasetColumnIndex, datasetRows } from "../datasets";
-import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
-import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
-import { HIV_CD4_SEQUENCE_VISITS, UNIT_NORMAL, ZERO_NOISE, addCopulaCovariates, addPlasmodeCovariates, applyWhatIfMetadata, binaryStrategies, dynamicLowRiskStrategy, exampleSeed, layoutExampleDocument, markExposures, prepareDocument, riskEstimand, setBinaryVariable, setContinuousVariable, setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setLogitNode, setNode, setSelection, setSmoothGate, setVariable, staticStrategy, survivalSpec } from "./builders";
-import { configureBerksonHospital, configureBirthweightParadox, configureCaseControlSelection, configureCategoricalRegimen, configureCatsHighriseSyndrome, configureCausalMlRefutation, configureChessIntelligencePractice, configureChessIntelligenceSimpleFlip, configureCollegeEarnings, configureBiasAmplificationZ, configureConfounderJointCopula, configureConfounderTripleCopula, configureCopulaHiddenConfounder, configureContinuousDoseResponse, configureDiscreteMarginConfession, configureGlut4DoseResponse, configureImmortalTimeBias, configureModeratedConfounding, configureRegimeHiddenDependence, configureReceptorSynergyCopula, configureSuppressorConfounding, configureSupportRhc, configureTable2Fallacy, configureTailDependentConfounders, configureTailOverlapPositivity, configureTwoLadderTail, configureEducationMediation, configureErVisitsCount, configureEffectModificationCrossover, configureEffectModificationOrdinal, configureEpistasisCoatColor, configureFitJointPerturb, configureFlexibleAdjustment, configureFrontDoorSmoking, configureGaltonExample, configureIcuMortalityTriage, configureIncrementalityUplift, configureInstrumentalEncouragement, configureJohnSnowCholera, configureLalondeGenerative, configureLalondeIndependent, configureLalondePlasmode, configureLalondeReplay, configureLalondeFitRecover, configureLalondeFitRecoverTwoPart, configureLalondeHeterogeneous, configureLordsParadox, configureMBiasAdjustment, configureMeasurementErrorLatent, configureMediationDirectTotal, configureModeratedMediation, configureObesityParadox, configureOpsRootCause, configureOtaGeneProgramTraits, configurePolicingEncounters, configurePolicyEventStudy, configurePositivityCorrelatedConfounders, configureRestaurantCollider, configureSimpsonSeverity, configureTargetTrialFollowup, configureTutoringScores, configureWhatIfCensoringIpcw, configureWhatIfDynamicGFormula, configureWhatIfHazardSelection, configureWhatIfHivCd4Variants, configureWhatIfIpwPseudopopulation, configureWhatIfNhefsMortalitySurvival, configureWhatIfNhefsWeightGain, configureWhatIfNhefsWeightGainConfounderDag, configureWhatIfNhefsWeightGainCopula, configureWhatIfNhefsWeightGainGenerative, configureWhatIfNhefsWeightGainPlasmode, configureWhatIfNhefsWeightGainPositivity, configureWhatIfSnaftSurvival, configureWhatIfTreatmentFeedback, configureWhatIfWeightGainGEstimation } from "./configurators";
-import { PENDING_REVIEW_EXAMPLES, configurePendingReviewExample } from "./pendingReviewCatalog";
+import { analyzeGraph } from "../analysis/graph";
+import { parseModel } from "../graph/parser";
+import type { GraphModel, LegacyGraphDocument, VariableModel } from "../types";
+import { exampleSeed, HIV_CD4_SEQUENCE_VISITS, layoutExampleDocument, prepareDocument } from "./builders";
+import {
+  configureBerksonHospital,
+  configureBiasAmplificationZ,
+  configureBirthweightParadox,
+  configureCaseControlSelection,
+  configureCategoricalRegimen,
+  configureCatsHighriseSyndrome,
+  configureCausalMlRefutation,
+  configureChessIntelligencePractice,
+  configureChessIntelligenceSimpleFlip,
+  configureCollegeEarnings,
+  configureConfounderJointCopula,
+  configureConfounderTripleCopula,
+  configureContinuousDoseResponse,
+  configureCopulaHiddenConfounder,
+  configureDiscreteMarginConfession,
+  configureEducationMediation,
+  configureEffectModificationCrossover,
+  configureEffectModificationOrdinal,
+  configureEpistasisCoatColor,
+  configureErVisitsCount,
+  configureFitJointPerturb,
+  configureFlexibleAdjustment,
+  configureFrontDoorSmoking,
+  configureGaltonExample,
+  configureGlut4DoseResponse,
+  configureIcuMortalityTriage,
+  configureImmortalTimeBias,
+  configureIncrementalityUplift,
+  configureInstrumentalEncouragement,
+  configureJohnSnowCholera,
+  configureLalondeFitRecover,
+  configureLalondeFitRecoverTwoPart,
+  configureLalondeGenerative,
+  configureLalondeHeterogeneous,
+  configureLalondeIndependent,
+  configureLalondePlasmode,
+  configureLalondeReplay,
+  configureLordsParadox,
+  configureMBiasAdjustment,
+  configureMeasurementErrorLatent,
+  configureMediationDirectTotal,
+  configureModeratedConfounding,
+  configureModeratedMediation,
+  configureObesityParadox,
+  configureOpsRootCause,
+  configureOtaGeneProgramTraits,
+  configurePolicingEncounters,
+  configurePolicyEventStudy,
+  configurePositivityCorrelatedConfounders,
+  configureReceptorSynergyCopula,
+  configureRegimeHiddenDependence,
+  configureRestaurantCollider,
+  configureSimpsonSeverity,
+  configureSupportRhc,
+  configureSuppressorConfounding,
+  configureTable2Fallacy,
+  configureTailDependentConfounders,
+  configureTailOverlapPositivity,
+  configureTargetTrialFollowup,
+  configureTutoringScores,
+  configureTwoLadderTail,
+  configureWhatIfCensoringIpcw,
+  configureWhatIfDynamicGFormula,
+  configureWhatIfHazardSelection,
+  configureWhatIfHivCd4Variants,
+  configureWhatIfIpwPseudopopulation,
+  configureWhatIfNhefsMortalitySurvival,
+  configureWhatIfNhefsWeightGain,
+  configureWhatIfNhefsWeightGainConfounderDag,
+  configureWhatIfNhefsWeightGainCopula,
+  configureWhatIfNhefsWeightGainGenerative,
+  configureWhatIfNhefsWeightGainPlasmode,
+  configureWhatIfNhefsWeightGainPositivity,
+  configureWhatIfSnaftSurvival,
+  configureWhatIfTreatmentFeedback,
+  configureWhatIfWeightGainGEstimation
+} from "./configurators";
+import { configurePendingReviewExample, PENDING_REVIEW_EXAMPLES } from "./pendingReviewCatalog";
 
 export const EXAMPLE_DOMAINS = [
   { id: "classic", label: "Classic DAG patterns", description: "Compact examples for teaching and fast bias checks." },
@@ -3251,7 +3326,7 @@ function whatIfDenouement(id: string): ExampleDenouement | null {
   };
 }
 
-export function exampleDocument(id: string): GraphDocument | null {
+export function legacyExampleDocument(id: string): LegacyGraphDocument | null {
   const example = EXAMPLES.find((candidate) => candidate.id === id);
   if (!example) return null;
   const document = parseModel(example.code, example.title).document;
@@ -3271,11 +3346,11 @@ function usesManualExampleLayout(id: string): boolean {
   return id === "target-trial-followup" || id === "wip-support-rhc" || id.startsWith("what-if-") || id.startsWith("wg-dgm-");
 }
 
-export function initialDocument(): GraphDocument {
-  return exampleDocument(EXAMPLES[0]?.id ?? "") ?? parseModel(EXAMPLES[0]?.code ?? "dag {}", EXAMPLES[0]?.title ?? "Untitled DAG").document;
+export function initialDocument(): LegacyGraphDocument {
+  return legacyExampleDocument(EXAMPLES[0]?.id ?? "") ?? parseModel(EXAMPLES[0]?.code ?? "dag {}", EXAMPLES[0]?.title ?? "Untitled DAG").document;
 }
 
-function configureClassicExample(document: GraphDocument, id: string): GraphDocument {
+function configureClassicExample(document: LegacyGraphDocument, id: string): LegacyGraphDocument {
   const next = prepareDocument(document, exampleSeed(id));
   if (id === "simpson-severity") return configureSimpsonSeverity(next);
   if (id === "icu-mortality-triage") return configureIcuMortalityTriage(next);
@@ -3301,7 +3376,7 @@ function configureClassicExample(document: GraphDocument, id: string): GraphDocu
   return next;
 }
 
-function configurePractitionerExample(document: GraphDocument, id: string): GraphDocument {
+function configurePractitionerExample(document: LegacyGraphDocument, id: string): LegacyGraphDocument {
   const next = prepareDocument(document, exampleSeed(id));
   if (id === "effect-modification-crossover") return configureEffectModificationCrossover(next);
   if (id === "effect-modification-ordinal") return configureEffectModificationOrdinal(next);

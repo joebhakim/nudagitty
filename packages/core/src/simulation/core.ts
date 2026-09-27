@@ -1,10 +1,14 @@
-import { createSeededRandomSource } from "../distributions";
-import { copulaInertReason, labelOf } from "../copulaActivation";
-import { drawCopulaBlockSample } from "../copulaVine";
+import { copulaInertReason, labelOf } from "../model/sources/copulaPolicy";
+import type { ModelDocument, ScenarioSpec } from "../model/types";
+import { createScenarioValueProvider } from "../probabilistic/graphDocument";
+import type { InferenceRunArtifact } from "../probabilistic/types";
+import type { ResolutionExecution } from "../resolution/resolvedDgp";
+import { resolveDgp } from "../resolution/resolveDgp";
+import { drawCopulaBlockSample } from "../stats/copula/vine";
+import { createSeededRandomSource } from "../stats/distributions";
 import type {
   GraphModel,
   NodeDistribution,
-  NodeMechanism,
   SimulatedAnalyticDistribution,
   SimulatedNodeState,
   SimulationConditioningSummary,
@@ -12,10 +16,7 @@ import type {
   SimulationSpec,
   VariableModel
 } from "../types";
-import {
-  buildPreparedLinearGaussianJointResult,
-  conditionPreparedLinearGaussianJointResult
-} from "./analytic";
+import { buildPreparedLinearGaussianJointResult, conditionPreparedLinearGaussianJointResult } from "./analytic";
 import { firstCapabilityReason } from "./capabilities";
 import { compilePreparedModelResult, runCompiledForward } from "./compiled";
 import {
@@ -26,18 +27,12 @@ import {
   shouldApplyAnalyticInference
 } from "./conditioning";
 import { empiricalDistribution, emptyEmpiricalDistribution, simulatePreparedEmpiricalDistributions } from "./empirical";
-import { evaluatePreparedNode } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
-import { runPreparedInterpretedForward } from "./forward";
-import { bindExecutionScenario, prepareDgp, prepareLegacyDgp } from "./prepare";
-import type { ResolutionExecution } from "../resolution/resolvedDgp";
-import type { ScenarioSpec } from "../resolution/schemaV3";
-import type { PreparedDgp, PreparedNode } from "./prepare";
 import type { RootValueProvider } from "./evaluator";
-import type { GraphDocumentV3 } from "../resolution/schemaV3";
-import type { InferenceRunArtifact } from "../probabilistic/types";
-import { createScenarioValueProvider } from "../probabilistic/graphDocument";
-import { resolveDgp } from "../resolution/resolveDgp";
+import { evaluatePreparedNode } from "./evaluator";
+import { runPreparedInterpretedForward } from "./forward";
+import type { PreparedDgp, PreparedNode } from "./prepare";
+import { bindExecutionScenario, prepareDgp, prepareLegacyDgp } from "./prepare";
 
 export interface SimulationInterventionContext {
   nodeId: string;
@@ -71,7 +66,7 @@ export function runResolvedSimulation(
 
 /** Canonical document entry point, including graph-native factor sources and fitted-run bindings. */
 export function runGraphDocumentSimulation(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   artifacts: Readonly<Record<string, InferenceRunArtifact>> = {},
   previous?: SimulationResult
 ): SimulationResult {

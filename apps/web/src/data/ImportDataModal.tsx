@@ -1,6 +1,6 @@
+import type { ModelDocument } from "@nudagitty/core";
+import { builtInDatasets, csvFromDataset, documentFromDataFrameV3, parseCsvToDataFrame } from "@nudagitty/core";
 import { useMemo, useRef, useState } from "react";
-import { builtInDatasets, csvFromDataset, parseCsvToDataFrame, documentFromDataFrameV3 } from "@nudagitty/core";
-import type { GraphDocumentV3 } from "@nudagitty/core";
 import "./import-data.css";
 
 // Phase 2: bring-your-own-data. Upload/paste a CSV → a node per column (typed), all fed by one resample
@@ -12,7 +12,7 @@ function formatEffect(v: number): string {
   return v.toPrecision(2);
 }
 
-export function ImportDataModal(props: { onImport: (doc: GraphDocumentV3) => void; onClose: () => void }) {
+export function ImportDataModal(props: { onImport: (doc: ModelDocument) => void; onClose: () => void }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);

@@ -1,21 +1,15 @@
-import type {
-  EdgeMechanism,
-  GraphModel,
-  NodeInteraction,
-  SimulationSpec,
-  VariableModel
-} from "../types";
-import { capabilityFailure, capabilitySuccess } from "./capabilities";
+import type { GraphModel, NodeInteraction, SimulationSpec, VariableModel } from "../types";
 import type { CapabilityResult } from "./capabilities";
-import { clamp01, sigmoid } from "./interpreter";
-import { resolveExternalNodeValue } from "./evaluator";
-import type { DynamicIntervention, RootValueProvider } from "./evaluator";
-import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
+import { capabilityFailure, capabilitySuccess } from "./capabilities";
 import type { PreparedEmpiricalBlock } from "./empiricalSources";
-import { prepareLegacyDgp } from "./prepare";
+import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
+import type { DynamicIntervention, RootValueProvider } from "./evaluator";
+import { resolveExternalNodeValue } from "./evaluator";
+import { clamp01, sigmoid } from "./interpreter";
 import type { PreparedDgp } from "./prepare";
-import { realizePreparedResponse } from "./response";
+import { prepareLegacyDgp } from "./prepare";
 import type { PreparedResponseOperator } from "./response";
+import { realizePreparedResponse } from "./response";
 
 // === Compiled forward-sampling fast path =====================================
 // A monomorphic, allocation-free reimplementation of the per-sample forward loop.

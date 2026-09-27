@@ -1,10 +1,10 @@
-import type { GraphDocument } from "@nudagitty/core";
+import type { LegacyGraphDocument } from "@nudagitty/core";
 import type { JointSourceCloud } from "../canvas/types";
 
 // The slice of app state the step predicates read to auto-advance. Kept small on purpose — a step
 // advances on an observable fact about the model, not on internal UI plumbing.
 export interface TutorialCtx {
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   showJointLab: boolean;
   jointSources: JointSourceCloud[];
 }

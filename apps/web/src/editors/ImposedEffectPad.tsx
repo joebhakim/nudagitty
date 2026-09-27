@@ -1,6 +1,4 @@
-import type React from "react";
-import { useMemo, useRef, useState } from "react";
-import type { GraphDocumentV3, ImposedEffect, ParameterRef } from "@nudagitty/core";
+import type { ImposedEffect, ModelDocument, ParameterRef } from "@nudagitty/core";
 import {
   dataImpliedEffectV3,
   imposableEffectV3,
@@ -9,6 +7,8 @@ import {
   parameterAuthorityForRef,
   suggestImposedShareV3
 } from "@nudagitty/core";
+import type React from "react";
+import { useMemo, useRef, useState } from "react";
 import { Checkbox, InfoDot } from "../controls";
 
 export interface ImposeSpec { exposure: string; outcome: string; target: number; extensiveShare?: number }
@@ -30,7 +30,7 @@ const FIT_TRAP_TIP =
  * Now it says something, and offers the one-click fix.
  */
 export function EffectEdgeFitWarning(props: {
-  document: GraphDocumentV3;
+  document: ModelDocument;
   edge: { id: string; source: string; target: string };
   onAuthor: (ref: ParameterRef) => void;
 }) {
@@ -63,7 +63,7 @@ const SHAPE_TIP =
  * LaLonde benchmark from a spreadsheet could not actually rebuild it. Now they can, in two fields.
  */
 export function ImposeEffectCard(props: {
-  document: GraphDocumentV3;
+  document: ModelDocument;
   edgeId: string;
   onImpose: (spec: ImposeSpec) => void;
 }) {
@@ -143,7 +143,7 @@ export function ImposeEffectCard(props: {
  * engine uses to derive the coefficients — so what you see is literally what the DGP does.
  */
 export function ImposedEffectPad(props: {
-  document: GraphDocumentV3;
+  document: ModelDocument;
   edgeId: string;
   onChange: (patch: Partial<ImposedEffect>) => void;
   onClear: () => void;

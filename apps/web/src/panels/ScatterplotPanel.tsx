@@ -1,29 +1,50 @@
-import { useEffect, useMemo, useState } from "react";
+import type {
+  AnalysisIntent,
+  AnalysisPlan,
+  ContinuousEffectComparison,
+  DoseResponseCurves,
+  GraphModel,
+  SimulationResult,
+  SimulationSpec
+} from "@nudagitty/core";
 import { cohortFromSimulationResult, computeDoseResponseCurves, estimateInstrument, normalizeVariableModel } from "@nudagitty/core";
-import type { AnalysisIntent, AnalysisPlan, ContinuousEffectComparison, DoseResponseCurves, GraphModel, SimulationResult, SimulationSpec } from "@nudagitty/core";
-import { coerceBinary, formatPercent, formatPercentagePoints, formatSignedValue, formatValue, formatWeightedCount } from "../shared/formatting";
+import { useEffect, useMemo, useState } from "react";
+import { trackInfoOverlayOpened } from "../analytics";
+import type {
+  BinaryCell,
+  BinaryOutcomeContrastSummary,
+  PairDerivedSummary,
+  ResultPendingState,
+  SimulationDerivedCache
+} from "../app/types";
+import type { RiskBin, ScatterPoint } from "../charts/CategoryOutcomePlot";
 import {
-  CategoryOutcomePlot,
-  RiskCurvePlot,
   binaryOutcomeSummaries,
   binnedBinaryRiskSummaries,
   categoryOutcomeDomain,
+  CategoryOutcomePlot,
   continuousOutcomeSummaries,
-  multiLevelContinuousSummaries
+  multiLevelContinuousSummaries,
+  RiskCurvePlot
 } from "../charts/CategoryOutcomePlot";
-import type { RiskBin, ScatterPoint } from "../charts/CategoryOutcomePlot";
-import { ScatterChart } from "../charts/ScatterChart";
 import { paddedDomain } from "../charts/chartFrame";
-import { trackInfoOverlayOpened } from "../analytics";
-import { HighlightNames, SvgAxisName } from "../shared/NodeNames";
-import { stratifyRiskCurves } from "../outputs/stratify";
-import type { StratifiedRiskContrast } from "../outputs/stratify";
-import { reconcileScatterPair, scatterPairOptions } from "../shared/pairs";
-import type { ScatterPair } from "../shared/pairs";
-import type { BinaryCell, BinaryOutcomeContrastSummary, PairDerivedSummary, ResultPendingState, SimulationDerivedCache } from "../app/types";
-import { binaryCells, binaryOutcomeContrastFromCells, pairDerivedSummary } from "../compute/scatterStats";
+import { ScatterChart } from "../charts/ScatterChart";
 import { binaryAxisValueLabel, binaryShortLabel, nodeOutputLabel } from "../compute/format";
 import { resultPendingActive, resultPendingDetail, shortNodeLabel } from "../compute/relationSummary";
+import { binaryCells, binaryOutcomeContrastFromCells, pairDerivedSummary } from "../compute/scatterStats";
+import type { StratifiedRiskContrast } from "../outputs/stratify";
+import { stratifyRiskCurves } from "../outputs/stratify";
+import {
+  coerceBinary,
+  formatPercent,
+  formatPercentagePoints,
+  formatSignedValue,
+  formatValue,
+  formatWeightedCount
+} from "../shared/formatting";
+import { HighlightNames } from "../shared/NodeNames";
+import type { ScatterPair } from "../shared/pairs";
+import { reconcileScatterPair, scatterPairOptions } from "../shared/pairs";
 
 export function ScatterplotPanel(props: {
   graph: GraphModel;

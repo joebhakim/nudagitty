@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { analyzeGraph, structuralRoleOf } from "./analysis";
-import { exampleDocument } from "./examples";
+import { analyzeGraph, structuralRoleOf } from "./analysis/graph";
+import { legacyExampleDocument } from "./examples/index";
 
 function rolesFor(exampleId: string) {
-  const document = exampleDocument(exampleId);
+  const document = legacyExampleDocument(exampleId);
   if (!document) throw new Error(`missing example ${exampleId}`);
   const report = analyzeGraph(document.graph);
   return (nodeId: string) => structuralRoleOf(document.graph, report, nodeId);

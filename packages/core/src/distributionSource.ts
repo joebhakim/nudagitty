@@ -1,7 +1,7 @@
-import { createSeededRandomSource } from './distributions';
-import { documentDatasetAssets } from './resolution/datasetAssets';
-import type { GraphDocumentV3, ScenarioValueSource } from './resolution/schemaV3';
+import { documentDatasetAssets } from './data/assets';
+import type { ModelDocument, ScenarioValueSource } from './model/types';
 import type { RootValueProvider } from './simulation/evaluator';
+import { createSeededRandomSource } from './stats/distributions';
 
 export type SourceFamily = 'normal' | 'gaussian' | 'gaussian_mixture';
 export interface GaussianComponent { weight: number; mean: number[]; covariance: number[][] }
@@ -144,7 +144,7 @@ export function validateDistributionSource(source: DistributionSource): void {
     cholesky(c.covariance);
   }
 }
-export function distributionData(document: GraphDocumentV3, datasetId: string, nodeIds: string[]) {
+export function distributionData(document: ModelDocument, datasetId: string, nodeIds: string[]) {
   const asset = documentDatasetAssets(document).resolve(datasetId);
   if (!asset) throw new Error('The observed dataset is unavailable. Import it again before fitting.');
   const members = nodeIds.map(nodeId => {
@@ -157,13 +157,13 @@ export function distributionData(document: GraphDocumentV3, datasetId: string, n
   const indexes = members.map(m => asset.dataset.columns.indexOf(m.column));
   return { members, fingerprint: asset.fingerprint, rows: asset.dataset.rows.map(r => indexes.map(i => r[i]!)) };
 }
-export function activeDistributionSources(document: GraphDocumentV3): DistributionSource[] {
+export function activeDistributionSources(document: ModelDocument): DistributionSource[] {
   return Object.values(document.scenario.distributionSources ?? {}).filter(s => s.members.some(m => {
     const value = document.scenario.valueSources?.[m.nodeId];
     return value?.kind === 'distribution_source' && value.sourceId === s.id;
   }));
 }
-export function activateDistributionSource(input: GraphDocumentV3, candidate: DistributionSource): GraphDocumentV3 {
+export function activateDistributionSource(input: ModelDocument, candidate: DistributionSource): ModelDocument {
   validateDistributionSource(candidate);
   const data = distributionData(input, candidate.datasetId, candidate.members.map(m => m.nodeId));
   if (data.fingerprint !== candidate.datasetFingerprint || JSON.stringify(data.members) !== JSON.stringify(candidate.members)) throw new Error('Data or column mapping changed. Refit before activation.');
@@ -184,7 +184,7 @@ export function activateDistributionSource(input: GraphDocumentV3, candidate: Di
   document.updatedAt = new Date().toISOString();
   return document;
 }
-export function deactivateDistributionSource(input: GraphDocumentV3, sourceId: string): GraphDocumentV3 {
+export function deactivateDistributionSource(input: ModelDocument, sourceId: string): ModelDocument {
   const document = structuredClone(input);
   const source = document.scenario.distributionSources?.[sourceId];
   if (!source) return document;
@@ -209,7 +209,7 @@ export function distributionSampler(fit: DistributionFit, seed: number): () => n
     return component.mean.map((mean, j) => mean + l[j]!.reduce((s, coefficient, i) => s + coefficient * z[i]!, 0));
   };
 }
-export function createDistributionSourceProvider(document: GraphDocumentV3): { provider?: RootValueProvider; diagnostics: string[]; blocked: boolean } {
+export function createDistributionSourceProvider(document: ModelDocument): { provider?: RootValueProvider; diagnostics: string[]; blocked: boolean } {
   const diagnostics: string[] = [], nodeMap = new Map<string, { index: number; row: (index: number) => number[] }>();
   for (const source of activeDistributionSources(document)) {
     try {

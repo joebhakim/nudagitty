@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DistributionFit, DistributionSource, ModelDocument, SourceFamily } from '@nudagitty/core';
 import { activeDistributionSources, applyDgpCommand, distributionData, sourceFamilyLabel } from '@nudagitty/core';
-import type { DistributionFit, DistributionSource, GraphDocumentV3, SourceFamily } from '@nudagitty/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DistributionPlot } from './DistributionPlot';
 import { DistributionSummary } from './DistributionSummary';
 import './sources.css';
 
-export function DistributionSourcePanel(props: { document: GraphDocumentV3; selectedNodeIds: string[]; onCommit: (document: GraphDocumentV3) => void; onClose: () => void; onImport: () => void }) {
+export function DistributionSourcePanel(props: { document: ModelDocument; selectedNodeIds: string[]; onCommit: (document: ModelDocument) => void; onClose: () => void; onImport: () => void }) {
   const datasets = Object.values(props.document.data.datasets);
   const [datasetId, setDatasetId] = useState(() => props.document.data.attachments.find(a => props.selectedNodeIds.includes(a.nodeId))?.datasetId ?? datasets[0]?.id ?? '');
   const available = props.document.data.attachments.filter(a => a.datasetId === datasetId && props.document.graph.nodes.some(n => n.id === a.nodeId && ['continuous', 'distributional', 'positive', 'proportion'].includes(n.variable.valueType)));

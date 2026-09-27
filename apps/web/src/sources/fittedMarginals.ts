@@ -1,12 +1,12 @@
+import type { ModelDocument } from '@nudagitty/core';
 import { activeDistributionSources, distributionData } from '@nudagitty/core';
-import type { GraphDocumentV3 } from '@nudagitty/core';
 
 export interface FittedMarginal {
   observed: number[];
   components: Array<{ weight: number; mean: number; variance: number }>;
 }
 
-export function fittedMarginals(document: GraphDocumentV3): Record<string, FittedMarginal> {
+export function fittedMarginals(document: ModelDocument): Record<string, FittedMarginal> {
   const result: Record<string, FittedMarginal> = {};
   for (const source of activeDistributionSources(document)) {
     let rows: number[][] = [];

@@ -1,18 +1,13 @@
-import { useMemo, useState } from "react";
-import {
-  analyzeAdjustment,
-  deriveAdjustmentSpec,
-  normalizeGraphDocumentMetadata,
-  normalizeVariableModel
-} from "@nudagitty/core";
 import type {
   AtomicAnalysisQuestionSpace,
   AtomicPairAnalysis,
   GMethodsComparison,
-  GraphDocument,
+  LegacyGraphDocument,
   LongitudinalEstimand,
   TreatmentStrategy
 } from "@nudagitty/core";
+import { analyzeAdjustment, deriveAdjustmentSpec, normalizeGraphDocumentMetadata, normalizeVariableModel } from "@nudagitty/core";
+import { useMemo, useState } from "react";
 import type { SimulationDerivedCache } from "../app/types";
 import { pairDerivedSummary } from "../compute/scatterStats";
 import { formatSignedValue, formatValue } from "../shared/formatting";
@@ -26,7 +21,7 @@ type StrategyQuestion = {
 };
 
 export function QuestionSpacePanel(props: {
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   space: AtomicAnalysisQuestionSpace;
   derived: SimulationDerivedCache;
   pair: ScatterPair;
@@ -136,7 +131,7 @@ export function QuestionSpacePanel(props: {
   );
 }
 
-function PairCell(props: { pair: AtomicPairAnalysis; derived: SimulationDerivedCache; document: GraphDocument }) {
+function PairCell(props: { pair: AtomicPairAnalysis; derived: SimulationDerivedCache; document: LegacyGraphDocument }) {
   const analysis = props.pair.analysis;
   const metric = pairMetric(props.pair, props.derived, props.document);
   const status = analysis.causalPathCount === 0
@@ -173,13 +168,13 @@ function StrategyQuestionDetail(props: {
   );
 }
 
-function computeStrategyComparison(document: GraphDocument, question: StrategyQuestion, outcome: string): GMethodsComparison | null {
+function computeStrategyComparison(document: LegacyGraphDocument, question: StrategyQuestion, outcome: string): GMethodsComparison | null {
   const spec = deriveAdjustmentSpec(document, { outcome });
   if (!spec) return null;
   return analyzeAdjustment(document, { ...spec, strategies: [question.left, question.right] });
 }
 
-function pairMetric(pair: AtomicPairAnalysis, derived: SimulationDerivedCache, document: GraphDocument): string {
+function pairMetric(pair: AtomicPairAnalysis, derived: SimulationDerivedCache, document: LegacyGraphDocument): string {
   const summary = pairDerivedSummary(derived, pair.exposure, pair.outcome);
   const exposure = document.graph.nodes.find((node) => node.id === pair.exposure);
   const outcome = document.graph.nodes.find((node) => node.id === pair.outcome);
@@ -194,7 +189,7 @@ function pairMetric(pair: AtomicPairAnalysis, derived: SimulationDerivedCache, d
   return summary.stats?.correlation === null || summary.stats?.correlation === undefined ? "—" : `raw r ${formatValue(summary.stats.correlation)}`;
 }
 
-function atomicContrastLabel(node: GraphDocument["graph"]["nodes"][number] | undefined): string {
+function atomicContrastLabel(node: LegacyGraphDocument["graph"]["nodes"][number] | undefined): string {
   if (!node) return "atomic exposure";
   const kind = normalizeVariableModel(node.variable).valueType;
   if (kind === "binary") return "do(1) vs do(0)";
@@ -202,6 +197,6 @@ function atomicContrastLabel(node: GraphDocument["graph"]["nodes"][number] | und
   return "dose / response";
 }
 
-function nodeLabel(nodes: Map<string, GraphDocument["graph"]["nodes"][number]>, id: string): string {
+function nodeLabel(nodes: Map<string, LegacyGraphDocument["graph"]["nodes"][number]>, id: string): string {
   return displayNodeName(nodes.get(id)?.label ?? id);
 }

@@ -1,13 +1,23 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
 import {
-  clearImposedEffect, dataImpliedEffect, imposableEffect, imposeEffect, imposedEffectContext,
-  normalizeNodeMechanism, pinKeys, pinNumber, reconcilePins, runSimulation, setVariable, suggestImposedShare
+  clearImposedEffect,
+  dataImpliedEffect,
+  imposableEffect,
+  imposedEffectContext,
+  imposeEffect,
+  normalizeNodeMechanism,
+  pinKeys,
+  pinNumber,
+  reconcilePins,
+  runSimulation,
+  setVariable,
+  suggestImposedShare
 } from "./index";
-import type { GraphDocument } from "./types";
+import type { LegacyGraphDocument } from "./types";
 
 const EXPOSURE = "In_program", OUTCOME = "Earnings_78";
-const effectEdgeId = (d: GraphDocument) =>
+const effectEdgeId = (d: LegacyGraphDocument) =>
   d.graph.edges.find((e) => e.source === EXPOSURE && e.target === OUTCOME && e.kind === "directed")!.id;
 
 /**
@@ -16,15 +26,15 @@ const effectEdgeId = (d: GraphDocument) =>
  * result is a DGP whose "truth" is the confounded-adjusted association, so every estimator that adjusts
  * "recovers" it and the benchmark is circular. This is the doc `imposeEffect` has to rescue.
  */
-function trapped(): GraphDocument {
-  const doc = clearImposedEffect(exampleDocument("lalonde-fit-recover-2part")!);
+function trapped(): LegacyGraphDocument {
+  const doc = clearImposedEffect(legacyExampleDocument("lalonde-fit-recover-2part")!);
   return reconcilePins(pinNumber(doc, pinKeys.edge(effectEdgeId(doc)))).document;
 }
 
 // The do()-contrast off the ENGINE — the only number that settles what the DGP actually carries. The gate is
 // a per-row Bernoulli draw, so this is Monte-Carlo: across seeds it sits at 1794 with sd ≈ 65 (n = 2675 rows,
 // earnings are heavy-tailed). Hence the wide band below — the EXACT check is the algebraic one beside it.
-function simulatedAte(doc: GraphDocument, seed = 7): number {
+function simulatedAte(doc: LegacyGraphDocument, seed = 7): number {
   const at = (v: number) =>
     runSimulation(doc.graph, { ...doc.simulation, seed, overrides: { [EXPOSURE]: v } })
       .nodeStates[OUTCOME]!.empirical.mean ?? Number.NaN;
@@ -32,7 +42,7 @@ function simulatedAte(doc: GraphDocument, seed = 7): number {
 }
 
 // What the DGP carries by construction, read off the two coefficients that encode it. No sampling.
-function algebraicAte(doc: GraphDocument): number {
+function algebraicAte(doc: LegacyGraphDocument): number {
   const gamma = normalizeNodeMechanism(doc.simulation.nodes[OUTCOME]).gate!.coefficients[EXPOSURE]!;
   const delta = doc.simulation.edges[effectEdgeId(doc)]!.coefficient!;
   return imposedEffectContext(doc)!.decompose(gamma, delta).ate;
@@ -80,7 +90,7 @@ describe("imposeEffect — the create path", () => {
   });
 
   it("the family decides whether there is a split at all", () => {
-    const additive = clearImposedEffect(exampleDocument("lalonde-fit-recover")!);
+    const additive = clearImposedEffect(legacyExampleDocument("lalonde-fit-recover")!);
     expect(imposableEffect(additive, effectEdgeId(additive))!.family).toBe("additive");
 
     // …and an additive impose needs no share, because the coefficient IS the ATE.
@@ -91,7 +101,7 @@ describe("imposeEffect — the create path", () => {
 });
 
 describe("dataImpliedEffect — what the data can and cannot tell you about the SHAPE", () => {
-  const fitted = exampleDocument("lalonde-fit-recover-2part")!;
+  const fitted = legacyExampleDocument("lalonde-fit-recover-2part")!;
 
   it("the two margins FIGHT, so the full split is meaningless", () => {
     const d = dataImpliedEffect(fitted, EXPOSURE, OUTCOME)!;
@@ -122,7 +132,7 @@ describe("dataImpliedEffect — what the data can and cannot tell you about the 
   });
 
   it("no zeros ⇒ no gate ⇒ nothing to say", () => {
-    const positive = structuredClone(exampleDocument("lalonde-fit-recover-2part")!);
+    const positive = structuredClone(legacyExampleDocument("lalonde-fit-recover-2part")!);
     setVariable(positive, OUTCOME, { valueType: "positive" });
     expect(dataImpliedEffect(positive, EXPOSURE, OUTCOME)).toBeNull();
     expect(suggestImposedShare(positive, EXPOSURE, OUTCOME, 1794).basis).toBe("none");
@@ -131,7 +141,7 @@ describe("dataImpliedEffect — what the data can and cannot tell you about the 
 
 describe("clearImposedEffect", () => {
   it("hands the coefficients back to you at the values they were last derived to", () => {
-    const doc = exampleDocument("lalonde-fit-recover-2part")!;
+    const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
     const id = effectEdgeId(doc);
     const before = doc.simulation.edges[id]!.coefficient!;
 

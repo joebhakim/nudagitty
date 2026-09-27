@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { analyzeAdjustment, deriveAdjustmentSpec } from "./longitudinal";
-import { exampleDocument } from "./examples";
+import { legacyExampleDocument } from "./examples/index";
+import { analyzeAdjustment, deriveAdjustmentSpec } from "./longitudinal/index";
 
 // Stage 1 of the adjustment-pipeline unification: the analysis spec is DERIVED from
 // the graph's roles + longitudinal metadata, not hand-coded per example. These cases
@@ -25,7 +25,7 @@ const sorted = (xs: string[]) => [...xs].sort();
 describe("deriveAdjustmentSpec reproduces the hand-coded what-if configs", () => {
   for (const expected of CASES) {
     it(expected.id, () => {
-      const document = exampleDocument(expected.id);
+      const document = legacyExampleDocument(expected.id);
       if (!document) throw new Error(`missing ${expected.id}`);
       const spec = deriveAdjustmentSpec(document);
       if (!spec) throw new Error(`no spec for ${expected.id}`);
@@ -42,7 +42,7 @@ describe("deriveAdjustmentSpec reproduces the hand-coded what-if configs", () =>
   }
 
   it("works on a classic single-exposure example (Simpson) when Severity is adjusted", () => {
-    const document = exampleDocument("simpson-severity");
+    const document = legacyExampleDocument("simpson-severity");
     if (!document) throw new Error("missing simpson");
     // Classic examples are interactive: nothing is adjusted by default, so the spec's
     // covariate set is empty until the user marks a node. Simulate "adjust for Severity".

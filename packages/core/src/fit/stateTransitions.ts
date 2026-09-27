@@ -1,13 +1,13 @@
-import type { GraphDocument } from "../types";
-import { documentObservedData } from "../data/observedData";
-import { cloneDocument, normalizeEdgeMechanism, normalizeVariableModel } from "../graph";
+import { legacyObservedData } from "../compatibility/observedData";
+import { cloneDocument, normalizeEdgeMechanism, normalizeVariableModel } from "../graph/index";
+import { imposedEffectEdge } from "../imposedEffect/query";
+import type { LegacyGraphDocument } from "../types";
 import { drawnDataParents, nodeColumn } from "./dataBinding";
 import { edgeKey, interceptKey, noiseKey, pinKeyElement } from "./keys";
-import { imposedEffectEdge } from "../imposedEffect/query";
 
 // Mark a node's whole equation (its drawn-parent coefficients + intercept + noise) as PINNED, and switch
 // it from reading data to GENERATING by disabling its table_lookup edge. Values are filled by reconcilePins.
-export function pinNodeEquation(input: GraphDocument, nodeId: string): GraphDocument {
+export function pinNodeEquation(input: LegacyGraphDocument, nodeId: string): LegacyGraphDocument {
   const document = cloneDocument(input);
   const col = nodeColumn(document, nodeId);
   if (!col) return input;
@@ -36,16 +36,16 @@ export function pinNodeEquation(input: GraphDocument, nodeId: string): GraphDocu
 }
 
 // Remove one number's pin — it keeps its last-fit value but is now AUTHORED (your override).
-export function unpinNumber(input: GraphDocument, key: string): GraphDocument {
+export function unpinNumber(input: LegacyGraphDocument, key: string): LegacyGraphDocument {
   if (!input.metadata.pins.includes(key)) return input;
   return authorNumber(input, key);
 }
 
 /** Keep each data node's table_lookup ENABLED (reads) while all its numbers are not-learned, DISABLED (generates)
  *  once any is fitted/authored. Runs on every commit so the read/generate state can't drift from the provenance. */
-export function syncGenerativeState(input: GraphDocument): GraphDocument {
+export function syncGenerativeState(input: LegacyGraphDocument): LegacyGraphDocument {
   const document = cloneDocument(input);
-  const observed = documentObservedData(document);
+  const observed = legacyObservedData(document);
   const learned = [...document.metadata.pins, ...document.metadata.authored];
   let changed = false;
   for (const node of document.graph.nodes) {
@@ -65,7 +65,7 @@ export function syncGenerativeState(input: GraphDocument): GraphDocument {
 }
 
 /** Mark ONE number as AUTHORED (you set it) — removes any fit pin; the node then generates from it. */
-export function authorNumber(input: GraphDocument, key: string): GraphDocument {
+export function authorNumber(input: LegacyGraphDocument, key: string): LegacyGraphDocument {
   const document = cloneDocument(input);
   document.metadata.pins = document.metadata.pins.filter((k) => k !== key);
   if (!document.metadata.authored.includes(key)) document.metadata.authored = [...document.metadata.authored, key];
@@ -73,7 +73,7 @@ export function authorNumber(input: GraphDocument, key: string): GraphDocument {
 }
 
 /** Return ONE number to NOT-LEARNED (structural only) — removes it from both pins and authored. */
-export function unlearnNumber(input: GraphDocument, key: string): GraphDocument {
+export function unlearnNumber(input: LegacyGraphDocument, key: string): LegacyGraphDocument {
   if (!input.metadata.pins.includes(key) && !input.metadata.authored.includes(key)) return input;
   const document = cloneDocument(input);
   document.metadata.pins = document.metadata.pins.filter((k) => k !== key);
@@ -82,7 +82,7 @@ export function unlearnNumber(input: GraphDocument, key: string): GraphDocument 
 }
 
 /** Drop every pin belonging to a node (its intercept/noise + its incoming edge coefficients). */
-export function withoutNodePins(document: GraphDocument, nodeId: string): void {
+export function withoutNodePins(document: LegacyGraphDocument, nodeId: string): void {
   document.metadata.pins = document.metadata.pins.filter((key) => {
     const el = pinKeyElement(key);
     if (!el) return true;
@@ -93,13 +93,13 @@ export function withoutNodePins(document: GraphDocument, nodeId: string): void {
 }
 
 /** Unpin ONE number (→ authored; keeps its last value). */
-export function unpinKey(input: GraphDocument, key: string): GraphDocument {
+export function unpinKey(input: LegacyGraphDocument, key: string): LegacyGraphDocument {
   if (!input.metadata.pins.includes(key)) return input;
   return authorNumber(input, key);
 }
 
 /** Editing a pinned number detaches it (→ authored, your override). Used by the editors' change handlers. */
-export function unpinForNode(input: GraphDocument, nodeId: string): GraphDocument {
+export function unpinForNode(input: LegacyGraphDocument, nodeId: string): LegacyGraphDocument {
   const toAuthor = input.metadata.pins.filter((key) => { const el = pinKeyElement(key); return el?.kind === "node" && el.id === nodeId; });
   if (toAuthor.length === 0) return input;
   let document = input;

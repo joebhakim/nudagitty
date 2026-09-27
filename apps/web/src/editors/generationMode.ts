@@ -1,4 +1,4 @@
-import type { GraphDocumentV3 } from "@nudagitty/core";
+import type { ModelDocument } from "@nudagitty/core";
 
 export type NodeGenerationMode = "independent" | "conditional" | "copula" | "empirical";
 
@@ -6,7 +6,7 @@ export type NodeGenerationMode = "independent" | "conditional" | "copula" | "emp
  * Classify the generator from canonical ownership, not visual graph degree.
  * A source-relation edge may be a parent for d-separation while contributing no equation term.
  */
-export function nodeGenerationMode(document: GraphDocumentV3, nodeId: string): NodeGenerationMode {
+export function nodeGenerationMode(document: ModelDocument, nodeId: string): NodeGenerationMode {
   const source = document.dgp.nodeSources[nodeId];
   if (source?.kind === "empirical") return "empirical";
   if (source?.kind === "copula") return "copula";

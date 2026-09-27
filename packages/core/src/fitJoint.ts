@@ -1,8 +1,8 @@
+import { datasetColumnIndex, datasetRows, lookupDataset } from "./data/registry";
+import { setCopulaBlock } from "./model/sources/copulaCommands";
+import { gaussianVineFromCorrelation } from "./stats/copula/gaussian";
 import { kendallTauB, strideSample } from "./stats/rank";
-import { gaussianVineFromCorrelation } from "./gaussianVine";
-import { datasetColumnIndex, datasetRows, lookupDataset } from "./datasets";
-import { setCopulaBlock } from "./copula";
-import type { CopulaBlock, GraphDocument } from "./types";
+import type { CopulaBlock, LegacyGraphDocument } from "./types";
 
 /**
  * FIT THE JOINT FROM DATA — the usage the sandbox exists for and did not have.
@@ -144,10 +144,10 @@ export function fitGaussianJoint(
  * document's copula block. `mapping` says which dataset column each node reads.
  */
 export function fitJointFromDataset(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   dataset: string,
   mapping: Array<{ nodeId: string; column: string }>
-): { document: GraphDocument; fit: JointFit } | null {
+): { document: LegacyGraphDocument; fit: JointFit } | null {
   if (mapping.length < 2 || !lookupDataset(dataset)) return null;
   const rows = datasetRows(dataset);
   if (rows.length < 8) return null;

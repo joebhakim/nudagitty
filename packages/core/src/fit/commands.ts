@@ -1,5 +1,5 @@
-import type { GraphDocument } from "../types";
-import { cloneDocument, normalizeEdgeMechanism } from "../graph";
+import { cloneDocument, normalizeEdgeMechanism } from "../graph/index";
+import type { LegacyGraphDocument } from "../types";
 import { drawnDataParents, nodeColumn } from "./dataBinding";
 import { pinKeyElement } from "./keys";
 import type { NodeDataMode } from "./provenance";
@@ -8,7 +8,7 @@ import { pinNodeEquation, withoutNodePins } from "./stateTransitions";
 
 /** Switch a data node between reading its column, generating from a fitted model, or generating from an
  *  authored equation you control. "author"/"fit" disable its table_lookup so the equation drives it. */
-export function setNodeDataMode(input: GraphDocument, nodeId: string, mode: NodeDataMode): GraphDocument {
+export function setNodeDataMode(input: LegacyGraphDocument, nodeId: string, mode: NodeDataMode): LegacyGraphDocument {
   const col = nodeColumn(input, nodeId);
   if (!col) return input;
   if (mode === "fit") return reconcilePins(pinNodeEquation(input, nodeId)).document;
@@ -19,7 +19,7 @@ export function setNodeDataMode(input: GraphDocument, nodeId: string, mode: Node
 }
 
 /** Pin ONE number to a data fit (the node switches to generate if it was reading). Reconciles. */
-export function pinNumber(input: GraphDocument, key: string): GraphDocument {
+export function pinNumber(input: LegacyGraphDocument, key: string): LegacyGraphDocument {
   const el = pinKeyElement(key);
   if (!el) return input;
   const nodeId = el.kind === "node" ? el.id : input.graph.edges.find((e) => e.id === el.id)?.target;
@@ -33,7 +33,7 @@ export function pinNumber(input: GraphDocument, key: string): GraphDocument {
 }
 
 // "Learn the whole DGP" — pin every endogenous node (a data column with drawn data-parents), then reconcile.
-export function fitDgpFromData(input: GraphDocument): GraphDocument {
+export function fitDgpFromData(input: LegacyGraphDocument): LegacyGraphDocument {
   let document = input;
   for (const node of input.graph.nodes) {
     const col = nodeColumn(document, node.id);

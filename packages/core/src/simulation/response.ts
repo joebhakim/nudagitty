@@ -1,14 +1,8 @@
-import { sampleDistribution } from "../distributions";
-import { marginalQuantile } from "../marginalQuantile";
-import type {
-  NodeCombinerKind,
-  NodeDistribution,
-  NodeMechanism,
-  NodeResponseLaw,
-  VariableModel
-} from "../types";
+import { marginalQuantile } from "../stats/copula/marginals";
+import { sampleDistribution } from "../stats/distributions";
 import { sigmoid } from "../stats/links";
 import { clamp01, coerceBinary } from "../stats/util";
+import type { NodeCombinerKind, NodeDistribution, NodeMechanism, NodeResponseLaw, VariableModel } from "../types";
 import { standardNormalCdf } from "./math";
 
 export interface StructuralContribution {

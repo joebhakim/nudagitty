@@ -1,24 +1,36 @@
+import type {
+  EdgeMechanism,
+  EdgeMechanismKind,
+  GraphEdge,
+  ImposedEffect,
+  LegacyGraphDocument,
+  ModelDocument,
+  ParameterRef,
+  SimulatedNodeState,
+  SimulationResult,
+  StatisticalModelIntent,
+  VariableModel
+} from "@nudagitty/core";
+import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism } from "@nudagitty/core";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism } from "@nudagitty/core";
-import type { EdgeMechanism, EdgeMechanismKind, GraphDocument, GraphDocumentV3, GraphEdge, ImposedEffect, ParameterRef, SimulatedNodeState, SimulationResult, StatisticalModelIntent, VariableModel } from "@nudagitty/core";
-import { EditableNumberField as TactileNumberField } from "../controls";
+import { EDGE_MECHANISMS } from "../app/constants";
+import { chartFrame } from "../charts/chartFrame";
+import { computeEdgeTransfer } from "../charts/edgeTransfer";
 import { functionGlyphPath, nodeOutputLabel } from "../compute/format";
+import { EditableNumberField as TactileNumberField } from "../controls";
+import { NodeName } from "../outputs/EstimandFormula";
 import { formatSignedValue, formatValue } from "../shared/formatting";
 import { SvgAxisName } from "../shared/NodeNames";
-import { NodeName } from "../outputs/EstimandFormula";
-import { computeEdgeTransfer } from "../charts/edgeTransfer";
-import { chartFrame } from "../charts/chartFrame";
-import { EDGE_MECHANISMS } from "../app/constants";
-import { EffectEdgeFitWarning, ImposeEffectCard, ImposedEffectPad } from "./ImposedEffectPad";
-import type { ImposeSpec } from "./ImposedEffectPad";
 import { FamilyGuardrail } from "./FamilyGuardrail";
+import type { ImposeSpec } from "./ImposedEffectPad";
+import { EffectEdgeFitWarning, ImposedEffectPad, ImposeEffectCard } from "./ImposedEffectPad";
 import { StatisticalRelationEditor } from "./StatisticalModelEditor";
 
 export function EdgeEditor(props: {
   edge: GraphEdge;
-  document: GraphDocument;
-  intent: GraphDocumentV3;
+  document: LegacyGraphDocument;
+  intent: ModelDocument;
   simulation: SimulationResult;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
   onMechanism: (edge: GraphEdge, patch: Partial<EdgeMechanism>) => void;
@@ -153,7 +165,7 @@ export function EdgeEditor(props: {
   );
 }
 
-function causalOriginLabel(origin: NonNullable<GraphDocumentV3["metadata"]["causal"]["edgeAssertions"][string]>["origin"]): string {
+function causalOriginLabel(origin: NonNullable<ModelDocument["metadata"]["causal"]["edgeAssertions"][string]>["origin"]): string {
   if (origin === "source_supported") return "source supported";
   if (origin === "analyst_authored") return "analyst assumption";
   if (origin === "user_authored") return "your assumption";

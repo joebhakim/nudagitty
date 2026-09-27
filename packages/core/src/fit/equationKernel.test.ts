@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultEdgeMechanism, normalizeNodeMechanism } from "../graph";
-import { parameterRefKey } from "../resolution/schemaV3";
+import { defaultEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
+import { parameterRefKey } from "../model/types";
 import { solveEquationFit } from "./equationKernel";
 import { fitLinearModel } from "./regression";
 

@@ -1,18 +1,18 @@
+import type { GraphModel, ModelDocument } from "@nudagitty/core";
 import { serializeTikz } from "@nudagitty/core";
-import type { GraphDocumentV3, GraphModel } from "@nudagitty/core";
 import type { ShareStatus } from "../app/types";
 import {
-  SHARE_COMPACT_HASH_KEY,
-  SHARE_DOCUMENT_HASH_KEY,
-  WORKBENCH_ROUTE_PATH,
   createWorkbenchSnapshot,
   documentMatchesExample,
   encodeCompactShareDocument,
   encodeWorkbenchSnapshot,
-  exampleRoutePath
+  exampleRoutePath,
+  SHARE_COMPACT_HASH_KEY,
+  SHARE_DOCUMENT_HASH_KEY,
+  WORKBENCH_ROUTE_PATH
 } from "../shared/appState";
 
-export async function compactShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
+export async function compactShareUrlForDocument(document: ModelDocument, activeExampleId: string | null): Promise<string> {
   const url = new URL(window.location.href);
   // A document identical to a curated example needs no payload at all — just name it (~60 chars).
   const exampleId = canonicalShareExampleId(document, activeExampleId);
@@ -28,7 +28,7 @@ export async function compactShareUrlForDocument(document: GraphDocumentV3, acti
   return url.toString();
 }
 
-export async function fullShareUrlForDocument(document: GraphDocumentV3, activeExampleId: string | null): Promise<string> {
+export async function fullShareUrlForDocument(document: ModelDocument, activeExampleId: string | null): Promise<string> {
   const url = new URL(window.location.href);
   const encoded = await encodeWorkbenchSnapshot(createWorkbenchSnapshot(document, activeExampleId));
   url.pathname = WORKBENCH_ROUTE_PATH;
@@ -41,7 +41,7 @@ export function hashMatchesPaperNetwork(hash: string): boolean {
   return params.get("paper") === "k562";
 }
 
-export function canonicalShareExampleId(document: GraphDocumentV3, activeExampleId: string | null): string | null {
+export function canonicalShareExampleId(document: ModelDocument, activeExampleId: string | null): string | null {
   if (!activeExampleId) return null;
   return documentMatchesExample(document, activeExampleId) ? activeExampleId : null;
 }

@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
-import { imposedEffectContext, normalizeNodeMechanism, normalizeEdgeMechanism, pinKeys, reconcilePins, runSimulation } from "./index";
-import type { GraphDocument } from "./types";
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
+import { imposedEffectContext, normalizeEdgeMechanism, normalizeNodeMechanism, pinKeys, reconcilePins, runSimulation } from "./index";
+import type { LegacyGraphDocument } from "./types";
 
 /**
  * THE /effects.html EXPLAINER ASSERTS NUMBERS. THIS RE-DERIVES THEM FROM THE ENGINE.
@@ -17,9 +17,9 @@ import type { GraphDocument } from "./types";
  * IF YOU ARE HERE BECAUSE THIS FAILED: the DGP moved. Update apps/web/src/effects/EffectsExplainer.tsx to
  * match the new numbers — do not just update the expectation, or you have re-created the exact bug.
  */
-const DOC = () => exampleDocument("lalonde-fit-recover-2part")!;
+const DOC = () => legacyExampleDocument("lalonde-fit-recover-2part")!;
 
-const doOracle = (doc: GraphDocument, seed = 11) => {
+const doOracle = (doc: LegacyGraphDocument, seed = 11) => {
   const at = (v: number) =>
     runSimulation(doc.graph, { ...doc.simulation, seed, overrides: { In_program: v } }).nodeStates["Earnings_78"]!
       .empirical;
@@ -90,7 +90,7 @@ describe("/effects.html — the numbers on the page are the engine's", () => {
   it("§5 the trap: fitting the effect edge reports job training DESTROYING $3,553", () => {
     // Force-pin the effect edge — what "fit everything" used to do. (pinNodeEquation now refuses to, which is
     // the fix; this reaches past it deliberately, to keep the page's cautionary number honest.)
-    const trap: GraphDocument = JSON.parse(JSON.stringify(doc));
+    const trap: LegacyGraphDocument = JSON.parse(JSON.stringify(doc));
     const id = trap.graph.edges.find((e) => e.source === "In_program" && e.target === "Earnings_78")!.id;
     trap.metadata.pins = [...new Set([...(trap.metadata.pins ?? []), pinKeys.edge(id)])];
     trap.metadata.authored = (trap.metadata.authored ?? []).filter((k) => k !== pinKeys.edge(id));

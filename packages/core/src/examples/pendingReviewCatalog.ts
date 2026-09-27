@@ -1,5 +1,5 @@
-import type { GraphDocument, NodeMechanism, VariableValueType } from "../types";
-import { normalizeEdgeMechanism, normalizeGraphDocumentMetadata } from "../graph";
+import { normalizeEdgeMechanism, normalizeGraphDocumentMetadata } from "../graph/index";
+import type { LegacyGraphDocument, NodeMechanism, VariableValueType } from "../types";
 import { addPlasmodeCovariates, setExampleSampleSize, setNode, setVariable, ZERO_NOISE } from "./builders";
 import type { ExampleModel, ExampleReviewDraft } from "./catalog";
 
@@ -44,7 +44,7 @@ function mechanismFor(kind: VariableValueType, hasParents: boolean): Partial<Nod
 }
 
 /** Give review drafts inspectable response families without pretending their numerical DGPs are approved. */
-export function configurePendingReviewExample(document: GraphDocument, example: ExampleModel): GraphDocument {
+export function configurePendingReviewExample(document: LegacyGraphDocument, example: ExampleModel): LegacyGraphDocument {
   const draft = example.draft;
   if (!draft) return document;
   // SUPPORT is a real observed-row replay configured with exact response families and table attachments.
@@ -68,7 +68,7 @@ export function configurePendingReviewExample(document: GraphDocument, example: 
   return document;
 }
 
-function configureLiteratureObservedReplay(document: GraphDocument, exampleId: string): void {
+function configureLiteratureObservedReplay(document: LegacyGraphDocument, exampleId: string): void {
   const replay = (dataset: string, columns: Array<{ id: string; column: string }>) => {
     setExampleSampleSize(document, 1600);
     setVariable(document, "Row_source", {
@@ -157,7 +157,7 @@ function configureLiteratureObservedReplay(document: GraphDocument, exampleId: s
   }
 }
 
-function configureLiteratureCausalBasis(document: GraphDocument, moduleId: string): void {
+function configureLiteratureCausalBasis(document: LegacyGraphDocument, moduleId: string): void {
   const sourceByModule: Record<string, string> = {
     "literature-fisher-tea": "fisher-1935-doe",
     "literature-lalonde-1986": "lalonde-1986-aer",
@@ -216,7 +216,7 @@ const SUPPORT_RHC_CODE = [
   "}"
 ].join("\n");
 
-function configureDoseScheduleQuestionPrototype(document: GraphDocument): void {
+function configureDoseScheduleQuestionPrototype(document: LegacyGraphDocument): void {
   const always = {
     id: "dose-always",
     label: "dose at every visit",

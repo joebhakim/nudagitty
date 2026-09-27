@@ -1,4 +1,4 @@
-import type { GraphDocument } from "@nudagitty/core";
+import type { LegacyGraphDocument } from "@nudagitty/core";
 import type { TutorialCtx, TutorialStep } from "./types";
 
 // The confounders the tutorial wires (everything that isn't the treatment or the outcome).
@@ -6,8 +6,8 @@ export const LALONDE_CONFOUNDERS = ["age", "education", "black", "hispanic", "ma
 export const LALONDE_TREATMENT = "treat";
 export const LALONDE_OUTCOME = "re78";
 
-const findNode = (doc: GraphDocument, key: string) => doc.graph.nodes.find((node) => node.id === key || node.label === key);
-const parentsInto = (doc: GraphDocument, key: string) => doc.graph.edges.filter((edge) => edge.target === key).length;
+const findNode = (doc: LegacyGraphDocument, key: string) => doc.graph.nodes.find((node) => node.id === key || node.label === key);
+const parentsInto = (doc: LegacyGraphDocument, key: string) => doc.graph.edges.filter((edge) => edge.target === key).length;
 
 // The LaLonde walkthrough. Each step spotlights a real control and auto-advances on an observable
 // fact; "Next" is always available so the tour never gets stuck if a predicate doesn't fire.

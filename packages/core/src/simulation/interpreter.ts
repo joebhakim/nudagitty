@@ -1,14 +1,9 @@
-import { datasetRows } from "../datasets";
-import { sampleDistribution } from "../distributions";
-import type {
-  EdgeMechanism,
-  NodeDistribution,
-  NodeInteraction,
-  NodeMechanism,
-  VariableModel
-} from "../types";
+import { datasetRows } from "../data/registry";
+import { sampleDistribution } from "../stats/distributions";
 import { sigmoid } from "../stats/links";
 import { clamp01, coerceBinary } from "../stats/util";
+import type { EdgeMechanism, NodeDistribution, NodeInteraction, NodeMechanism, VariableModel } from "../types";
+import type { StructuralContribution } from "./response";
 import {
   coerceVariableValue,
   ordinalThresholds,
@@ -18,12 +13,10 @@ import {
   softplus,
   softplusMean
 } from "./response";
-import type { StructuralContribution } from "./response";
 
 // Re-export the canonical link / clamp helpers under their historical names so the
 // simulation barrel (and existing importers) keep resolving them.
-export { sigmoid, clamp01, coerceBinary };
-export { coerceVariableValue, ordinalThresholds, safeExp, softplus, softplusMean };
+export { clamp01,coerceBinary,coerceVariableValue,ordinalThresholds,safeExp,sigmoid,softplus,softplusMean };
 export type { StructuralContribution };
 
 export function edgeContribution(parentValue: number, mechanism: EdgeMechanism): number {

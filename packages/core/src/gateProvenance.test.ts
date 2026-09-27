@@ -1,12 +1,20 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
-import { gateCoefficientState, imposedEffectEdge, setImposedEffect, reconcilePins, pinNumber, pinKeys, normalizeNodeMechanism } from "./index";
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
+import {
+  gateCoefficientState,
+  imposedEffectEdge,
+  normalizeNodeMechanism,
+  pinKeys,
+  pinNumber,
+  reconcilePins,
+  setImposedEffect
+} from "./index";
 
 // The gate is a SECOND coefficient vector on the node, not on the edges, so it has no provenance key. The
 // editor could therefore not tell whether typing into a gate cell would stick — and in two of three cases it
 // silently would NOT. This helper is the missing answer.
 describe("gateCoefficientState — who owns γ", () => {
-  const doc = exampleDocument("lalonde-fit-recover-2part")!;
+  const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
 
   it("DERIVED for the exposure: an imposed effect re-solves γ every commit", () => {
     expect(gateCoefficientState(doc, "Earnings_78", "In_program")).toBe("derived");
@@ -67,7 +75,7 @@ describe("gateCoefficientState — who owns γ", () => {
   });
 
   it("returns not-learned for a non-two-part outcome (there is no gate)", () => {
-    const additive = exampleDocument("lalonde-fit-recover")!;
+    const additive = legacyExampleDocument("lalonde-fit-recover")!;
     expect(gateCoefficientState(additive, "Earnings_78", "In_program")).toBe("not-learned");
   });
 });

@@ -1,10 +1,4 @@
-import type {
-  GraphDocument,
-  GraphEdge,
-  GraphModel,
-  GraphNode,
-  SimulationSpec
-} from "../types";
+import type { GraphEdge, GraphModel, GraphNode, LegacyGraphDocument, SimulationSpec } from "../types";
 import {
   normalizeEdgeMechanism,
   normalizeGraphDocumentMetadata,
@@ -13,7 +7,7 @@ import {
   normalizeVariableModel
 } from "./normalize";
 
-export function cloneDocument(document: GraphDocument): GraphDocument {
+export function cloneDocument(document: LegacyGraphDocument): LegacyGraphDocument {
   return {
     ...document,
     graph: cloneGraph(document.graph),

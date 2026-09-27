@@ -1,20 +1,20 @@
+import type {
+  EditableStatisticalFamily,
+  Expression,
+  GraphEdge,
+  GraphNode,
+  ModelDocument,
+  ParameterSpec,
+  StatisticalFactorIntent,
+  StatisticalModelIntent,
+  StatisticalRelationIntent
+} from "@nudagitty/core";
 import {
   addStatisticalRelation,
   replaceStatisticalFactorFamily,
   replaceStatisticalRelationBasis,
   updateStatisticalParameter,
   updateStatisticalRelation
-} from "@nudagitty/core";
-import type {
-  EditableStatisticalFamily,
-  Expression,
-  GraphDocumentV3,
-  GraphEdge,
-  GraphNode,
-  ParameterSpec,
-  StatisticalFactorIntent,
-  StatisticalModelIntent,
-  StatisticalRelationIntent
 } from "@nudagitty/core";
 
 const FAMILY_LABELS: Record<EditableStatisticalFamily, string> = {
@@ -183,7 +183,7 @@ function factorEquation(factor: StatisticalFactorIntent, relations: StatisticalR
 }
 
 export function GraphFactorEditor(props: {
-  document: GraphDocumentV3;
+  document: ModelDocument;
   node: GraphNode;
   defaultMean?: number;
   defaultSd?: number;
@@ -243,7 +243,7 @@ export function GraphFactorEditor(props: {
 }
 
 export function StatisticalRelationEditor(props: {
-  document: GraphDocumentV3;
+  document: ModelDocument;
   edge: GraphEdge;
   onChange: (model: StatisticalModelIntent) => void;
 }) {

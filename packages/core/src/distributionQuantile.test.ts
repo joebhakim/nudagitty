@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDistributionQuantile } from "./distributions";
+import { buildDistributionQuantile } from "./stats/distributions";
 
 describe("buildDistributionQuantile", () => {
   it("normal quantiles match the standard normal", () => {

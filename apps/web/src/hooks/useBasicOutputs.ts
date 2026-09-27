@@ -1,13 +1,12 @@
+import type { ExampleModel, LegacyGraphDocument, SimulationResult } from "@nudagitty/core";
 import { useMemo } from "react";
-import type { GraphDocument, SimulationResult } from "@nudagitty/core";
-import type { ExampleModel } from "@nudagitty/core";
-import type { OutputContext } from "../outputs/types";
-import type { ComputedCompletedOutput } from "../outputs/modules";
-import type { ScatterPair } from "../shared/pairs";
 import type { BasicDemoContext } from "../app/types";
 import { computeBinaryAdjustmentOutput } from "../compute/adjustmentOutput";
 import { computeBasicRelationSummary, formatActiveInterventions } from "../compute/relationSummary";
 import type { buildSimulationDerivedCache } from "../compute/scatterStats";
+import type { ComputedCompletedOutput } from "../outputs/modules";
+import type { OutputContext } from "../outputs/types";
+import type { ScatterPair } from "../shared/pairs";
 
 type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
 
@@ -21,7 +20,7 @@ export function useBasicOutputs(
   activeExample: ExampleModel | null,
   completedOutput: ComputedCompletedOutput | null,
   isBasicMode: boolean,
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   simulation: SimulationResult
 ) {
   const demoBinaryAdjustmentOutput = useMemo(() => computeBinaryAdjustmentOutput(outputContext, simulationDerived, defaultOutputPair), [defaultOutputPair, outputContext, simulationDerived]);

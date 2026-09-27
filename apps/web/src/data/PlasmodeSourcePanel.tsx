@@ -1,4 +1,4 @@
-import type { GraphDocumentV3 } from "@nudagitty/core";
+import type { ModelDocument } from "@nudagitty/core";
 import "./plasmode-source.css";
 
 type JointMode = "shared" | "independent";
@@ -6,12 +6,12 @@ type JointMode = "shared" | "independent";
 // The Plasmode tab of the Joint / DGM editor: the empirical mechanism for the confounder joint. Where
 // the Copula tab AUTHORS a parametric dependence, this one reports the wiring AND exposes the one knob
 // that matters — shared vs independent resampling (the mirror of dragging a copula's τ to zero).
-export function PlasmodeSourcePanel(props: { document: GraphDocumentV3; onSetJointMode: (datasetId: string, mode: JointMode) => void; fittable?: boolean; onFitDgp?: () => void }) {
+export function PlasmodeSourcePanel(props: { document: ModelDocument; onSetJointMode: (datasetId: string, mode: JointMode) => void; fittable?: boolean; onFitDgp?: () => void }) {
   const labelOf = (id: string) => props.document.graph.nodes.find((node) => node.id === id)?.label ?? id;
 
   const byDataset = new Map<string, {
     covariates: Array<{ nodeId: string; column: string }>;
-    blocks: Array<GraphDocumentV3["dgp"]["empiricalBlocks"][string]>;
+    blocks: Array<ModelDocument["dgp"]["empiricalBlocks"][string]>;
   }>();
   for (const block of Object.values(props.document.dgp.empiricalBlocks)) {
     let entry = byDataset.get(block.datasetId);

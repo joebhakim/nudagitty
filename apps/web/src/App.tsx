@@ -1,128 +1,21 @@
-import { fittedMarginals } from "./sources/fittedMarginals";
-import { DistributionResults } from "./sources/DistributionResults";
-import { activeDistributionSources, sourceFamilyLabel } from "@nudagitty/core";
-import { DistributionSummary } from "./sources/DistributionSummary";
-import { DistributionSourcePanel } from "./sources/DistributionSourcePanel";
-import CodeMirror from "@uiw/react-codemirror";
-import {
-  Background,
-  BackgroundVariant,
-  Controls,
-  ReactFlow,
-  ReactFlowProvider,
-  applyNodeChanges,
-  Handle,
-  Position,
-  useReactFlow,
-  useStore,
-  ViewportPortal
-} from "@xyflow/react";
-import type { Edge as FlowEdge, EdgeProps as FlowEdgeProps, Node as FlowNode, NodeChange, NodeProps as FlowNodeProps } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
-import { Group as PanelGroup, Panel, Separator as PanelResizeHandle } from "react-resizable-panels";
-import {
-  ArrowRight,
-  Braces,
-  Camera,
-  CirclePlus,
-  Download,
-  FilePlus2,
-  Info,
-  MousePointer2,
-  Presentation,
-  Redo2,
-  Share2,
-  Sigma,
-  Waypoints,
-  Table,
-  FileUp,
-  FlaskConical,
-  GraduationCap,
-  Lightbulb,
-  Palette,
-  Blend,
-  BookOpen,
-  Trash2,
-  Undo2,
-  Upload,
-  X
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  EXAMPLES,
-  addEdge,
-  applyDgpCommand,
-  addNode,
-  orphanDataColumns,
-  plasmodeSources,
-  residualDiagnostics,
-  documentDgpProvenance,
-  isExogenous,
-  replayState,
-  addCategoryDummiesV3,
-  addPointMassIndicatorV3,
-  analysisIntentFromLegacyGraph,
-  analysisPlanForQuestion,
-  withCoupling,
-  withoutCoupling,
-  simpleEdge,
-  directedParents,
-  analyzeGraph,
-  analyzeQuestionSpace,
-  causalGraphProjection,
-  coerceVariableValue,
-  createNewNodeId,
-  createNode,
-  defaultNodeDistribution,
-  deleteEdge,
-  deleteNode,
-  edgeId,
-  exampleDenouement,
-  exampleDocument,
-  exampleDocumentV3,
-  findEdge,
-  findNode,
-  normalizeVariableModel,
-  parseModel,
-  reconcileAnalysisOutcomeModel,
-  readTemplateParameter,
-  renameAnalysisNode,
-  renameNode,
-  normalizeEdgeMechanism,
-  normalizeNodeMechanism,
-  ownableResponseParameters,
-  mergeStatisticalModels,
-  statisticalModelFromEquationDgp,
-  runSimulation,
-  runGraphDocumentSimulation,
-  resolveDgp,
-  legacyComputationDocumentV3,
-  serializeModel,
-  setNodeRole,
-  updateNode,
-  upsertEdge,
-  withAnalysisPlan,
-  withQuestionMembership,
-  withGraph
-} from "@nudagitty/core";
 import type {
   AnalysisPlan,
   AnalysisReport,
   CopulaBlock,
+  DgpAuthoringCommand,
   EdgeMechanism,
   EffectKind,
-  OutcomeModelSpec,
-  GraphDocument,
-  GraphDocumentV3,
-  DgpAuthoringCommand,
   EquationFitFamily,
-  ParameterRef,
   GraphEdge,
   GraphModel,
   InferenceRunArtifact,
+  LegacyGraphDocument,
+  ModelDocument,
   NodeMechanism,
   NodeResponseLaw,
   NodeRoleFlags,
+  OutcomeModelSpec,
+  ParameterRef,
   Point,
   SimulationResult,
   SimulationSelectionCondition,
@@ -131,99 +24,148 @@ import type {
   ViewMode
 } from "@nudagitty/core";
 import {
-  CategoryOutcomePlot,
-  RiskCurvePlot,
-  binaryOutcomeSummaries,
-  binnedBinaryRiskSummaries,
-  categoryOutcomeDomain,
-  continuousOutcomeSummaries,
-  weightedPointMoments
-} from "./charts/CategoryOutcomePlot";
-import type { RiskBin, ScatterPoint } from "./charts/CategoryOutcomePlot";
-import { chartFrame, niceTicks, paddedDomain } from "./charts/chartFrame";
+  activeDistributionSources,
+  addCategoryDummiesV3,
+  addEdge,
+  addNode,
+  addPointMassIndicatorV3,
+  analysisIntentFromLegacyGraph,
+  analysisPlanForQuestion,
+  analyzeGraph,
+  analyzeQuestionSpace,
+  applyDgpCommand,
+  causalGraphProjection,
+  coerceVariableValue,
+  createNewNodeId,
+  createNode,
+  defaultNodeDistribution,
+  deleteEdge,
+  deleteNode,
+  documentDgpProvenance,
+  edgeId,
+  exampleDenouement,
+  exampleModelDocument,
+  EXAMPLES,
+  findEdge,
+  findNode,
+  isExogenous,
+  legacyComputationDocument,
+  mergeStatisticalModels,
+  normalizeEdgeMechanism,
+  normalizeNodeMechanism,
+  normalizeVariableModel,
+  orphanDataColumns,
+  ownableResponseParameters,
+  parseModel,
+  plasmodeSources,
+  readTemplateParameter,
+  reconcileAnalysisOutcomeModel,
+  renameAnalysisNode,
+  renameNode,
+  replayState,
+  residualDiagnostics,
+  runGraphDocumentSimulation,
+  serializeModel,
+  setNodeRole,
+  simpleEdge,
+  sourceFamilyLabel,
+  statisticalModelFromEquationDgp,
+  updateNode,
+  upsertEdge,
+  withAnalysisPlan,
+  withCoupling,
+  withoutCoupling,
+  withQuestionMembership
+} from "@nudagitty/core";
+import CodeMirror from "@uiw/react-codemirror";
+import "@xyflow/react/dist/style.css";
+import {
+  ArrowRight,
+  Blend,
+  BookOpen,
+  Braces,
+  Camera,
+  CirclePlus,
+  Download,
+  FilePlus2,
+  FileUp,
+  FlaskConical,
+  GraduationCap,
+  Info,
+  Lightbulb,
+  MousePointer2,
+  Palette,
+  Presentation,
+  Redo2,
+  Share2,
+  Sigma,
+  Table,
+  Trash2,
+  Undo2,
+  Upload,
+  Waypoints,
+  X
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from "react-resizable-panels";
 import { startEngagementMilestones, trackAnalyticsEvent, trackEditCommitted, trackInfoOverlayOpened } from "./analytics";
-import { DataTablePanel } from "./data/DataTablePanel";
-import { PlasmodeSourcePanel } from "./data/PlasmodeSourcePanel";
-import { ImportDataModal } from "./data/ImportDataModal";
-import { TutorialController } from "./tutorial/TutorialController";
-import { LALONDE_TUTORIAL, LALONDE_CONFOUNDERS, LALONDE_TREATMENT, LALONDE_OUTCOME } from "./tutorial/lalondeTutorial";
-import { displayNodeName } from "./outputs/estimand";
-import { EstimandFormula, NodeName } from "./outputs/EstimandFormula";
-import { NodeNamesProvider } from "./shared/NodeNames";
-import { WhatIfStrategySurvivalCurve } from "./outputs/modules";
-import type { BasicOutputPunchline, BasicOutputPunchlineMetric, ComputedCompletedOutput } from "./outputs/modules";
-import { DisambiguationMap } from "./outputs/DisambiguationMap";
-import { DgpInspector } from "./outputs/DgpInspector";
+import { CUSTOM_DENOUEMENT, EMPIRICAL_DRAW_DEFAULT, EMPIRICAL_DRAW_MIN, MAX_SHARE_URL_LENGTH } from "./app/constants";
+import type { ShareStatus } from "./app/types";
+import { useMediaQuery } from "./app/useMediaQuery";
+import { FlowGraphCanvas } from "./canvas/FlowGraphCanvas";
+import { statisticalEdgeDisplays } from "./canvas/statisticalEdgeDisplay";
+import type { CopulaCoupling, JointSourceCloud } from "./canvas/types";
+import { shouldShowAdjustedOutputColumn } from "./compute/adjustmentOutput";
+import { inferValueTypeFromMechanism } from "./compute/distributionPlot";
+import { nodeDisplayName } from "./compute/format";
+import { basicDemoRecommendedAdjustmentId, nodeAdjusted, resultPendingActive } from "./compute/relationSummary";
+import { buildSimulationDerivedCache } from "./compute/scatterStats";
+import { Checkbox, IconButton, ModuleFrame, RadioGroup, Section } from "./controls";
 import { CopulaBlockEditor } from "./copula/CopulaBlockEditor";
-import { ExampleInsightModal } from "./insights/ExampleInsightModal";
-import { exampleInsight } from "./insights/exampleInsights";
-import { OverlapInspector } from "./outputs/OverlapInspector";
-import type { OutputContext } from "./outputs/types";
-import { QuestionSpacePanel } from "./outputs/QuestionSpacePanel";
+import { DataTablePanel } from "./data/DataTablePanel";
+import { ImportDataModal } from "./data/ImportDataModal";
+import { PlasmodeSourcePanel } from "./data/PlasmodeSourcePanel";
+import { applyFamilyChange } from "./editors/familyChange";
+import { SelectionEditor } from "./editors/VariableEditor";
 import { ExampleExplanation } from "./examples/ExampleExplanation";
 import { ExampleMenu } from "./examples/ExampleMenu";
-import { PaperNetworkView } from "./papers/PaperNetworkView";
-import { K562_NETWORK_STUDY } from "./papers/k562Study";
-import type { WorkbenchMode } from "./shared/workbench";
-import {
-  SHARE_EXAMPLE_HASH_KEY,
-  WORKBENCH_ROUTE_PATH,
-  WORKSPACE_STORAGE_KEY,
-  createWorkbenchAutosave,
-  createWorkbenchSnapshot,
-  documentMatchesExample,
-  emptyStateDocument,
-  exampleIdFromPath,
-  exampleRoutePath,
-  hasDocumentShareHash,
-  loadPersistedWorkbenchState,
-  missingDatasets,
-  parseWorkbenchSnapshotText,
-  shareDropsImportedData,
-  snapshotFilename
-} from "./shared/appState";
-import type { BibliographyTopic, Selection, ToolMode } from "./shared/appState";
-import { reconcileScatterPair } from "./shared/pairs";
-import { useWorkbenchStore } from "./store/workbenchStore";
-import type {
-  ShareStatus
-} from "./app/types";
-import {
-  CUSTOM_DENOUEMENT,
-  EMPIRICAL_DRAW_DEFAULT,
-  EMPIRICAL_DRAW_MIN,
-  MAX_SHARE_URL_LENGTH
-} from "./app/constants";
-import {
-  arrowHeadGeometry,
-  edgeGeometry,
-  edgeMechanismDisplayStrength,
-  edgeVisibleStrokePath,
-  flowEdgeClassName,
-  flowNodePositionToGraphPoint,
-  graphPointToFlowPoint,
-  midpoint,
-  nodeBoundaryPoint,
-  unitVector
-} from "./canvas/edgeGeometry";
-import { useDerivedGraphs } from "./hooks/useDerivedGraphs";
-import { useCanvasOverlays } from "./hooks/useCanvasOverlays";
-import { useOutputComputations } from "./hooks/useOutputComputations";
 import { useAppTelemetry } from "./hooks/useAppTelemetry";
-import { useComputationWorkers } from "./hooks/useComputationWorkers";
-import { useUnifiedAdjustment } from "./hooks/useUnifiedAdjustment";
-import { useContinuousEffect } from "./hooks/useContinuousEffect";
 import { useBasicOutputs } from "./hooks/useBasicOutputs";
+import { useCanvasOverlays } from "./hooks/useCanvasOverlays";
+import { useComputationWorkers } from "./hooks/useComputationWorkers";
+import { useContinuousEffect } from "./hooks/useContinuousEffect";
+import { useDerivedGraphs } from "./hooks/useDerivedGraphs";
+import { useOutputComputations } from "./hooks/useOutputComputations";
 import { useOverlapDiagnostic } from "./hooks/useOverlapDiagnostic";
+import { useUnifiedAdjustment } from "./hooks/useUnifiedAdjustment";
+import { ExampleInsightModal } from "./insights/ExampleInsightModal";
+import { exampleInsight } from "./insights/exampleInsights";
+import { GraphInferencePanel } from "./modeling/GraphInferencePanel";
+import { loadInferenceArtifacts, saveInferenceArtifact } from "./modeling/runStore";
+import { DgpInspector } from "./outputs/DgpInspector";
+import { DisambiguationMap } from "./outputs/DisambiguationMap";
+import { displayNodeName } from "./outputs/estimand";
+import { WhatIfStrategySurvivalCurve } from "./outputs/modules";
+import { OverlapInspector } from "./outputs/OverlapInspector";
+import { QuestionSpacePanel } from "./outputs/QuestionSpacePanel";
+import type { OutputContext } from "./outputs/types";
+import { BibliographyPanel, EffectPanel, ImplicationPanel, SummaryPanel } from "./panels/analysis";
+import { AnalysisQuestionEditor } from "./panels/AnalysisPlanEditor";
+import { ChecksPanel } from "./panels/ChecksPanel";
+import { DataPrepNote } from "./panels/DataPrepNote";
+import { BasicExampleTabs, DemoResultPanel } from "./panels/demo";
 import {
-  adjustmentCutStep,
-  conditioningSliderBounds,
-  conditioningSliderStep,
-  defaultQuantileCuts,
-  positivityRows,
-  roundToStep,
-  sanitizeCutpoints
-} from "./compute/conditioning";
+  AnalysisSampleBanner,
+  clampDrawCount,
+  DesignModulePanel,
+  RoadmapTodoPanel,
+  ScenarioPanel,
+  SimulationDiagnosticsPanel
+} from "./panels/diagnostics";
+import { AdjustedOutputPanel } from "./panels/output";
+import { ScatterplotPanel } from "./panels/ScatterplotPanel";
+import { K562_NETWORK_STUDY } from "./papers/k562Study";
+import { PaperNetworkView } from "./papers/PaperNetworkView";
 import {
   compactShareUrlForDocument,
   downloadText,
@@ -235,48 +177,32 @@ import {
   tikzDocument
 } from "./share/exportDocument";
 import {
-  buildSimulationDerivedCache
-} from "./compute/scatterStats";
-import {
-  inferValueTypeFromMechanism
-} from "./compute/distributionPlot";
-import {
-  nodeDisplayName
-} from "./compute/format";
-import {
-  binaryAdjustmentExpander,
-  binaryAdjustmentStrata,
-  binaryContinuousAdjustmentStrata,
-  binaryContinuousGap,
-  binnedAdjustmentExpander,
-  binnedAdjustmentNode,
-  standardizedBinaryContinuousGap
-} from "./compute/stratification";
-import {
-  shouldShowAdjustedOutputColumn
-} from "./compute/adjustmentOutput";
-import {
-  basicDemoRecommendedAdjustmentId,
-  nodeAdjusted,
-  resultPendingActive
-} from "./compute/relationSummary";
-import { Checkbox, IconButton, ModuleFrame, RadioGroup, Section } from "./controls";
-import { FlowGraphCanvas } from "./canvas/FlowGraphCanvas";
-import { statisticalEdgeDisplays } from "./canvas/statisticalEdgeDisplay";
-import type { JointSourceCloud, CopulaCoupling } from "./canvas/types";
-import { applyFamilyChange } from "./editors/familyChange";
-import { DataPrepNote } from "./panels/DataPrepNote";
-import { SelectionEditor } from "./editors/VariableEditor";
-import { GraphInferencePanel } from "./modeling/GraphInferencePanel";
-import { loadInferenceArtifacts, saveInferenceArtifact } from "./modeling/runStore";
-import { useMediaQuery } from "./app/useMediaQuery";
-import { BibliographyPanel, EffectPanel, ImplicationPanel, SummaryPanel } from "./panels/analysis";
-import { AnalysisSampleBanner, DesignModulePanel, RoadmapTodoPanel, ScenarioPanel, SimulationDiagnosticsPanel, clampDrawCount } from "./panels/diagnostics";
-import { ScatterplotPanel } from "./panels/ScatterplotPanel";
-import { AnalysisQuestionEditor } from "./panels/AnalysisPlanEditor";
-import { ChecksPanel } from "./panels/ChecksPanel";
-import { AdjustedOutputPanel } from "./panels/output";
-import { BasicExampleTabs, DemoResultPanel } from "./panels/demo";
+  createWorkbenchAutosave,
+  createWorkbenchSnapshot,
+  documentMatchesExample,
+  emptyStateDocument,
+  exampleIdFromPath,
+  exampleRoutePath,
+  hasDocumentShareHash,
+  loadPersistedWorkbenchState,
+  missingDatasets,
+  parseWorkbenchSnapshotText,
+  SHARE_EXAMPLE_HASH_KEY,
+  shareDropsImportedData,
+  snapshotFilename,
+  WORKBENCH_ROUTE_PATH,
+  WORKSPACE_STORAGE_KEY
+} from "./shared/appState";
+import { NodeNamesProvider } from "./shared/NodeNames";
+import { reconcileScatterPair } from "./shared/pairs";
+import type { WorkbenchMode } from "./shared/workbench";
+import { DistributionResults } from "./sources/DistributionResults";
+import { DistributionSourcePanel } from "./sources/DistributionSourcePanel";
+import { DistributionSummary } from "./sources/DistributionSummary";
+import { fittedMarginals } from "./sources/fittedMarginals";
+import { useWorkbenchStore } from "./store/workbenchStore";
+import { LALONDE_CONFOUNDERS, LALONDE_OUTCOME, LALONDE_TREATMENT, LALONDE_TUTORIAL } from "./tutorial/lalondeTutorial";
+import { TutorialController } from "./tutorial/TutorialController";
 
 
 
@@ -286,7 +212,7 @@ function couplingId(blockId: string, a: string, b: string): string {
   return `${blockId}:${[a, b].sort().join("~")}`;
 }
 
-function fitFamilyFor(node: GraphDocument["graph"]["nodes"][number], mechanism: NodeMechanism): EquationFitFamily {
+function fitFamilyFor(node: LegacyGraphDocument["graph"]["nodes"][number], mechanism: NodeMechanism): EquationFitFamily {
   const valueType = normalizeVariableModel(node.variable).valueType;
   if (valueType === "binary") return "binary_logit";
   if (valueType === "proportion") return "proportion_logit";
@@ -296,8 +222,8 @@ function fitFamilyFor(node: GraphDocument["graph"]["nodes"][number], mechanism: 
 }
 
 function equationFitCommandForNode(
-  intent: GraphDocumentV3,
-  projection: GraphDocument,
+  intent: ModelDocument,
+  projection: LegacyGraphDocument,
   nodeId: string,
   requested?: ParameterRef[]
 ): DgpAuthoringCommand | null {
@@ -339,7 +265,7 @@ function equationFitCommandForNode(
   };
 }
 
-function fittableDgpIntent(intent: GraphDocumentV3): boolean {
+function fittableDgpIntent(intent: ModelDocument): boolean {
   return intent.graph.nodes.some((node) => {
     const outcome = intent.data.attachments.find((attachment) => attachment.nodeId === node.id);
     if (!outcome || intent.dgp.nodeSources[node.id]?.kind !== "empirical") return false;
@@ -372,7 +298,7 @@ export function App() {
   // Temporary public-type bridge for estimator/output modules. It contains resolved execution, never v2
   // pins/authored authority; all live authoring and provenance queries read authoringDocument directly.
   const document = useMemo(
-    () => legacyComputationDocumentV3(authoringDocument, focusedQuestion),
+    () => legacyComputationDocument(authoringDocument, focusedQuestion),
     [authoringDocument, focusedQuestion]
   );
   const history = useWorkbenchStore((state) => state.history);
@@ -1081,7 +1007,7 @@ export function App() {
   }, [commitCommands, document.title, modelText]);
 
   const loadExample = useCallback((id: string, navigation: "push" | "none" = "push") => {
-    const document = exampleDocumentV3(id);
+    const document = exampleModelDocument(id);
     if (!document) return;
     const example = EXAMPLES.find((candidate) => candidate.id === id);
     trackAnalyticsEvent("example_loaded", {
@@ -1094,7 +1020,7 @@ export function App() {
     if (navigation === "push") window.history.pushState(null, "", exampleRoutePath(id));
   }, [openDocument, workbenchMode]);
 
-  const loadSnapshotState = useCallback((nextDocument: GraphDocumentV3, nextExampleId: string | null, artifacts: InferenceRunArtifact[] = []) => {
+  const loadSnapshotState = useCallback((nextDocument: ModelDocument, nextExampleId: string | null, artifacts: InferenceRunArtifact[] = []) => {
     const canonical = documentMatchesExample(nextDocument, nextExampleId);
     openDocument(nextDocument, nextExampleId, !canonical);
     if (artifacts.length > 0) {
@@ -1585,7 +1511,7 @@ export function App() {
     window.history.pushState(null, "", WORKBENCH_ROUTE_PATH);
   }, [closePaperNetwork, openDocument]);
 
-  const importDataDocument = useCallback((nextDocument: GraphDocumentV3) => {
+  const importDataDocument = useCallback((nextDocument: ModelDocument) => {
     trackAnalyticsEvent("graph_action", { action: "import_csv" });
     closePaperNetwork();
     openDocument(nextDocument, null, true);

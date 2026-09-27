@@ -1,11 +1,11 @@
+import type { AnalysisPlan, ExampleModel, LegacyGraphDocument } from "@nudagitty/core";
 import { useMemo } from "react";
-import type { AnalysisPlan, ExampleModel, GraphDocument } from "@nudagitty/core";
-import type { OutputContext } from "../outputs/types";
-import type { ScatterPair } from "../shared/pairs";
-import { computeCompletedOutput, computeStructuralDiagnosis, observedSurvivalView } from "../outputs/modules";
-import { defaultScatterPair, reconcileScatterPair } from "../shared/pairs";
 import { computeBinaryAdjustmentOutput, computeBinaryContinuousAdjustmentOutput } from "../compute/adjustmentOutput";
 import type { buildSimulationDerivedCache } from "../compute/scatterStats";
+import { computeCompletedOutput, computeStructuralDiagnosis, observedSurvivalView } from "../outputs/modules";
+import type { OutputContext } from "../outputs/types";
+import type { ScatterPair } from "../shared/pairs";
+import { defaultScatterPair, reconcileScatterPair } from "../shared/pairs";
 
 type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
 
@@ -17,9 +17,9 @@ export function useOutputComputations(
   outputContext: OutputContext,
   simulationDerived: SimulationDerived,
   activeExample: ExampleModel | null,
-  computationDocument: GraphDocument,
+  computationDocument: LegacyGraphDocument,
   scatterPair: ScatterPair,
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   plan: AnalysisPlan
 ) {
   const completedOutput = useMemo(() => computeCompletedOutput(outputContext, activeExample?.outputModule ?? null), [activeExample?.outputModule, outputContext]);

@@ -1,5 +1,5 @@
+import type { AnalysisReport, GraphModel, LegacyGraphDocument } from "@nudagitty/core";
 import { useMemo } from "react";
-import type { AnalysisReport, GraphDocument, GraphModel } from "@nudagitty/core";
 import type { ModulationLink } from "../app/types";
 import { computeHighlightedEdges } from "../compute/viewTransforms";
 
@@ -12,7 +12,7 @@ export function useCanvasOverlays(
   showCausal: boolean,
   showBiasing: boolean,
   showAncestors: boolean,
-  document: GraphDocument
+  document: LegacyGraphDocument
 ) {
   // Keyed on analysisGraph (position-stable) not document.graph: edge highlighting is structural,
   // so a node drag should not re-run the path analysis.

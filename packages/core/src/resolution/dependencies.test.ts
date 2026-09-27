@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
-import {
-  constraintDependencySignature,
-  fitDependencySignature,
-  unitInputParameterRefs
-} from "./dependencies";
-import { exampleDocumentV3 } from "./examplesV3";
-import { parameterRefKey, type EquationFitSpec } from "./schemaV3";
+import { exampleModelDocument } from "../examples/documents";
+import { parameterRefKey, type EquationFitSpec } from "../model/types";
+import { constraintDependencySignature, fitDependencySignature, unitInputParameterRefs } from "./dependencies";
 import { resolveDgp } from "./resolveDgp";
 
 const EMPTY = { status: "unresolved" as const, parameters: [], artifacts: [], fits: {}, constraints: {} };
 
 function fixture() {
-  const document = exampleDocumentV3("lalonde-fit-recover-2part")!;
+  const document = exampleModelDocument("lalonde-fit-recover-2part")!;
   const fit = document.dgp.fits.find((candidate): candidate is EquationFitSpec =>
     candidate.kind === "equation" && candidate.nodeId === "Earnings_78")!;
   const constraint = document.dgp.constraints.find((candidate) => candidate.kind === "imposed_effect")!;

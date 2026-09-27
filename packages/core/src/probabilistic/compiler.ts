@@ -1,8 +1,8 @@
 import { distributionExpressions, logProbability, sampleDistribution } from "./distributions";
-import { evaluateExpression, expressionParameterIds, expressionVariableIds } from "./expression";
 import type { EvaluationContext } from "./expression";
-import { fingerprint, sigmoid } from "./math";
+import { expressionParameterIds, expressionVariableIds } from "./expression";
 import type { RandomSource } from "./math";
+import { fingerprint, sigmoid } from "./math";
 import type {
   DistributionSpec,
   ModelData,

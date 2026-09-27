@@ -1,14 +1,20 @@
-import type { GraphDocument, CategoricalEffectComparison, ContinuousEffectComparison, GMethodsComparison, OutcomeModelSpec } from "@nudagitty/core";
-import { ContinuousEffectReadout } from "../outputs/ContinuousEffectReadout";
-import { CategoricalEffectReadout } from "../outputs/CategoricalEffectReadout";
-import type { ScatterPoint } from "../charts/CategoryOutcomePlot";
-import { AuxEstimand, UnifiedAdjustmentReadout, computeStructuralDiagnosis } from "../outputs/modules";
-import type { ComputedCompletedOutput } from "../outputs/modules";
-import { CompletedOutputPanel } from "../outputs/CompletedOutputPanel";
-import { OutputDocument, type OutputBlock, type OutputMode } from "../outputs/OutputDocument";
-import { OutcomeModelEditor } from "../outputs/OutcomeModelEditor";
-import { resultPendingActive } from "../compute/relationSummary";
+import type {
+  CategoricalEffectComparison,
+  ContinuousEffectComparison,
+  GMethodsComparison,
+  LegacyGraphDocument,
+  OutcomeModelSpec
+} from "@nudagitty/core";
 import type { BinaryAdjustmentOutput, BinaryContinuousAdjustmentOutput, ResultPendingState } from "../app/types";
+import type { ScatterPoint } from "../charts/CategoryOutcomePlot";
+import { resultPendingActive } from "../compute/relationSummary";
+import { CategoricalEffectReadout } from "../outputs/CategoricalEffectReadout";
+import { CompletedOutputPanel } from "../outputs/CompletedOutputPanel";
+import { ContinuousEffectReadout } from "../outputs/ContinuousEffectReadout";
+import type { ComputedCompletedOutput } from "../outputs/modules";
+import { AuxEstimand, computeStructuralDiagnosis, UnifiedAdjustmentReadout } from "../outputs/modules";
+import { OutcomeModelEditor } from "../outputs/OutcomeModelEditor";
+import { OutputDocument, type OutputBlock, type OutputMode } from "../outputs/OutputDocument";
 import { ResultsPendingNotice } from "./ScatterplotPanel";
 
 export function AdjustedOutputPanel(props: {
@@ -22,7 +28,7 @@ export function AdjustedOutputPanel(props: {
   categoricalEffect?: { comparison: CategoricalEffectComparison; xLabel: string; yLabel: string } | null;
   outcomeModelSpec?: OutcomeModelSpec;
   onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void;
-  document?: GraphDocument;
+  document?: LegacyGraphDocument;
   pending?: ResultPendingState;
   mode?: OutputMode;
   identificationValid?: boolean;

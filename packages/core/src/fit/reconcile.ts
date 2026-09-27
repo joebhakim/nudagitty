@@ -1,14 +1,9 @@
-import type { GraphDocument } from "../types";
-import { reconcileSimulationSpec } from "../graph";
+import { documentDatasetAccess } from "../compatibility/datasetAccess";
+import { type DatasetAccess } from "../data/identity";
+import { reconcileSimulationSpec } from "../graph/index";
 import { applyEffectPatch, solveImposedPatch } from "../imposedEffect/patch";
-import { documentDatasetAccess, type DatasetAccess } from "./datasetAccess";
-import {
-  applyFitPatches,
-  fitPinnedNode,
-  type FitPatch,
-  type FitSolution,
-  type GateFitSolution
-} from "./pinnedNode";
+import type { LegacyGraphDocument } from "../types";
+import { applyFitPatches, fitPinnedNode, type FitPatch, type FitSolution, type GateFitSolution } from "./pinnedNode";
 
 const fitCache = new Map<string, FitSolution>();
 const gateCache = new Map<string, GateFitSolution>();
@@ -25,7 +20,7 @@ export interface ReconcileConvergence {
 }
 
 export interface ReconcileResult {
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   changed: string[];
   convergence: ReconcileConvergence;
 }
@@ -37,7 +32,7 @@ export interface ReconcilePolicy {
 
 const DEFAULT_MAX_ITERATIONS = 9;
 
-function fittedNodes(document: GraphDocument, pinSet: Set<string>): string[] {
+function fittedNodes(document: LegacyGraphDocument, pinSet: Set<string>): string[] {
   const nodes = new Set<string>();
   for (const key of pinSet) {
     if (key.startsWith("e:")) {
@@ -50,7 +45,7 @@ function fittedNodes(document: GraphDocument, pinSet: Set<string>): string[] {
   return [...nodes];
 }
 
-function normalizeAfterPatch(document: GraphDocument, carriedDatasets: GraphDocument["simulation"]["datasets"]): void {
+function normalizeAfterPatch(document: LegacyGraphDocument, carriedDatasets: LegacyGraphDocument["simulation"]["datasets"]): void {
   document.simulation = reconcileSimulationSpec(document.graph, document.simulation);
   if (carriedDatasets) document.simulation.datasets = carriedDatasets;
 }
@@ -59,7 +54,7 @@ function normalizeAfterPatch(document: GraphDocument, carriedDatasets: GraphDocu
  * Explicit fixed-point engine: fit pinned equations, solve the imposed effect, and repeat only when that
  * solve moved its derived coefficients. The iteration guard is part of the result rather than silent state.
  */
-export function reconcilePinsWithPolicy(input: GraphDocument, policy: ReconcilePolicy = {}): ReconcileResult {
+export function reconcilePinsWithPolicy(input: LegacyGraphDocument, policy: ReconcilePolicy = {}): ReconcileResult {
   const pinSet = new Set(input.metadata.pins ?? []);
   if (pinSet.size === 0) {
     return {
@@ -114,6 +109,6 @@ export function reconcilePinsWithPolicy(input: GraphDocument, policy: ReconcileP
 }
 
 /** Public compatibility name. The legacy depth argument now only reduces the explicit iteration budget. */
-export function reconcilePins(input: GraphDocument, legacyDepth = 0): ReconcileResult {
+export function reconcilePins(input: LegacyGraphDocument, legacyDepth = 0): ReconcileResult {
   return reconcilePinsWithPolicy(input, { maxIterations: Math.max(1, DEFAULT_MAX_ITERATIONS - legacyDepth) });
 }

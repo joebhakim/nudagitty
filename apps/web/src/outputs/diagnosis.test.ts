@@ -1,10 +1,10 @@
+import { analyzeGraph, legacyExampleDocument, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
-import { analyzeGraph, exampleDocument, runSimulation } from "@nudagitty/core";
 import { computeStructuralDiagnosis } from "./modules";
 
 describe("computeStructuralDiagnosis on Lord's paradox", () => {
   it("reads the gain-score pattern as an estimand split (Lord's), not generic confounding", () => {
-    const document = exampleDocument("lords-paradox");
+    const document = legacyExampleDocument("lords-paradox");
     if (!document) throw new Error("missing");
     const simulation = runSimulation(document.graph, document.simulation);
     const analysis = analyzeGraph(document.graph);
@@ -27,7 +27,7 @@ describe("computeStructuralDiagnosis on Lord's paradox", () => {
   });
 
   it("does not claim partial adjustment identifies the policy example", () => {
-    const document = exampleDocument("policy-event-study");
+    const document = legacyExampleDocument("policy-event-study");
     if (!document) throw new Error("missing");
     const simulation = runSimulation(document.graph, document.simulation);
     const analysis = analyzeGraph(document.graph);

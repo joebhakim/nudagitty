@@ -1,21 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { applyDgpCommand } from "../resolution/commandsV3";
-import { exampleDocumentV3 } from "../resolution/examplesV3";
-import { parameterAuthorityForRef } from "../resolution/provenanceV3";
-import {
-  dataImpliedEffectV3,
-  imposableEffectV3,
-  imposedEffectContextV3,
-  imposedEffectEdgeV3,
-  suggestImposedShareV3
-} from "./v3";
+import { exampleModelDocument } from "../examples/documents";
+import { applyDgpCommand } from "../model/commands";
+import { parameterAuthorityForRef } from "../model/provenance";
+import { dataImpliedEffectV3, imposableEffectV3, imposedEffectContextV3, imposedEffectEdgeV3, suggestImposedShareV3 } from "./v3";
 
 const EXPOSURE = "In_program";
 const OUTCOME = "Earnings_78";
 
 describe("native schema-v3 imposed-effect queries", () => {
   it("reads the active constraint and its derived owners without v2 metadata", () => {
-    const document = exampleDocumentV3("lalonde-fit-recover-2part")!;
+    const document = exampleModelDocument("lalonde-fit-recover-2part")!;
     const active = imposedEffectEdgeV3(document)!;
     expect(active.exposure).toBe(EXPOSURE);
     expect(active.outcome).toBe(OUTCOME);
@@ -28,7 +22,7 @@ describe("native schema-v3 imposed-effect queries", () => {
   });
 
   it("derives the data-based shape suggestion from attachments and exact assets", () => {
-    const document = exampleDocumentV3("lalonde-fit-recover-2part")!;
+    const document = exampleModelDocument("lalonde-fit-recover-2part")!;
     const implied = dataImpliedEffectV3(document, EXPOSURE, OUTCOME)!;
     expect(implied.gamma).toBeGreaterThan(0);
     expect(implied.delta).toBeLessThan(-0.3);
@@ -38,7 +32,7 @@ describe("native schema-v3 imposed-effect queries", () => {
   });
 
   it("offers the effect edge after its constraint is explicitly cleared", () => {
-    const document = exampleDocumentV3("lalonde-fit-recover-2part")!;
+    const document = exampleModelDocument("lalonde-fit-recover-2part")!;
     const active = imposedEffectEdgeV3(document)!;
     const cleared = applyDgpCommand(document, { kind: "clear_constraint", constraintId: active.constraint.id });
     expect(cleared.ok).toBe(true);

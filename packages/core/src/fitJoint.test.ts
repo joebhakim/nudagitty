@@ -1,11 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fitGaussianJoint, fitPairwiseTau, nearestCorrelation } from "./fitJoint";
 // fitPairwiseTau subsamples by an even stride; comparing against a first-N slice is a different subset. Use
 // the SAME estimator on both sides so the test measures the FIT, not the subsample choice.
-import { prepareCopulaBlock, drawCopulaBlockSample } from "./copulaVine";
-import { createSeededRandomSource } from "./distributions";
-import { kendallTauB, spearmanCorrelation } from "./stats/rank";
 import { LALONDE_OBS_DATASET } from "./data/lalonde-obs";
+import { drawCopulaBlockSample, prepareCopulaBlock } from "./stats/copula/vine";
+import { createSeededRandomSource } from "./stats/distributions";
+import { spearmanCorrelation } from "./stats/rank";
 import type { NodeDistribution } from "./types";
 
 /**

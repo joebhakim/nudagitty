@@ -1,18 +1,18 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, exampleDocument } from "../examples";
-import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
+import { legacyComputationDocument } from "../compatibility/computationDocument";
+import { migrateGraphDocumentV2 } from "../compatibility/migrateV2";
+import { EXAMPLES, legacyExampleDocument } from "../examples/index";
+import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
+import { hydrateModelDocument } from "../model/lifecycle";
 import { runResolvedSimulation, runSimulation } from "../simulation/core";
-import { hydrateGraphDocumentV3 } from "./lifecycleV3";
 import { lowerResolvedDgp } from "./lowerResolvedDgp";
-import { migrateGraphDocumentV2 } from "./migrateV2";
-import { legacyComputationDocumentV3 } from "./projectionV2";
 
 describe("internal ResolvedDgp execution lowering", () => {
   it("projects canonical response laws and equation mechanisms for every curated example", () => {
     for (const example of EXAMPLES) {
-      const original = exampleDocument(example.id)!;
-      const hydrated = hydrateGraphDocumentV3(migrateGraphDocumentV2(original).document);
+      const original = legacyExampleDocument(example.id)!;
+      const hydrated = hydrateModelDocument(migrateGraphDocumentV2(original).document);
       if (!hydrated) throw new Error(`${example.id}: migration could not be hydrated`);
       const { document: migrated, resolution } = hydrated;
       if (!resolution.execution.ok) throw new Error(`${example.id}: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
@@ -40,12 +40,12 @@ describe("internal ResolvedDgp execution lowering", () => {
       "fit-joint-perturb",
       "case-control-selection"
     ]) {
-      const original = exampleDocument(id)!;
-      const hydrated = hydrateGraphDocumentV3(migrateGraphDocumentV2(original).document);
+      const original = legacyExampleDocument(id)!;
+      const hydrated = hydrateModelDocument(migrateGraphDocumentV2(original).document);
       if (!hydrated) throw new Error(`${id}: migration could not be hydrated`);
       const { document: migrated, resolution } = hydrated;
       if (!resolution.execution.ok) throw new Error(`${id}: ${resolution.diagnostics.map((item) => item.message).join(" | ")}`);
-      const compatibility = legacyComputationDocumentV3(migrated);
+      const compatibility = legacyComputationDocument(migrated);
       const projected = runSimulation(compatibility.graph, compatibility.simulation);
       const direct = runResolvedSimulation(resolution.execution, migrated.scenario);
       expect(sampleHash(direct), id).toBe(sampleHash(projected));

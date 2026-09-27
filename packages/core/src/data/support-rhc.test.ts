@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { analyzeQuestionSpace } from "../analysis";
-import { csvFromDataset, DATASETS } from "../datasets";
-import { exampleDocument } from "../examples";
-import { datasetFingerprint } from "../fit/datasetAccess";
-import { exampleDocumentV3 } from "../resolution/examplesV3";
+import { analyzeQuestionSpace } from "../analysis/graph";
+import { exampleModelDocument } from "../examples/documents";
+import { legacyExampleDocument } from "../examples/index";
 import { resolveDgp } from "../resolution/resolveDgp";
-import { runSimulation } from "../simulation";
+import { runSimulation } from "../simulation/index";
+import { csvFromDataset } from "./csv";
+import { datasetFingerprint } from "./identity";
+import { DATASETS } from "./registry";
 
 describe("SUPPORT RHC observed dataset", () => {
   it("retains the canonical 5,735 x 62 table and source encodings", () => {
@@ -39,7 +40,7 @@ describe("SUPPORT RHC observed dataset", () => {
   });
 
   it("loads as a three-outcome observed replay with no authored effect", () => {
-    const document = exampleDocument("wip-support-rhc");
+    const document = legacyExampleDocument("wip-support-rhc");
     if (!document) throw new Error("missing SUPPORT example");
     const questions = analyzeQuestionSpace(document.graph);
     expect(questions.exposures).toEqual(["RHC_24h"]);
@@ -57,7 +58,7 @@ describe("SUPPORT RHC observed dataset", () => {
     expect(simulation.diagnostics.some((message) => message.startsWith("Simulation disabled"))).toBe(false);
     expect(simulation.nodeStates.RHC_24h?.empirical.samples.length).toBe(1600);
 
-    const current = exampleDocumentV3("wip-support-rhc");
+    const current = exampleModelDocument("wip-support-rhc");
     expect(current?.analysis.questionSpace).toEqual({
       exposureCandidates: ["RHC_24h"],
       outcomeCandidates: ["Death_30d", "Days_alive_30d", "Death_180d"]

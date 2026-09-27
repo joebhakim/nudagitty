@@ -1,7 +1,7 @@
+import type { ContinuousEffectComparison, OutcomeModelSpec } from "@nudagitty/core";
+import { createLegacyGraphDocument, createNode } from "@nudagitty/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createGraphDocument, createNode } from "@nudagitty/core";
-import type { ContinuousEffectComparison, OutcomeModelSpec } from "@nudagitty/core";
 import { ContinuousEffectReadout } from "./ContinuousEffectReadout";
 
 const outcomeModelSpec: OutcomeModelSpec = {
@@ -40,7 +40,7 @@ const comparison: ContinuousEffectComparison = {
 
 describe("ContinuousEffectReadout outcome model", () => {
   it("shows the shared response, per-predictor shapes, and modifier controls", () => {
-    const document = createGraphDocument({ nodes: [
+    const document = createLegacyGraphDocument({ nodes: [
       createNode("Dose", { x: 0, y: 0 }, { exposure: true }),
       createNode("Severity", { x: 0, y: 0 }, { adjusted: true }),
       createNode("Recovery", { x: 0, y: 0 }, { outcome: true })

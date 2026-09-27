@@ -547,7 +547,7 @@ export interface SimulationConditioningSummary {
   effectiveSampleSize: number | null;
 }
 
-export interface GraphDocument {
+export interface LegacyGraphDocument {
   schemaVersion: 2;
   id: string;
   title: string;
@@ -558,7 +558,7 @@ export interface GraphDocument {
 }
 
 export interface ParsedModel {
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   warnings: string[];
 }
 

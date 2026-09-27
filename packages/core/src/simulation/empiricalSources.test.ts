@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { documentFromDataFrame, setPlasmodeJointMode } from "../dataImport";
-import { parseCsvToDataFrame } from "../dataframe";
-import { createSeededRandomSource } from "../distributions";
-import { normalizeNodeMechanism } from "../graph";
+import { parseCsvToDataFrame } from "../data/frame";
+import { documentFromDataFrame, setPlasmodeJointMode } from "../data/import";
+import { normalizeNodeMechanism } from "../graph/index";
+import { createSeededRandomSource } from "../stats/distributions";
 import { compilePreparedModel, runPreparedCompiledForward } from "./compiled";
 import { runPreparedCanonicalForward } from "./forward";
 import { prepareLegacyDgp as prepareDgp } from "./prepare";

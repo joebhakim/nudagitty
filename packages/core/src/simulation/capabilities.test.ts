@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createSeededRandomSource } from "../distributions";
-import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { parseModel } from "../parser";
-import {
-  buildPreparedLinearGaussianJointResult,
-  conditionPreparedLinearGaussianJointResult
-} from "./analytic";
+import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
+import { parseModel } from "../graph/parser";
+import { createSeededRandomSource } from "../stats/distributions";
+import { buildPreparedLinearGaussianJointResult, conditionPreparedLinearGaussianJointResult } from "./analytic";
 import { compilePreparedModelResult } from "./compiled";
 import { runSimulation } from "./core";
 import { simulatePreparedLinearGaussianImportanceResult } from "./empirical";

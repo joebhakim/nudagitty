@@ -81,15 +81,19 @@ Move-only changes do not count as test reduction. Keep enough existing coverage 
 
 ## 2. Data and document ownership
 
-- [ ] Separate dataset registry/assets/fingerprints from graph bindings, picker copy, and CSV presentation; break the data import cycle.
-- [ ] Move generic document construction out of example loading.
-- [ ] Establish one current document API; isolate versioned decoding and legacy projections at compatibility boundaries.
-- [ ] Convert live callers before removing older lifecycle paths; preserve serialized versions and project semantics.
-- [ ] Make public exports intentional; internal modules import their owner directly, not the all-purpose core barrel.
-- [ ] Resolve graph clone/default/normalize/manipulate cycles by assigning lower-level ownership.
+- [x] Separate dataset registry/assets/fingerprints from graph bindings, picker copy, and CSV presentation; break the data import cycle.
+- [x] Move generic document construction out of example loading.
+- [x] Establish one current document API; isolate versioned decoding and legacy projections at compatibility boundaries.
+- [x] Convert live callers before removing older lifecycle paths; preserve serialized versions and project semantics.
+- [x] Make public exports intentional; internal modules import their owner directly, not the all-purpose core barrel.
+- [x] Resolve graph clone/default/normalize/manipulate cycles by assigning lower-level ownership.
 
 Exit: ordinary data lookup and document construction do not depend on fitting, example content,
 or legacy adapters. Current application callers have one document lifecycle.
+
+Stage 2 validation: all 559 tests, typecheck, production build and five browser workflows pass.
+Core has zero runtime import cycles; `npm run check:boundaries` protects low-level data and constructor ownership.
+Legacy projections remain explicit read adapters for existing estimators and old formats.
 
 ## 3. Numerical routines and fitting
 

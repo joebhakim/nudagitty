@@ -1,6 +1,6 @@
-import { normalizeEdgeMechanism } from "../graph";
-import type { DgpConstraint, FitSpec, GraphDocumentV3, ResolutionArtifactRef, ResolutionDiagnostic } from "./schemaV3";
-import { artifactRefKey, parameterRefKey } from "./schemaV3";
+import { normalizeEdgeMechanism } from "../graph/index";
+import type { DgpConstraint, FitSpec, ModelDocument, ResolutionArtifactRef, ResolutionDiagnostic } from "../model/types";
+import { artifactRefKey, parameterRefKey } from "../model/types";
 
 export type ResolutionUnit =
   | { kind: "fit"; id: string; spec: FitSpec }
@@ -8,7 +8,7 @@ export type ResolutionUnit =
 
 /** Structural schema validation. It reports intent defects without reading assets or estimating anything. */
 export function validateDgpStructure(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   ownableKeys: Set<string>,
   parameterCounts: Map<string, number>,
   diagnostics: ResolutionDiagnostic[],
@@ -71,7 +71,7 @@ export function validateDgpStructure(
     }
   }
   const empiricalMembership = new Map<string, string>();
-  const empiricalById = new Map<string, GraphDocumentV3["dgp"]["empiricalBlocks"][string]>();
+  const empiricalById = new Map<string, ModelDocument["dgp"]["empiricalBlocks"][string]>();
   for (const [key, block] of Object.entries(document.dgp.empiricalBlocks)) {
     if (key !== block.id || empiricalById.has(block.id)) {
       diagnostics.push(error("invalid_block", `Empirical block key ${key} does not uniquely match ID ${block.id}.`, { blockId: block.id }));
@@ -112,7 +112,7 @@ export function validateDgpStructure(
     }
   }
   const copulaMembership = new Map<string, string>();
-  const copulaById = new Map<string, GraphDocumentV3["dgp"]["copulaBlocks"][number]>();
+  const copulaById = new Map<string, ModelDocument["dgp"]["copulaBlocks"][number]>();
   for (const block of document.dgp.copulaBlocks) {
     if (copulaById.has(block.id) || empiricalById.has(block.id)) {
       diagnostics.push(error("invalid_block", `Source block ID ${block.id} is not unique.`, { blockId: block.id }));
@@ -209,7 +209,7 @@ export function validateDgpStructure(
 
 /** Cross-check solver producers against the parameter and artifact authority ledgers. */
 export function validateDgpAuthorities(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   units: Map<string, ResolutionUnit>,
   producerByParameter: Map<string, string>,
   producerByArtifact: Map<string, string>,
@@ -292,10 +292,10 @@ export function validateDgpAuthorities(
 }
 
 function validateFits(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   nodeIds: Set<string>,
-  edgeById: Map<string, GraphDocumentV3["graph"]["edges"][number]>,
-  copulaById: Map<string, GraphDocumentV3["dgp"]["copulaBlocks"][number]>,
+  edgeById: Map<string, ModelDocument["graph"]["edges"][number]>,
+  copulaById: Map<string, ModelDocument["dgp"]["copulaBlocks"][number]>,
   diagnostics: ResolutionDiagnostic[],
   invalidUnits: Set<string>
 ): void {
@@ -386,9 +386,9 @@ function validateFits(
 }
 
 function validateConstraints(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   nodeIds: Set<string>,
-  edgeById: Map<string, GraphDocumentV3["graph"]["edges"][number]>,
+  edgeById: Map<string, ModelDocument["graph"]["edges"][number]>,
   diagnostics: ResolutionDiagnostic[],
   invalidUnits: Set<string>
 ): void {
@@ -419,7 +419,7 @@ function validateConstraints(
 }
 
 function validateFitAttachment(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   fitId: string,
   datasetId: string,
   ref: { nodeId: string; attachmentId: string },

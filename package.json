@@ -20,7 +20,8 @@
     "typecheck": "tsc -b",
     "test:all": "NUDAGITTY_TEST_SUITE=all vitest run",
     "test:scientific": "NUDAGITTY_TEST_SUITE=scientific vitest run",
-    "test:compatibility": "NUDAGITTY_TEST_SUITE=compatibility vitest run"
+    "test:compatibility": "NUDAGITTY_TEST_SUITE=compatibility vitest run",
+    "check:boundaries": "node scripts/check-boundaries.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",

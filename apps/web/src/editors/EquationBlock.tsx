@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import type {
+  GraphEdge,
+  GraphNode,
+  ModelDocument,
+  NodeMechanism,
+  NodeResponseLaw,
+  NodeResponseParameter,
+  ParameterRef,
+  VariableModel
+} from "@nudagitty/core";
 import { normalizeVariableModel, parameterAuthorityForRef } from "@nudagitty/core";
-import type { GraphDocumentV3, GraphEdge, GraphNode, NodeMechanism, NodeResponseLaw, NodeResponseParameter, ParameterRef, VariableModel } from "@nudagitty/core";
-import { responseLawId, responseLawOptionsByFamily } from "./generationSemantics";
+import { useEffect, useRef, useState } from "react";
 import type { ResponseLawOption } from "./generationSemantics";
+import { responseLawId, responseLawOptionsByFamily } from "./generationSemantics";
 
 // The generation block rendered as the node's REAL structural equation. The generative form is the thing
 // worth teaching (a binary node is a logistic; a two-part outcome is a gate × an exp()), so we show it
@@ -20,7 +29,7 @@ const STATE_NOTE: Record<DepState, string> = {
 };
 const STATES: DepState[] = ["not-learned", "fitted", "authored"];
 
-export function depStateOf(document: GraphDocumentV3, ref: ParameterRef): DepState {
+export function depStateOf(document: ModelDocument, ref: ParameterRef): DepState {
   const authority = parameterAuthorityForRef(document, ref);
   if (authority?.kind === "fitted") return "fitted";
   if (authority?.kind === "authored" || authority?.kind === "derived") return "authored";
@@ -160,7 +169,7 @@ function ResponseLawPicker(props: { value: NodeResponseLaw; onChange: (option: R
 
 export function EquationBlock(props: {
   node: GraphNode;
-  document: GraphDocumentV3;
+  document: ModelDocument;
   mechanism: NodeMechanism;
   isData: boolean;
   parents: ParentTerm[];

@@ -1,7 +1,7 @@
-import { useEffect } from "react";
-import type { Dispatch, SetStateAction } from "react";
+import type { AnalysisReport, GraphModel, InferenceRunArtifact, ModelDocument, SimulationResult } from "@nudagitty/core";
 import { analyzeGraph, runGraphDocumentSimulation } from "@nudagitty/core";
-import type { AnalysisReport, GraphDocumentV3, GraphModel, InferenceRunArtifact, SimulationResult } from "@nudagitty/core";
+import type { Dispatch, SetStateAction } from "react";
+import { useEffect } from "react";
 import { WORKER_FALLBACK_MS } from "../app/constants";
 
 interface ComputationWorkersArgs {
@@ -10,7 +10,7 @@ interface ComputationWorkersArgs {
   setAnalysis: Dispatch<SetStateAction<AnalysisReport>>;
   setAnalysisResultSignature: Dispatch<SetStateAction<string>>;
   simulationSignature: string;
-  simulationDocument: GraphDocumentV3;
+  simulationDocument: ModelDocument;
   simulationArtifacts: Readonly<Record<string, InferenceRunArtifact>>;
   setSimulation: Dispatch<SetStateAction<SimulationResult>>;
   setSimulationResultSignature: Dispatch<SetStateAction<string>>;

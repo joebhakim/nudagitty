@@ -1,16 +1,16 @@
-import type { GraphDocument, ImposedEffect } from "../types";
-import { cloneDocument } from "../graph";
 import { drawnDataParents, nodeColumn } from "../fit/dataBinding";
 import { edgeKey } from "../fit/keys";
 import { reconcilePins } from "../fit/reconcile";
 import { authorNumber, pinNodeEquation } from "../fit/stateTransitions";
+import { cloneDocument } from "../graph/index";
+import type { ImposedEffect, LegacyGraphDocument } from "../types";
 import { suggestImposedShare } from "./estimation";
 
 /**
  * Re-author the imposed effect's STORY (how much of it runs through the extensive margin) or its TARGET.
  * You never set γ/δ — reconcilePins derives them. The share is clamped to what the data can deliver.
  */
-export function setImposedEffect(input: GraphDocument, patch: Partial<ImposedEffect>): GraphDocument {
+export function setImposedEffect(input: LegacyGraphDocument, patch: Partial<ImposedEffect>): LegacyGraphDocument {
   const current = input.metadata.imposedEffect;
   if (!current) return input;
   const next = { ...current, ...patch };
@@ -43,7 +43,7 @@ export function setImposedEffect(input: GraphDocument, patch: Partial<ImposedEff
  *  2. the effect edge is marked AUTHORED — a PINNED edge means "learn the effect from data", which is the
  *     circularity above, and applyImposed deliberately stands down when it sees one.
  */
-export function imposeEffect(input: GraphDocument, spec: { exposure: string; outcome: string; target: number; extensiveShare?: number }): GraphDocument {
+export function imposeEffect(input: LegacyGraphDocument, spec: { exposure: string; outcome: string; target: number; extensiveShare?: number }): LegacyGraphDocument {
   const edge = input.graph.edges.find((e) => e.source === spec.exposure && e.target === spec.outcome && e.kind === "directed");
   if (!edge || !Number.isFinite(spec.target)) return input;
 
@@ -70,7 +70,7 @@ export function imposeEffect(input: GraphDocument, spec: { exposure: string; out
 }
 
 /** Stop imposing. The coefficients keep their last derived values, but they are now yours (authored). */
-export function clearImposedEffect(input: GraphDocument): GraphDocument {
+export function clearImposedEffect(input: LegacyGraphDocument): LegacyGraphDocument {
   if (!input.metadata.imposedEffect) return input;
   const document = cloneDocument(input);
   delete document.metadata.imposedEffect;

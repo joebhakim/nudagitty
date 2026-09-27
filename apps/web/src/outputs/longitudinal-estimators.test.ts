@@ -1,5 +1,5 @@
+import { analyzeGraph, legacyExampleDocument, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
-import { analyzeGraph, exampleDocument, runSimulation } from "@nudagitty/core";
 import { computeCompletedOutput } from "./modules";
 
 // Regression guard for the continuous-confounder fix: the g-methods estimators
@@ -12,7 +12,7 @@ import { computeCompletedOutput } from "./modules";
 // so these numbers are deterministic.
 
 function estimates(id: string) {
-  const document = exampleDocument(id);
+  const document = legacyExampleDocument(id);
   if (!document) throw new Error(`missing example ${id}`);
   const simulation = runSimulation(document.graph, document.simulation);
   const analysis = analyzeGraph(document.graph);

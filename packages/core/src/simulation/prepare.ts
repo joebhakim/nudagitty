@@ -1,12 +1,12 @@
-import { topologicalOrder } from "../analysis";
-import { copulaBlockStatuses } from "../copulaActivation";
-import type { CopulaBlockStatus } from "../copulaActivation";
-import { prepareCopulaBlock } from "../copulaVine";
-import type { PreparedCopulaBlock } from "../copulaVine";
-import { registerRuntimeDataset } from "../datasets";
-import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
+import { topologicalOrder } from "../analysis/graph";
+import { registerRuntimeDataset } from "../data/registry";
+import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
+import type { CopulaBlockStatus } from "../model/sources/copulaPolicy";
+import { copulaBlockStatuses } from "../model/sources/copulaPolicy";
+import type { ScenarioSpec } from "../model/types";
 import type { ResolvedDgp, ResolvedEdgeRealization } from "../resolution/resolvedDgp";
-import type { ScenarioSpec } from "../resolution/schemaV3";
+import type { PreparedCopulaBlock } from "../stats/copula/vine";
+import { prepareCopulaBlock } from "../stats/copula/vine";
 import type {
   CopulaBlock,
   EdgeMechanism,
@@ -18,18 +18,14 @@ import type {
   SimulationSpec,
   VariableModel
 } from "../types";
-import { activeSelectionConditions } from "./conditioning";
-import { derivePreparedDgpCapabilities } from "./capabilities";
 import type { PreparedDgpCapabilities } from "./capabilities";
-import { empiricalSampleSize } from "./math";
-import {
-  prepareLegacyEmpiricalSources,
-  prepareResolvedEmpiricalSources,
-  type PreparedEmpiricalBlock
-} from "./empiricalSources";
+import { derivePreparedDgpCapabilities } from "./capabilities";
+import { activeSelectionConditions } from "./conditioning";
+import { prepareLegacyEmpiricalSources, prepareResolvedEmpiricalSources, type PreparedEmpiricalBlock } from "./empiricalSources";
 import { edgeContribution } from "./interpreter";
-import { prepareResponseOperator } from "./response";
+import { empiricalSampleSize } from "./math";
 import type { PreparedResponseOperator } from "./response";
+import { prepareResponseOperator } from "./response";
 
 export type PreparedNodeSource = "equation" | "empirical";
 

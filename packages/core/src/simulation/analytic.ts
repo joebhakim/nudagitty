@@ -1,24 +1,19 @@
 import type {
   GraphModel,
   NodeDistribution,
-  NodeMechanism,
   SimulatedAnalyticDistribution,
   SimulationSelectionCondition,
   SimulationSpec,
   VariableModel
 } from "../types";
-import { LOGIT_LATENT_VARIANCE, VARIANCE_EPSILON } from "./constants";
-import {
-  capabilityFailure,
-  capabilityReason,
-  capabilitySuccess
-} from "./capabilities";
 import type { CapabilityResult } from "./capabilities";
+import { capabilityFailure, capabilityReason, capabilitySuccess } from "./capabilities";
 import { formatSelectionCondition, selectionBounds, selectionConditionUsesRef } from "./conditioning";
+import { LOGIT_LATENT_VARIANCE, VARIANCE_EPSILON } from "./constants";
 import { coerceVariableValue } from "./interpreter";
 import { bivariateRectangleMoments, clampProbability, inverseStandardNormalCdf, standardNormalCdf, standardNormalPdf } from "./math";
-import { prepareLegacyDgp } from "./prepare";
 import type { PreparedDgp, PreparedNode } from "./prepare";
+import { prepareLegacyDgp } from "./prepare";
 
 export interface LinearGaussianJoint {
   ids: string[];

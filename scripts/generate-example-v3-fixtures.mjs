@@ -5,16 +5,16 @@ import { createServer } from "vite";
 const root = process.cwd();
 const server = await createServer({ root, server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 try {
-  const [{ EXAMPLES, exampleDocument }, { migrateGraphDocumentV2 }, { resolveDgp }, { DATASETS }, { describeDatasetAsset }] = await Promise.all([
-    server.ssrLoadModule("/packages/core/src/examples.ts"),
-    server.ssrLoadModule("/packages/core/src/resolution/migrateV2.ts"),
+  const [{ EXAMPLES, legacyExampleDocument }, { migrateGraphDocumentV2 }, { resolveDgp }, { DATASETS }, { describeDatasetAsset }] = await Promise.all([
+    server.ssrLoadModule("/packages/core/src/examples/index.ts"),
+    server.ssrLoadModule("/packages/core/src/compatibility/migrateV2.ts"),
     server.ssrLoadModule("/packages/core/src/resolution/resolveDgp.ts"),
-    server.ssrLoadModule("/packages/core/src/datasets.ts"),
-    server.ssrLoadModule("/packages/core/src/resolution/datasetAssets.ts")
+    server.ssrLoadModule("/packages/core/src/data/registry.ts"),
+    server.ssrLoadModule("/packages/core/src/data/assets.ts")
   ]);
   const fixtures = {};
   for (const example of EXAMPLES) {
-    const legacy = exampleDocument(example.id);
+    const legacy = legacyExampleDocument(example.id);
     if (!legacy) throw new Error(`Example ${example.id} did not build.`);
     const document = migrateGraphDocumentV2(legacy).document;
     document.id = `example:${example.id}`;

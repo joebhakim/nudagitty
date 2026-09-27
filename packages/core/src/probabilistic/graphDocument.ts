@@ -1,20 +1,22 @@
+import { describeDatasetAsset } from "../data/assets";
+import { lookupDataset } from "../data/registry";
 import { createDistributionSourceProvider } from "../distributionSource";
-import { lookupDataset } from "../datasets";
-import { createNode, edgeId, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
-import { createGraphDocumentV3 } from "../resolution/examplesV3";
-import { describeDatasetAsset } from "../resolution/datasetAssets";
-import type { GraphEdge, GraphModel, VariableValueType } from "../types";
-import type { RootValueProvider } from "../simulation/evaluator";
+import { createNode, edgeId, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
+import { createModelDocument } from "../model/document";
+import { materializeStatisticalModel, migrateStatisticalModelToV2 } from "../model/statisticalModel";
 import type {
-  GraphDocumentV3,
+  ModelDocument,
   ParameterRealizationPolicy,
   ScenarioRunBinding,
   StatisticalFactorFormIntent,
   StatisticalFactorIntent,
   StatisticalModelIntent,
   StatisticalRelationIntent
-} from "../resolution/schemaV3";
-import { parameterRefKey } from "../resolution/schemaV3";
+} from "../model/types";
+import { parameterRefKey } from "../model/types";
+import { materializeEquations } from "../resolution/parameterSlots";
+import type { RootValueProvider } from "../simulation/evaluator";
+import type { GraphEdge, GraphModel, VariableValueType } from "../types";
 import { distributionExpressions, sampleDistribution } from "./distributions";
 import { expressionParameterIds, expressionVariableIds } from "./expression";
 import { createRandomSource, fingerprint } from "./math";
@@ -22,14 +24,12 @@ import type {
   InferenceRun,
   InferenceRunArtifact,
   InferenceSelectionSnapshot,
+  ModelData as InputModelData,
   ModelData,
   ParameterSpec,
   ProbabilisticModel,
   RandomVariableSpec
 } from "./types";
-import type { ModelData as InputModelData } from "./types";
-import { materializeEquations } from "../resolution/parameterSlots";
-import { materializeStatisticalModel, migrateStatisticalModelToV2 } from "../resolution/statisticalModel";
 
 export interface GraphInferenceCompilation {
   model: ProbabilisticModel;
@@ -55,7 +55,7 @@ function valueTypeFor(variable: RandomVariableSpec): VariableValueType {
 export function probabilisticModelToGraphDocument(
   model: ProbabilisticModel,
   data: InputModelData
-): GraphDocumentV3 {
+): ModelDocument {
   const nodes = model.variables.map((variable, index) => {
     const node = createNode(variable.id, { x: 150 + (index % 3) * 230, y: 120 + Math.floor(index / 3) * 180 }, {
       latent: variable.role === "latent"
@@ -74,7 +74,7 @@ export function probabilisticModelToGraphDocument(
     kind: "directed" as const
   })));
   const graph: GraphModel = { kind: "dag", nodes, edges };
-  const document = createGraphDocumentV3(graph, model.title);
+  const document = createModelDocument(graph, model.title);
   document.id = model.id;
   document.scenario.generatedRows = model.defaultRows ?? 1_000;
   document.dgp.statisticalModel = migrateStatisticalModelToV2({
@@ -130,7 +130,7 @@ export function probabilisticModelToGraphDocument(
   return document;
 }
 
-function factorMap(document: GraphDocumentV3): Record<string, StatisticalFactorIntent> {
+function factorMap(document: ModelDocument): Record<string, StatisticalFactorIntent> {
   return document.dgp.statisticalModel?.factors ?? {};
 }
 
@@ -144,7 +144,7 @@ const v = (variableId: string) => ({ kind: "variable" as const, variableId });
  * through the complete probability-contract editor.
  */
 export function statisticalModelFromEquationDgp(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   requestedNodeIds: string[] = document.graph.nodes.map((node) => node.id)
 ): StatisticalModelIntent {
   const requested = new Set(requestedNodeIds);
@@ -273,7 +273,7 @@ export function statisticalModelFromEquationDgp(
   });
 }
 
-function attachmentByNode(document: GraphDocumentV3) {
+function attachmentByNode(document: ModelDocument) {
   return new Map(document.data.attachments.map((attachment) => [attachment.nodeId, attachment]));
 }
 
@@ -312,14 +312,14 @@ function parameterClosure(all: ParameterSpec[], initial: Set<string>): Parameter
   return all.filter((parameter) => ids.has(parameter.id));
 }
 
-function datasetFor(document: GraphDocumentV3, datasetId: string) {
+function datasetFor(document: ModelDocument, datasetId: string) {
   const descriptor = document.data.datasets[datasetId];
   return descriptor?.data ?? lookupDataset(descriptor?.legacyName ?? datasetId);
 }
 
 /** Compile selected graph factors into the backend-neutral probability IR. */
 export function compileGraphInference(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   selectedNodeIds: string[]
 ): GraphInferenceCompilation {
   const factors = factorMap(document);
@@ -433,7 +433,7 @@ export function compileGraphInference(
 }
 
 export function statisticalCompatibilitySignature(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   factorIds: string[],
   parameterIds: string[]
 ): string {
@@ -446,7 +446,7 @@ export function statisticalCompatibilitySignature(
 
 export interface BindRunResult {
   ok: boolean;
-  document: GraphDocumentV3;
+  document: ModelDocument;
   conflict?: string;
 }
 
@@ -460,7 +460,7 @@ export function createInferenceRunArtifact(
 
 /** Explicit activation is the only operation that lets an inference run affect generation. */
 export function bindInferenceRun(
-  input: GraphDocumentV3,
+  input: ModelDocument,
   run: InferenceRun,
   selection: InferenceSelectionSnapshot,
   compatibilitySignature: string,
@@ -531,7 +531,7 @@ export interface ScenarioProviderResult {
 
 /** Build one coherent factor sampler for the current scenario. */
 export function createScenarioValueProvider(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   artifacts: Readonly<Record<string, InferenceRunArtifact>> = {}
 ): ScenarioProviderResult {
   const model = document.dgp.statisticalModel;

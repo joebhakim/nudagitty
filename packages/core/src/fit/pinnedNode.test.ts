@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { normalizeEdgeMechanism } from "../graph";
-import { lookupDataset } from "../datasets";
-import { exampleDocument } from "../examples";
+import { documentDatasetAccess } from "../compatibility/datasetAccess";
+import { lookupDataset } from "../data/registry";
+import { legacyExampleDocument } from "../examples/index";
+import { normalizeEdgeMechanism } from "../graph/index";
 import { edgeKey } from "./keys";
-import { documentDatasetAccess } from "./datasetAccess";
 import { applyFitPatches, fitPinnedNode } from "./pinnedNode";
 
 const OUTCOME = "Earnings_78";
 
 describe("pure pinned-node fit patches", () => {
   it("describes a fit without mutating, and a cached patch repairs altered fitted output", () => {
-    const document = exampleDocument("lalonde-fit-recover-2part")!;
+    const document = legacyExampleDocument("lalonde-fit-recover-2part")!;
     const before = JSON.stringify(document);
     const patch = fitPinnedNode(document, OUTCOME, { datasets: documentDatasetAccess(document) })!;
     expect(JSON.stringify(document)).toBe(before);
@@ -50,7 +50,7 @@ describe("pure pinned-node fit patches", () => {
   });
 
   it("invalidates a cached fit when a selected carried-dataset column changes in place", () => {
-    const document = exampleDocument("lalonde-fit-recover")!;
+    const document = legacyExampleDocument("lalonde-fit-recover")!;
     const dataset = structuredClone(lookupDataset("lalonde-obs")!);
     document.simulation.datasets = { "lalonde-obs": dataset };
     const first = fitPinnedNode(document, OUTCOME, { datasets: documentDatasetAccess(document) })!;

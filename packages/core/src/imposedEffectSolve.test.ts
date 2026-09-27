@@ -1,11 +1,11 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
 import { imposedEffectContext } from "./index";
 
 // The solve context is PURE and is the single source of truth for BOTH the engine and the editor's
 // manifold pad. Lock the math against the values derived by hand (see docs/plan-imposed-estimand.md).
 describe("imposedEffectContext — the (γ,δ) iso-ATE manifold", () => {
-  const doc = exampleDocument("lalonde-fit-recover-2part")!;
+  const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
   const ctx = imposedEffectContext(doc)!;
 
   it("recognises the two-part family and the imposed target", () => {

@@ -1,7 +1,7 @@
-import { defaultEdgeMechanism, normalizeVariableModel } from "../graph";
+import { defaultEdgeMechanism, normalizeVariableModel } from "../graph/index";
+import type { ScenarioSpec } from "../model/types";
 import type { GraphModel, NodeMechanism, SimulationSpec } from "../types";
 import type { ResolvedDgp } from "./resolvedDgp";
-import type { ScenarioSpec } from "./schemaV3";
 
 export interface LoweredResolvedExecution {
   graph: GraphModel;

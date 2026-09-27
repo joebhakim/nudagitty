@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { topologicalOrder } from "../analysis";
-import { registerRuntimeDataset } from "../datasets";
-import { createSeededRandomSource } from "../distributions";
-import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { parseModel } from "../parser";
-import type { EdgeMechanism, GraphDocument, NodeDistribution } from "../types";
+import { topologicalOrder } from "../analysis/graph";
+import { registerRuntimeDataset } from "../data/registry";
+import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
+import { parseModel } from "../graph/parser";
+import { createSeededRandomSource } from "../stats/distributions";
+import type { EdgeMechanism, LegacyGraphDocument, NodeDistribution } from "../types";
 import { compileModel, runCompiledForward } from "./compiled";
 import type { ForwardIntervention } from "./forward";
 import { runInterpretedForward } from "./forward";
@@ -91,7 +91,7 @@ function firstSampleDifference(order: string[], left: Record<string, number[]>, 
 }
 
 function expectForwardParity(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   options: { sampleCount?: number; seed?: number; interpretedIntervention?: ForwardIntervention; compiledIntervention?: ForwardIntervention } = {}
 ): SampleFingerprint {
   const order = topologicalOrder(document.graph);
@@ -114,7 +114,7 @@ function expectForwardParity(
   return slowFingerprint;
 }
 
-function simpleEdgeDocument(mechanism: EdgeMechanism): GraphDocument {
+function simpleEdgeDocument(mechanism: EdgeMechanism): LegacyGraphDocument {
   const document = parseModel(`dag {
     X
     Y
@@ -126,7 +126,7 @@ function simpleEdgeDocument(mechanism: EdgeMechanism): GraphDocument {
   return document;
 }
 
-function responseFamilyDocument(): GraphDocument {
+function responseFamilyDocument(): LegacyGraphDocument {
   const document = parseModel(`dag {
     X
     Z
@@ -178,7 +178,7 @@ function responseFamilyDocument(): GraphDocument {
   return document;
 }
 
-function rootDistributionDocument(): GraphDocument {
+function rootDistributionDocument(): LegacyGraphDocument {
   const distributions: NodeDistribution[] = [
     { kind: "constant", value: 2 },
     { kind: "normal", mean: 1, sd: 0.5 },
@@ -200,7 +200,7 @@ function rootDistributionDocument(): GraphDocument {
   return document;
 }
 
-function absorbingDocument(): GraphDocument {
+function absorbingDocument(): LegacyGraphDocument {
   const document = parseModel(`dag {
     Earlier
     Later
@@ -216,7 +216,7 @@ function absorbingDocument(): GraphDocument {
   return document;
 }
 
-function replayDocument(): GraphDocument {
+function replayDocument(): LegacyGraphDocument {
   const document = parseModel(`dag {
     Row
     Continuous
@@ -263,7 +263,7 @@ function replayDocument(): GraphDocument {
   return document;
 }
 
-function interventionDocument(): GraphDocument {
+function interventionDocument(): LegacyGraphDocument {
   const document = parseModel(`dag {
     L0
     A0

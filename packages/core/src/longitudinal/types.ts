@@ -1,10 +1,4 @@
-import type {
-  GraphNode,
-  LongitudinalTimePoint,
-  LongitudinalVariableMetadata,
-  SimulationResult,
-  TreatmentStrategy
-} from "../types";
+import type { GraphNode, LongitudinalTimePoint, LongitudinalVariableMetadata, SimulationResult, TreatmentStrategy } from "../types";
 
 export interface ExtractedLongitudinalNode {
   node: GraphNode;
@@ -65,8 +59,8 @@ export interface SurvivalCurvePoint {
 export type CovariateBasis = "linear" | "quadratic" | "cubic";
 /** Which outcome model the model-based estimators use. Absent ⇒ the smallest hypothesis class (`ols`).
  *  See `estimation/learners.ts` — this is the RESPONSE-FAMILY axis, orthogonal to CovariateBasis above. */
+import type { OutcomeModelSpec } from "../fit/outcomeModel";
 import type { OutcomeLearnerId } from "./estimation/learners";
-import type { OutcomeModelSpec } from "../outcomeModel";
 export type { OutcomeLearnerId };
 
 export interface GMethodsComparisonConfig {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, exampleDocument } from "../examples";
-import { runSimulation } from "../simulation";
-import { normalizeVariableModel } from "../graph";
-import { jointFingerprint } from "./jointFingerprint";
+import { EXAMPLES, legacyExampleDocument } from "../examples/index";
+import { normalizeVariableModel } from "../graph/index";
+import { runSimulation } from "../simulation/index";
 import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
+import { jointFingerprint } from "./jointFingerprint";
 
 // Seeded mechanism fixtures lock marginal moments, causal contrasts and joint dependence.
 // Catalogue coverage lives in examples.test.ts; do not rebaseline retained numbers during cleanup.
@@ -35,7 +35,7 @@ function doMean(graph: GraphModel, spec: SimulationSpec, node: string, value: nu
 }
 
 function snapshotExample(id: string) {
-  const document = exampleDocument(id);
+  const document = legacyExampleDocument(id);
   if (!document) throw new Error(`no document for example ${id}`);
   const { graph } = document;
   const base = runSimulation(graph, document.simulation);

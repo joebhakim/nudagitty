@@ -1,13 +1,13 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
-import { adjustmentOverlap, deriveAdjustmentSpec, positivityStatus } from "./longitudinal";
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
+import { adjustmentOverlap, deriveAdjustmentSpec, positivityStatus } from "./longitudinal/index";
 
 // Locks the positivity heuristic against its calibration anchors: a clean example must read "ok",
 // the designed positivity showcase "warning" (weight blowup), and the LaLonde-PSID replay
 // "violated" (common-support gap). The simulation is seeded, so these are stable.
 describe("positivityStatus", () => {
   const verdict = (id: string) => {
-    const doc = exampleDocument(id)!;
+    const doc = legacyExampleDocument(id)!;
     const spec = deriveAdjustmentSpec(doc)!;
     const overlap = adjustmentOverlap(doc, spec)!;
     return positivityStatus(overlap);

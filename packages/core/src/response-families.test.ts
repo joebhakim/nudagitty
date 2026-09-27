@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { runSimulation } from "./simulation";
-import { parseModel } from "./parser";
-import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "./graph";
+import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "./graph/index";
+import { parseModel } from "./graph/parser";
+import { runSimulation } from "./simulation/index";
 
 // R2: the `count` response family draws Poisson(λ = link(η)) instead of returning the
 // continuous mean. No existing example uses count, so the golden net is unaffected;

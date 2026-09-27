@@ -1,36 +1,27 @@
-import { datasetFingerprint } from "../fit/datasetAccess";
+import { assetMatchesDescriptor, documentDatasetAssets, type DatasetAssetResolver, type ResolvedDatasetAsset } from "../data/assets";
+import { datasetFingerprint } from "../data/identity";
 import { solveEquationFit } from "../fit/equationKernel";
 import { fitGaussianJoint } from "../fitJoint";
-import { cloneGraph, normalizeVariableModel } from "../graph";
+import { cloneGraph, normalizeVariableModel } from "../graph/index";
 import { buildImposedEffectContext } from "../imposedEffect/kernel";
-import type { CopulaBlock, GraphEdge } from "../types";
-import { constraintDependencySignature, fitDependencySignature, unitInputParameterRefs } from "./dependencies";
-import {
-  assetMatchesDescriptor,
-  documentDatasetAssets,
-  type DatasetAssetResolver,
-  type ResolvedDatasetAsset
-} from "./datasetAssets";
-import { enumerateOwnableParameterRefs, materializeEquations, readTemplateParameter } from "./parameterSlots";
-import type { ResolutionResult, ResolveDgpOptions, ResolvedDgp, ResolvedEdgeRealization } from "./resolvedDgp";
 import type {
-  GraphDocumentV3,
   MaterializedArtifact,
   MaterializedParameter,
+  ModelDocument,
   ParameterRef,
   ResolutionArtifactRef,
   ResolutionDiagnostic,
   ResolutionMaterialization,
   ResolutionStatus,
   ResolutionUnitMaterialization
-} from "./schemaV3";
-import { artifactRefKey, parameterRefKey } from "./schemaV3";
+} from "../model/types";
+import { artifactRefKey, parameterRefKey } from "../model/types";
+import type { CopulaBlock } from "../types";
+import { constraintDependencySignature, fitDependencySignature, unitInputParameterRefs } from "./dependencies";
+import { enumerateOwnableParameterRefs, materializeEquations, readTemplateParameter } from "./parameterSlots";
+import type { ResolutionResult, ResolvedDgp, ResolvedEdgeRealization, ResolveDgpOptions } from "./resolvedDgp";
 import { dependencySignature } from "./signature";
-import {
-  validateDgpAuthorities,
-  validateDgpStructure,
-  type ResolutionUnit
-} from "./validateDgp";
+import { validateDgpAuthorities, validateDgpStructure, type ResolutionUnit } from "./validateDgp";
 
 interface UnitState {
   status: ResolutionStatus;
@@ -54,7 +45,7 @@ const DEFAULT_MAX_ITERATIONS = 9;
 
 /** Pure schema-v3 build step. Validation mode never estimates; authoring transactions opt into recompute. */
 export function resolveDgp(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   assets: DatasetAssetResolver = documentDatasetAssets(document),
   previous: ResolutionMaterialization | undefined = document.materialization,
   options: ResolveDgpOptions = {}
@@ -397,7 +388,7 @@ function unusableState(
 }
 
 function solveUnit(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   unit: ResolutionUnit,
   working: ReadonlyMap<string, number>,
   assets: Map<string, AssetState>
@@ -519,7 +510,7 @@ function solveUnit(
 }
 
 function observationsForDataset(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   datasetId: string,
   asset: ResolvedDatasetAsset | null | undefined
 ): Array<Record<string, number>> {
@@ -534,7 +525,7 @@ function observationsForDataset(
 }
 
 function resolveSources(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   assets: Map<string, AssetState>,
   artifacts: Map<string, CopulaBlock>,
   unitStates: Map<string, UnitState>,
@@ -592,7 +583,7 @@ function resolveSources(
 }
 
 function validateExecutableObservedTerms(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   assets: ReadonlyMap<string, AssetState>,
   diagnostics: ResolutionDiagnostic[]
 ): void {
@@ -619,7 +610,7 @@ function validateExecutableObservedTerms(
 }
 
 function buildMaterialization(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   previous: ResolutionMaterialization | undefined,
   working: ReadonlyMap<string, number>,
   artifacts: ReadonlyMap<string, CopulaBlock>,
@@ -667,7 +658,7 @@ function buildMaterialization(
   return { status, parameters, artifacts: materializedArtifacts, fits, constraints };
 }
 
-function parameterRequiredForExecution(document: GraphDocumentV3, ref: ParameterRef): boolean {
+function parameterRequiredForExecution(document: ModelDocument, ref: ParameterRef): boolean {
   if (ref.kind === "edge_coefficient") {
     const edge = document.graph.edges.find((candidate) => candidate.id === ref.edgeId);
     return document.dgp.edgeRealizations[ref.edgeId]?.kind === "equation" &&
@@ -689,7 +680,7 @@ function unitArtifact(unit: ResolutionUnit): ResolutionArtifactRef | null {
   return unit.spec.kind === "legacy_frozen" ? unit.spec.artifact : null;
 }
 
-function unitSignature(document: GraphDocumentV3, unit: ResolutionUnit, values: ReadonlyMap<string, number>): string {
+function unitSignature(document: ModelDocument, unit: ResolutionUnit, values: ReadonlyMap<string, number>): string {
   return unit.kind === "fit"
     ? fitDependencySignature(document, unit.spec, values)
     : constraintDependencySignature(document, unit.spec, values);
@@ -717,7 +708,7 @@ function applySolved(result: UnitSolveResult, values: Map<string, number>, artif
   if (result.artifact) artifacts.set(artifactRefKey(result.artifact.ref), deepClone(result.artifact.value));
 }
 
-function seedComponentOutputs(document: GraphDocumentV3, units: ResolutionUnit[], values: Map<string, number>): void {
+function seedComponentOutputs(document: ModelDocument, units: ResolutionUnit[], values: Map<string, number>): void {
   for (const unit of units) for (const ref of unitOutputs(unit)) {
     const key = parameterRefKey(ref);
     if (!values.has(key)) values.set(key, readTemplateParameter(document.dgp, ref) ?? 0);

@@ -1,10 +1,10 @@
-import type { AnalysisReport, GraphDocument, OutcomeModelSpec, SimulationResult } from "@nudagitty/core";
+import type { AnalysisReport, LegacyGraphDocument, OutcomeModelSpec, SimulationResult } from "@nudagitty/core";
 import type { ReactNode } from "react";
 import type { OutputMode } from "./OutputDocument";
 
 export interface OutputContext {
   analysis: AnalysisReport;
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   simulation: SimulationResult;
   outcomeModelSpec?: OutcomeModelSpec;
 }

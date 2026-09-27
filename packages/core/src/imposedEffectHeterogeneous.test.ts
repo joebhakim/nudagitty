@@ -1,9 +1,9 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
-import { runSimulation, reconcilePins, imposedEffectContext, normalizeNodeMechanism } from "./index";
+import { describe, expect, it } from "vitest";
 import { LALONDE_OBS_DATASET } from "./data/lalonde-obs";
 import { setNode } from "./examples/builders";
-import type { GraphDocument, NodeInteraction } from "./types";
+import { legacyExampleDocument } from "./examples/index";
+import { imposedEffectContext, normalizeNodeMechanism, reconcilePins, runSimulation } from "./index";
+import type { LegacyGraphDocument, NodeInteraction } from "./types";
 
 /**
  * IMPOSING AN EFFECT WHEN THE EFFECT IS HETEROGENEOUS.
@@ -21,7 +21,7 @@ import type { GraphDocument, NodeInteraction } from "./types";
  * the SIMULATOR must actually deliver it. Everything else is a coefficient, and coefficients are not evidence.
  */
 
-const ate = (doc: GraphDocument, exposure: string, outcome: string, seed = 11) => {
+const ate = (doc: LegacyGraphDocument, exposure: string, outcome: string, seed = 11) => {
   const at = (v: number) =>
     runSimulation(doc.graph, { ...doc.simulation, seed, overrides: { [exposure]: v } }).nodeStates[outcome]!.empirical
       .mean ?? NaN;
@@ -29,9 +29,9 @@ const ate = (doc: GraphDocument, exposure: string, outcome: string, seed = 11) =
 };
 
 /** Author a κ·T·modifier interaction on the outcome, then reconcile (what commitState does on every edit). */
-function withModifier(exampleId: string, modifier: string, coefficient: number): GraphDocument {
-  const base = exampleDocument(exampleId)!;
-  const doc: GraphDocument = JSON.parse(JSON.stringify(base));
+function withModifier(exampleId: string, modifier: string, coefficient: number): LegacyGraphDocument {
+  const base = legacyExampleDocument(exampleId)!;
+  const doc: LegacyGraphDocument = JSON.parse(JSON.stringify(base));
   const outcome = doc.graph.nodes.find((n) => n.roles?.outcome)!.id;
   const exposure = doc.graph.nodes.find((n) => n.roles?.exposure)!.id;
   const interaction: NodeInteraction = { id: "het", kind: "product", left: exposure, right: modifier, coefficient };
@@ -45,7 +45,7 @@ describe("imposed effect × an authored effect modifier", () => {
       // The modifier hands out κ·No_degree to the treated. E[No_degree] ≈ 0.337 in this dataset, so on a
       // $1,794 target with κ = 3000 the modifier alone already delivers ~$1,010 — and δ must SHRINK by that
       // much. Before the fix δ was left at the full $1,794 and the DGP quietly paid out $2,804.
-      const plain = imposedEffectContext(exampleDocument("lalonde-fit-recover")!)!;
+      const plain = imposedEffectContext(legacyExampleDocument("lalonde-fit-recover")!)!;
       expect(plain.family).toBe("additive");
       expect(plain.heterogeneous).toBe(false);
       expect(plain.deltaFor(0)).toBeCloseTo(1794, 6); // no modifier ⇒ the coefficient IS the ATE, exactly
@@ -93,7 +93,7 @@ describe("imposed effect × an authored effect modifier", () => {
       // cache, δ shrinks to make room for the modifier, that changes the authored offset the confounders are
       // fitted against, and reconcile recurses to a new fixed point (intercept −2611 → −2494). A real but
       // second-order shift in the baseline — not a leak.
-      const plain = imposedEffectContext(exampleDocument("lalonde-fit-recover-2part")!)!;
+      const plain = imposedEffectContext(legacyExampleDocument("lalonde-fit-recover-2part")!)!;
       const het = imposedEffectContext(withModifier("lalonde-fit-recover-2part", "No_degree", 1600))!;
       expect(het.c0 / plain.c0).toBeCloseTo(1, 2);       // 20,492 vs 20,465
       expect(het.amax / plain.amax).toBeCloseTo(1, 2);   // 22,3xx — still dollars, not exp(dollars)
@@ -102,7 +102,7 @@ describe("imposed effect × an authored effect modifier", () => {
     });
 
     it("…and the SIMULATOR delivers the target, flat in κ", () => {
-      const base = ate(exampleDocument("lalonde-fit-recover-2part")!, "In_program", "Earnings_78");
+      const base = ate(legacyExampleDocument("lalonde-fit-recover-2part")!, "In_program", "Earnings_78");
       for (const kappa of [400, 1600]) {
         const realized = ate(withModifier("lalonde-fit-recover-2part", "No_degree", kappa), "In_program", "Earnings_78");
         // The miss used to grow with κ (+$266 → +$639). It must now be κ-INDEPENDENT: whatever is left is the
@@ -125,7 +125,7 @@ describe("imposed effect × an authored effect modifier", () => {
 
       for (const kappa of [0, 1600, 12000]) {
         const doc = kappa === 0
-          ? exampleDocument("lalonde-fit-recover-2part")!
+          ? legacyExampleDocument("lalonde-fit-recover-2part")!
           : withModifier("lalonde-fit-recover-2part", "No_degree", kappa);
         const gen = runSimulation(doc.graph, { ...doc.simulation, seed: 11 }).nodeStates["Earnings_78"]!.empirical.mean!;
         // Now flat: $3 / $5 / $28. The residual at κ=12000 is the gate×softplus nonlinearity — an offset on
@@ -139,7 +139,7 @@ describe("imposed effect × an authored effect modifier", () => {
     // effect-modification-crossover is moderated by `Regime`, a synthetic root with no data column. There is
     // no distribution to average the shift over, so there is no honest ATE to solve for. It used to answer
     // δ = 0.5 on a DGP whose true ATE is 0.009.
-    const doc: GraphDocument = JSON.parse(JSON.stringify(exampleDocument("effect-modification-crossover")!));
+    const doc: LegacyGraphDocument = JSON.parse(JSON.stringify(legacyExampleDocument("effect-modification-crossover")!));
     doc.metadata.imposedEffect = { target: 0.5, exposure: "Treatment", outcome: "Outcome" };
     expect(imposedEffectContext(doc)).toBeNull();
   });

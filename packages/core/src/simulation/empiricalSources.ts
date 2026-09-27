@@ -1,9 +1,9 @@
+import { projectLegacyData } from "../compatibility/dataProjection";
 import type { CovariateDataset } from "../data/dataset";
-import { lookupDataset } from "../datasets";
-import { datasetFingerprint, type DatasetAccess } from "../fit/datasetAccess";
-import { projectLegacyData } from "../resolution/legacyData";
+import { datasetFingerprint, type DatasetAccess } from "../data/identity";
+import { lookupDataset } from "../data/registry";
+import type { EmpiricalSourceBlock } from "../model/types";
 import type { ResolvedDgp } from "../resolution/resolvedDgp";
-import type { EmpiricalSourceBlock } from "../resolution/schemaV3";
 import type { GraphModel, SimulationSpec } from "../types";
 import type { RootValueProvider } from "./evaluator";
 

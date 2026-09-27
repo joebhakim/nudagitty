@@ -1,10 +1,18 @@
-import { describe, it, expect } from "vitest";
-import { parseModel } from "./parser";
-import { setCopulaBlock, withJointSource } from "./copula";
-import { simpleEdge } from "./copulaVine";
-import { runSimulation, deriveAdjustmentSpec, analyzeAdjustment, spearmanCorrelation, analyzeGraph } from "./index";
-import { prepareDocument, setBinaryVariable, setContinuousVariable, setExampleSampleSize, setLinearCoefficient, setLogitNode, setNode } from "./examples/builders";
-import type { CopulaBlock, GraphDocument } from "./types";
+import { describe, expect, it } from "vitest";
+import {
+  prepareDocument,
+  setBinaryVariable,
+  setContinuousVariable,
+  setExampleSampleSize,
+  setLinearCoefficient,
+  setLogitNode,
+  setNode
+} from "./examples/builders";
+import { parseModel } from "./graph/parser";
+import { analyzeAdjustment, analyzeGraph, deriveAdjustmentSpec, runSimulation, spearmanCorrelation } from "./index";
+import { setCopulaBlock } from "./model/sources/copulaCommands";
+import { simpleEdge } from "./stats/copula/vine";
+import type { CopulaBlock, LegacyGraphDocument } from "./types";
 
 /**
  * A COPULA CREATES CONFOUNDING. THE IDENTIFICATION LAYER MUST SEE IT.
@@ -43,7 +51,7 @@ const CODE = `dag {
   T -> Y
 }`;
 
-function build(tau: number, withSource: boolean): GraphDocument {
+function build(tau: number, withSource: boolean): LegacyGraphDocument {
   const doc = prepareDocument(parseModel(CODE, "ident").document, 4);
   setExampleSampleSize(doc, 8000);
   setContinuousVariable(doc, "X1", "predicts treatment only", "z");
@@ -68,11 +76,11 @@ function build(tau: number, withSource: boolean): GraphDocument {
   return setCopulaBlock(doc, block);
 }
 
-const oracle = (doc: GraphDocument) => {
+const oracle = (doc: LegacyGraphDocument) => {
   const at = (v: number) => runSimulation(doc.graph, { ...doc.simulation, seed: 4, overrides: { T: v } }).nodeStates["Y"]!.empirical.mean ?? NaN;
   return at(1) - at(0);
 };
-const estimate = (doc: GraphDocument, id: "naive" | "aipw" | "outcome_regression") => {
+const estimate = (doc: LegacyGraphDocument, id: "naive" | "aipw" | "outcome_regression") => {
   const spec = deriveAdjustmentSpec(doc)!;
   return { spec, value: analyzeAdjustment(doc, spec)!.estimates.find((e) => e.id === id)!.estimate };
 };
@@ -107,7 +115,7 @@ describe("a copula's latent common cause is IN THE GRAPH", () => {
     // The app never adjusts FOR you — deriveAdjustmentSpec uses the nodes the user marked `adjusted`. The
     // whole value of the fix is that it now TELLS you to, instead of reporting no confounding at all.
     const doc = build(0.8, true);
-    const adjusted: GraphDocument = {
+    const adjusted: LegacyGraphDocument = {
       ...doc,
       graph: { ...doc.graph, nodes: doc.graph.nodes.map((n) => (n.id === "X1" ? { ...n, roles: { ...n.roles, adjusted: true } } : n)) }
     };

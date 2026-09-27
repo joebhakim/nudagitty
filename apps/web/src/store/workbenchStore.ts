@@ -1,29 +1,18 @@
+import type { EffectKind, GraphModel, ModelDocument, ViewMode } from "@nudagitty/core";
+import { applyDgpCommand, projectQuestionSpaceToGraph, resolveDgp, serializeModel } from "@nudagitty/core";
 import { create } from "zustand";
-import {
-  applyDgpCommand,
-  projectQuestionSpaceToGraph,
-  resolveDgp,
-  serializeModel
-} from "@nudagitty/core";
-import type {
-  EffectKind,
-  GraphDocumentV3,
-  GraphModel,
-  ViewMode
-} from "@nudagitty/core";
-import type { WorkbenchMode } from "../shared/workbench";
+import type { BibliographyTopic, LoadedWorkbenchState, Selection, ToolMode } from "../shared/appState";
 import { documentMatchesExample, emptyStateDocument, loadInitialWorkbenchState } from "../shared/appState";
-import type { LoadedWorkbenchState } from "../shared/appState";
-import type { BibliographyTopic, Selection, ToolMode } from "../shared/appState";
-import { defaultScatterPair, reconcileScatterPair } from "../shared/pairs";
 import type { ScatterPair } from "../shared/pairs";
+import { defaultScatterPair, reconcileScatterPair } from "../shared/pairs";
+import type { WorkbenchMode } from "../shared/workbench";
 
 type ScatterPairUpdater = ScatterPair | ((pair: ScatterPair) => ScatterPair);
 
 type WorkbenchStore = {
-  document: GraphDocumentV3;
-  history: GraphDocumentV3[];
-  future: GraphDocumentV3[];
+  document: ModelDocument;
+  history: ModelDocument[];
+  future: ModelDocument[];
   selection: Selection;
   tool: ToolMode;
   edgeSource: string | null;
@@ -47,7 +36,7 @@ type WorkbenchStore = {
   // A request to scroll the residual-test panel into view (nonce bumps so re-clicking the same ε re-fires).
   focusResidual: { id: string; nonce: number } | null;
   focusResidualPanel: (id: string) => void;
-  commit: (next: GraphDocumentV3) => void;
+  commit: (next: ModelDocument) => void;
   undo: () => void;
   redo: () => void;
   replaceGraph: (graph: GraphModel) => void;
@@ -64,14 +53,14 @@ type WorkbenchStore = {
   setWorkbenchMode: (mode: WorkbenchMode) => void;
   setBasicResultsOpen: (open: boolean) => void;
   setActiveExampleId: (id: string | null) => void;
-  openDocument: (document: GraphDocumentV3, activeExampleId: string | null, workspaceModified: boolean, restoredWorkspace?: boolean) => void;
+  openDocument: (document: ModelDocument, activeExampleId: string | null, workspaceModified: boolean, restoredWorkspace?: boolean) => void;
   dismissRestoredWorkspace: () => void;
   setModelText: (text: string) => void;
   setModelDirty: (dirty: boolean) => void;
   setScatterPair: (pair: ScatterPairUpdater) => void;
 };
 
-function commitState(state: WorkbenchStore, next: GraphDocumentV3): Partial<WorkbenchStore> {
+function commitState(state: WorkbenchStore, next: ModelDocument): Partial<WorkbenchStore> {
   const document = structuredClone(next);
   // Store transactions install intent plus validation only. Commands that fit explicitly already supplied
   // their recomputed materialization; ordinary commits and history navigation never estimate.

@@ -1,12 +1,27 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
+import { describe, expect, it } from "vitest";
 import { LALONDE_OBS_DATASET } from "./data/lalonde-obs";
+import { legacyExampleDocument } from "./examples/index";
 import {
-  parseCsvToDataFrame, documentFromDataFrame, runSimulation, setNodeRole, addEdge, withGraph,
-  registerRuntimeDataset, setExampleSampleSize, setVariable, pinNodeEquation, reconcilePins,
-  imposeEffect, imposedEffectContext, imposableEffect, normalizeEdgeMechanism, normalizeNodeMechanism, addPointMassIndicator, setNode
+  addEdge,
+  addPointMassIndicator,
+  documentFromDataFrame,
+  imposableEffect,
+  imposedEffectContext,
+  imposeEffect,
+  normalizeEdgeMechanism,
+  normalizeNodeMechanism,
+  parseCsvToDataFrame,
+  pinNodeEquation,
+  reconcilePins,
+  registerRuntimeDataset,
+  runSimulation,
+  setExampleSampleSize,
+  setNode,
+  setNodeRole,
+  setVariable,
+  withGraph
 } from "./index";
-import type { GraphDocument } from "./types";
+import type { LegacyGraphDocument } from "./types";
 
 /**
  * THE GOAL, STATED AS A TEST: can a user land on the app with the LaLonde CSV and nothing else, and end up
@@ -28,7 +43,7 @@ const COVS = ["age", "education", "black", "hispanic", "married", "nodegree", "r
 const CSV = [LALONDE_OBS_DATASET.columns.join(","), ...LALONDE_OBS_DATASET.rows.map((r) => r.join(","))].join("\n");
 
 /** Steps 1–4: import, mark the roles, draw the DAG, declare the family. No fitting, no effect yet. */
-function importAndWire(): GraphDocument {
+function importAndWire(): LegacyGraphDocument {
   registerRuntimeDataset("lalonde-obs", LALONDE_OBS_DATASET);
   let doc = documentFromDataFrame(parseCsvToDataFrame(CSV), { title: "scratch", datasetName: "lalonde-obs" });
   let g = doc.graph;
@@ -58,12 +73,12 @@ function importAndWire(): GraphDocument {
   return doc;
 }
 
-const ate = (doc: GraphDocument, seed = 11) => {
+const ate = (doc: LegacyGraphDocument, seed = 11) => {
   const at = (v: number) =>
     runSimulation(doc.graph, { ...doc.simulation, seed, overrides: { treat: v } }).nodeStates["re78"]!.empirical.mean ?? NaN;
   return at(1) - at(0);
 };
-const coefOf = (doc: GraphDocument, s: string, t: string) => {
+const coefOf = (doc: LegacyGraphDocument, s: string, t: string) => {
   const e = doc.graph.edges.find((x) => x.source === s && x.target === t)!;
   const m = normalizeEdgeMechanism(doc.simulation.edges[e.id]);
   // A fitted coefficient now lives on whatever FORM the user authored — linear, log_linear, power_law.
@@ -115,7 +130,7 @@ describe("THE GOAL: build the two-part LaLonde benchmark from a raw CSV", () => 
   });
 
   it("the from-scratch build reproduces the SHIPPED example, coefficient for coefficient", () => {
-    const ref = exampleDocument("lalonde-fit-recover-2part")!;
+    const ref = legacyExampleDocument("lalonde-fit-recover-2part")!;
     let doc = importAndWire();
     doc = pinNodeEquation(doc, "treat");
     doc = pinNodeEquation(doc, "re78");

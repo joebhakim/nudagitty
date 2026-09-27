@@ -1,8 +1,16 @@
+import { fitOutcomeModelSpec, legacyOutcomeModelSpec } from "../../../fit/outcomeModel";
 import type { TreatmentStrategy } from "../../../types";
+import {
+  asBinary,
+  assignedTreatmentValue,
+  binaryProbabilityTable,
+  isUncensored,
+  matchesStrategy,
+  probabilityFromTable,
+  treatmentHistory
+} from "../../internal";
 import type { ArmPoint, GMethodEstimate, GMethodsComparisonConfig, LongitudinalCohort } from "../../types";
-import { asBinary, assignedTreatmentValue, binaryProbabilityTable, isUncensored, matchesStrategy, probabilityFromTable, treatmentHistory } from "../../internal";
 import { strategyAssignmentMap } from "../fit";
-import { fitOutcomeModelSpec, legacyOutcomeModelSpec } from "../../../outcomeModel";
 import { armSummary, difference, emptyEstimate } from "../shared";
 
 export function aipwEstimate(cohort: LongitudinalCohort, config: GMethodsComparisonConfig, left: TreatmentStrategy, right: TreatmentStrategy): GMethodEstimate {

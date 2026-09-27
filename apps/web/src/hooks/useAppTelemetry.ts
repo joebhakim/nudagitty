@@ -1,13 +1,12 @@
-import { useMemo } from "react";
+import type { AnalysisPlan, AnalysisReport, ExampleModel, LegacyGraphDocument, SimulationResult } from "@nudagitty/core";
 import { findNode, structuralRoleOf } from "@nudagitty/core";
-import type { AnalysisPlan, AnalysisReport, GraphDocument, SimulationResult } from "@nudagitty/core";
-import { useAnalyticsTelemetry, type TelemetrySignals } from "../analyticsTelemetry";
+import { useMemo } from "react";
 import type { ChartKind, EmptyReason, FunnelRole, OutputKind } from "../analytics";
+import { useAnalyticsTelemetry, type TelemetrySignals } from "../analyticsTelemetry";
 import { isBinaryGraphNode } from "../compute/scatterStats";
 import type { ComputedCompletedOutput } from "../outputs/modules";
 import type { Selection } from "../shared/appState";
 import type { ScatterPair } from "../shared/pairs";
-import type { ExampleModel } from "@nudagitty/core";
 
 // Granular, privacy-preserving telemetry (see analyticsTelemetry). Every field is
 // a categorical signal derived from the analysis report / simulation summary —
@@ -18,7 +17,7 @@ export function useAppTelemetry(
   activeExample: ExampleModel | null,
   analysis: AnalysisReport,
   completedOutput: ComputedCompletedOutput | null,
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   selection: Selection | null,
   simulation: SimulationResult,
   activeOutputPair: ScatterPair,

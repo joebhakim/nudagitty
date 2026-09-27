@@ -1,12 +1,5 @@
+import type { GraphModel, GraphNode, LegacyGraphDocument, SimulationResult } from "@nudagitty/core";
 import { findNode, runSimulation } from "@nudagitty/core";
-import type { GraphDocument, GraphModel, GraphNode, SimulationResult } from "@nudagitty/core";
-import { weightedPointMoments } from "../charts/CategoryOutcomePlot";
-import type { ScatterPoint } from "../charts/CategoryOutcomePlot";
-import { formatPercent, formatPercentagePoints, formatSignedValue, formatValue } from "../shared/formatting";
-import { defaultScatterPair } from "../shared/pairs";
-import { basicOutputPunchlineFromResult } from "../outputs/modules";
-import type { BasicOutputPunchline, BasicOutputPunchlineMetric, ComputedCompletedOutput } from "../outputs/modules";
-import type { OutputContext } from "../outputs/types";
 import type {
   BasicComparisonLedgerRow,
   BasicDemoContext,
@@ -15,6 +8,13 @@ import type {
   ResultPendingState,
   SimulationDerivedCache
 } from "../app/types";
+import type { ScatterPoint } from "../charts/CategoryOutcomePlot";
+import { weightedPointMoments } from "../charts/CategoryOutcomePlot";
+import type { BasicOutputPunchline, BasicOutputPunchlineMetric, ComputedCompletedOutput } from "../outputs/modules";
+import { basicOutputPunchlineFromResult } from "../outputs/modules";
+import type { OutputContext } from "../outputs/types";
+import { formatPercent, formatPercentagePoints, formatSignedValue, formatValue } from "../shared/formatting";
+import { defaultScatterPair } from "../shared/pairs";
 import { abbreviateLabel, formatOutcomeDifference, formatOutcomeMean, signForPunchline } from "./format";
 import { buildSimulationDerivedCache, isBinaryGraphNode, pairDerivedSummary } from "./scatterStats";
 
@@ -361,7 +361,7 @@ export function relationChangeLabel(observed: number | null, comparison: number 
   return "same sign";
 }
 
-export function formatActiveInterventions(document: GraphDocument): string[] {
+export function formatActiveInterventions(document: LegacyGraphDocument): string[] {
   return Object.entries(document.simulation.overrides ?? {}).map(([id, value]) => {
     const node = findNode(document.graph, id);
     return `do(${node ? shortNodeLabel(node) : id}=${formatValue(value)})`;

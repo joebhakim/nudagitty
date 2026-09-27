@@ -1,6 +1,6 @@
-import { useState } from "react";
+import type { CopulaBlock, LegacyGraphDocument } from "@nudagitty/core";
 import { isExogenous, normalizeNodeMechanism, simpleEdge } from "@nudagitty/core";
-import type { CopulaBlock, GraphDocument } from "@nudagitty/core";
+import { useState } from "react";
 import { CopulaAuthor, type CopulaVariable, type VineSpec } from "./CopulaAuthor";
 
 // In-app mount of CopulaAuthor: authors the joint dependence of the root covariates (confounders)
@@ -10,7 +10,7 @@ import { CopulaAuthor, type CopulaVariable, type VineSpec } from "./CopulaAuthor
 // exogenous. With the naive test, a block's own members would vanish from this list the moment it gained a
 // latent; blockToVine would then return null, the editor would seed a default vine (every τ = 0), and the
 // first slider touch would WIPE the couplings.
-function rootCovariates(document: GraphDocument): CopulaVariable[] {
+function rootCovariates(document: LegacyGraphDocument): CopulaVariable[] {
   const graph = document.graph;
   return graph.nodes
     .filter((n) => isExogenous(graph, document.simulation, n.id) && !n.roles.exposure && !n.roles.outcome && !n.roles.latent)
@@ -27,7 +27,7 @@ function vineToBlock(spec: VineSpec, nodeIds: string[]): CopulaBlock {
   return { id: "cov", nodes: nodeIds, order: spec.order, depth: spec.depth, edges: spec.trees };
 }
 
-export function CopulaBlockEditor(props: { document: GraphDocument; onCommit: (block: CopulaBlock) => void }) {
+export function CopulaBlockEditor(props: { document: LegacyGraphDocument; onCommit: (block: CopulaBlock) => void }) {
   const vars = rootCovariates(props.document);
   const [spec, setSpec] = useState<VineSpec>(() => blockToVine(props.document.simulation.copulaBlocks?.[0], vars) ?? defaultVine(Math.max(2, vars.length)));
   if (vars.length < 2) {

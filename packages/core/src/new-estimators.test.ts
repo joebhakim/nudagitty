@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { analyzeAdjustment, deriveAdjustmentSpec } from "./longitudinal";
-import { exampleDocument } from "./examples";
+import { legacyExampleDocument } from "./examples/index";
+import { analyzeAdjustment, deriveAdjustmentSpec } from "./longitudinal/index";
 
 // The three choosable estimators added alongside the nonparametric g-methods.
 function run(id: string, markAdjusted?: string) {
-  const document = exampleDocument(id);
+  const document = legacyExampleDocument(id);
   if (!document) throw new Error(`missing ${id}`);
   if (markAdjusted) {
     const node = document.graph.nodes.find((n) => n.id === markAdjusted)!;

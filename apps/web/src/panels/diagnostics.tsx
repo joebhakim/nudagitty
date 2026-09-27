@@ -1,23 +1,17 @@
-import { RefreshCw } from "lucide-react";
+import type { LegacyGraphDocument, SimulationResult } from "@nudagitty/core";
 import { findNode } from "@nudagitty/core";
-import type { GraphDocument, SimulationResult } from "@nudagitty/core";
-import { clamp, formatValue } from "../shared/formatting";
-import { PendingChip } from "../controls";
-import { HighlightNames } from "../shared/NodeNames";
+import { RefreshCw } from "lucide-react";
+import { EMPIRICAL_DRAW_DEFAULT, EMPIRICAL_DRAW_MAX, EMPIRICAL_DRAW_MIN, EMPIRICAL_DRAW_STEP, ROADMAP_TODOS } from "../app/constants";
 import { analyticSummaryLabel, designModulesForMode, inferenceModeLabel } from "../compute/format";
 import { shortNodeLabel } from "../compute/relationSummary";
-import { MODE_LABELS } from "../shared/workbench";
+import { PendingChip } from "../controls";
+import { clamp, formatValue } from "../shared/formatting";
+import { HighlightNames } from "../shared/NodeNames";
 import type { WorkbenchMode } from "../shared/workbench";
-import {
-  EMPIRICAL_DRAW_DEFAULT,
-  EMPIRICAL_DRAW_MAX,
-  EMPIRICAL_DRAW_MIN,
-  EMPIRICAL_DRAW_STEP,
-  ROADMAP_TODOS
-} from "../app/constants";
+import { MODE_LABELS } from "../shared/workbench";
 
 export function ScenarioPanel(props: {
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   simulation: SimulationResult;
   pending: boolean;
   onResample: () => void;
@@ -100,7 +94,7 @@ export function AnalysisSampleBanner(props: {
 }
 
 export function SimulationDiagnosticsPanel(props: {
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   simulation: SimulationResult;
   empiricalDraws: number;
   onEmpiricalDraws: (sampleSize: number) => void;

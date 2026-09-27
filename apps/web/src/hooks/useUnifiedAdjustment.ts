@@ -1,8 +1,8 @@
-import { useCallback, useMemo } from "react";
+import type { AnalysisIntent, ExampleModel, GraphModel, LegacyGraphDocument } from "@nudagitty/core";
 import { analysisPlanForQuestion, analyzeAdjustment, deriveAdjustmentSpecFromPlan, normalizeVariableModel } from "@nudagitty/core";
-import type { AnalysisIntent, ExampleModel, GraphDocument, GraphModel } from "@nudagitty/core";
-import { pairDerivedSummary } from "../compute/scatterStats";
+import { useCallback, useMemo } from "react";
 import type { buildSimulationDerivedCache } from "../compute/scatterStats";
+import { pairDerivedSummary } from "../compute/scatterStats";
 import type { ScatterPair } from "../shared/pairs";
 
 type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
@@ -13,7 +13,7 @@ type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
 // call order and every dependency array are preserved.
 export function useUnifiedAdjustment(
   activeExample: ExampleModel | null,
-  computationDocument: GraphDocument,
+  computationDocument: LegacyGraphDocument,
   analysisIntent: AnalysisIntent,
   authoringGraph: GraphModel,
   simulationDerived: SimulationDerived,

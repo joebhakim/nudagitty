@@ -1,6 +1,16 @@
-import { describe, it, expect } from "vitest";
-import { exampleDocument } from "./examples";
-import { runSimulation, analyzeGraph, deriveAdjustmentSpec, analyzeAdjustment, spearmanCorrelation, dependenceState, copulaCorrelation, setCopulaBlock, simpleEdge } from "./index";
+import { describe, expect, it } from "vitest";
+import { legacyExampleDocument } from "./examples/index";
+import {
+  analyzeAdjustment,
+  analyzeGraph,
+  copulaCorrelation,
+  dependenceState,
+  deriveAdjustmentSpec,
+  runSimulation,
+  setCopulaBlock,
+  simpleEdge,
+  spearmanCorrelation
+} from "./index";
 
 /**
  * The four greenfield dependence examples — one per capability the redesign unlocked. These lock the LOAD-
@@ -9,7 +19,7 @@ import { runSimulation, analyzeGraph, deriveAdjustmentSpec, analyzeAdjustment, s
  */
 describe("the dependence examples teach what they claim", () => {
   it("INVISIBLE CONFOUNDER: the copula opens a backdoor the DAG now SEES", () => {
-    const doc = exampleDocument("copula-hidden-confounder")!;
+    const doc = legacyExampleDocument("copula-hidden-confounder")!;
     // The backdoor Treatment ← Provider ← joint → Frailty → Outcome is a path the identification layer lists.
     const path = analyzeGraph(doc.graph).biasingPaths.find((p) => p.includes("Provider") && p.includes("Frailty"));
     expect(path).toBeDefined();
@@ -21,7 +31,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("TAIL & OVERLAP: a positivity PIT — a dead corner with zero treated, and IPW detonates", () => {
-    const doc = exampleDocument("tail-overlap-positivity")!;
+    const doc = legacyExampleDocument("tail-overlap-positivity")!;
     const r = runSimulation(doc.graph, doc.simulation);
     const A = r.nodeStates["Risk_A"]!.empirical.samples ?? [], B = r.nodeStates["Risk_B"]!.empirical.samples ?? [], T = r.nodeStates["Treatment"]!.empirical.samples ?? [];
     // Genuinely coupled, lower-tail…
@@ -42,7 +52,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("FIT-THEN-PERTURB: the joint is FITTED, and the ρ knob is live", () => {
-    const doc = exampleDocument("fit-joint-perturb")!;
+    const doc = legacyExampleDocument("fit-joint-perturb")!;
     const state = dependenceState(doc)!;
     expect(state.provenance).toBe("fitted");
     expect(state.fittedFrom).toBe("lalonde-obs");
@@ -53,7 +63,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("TWO LADDERS: the copula flip moves the answer under a small model; the model ladder immunizes", () => {
-    const base = exampleDocument("two-ladder-tail")!;
+    const base = legacyExampleDocument("two-ladder-tail")!;
     const flip = (fam: "clayton" | "gaussian") => {
       const b = base.simulation.copulaBlocks![0]!;
       return setCopulaBlock(base, { ...b, edges: [[simpleEdge(fam, 0.85, 0)]] });
@@ -78,7 +88,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("HIDDEN DEPENDENCE: pooled ≈ 0, within-regime ≈ ±0.8 — a single number can't see it", () => {
-    const doc = exampleDocument("regime-hidden-dependence")!;
+    const doc = legacyExampleDocument("regime-hidden-dependence")!;
     expect(dependenceState(doc)!.rung).toBe(4);   // moderated τ
     const r = runSimulation(doc.graph, doc.simulation);
     const A = r.nodeStates["Conf_A"]!.empirical.samples ?? [], B = r.nodeStates["Conf_B"]!.empirical.samples ?? [], R = r.nodeStates["Regime"]!.empirical.samples ?? [];

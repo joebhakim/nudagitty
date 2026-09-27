@@ -1,23 +1,20 @@
-import type { GraphDocument, ImposedEffect } from "../types";
-import { documentObservedData } from "../data/observedData";
-import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
+import { documentDatasetAccess } from "../compatibility/datasetAccess";
+import { legacyObservedData } from "../compatibility/observedData";
+import { type DatasetAccess } from "../data/identity";
 import { drawnDataParents } from "../fit/dataBinding";
-import { documentDatasetAccess, type DatasetAccess } from "../fit/datasetAccess";
-import {
-  buildImposedEffectContext,
-  type ImposedEffectContext,
-  type ImposedEffectSolution
-} from "./kernel";
+import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
+import type { ImposedEffect, LegacyGraphDocument } from "../types";
+import { buildImposedEffectContext, type ImposedEffectContext } from "./kernel";
 
 export { sigmoid01 } from "./kernel";
-export type { ImposedEffectContext, ImposedEffectSolution } from "./kernel";
+export type { ImposedEffectContext,ImposedEffectSolution } from "./kernel";
 
 /**
  * V2 compatibility adapter. All scientific math lives in the explicit-input kernel; this function only
  * interprets graph roles, observed attachments, and legacy dataset access.
  */
 export function imposedEffectContextWithDatasets(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   datasets: DatasetAccess,
   override?: ImposedEffect
 ): ImposedEffectContext | null {
@@ -38,7 +35,7 @@ export function imposedEffectContextWithDatasets(
       ? "log"
       : "additive";
   const mechanism = normalizeNodeMechanism(document.simulation.nodes[outcome]);
-  const observed = documentObservedData(document, datasets);
+  const observed = legacyObservedData(document, datasets);
   const own = observed.column(outcome);
   const resolved = own ? datasets.resolve(own.dataset) : null;
   const observations: Array<Record<string, number>> = [];
@@ -70,6 +67,6 @@ export function imposedEffectContextWithDatasets(
 }
 
 /** Public compatibility wrapper; pure callers pass an explicit resolved dataset boundary above. */
-export function imposedEffectContext(document: GraphDocument, override?: ImposedEffect): ImposedEffectContext | null {
+export function imposedEffectContext(document: LegacyGraphDocument, override?: ImposedEffect): ImposedEffectContext | null {
   return imposedEffectContextWithDatasets(document, documentDatasetAccess(document), override);
 }

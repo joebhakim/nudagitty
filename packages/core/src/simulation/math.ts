@@ -1,13 +1,13 @@
-import { normalizeVariableModel } from "../graph";
+import { normalizeVariableModel } from "../graph/index";
+import { probit } from "../stats/links";
+import { standardNormalCdf, standardNormalPdf } from "../stats/normal";
+import { clampProbability } from "../stats/util";
 import type { GraphModel } from "../types";
 import { EMPIRICAL_SAMPLE_MAX, EMPIRICAL_SAMPLE_MIN, VARIANCE_EPSILON } from "./constants";
-import { standardNormalCdf, standardNormalPdf } from "../stats/normal";
-import { probit } from "../stats/links";
-import { clampProbability } from "../stats/util";
 
 // Re-export the canonical implementations so `./math` (and the simulation barrel)
 // keep resolving these names for existing importers.
-export { standardNormalPdf, standardNormalCdf, probit, clampProbability };
+export { clampProbability,probit,standardNormalCdf,standardNormalPdf };
 
 // The historical `inverseStandardNormalCdf` is the canonical probit with the wider
 // 1e-15 boundary clamp (vs. `probit`'s 1e-12).

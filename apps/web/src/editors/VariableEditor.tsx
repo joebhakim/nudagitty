@@ -1,46 +1,52 @@
-import { sourceFamilyLabel } from "@nudagitty/core";
-import { useEffect, useMemo, useRef } from "react";
-import { useWorkbenchStore } from "../store/workbenchStore";
-import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, ownableResponseParameters, residualDiagnostics } from "@nudagitty/core";
-import type { ResidualDiagnostic } from "@nudagitty/core";
 import type {
   EdgeMechanism,
-  GraphDocument,
-  GraphDocumentV3,
   GraphEdge,
-  ImposedEffect,
   GraphNode,
+  ImposedEffect,
+  LegacyGraphDocument,
+  ModelDocument,
   NodeDistribution,
   NodeInteraction,
   NodeMechanism,
   NodeResponseLaw,
   NodeRoleFlags,
   ParameterRef,
+  ResidualDiagnostic,
   SimulationResult,
   SimulationSelectionCondition,
   StatisticalModelIntent,
   VariableModel
 } from "@nudagitty/core";
+import {
+  normalizeEdgeMechanism,
+  normalizeNodeMechanism,
+  normalizeVariableModel,
+  ownableResponseParameters,
+  residualDiagnostics,
+  sourceFamilyLabel
+} from "@nudagitty/core";
+import { useEffect, useMemo, useRef } from "react";
 import type { SimulationDerivedCache } from "../app/types";
+import { conditioningSliderBounds, conditioningSliderStep, roundToStep } from "../compute/conditioning";
+import { analyticDistributionLabel, valueTypeFromDistribution } from "../compute/distributionPlot";
+import { nodeDisplayName } from "../compute/format";
+import { InfoDot, NumberField, RoleToggle, EditableNumberField as TactileNumberField } from "../controls";
+import { NodeName } from "../outputs/EstimandFormula";
+import { clamp, coerceBinary, formatInputNumber, formatSignedValue, formatValue } from "../shared/formatting";
 import type { ScatterPair } from "../shared/pairs";
 import type { WorkbenchMode } from "../shared/workbench";
-import { clamp, coerceBinary, formatInputNumber, formatSignedValue, formatValue } from "../shared/formatting";
-import type { ImposeSpec } from "./ImposedEffectPad";
-import { FamilyGuardrail } from "./FamilyGuardrail";
-import { NodeName } from "../outputs/EstimandFormula";
-import { nodeDisplayName } from "../compute/format";
-import { analyticDistributionLabel, defaultDistribution, valueTypeFromDistribution, valueTypeLabel } from "../compute/distributionPlot";
-import { conditioningSliderBounds, conditioningSliderStep, roundToStep } from "../compute/conditioning";
-import { Checkbox, EditableNumberField as TactileNumberField, InfoDot, NumberField, RoleToggle } from "../controls";
-import { depStateOf, EquationBlock } from "./EquationBlock";
-import { EdgeEditor, EdgePanel } from "./EdgeEditor";
+import { useWorkbenchStore } from "../store/workbenchStore";
 import { DistributionEditor } from "./DistributionEditor";
+import { EdgeEditor, EdgePanel } from "./EdgeEditor";
+import { depStateOf, EquationBlock } from "./EquationBlock";
+import { FamilyGuardrail } from "./FamilyGuardrail";
 import { nodeGenerationMode } from "./generationMode";
+import type { ImposeSpec } from "./ImposedEffectPad";
 import { GraphFactorEditor } from "./StatisticalModelEditor";
 
 export function HardDoEditor(props: {
   node: GraphNode;
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   simulation: SimulationResult;
   onOverride: (id: string, value: number | null) => void;
 }) {
@@ -81,7 +87,7 @@ export function HardDoEditor(props: {
 
 export function ConditioningEditor(props: {
   node: GraphNode;
-  document: GraphDocument;
+  document: LegacyGraphDocument;
   simulation: SimulationResult;
   onSelectionCondition: (id: string, condition: SimulationSelectionCondition | null) => void;
 }) {
@@ -262,8 +268,8 @@ export function SelectionEditor(props: {
   edge?: GraphEdge;
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
-  document: GraphDocument;
-  intent: GraphDocumentV3;
+  document: LegacyGraphDocument;
+  intent: ModelDocument;
   outputPair: ScatterPair;
   onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
   onRename: (id: string) => void;
@@ -592,8 +598,8 @@ export function VariableEditor(props: {
   node: GraphNode;
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
-  document: GraphDocument;
-  intent: GraphDocumentV3;
+  document: LegacyGraphDocument;
+  intent: ModelDocument;
   outputPair: ScatterPair;
   onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
   onRename: (id: string) => void;

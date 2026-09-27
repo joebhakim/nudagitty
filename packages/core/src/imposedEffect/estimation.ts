@@ -1,10 +1,11 @@
-import type { GraphDocument } from "../types";
-import { documentObservedData, type ObservedColumnBinding } from "../data/observedData";
-import { normalizeVariableModel } from "../graph";
+import { legacyObservedData } from "../compatibility/observedData";
+import type { CovariateDataset } from "../data/dataset";
+import { type ObservedColumnBinding } from "../data/observedData";
 import { drawnDataParents } from "../fit/dataBinding";
 import { fitLinearModel } from "../fit/regression";
+import { normalizeVariableModel } from "../graph/index";
+import type { LegacyGraphDocument } from "../types";
 import { imposedEffectContext, sigmoid01 } from "./solver";
-import type { CovariateDataset } from "../data/dataset";
 
 /** What the DATA says about the effect — the outcome-regression estimate, on BOTH margins. Never a truth. */
 export interface DataImpliedEffect {
@@ -85,11 +86,11 @@ export function estimateDataImpliedEffect(
  * MAGNITUDE it reports is the confounded-adjusted estimate, which is the very number the example exists to
  * refute. So: take the shape from the data, take the magnitude from the experiment.
  */
-export function dataImpliedEffect(document: GraphDocument, exposureId: string, outcomeId: string): DataImpliedEffect | null {
+export function dataImpliedEffect(document: LegacyGraphDocument, exposureId: string, outcomeId: string): DataImpliedEffect | null {
   const outcomeNode = document.graph.nodes.find((n) => n.id === outcomeId);
   if (!outcomeNode || normalizeVariableModel(outcomeNode.variable).valueType !== "semicontinuous") return null;
 
-  const observed = documentObservedData(document);
+  const observed = legacyObservedData(document);
   const col = observed.column(outcomeId);
   const expCol = observed.column(exposureId);
   if (!col || !expCol || col.dataColumn < 0 || expCol.dataColumn < 0 || expCol.datasetId !== col.datasetId) return null;
@@ -131,7 +132,7 @@ export interface ShareSuggestion {
  * far less than it distorts dollar amounts — but it is a suggestion, not a truth, and the UI says so.
  */
 export function suggestImposedShare(
-  document: GraphDocument, exposure: string, outcome: string, target: number,
+  document: LegacyGraphDocument, exposure: string, outcome: string, target: number,
   /** Pass a memoized `dataImpliedEffect` — it runs two IRLS fits over every row, so the editor must not
    *  redo it on each keystroke. It does not depend on `target`, only the doc. */
   cached?: DataImpliedEffect | null

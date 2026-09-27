@@ -1,5 +1,5 @@
+import { EXAMPLE_DOMAINS, exampleModelDocument, EXAMPLES, setupScript } from "@nudagitty/core";
 import { useMemo, useState } from "react";
-import { EXAMPLE_DOMAINS, EXAMPLES, exampleDocumentV3, setupScript } from "@nudagitty/core";
 
 interface RenderedExample {
   id: string;
@@ -15,7 +15,7 @@ interface RenderedExample {
 }
 
 const RENDERED_EXAMPLES: RenderedExample[] = EXAMPLES.flatMap((example) => {
-  const document = exampleDocumentV3(example.id);
+  const document = exampleModelDocument(example.id);
   return document ? [{
     id: example.id,
     title: example.title,

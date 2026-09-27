@@ -1,5 +1,5 @@
+import type { EdgeMechanism, InferenceRunArtifact, ModelDocument } from "@nudagitty/core";
 import { normalizeEdgeMechanism, statisticalCompatibilitySignature } from "@nudagitty/core";
-import type { EdgeMechanism, GraphDocumentV3, InferenceRunArtifact } from "@nudagitty/core";
 import { formatInputNumber } from "../shared/formatting";
 
 export interface StatisticalEdgeDisplay {
@@ -12,7 +12,7 @@ export interface StatisticalEdgeDisplay {
 
 /** A view of the active generator; never write fitted values into authored SEM coefficients. */
 export function statisticalEdgeDisplays(
-  document: GraphDocumentV3,
+  document: ModelDocument,
   artifacts: Record<string, InferenceRunArtifact>
 ): Record<string, StatisticalEdgeDisplay> {
   const model = document.dgp.statisticalModel;

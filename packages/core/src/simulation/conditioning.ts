@@ -1,4 +1,4 @@
-import { normalizeSelectionCondition } from "../graph";
+import { normalizeSelectionCondition } from "../graph/index";
 import type {
   GraphModel,
   SimulationConditioningSummary,
