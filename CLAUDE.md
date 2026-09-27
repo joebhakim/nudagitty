@@ -17,8 +17,15 @@ Two complementary loops:
 - **UI** — a throwaway Playwright spec that drives the running app and reads/screenshots
   specific selectors (see below).
 
-Always finish with `npx vitest run` and `npx tsc -b` green before claiming a change is done,
-and remove any throwaway probe files (and `apps/web/test-results/`) afterward.
+For code changes, run the affected behavioral tests and `npx tsc -b`. Changes to shared
+numerics, document lifecycle, source precedence, or simulation execution also require the
+full suite. Run the full suite, production build, and relevant browser workflows at the
+end of a cleanup stage. The current full-suite baseline command is
+`npx vitest run --testTimeout=60000 --maxWorkers=2`; existing outcome-learner experiments
+can exceed the default timeout. Document failures rather than weakening assertions.
+For documentation-only changes, check links, paths, and `git diff --check`.
+Remove throwaway probes and `apps/web/test-results/` afterward. The planned test split
+in `ROLLING_TODOS.md` is not implemented yet; do not claim new suite commands exist.
 
 ## Driving the web app for visual verification
 
@@ -71,25 +78,38 @@ expansion to enumerate related files compactly. Examples:
 - one card per candidate: `…/verify/namestyle-card-{0..3}.png`
 
 
-## Deploy & canary (read before building)
+## Worktrees and builds (read before building)
 
-Two worktrees, two branches, two long-running `vite preview` services. That is the whole model.
+The current cleanup plan is `ROLLING_TODOS.md`. Its historical sections were consolidated
+on 2026-09-27; older TODO/memory files are historical input, not competing active plans.
 
-| worktree | branch | serves | port | url |
-|---|---|---|---|---|
-| `/home/joe/skunks/nudagitty` | `main` | prod | 8502 | `nudag.joeha.kim` |
-| `/home/joe/skunks/nudagitty-canary` | `canary` | in progress | 8506 | `canary-nudag.joeha.kim` |
+| checkout | branch | role |
+|---|---|---|
+| `/home/joe/skunks/nudagitty` | `main` | Primary Git repository and production-designated checkout |
+| `/home/joe/skunks/nudagitty-model-integration` | `code-cleanup` | Active development and built local preview |
 
-Both are `joesite-nudagitty.service`-style `vite preview` processes reading **`apps/web/dist`
-live from disk**. `dist` is gitignored, so a `git` operation NEVER deploys — only `npm run build`
-does, and it deploys **whatever branch that checkout happens to be on**.
+Build and test in the integration checkout. The transient user service
+`nudagitty-local-preview.service` serves its `apps/web/dist` at
+`http://localhost:4173/workbench`. Use `npm run build` to update that preview;
+do not default to the dev server. If the service needs recreating after reboot:
 
-Hence the one rule: **do NOT build a non-`main` branch inside `/home/joe/skunks/nudagitty`.**
-`npm run build` there overwrites prod's `dist` the moment it finishes. Build and review in the
-canary worktree; promote by fast-forwarding `main` to `canary` and then building in the prod
-checkout deliberately.
+```bash
+systemd-run --user --unit=nudagitty-local-preview \
+  --working-directory=/home/joe/skunks/nudagitty-model-integration \
+  /usr/bin/node /home/joe/skunks/nudagitty-model-integration/node_modules/vite/bin/vite.js \
+  preview --config apps/web/vite.config.ts --host 127.0.0.1 --port 4173 --strictPort
+```
 
-Rollback is a tag + a rebuild: `prod-<date>` tags mark what prod was serving.
+Both checkouts share the primary `.git`; integration `node_modules` links to the primary
+checkout's dependencies. Keep those paths intact. The obsolete canary and Aladynoulli
+worktree directories were removed; their branches and a recovery bundle remain available
+as recorded in `ROLLING_TODOS.md`.
 
-Full deploy + tunnel details: `/home/joe/skunks/joeha.kim/ops/joesite-status/README.md`
-("Canary / Preview Environments").
+Production is configured for `main` on port 8502. The public canary definition uses the
+integration checkout on port 8506. At consolidation neither public service was installed
+or listening; check live state before deployment. Do not start public deployment as part
+of cleanup. **Do not build feature branches in `/home/joe/skunks/nudagitty`.** Preview
+services read `dist` live, so rebuilding a served checkout changes its published content.
+
+Deployment definitions: `/home/joe/skunks/joeha.kim/ops/joesite-status/apps.toml` and
+its `README.md`. Production promotion and publishing branches remain separate actions.

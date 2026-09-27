@@ -29,36 +29,30 @@ npm run test:e2e          # Playwright (apps/web); config starts its own server 
 npm run screenshots:examples   # regenerate example screenshots (NUDAGITTY_SCREENSHOTS=1)
 ```
 
-## Web Deployment
+## Local development and deployment
 
-The public site at `https://nudag.joeha.kim/` is served from this checkout by
-the `joesite-status` control plane in `/home/joe/skunks/joesite-status`, not by
-Cloudflare Pages or a per-push hosted build.
+Active development is `/home/joe/skunks/nudagitty-model-integration`, branch `code-cleanup`.
+Run `npm run build` there; the local preview serves the built app at
+`http://localhost:4173/workbench` through the user service `nudagitty-local-preview.service`.
+See [CLAUDE.md](CLAUDE.md) for service recreation and verification commands.
 
-Deployment shape:
+The primary checkout `/home/joe/skunks/nudagitty` stays on `main`. It owns the shared Git
+repository and dependencies. Production is configured for that checkout on port 8502;
+the canary definition uses the integration checkout on port 8506. These are deployment
+definitions, not a claim that either public service is currently running. At the
+2026-09-27 consolidation, only the local 4173 preview was running.
 
-- `joesite-status/apps.toml` maps the `nudagitty` app to this repo, branch
-  `main`, local port `8502`, and systemd service `joesite-nudagitty.service`.
-- `joesite-nudagitty.service` runs `vite preview` against
-  `apps/web/vite.config.ts` on `127.0.0.1:8502`.
-- Cloudflare Tunnel maps `nudag.joeha.kim` to `http://127.0.0.1:8502/`.
-- GitHub push webhooks to `https://status.joeha.kim/github` trigger
-  `joesitectl.py deploy nudagitty`, which fetches, fast-forwards, verifies,
-  builds, restarts the service, and checks local/public health.
+Deployment configuration and the runbook live in
+`/home/joe/skunks/joeha.kim/ops/joesite-status/`. Do not build feature branches in the
+primary checkout or publish a cleanup branch as part of local preparation.
 
-Useful status command:
+## Current work
 
-```bash
-/home/joe/skunks/joesite-status/joesitectl.py status nudagitty
-```
+- [Cleanup sequence and active backlog](ROLLING_TODOS.md)
+- [Distribution-source behavior and remaining product work](docs/plan-distribution-sources.md)
 
-Normal deploys refuse to run from a dirty checkout. If the status reports
-`attention` with a dirty git state, commit, stash, or otherwise clean local
-changes before expecting the webhook deploy to advance.
-
-## Planning Docs
-
-- [Variable types simulation plan](docs/variable-types-plan.md)
+The old canary and Aladynoulli worktree directories were retired. Their recovery refs
+and the pre-cleanup checkpoint are recorded in the active backlog.
 
 ## Clean-Room Boundary
 
