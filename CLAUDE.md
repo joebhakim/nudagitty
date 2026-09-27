@@ -2,6 +2,10 @@
 
 Guidance for working in this repo. See `README.md` for commands and deployment.
 
+This is the production-designated `main` checkout. Active development and the current
+cleanup plan are in `/home/joe/skunks/nudagitty-model-integration` on `code-cleanup`.
+Use that checkout's `CLAUDE.md` and `ROLLING_TODOS.md` when continuing cleanup.
+
 ## Verifying changes
 
 Confirm a change by observing the **actual output**, not that a string or label updated.
@@ -19,6 +23,9 @@ Two complementary loops:
 
 Always finish with `npx vitest run` and `npx tsc -b` green before claiming a change is done,
 and remove any throwaway probe files (and `apps/web/test-results/`) afterward.
+Documentation-only maintenance requires checking links, paths, and `git diff --check`;
+it does not require rerunning the application suite. The integration checkout defines
+the current cleanup validation policy.
 
 ## Driving the web app for visual verification
 
@@ -73,13 +80,18 @@ expansion to enumerate related files compactly. Examples:
 
 ## Deploy & canary (read before building)
 
-`nudag.joeha.kim` (prod) is served by `joesite-nudagitty.service` running `vite preview`
-over **`apps/web/dist` in `/home/joe/skunks/nudagitty`**, read live from disk. So
-**building a non-`main` branch inside the prod checkout publishes it to prod** the moment
-`npm run build` overwrites `dist`. Do NOT build feature branches in `/home/joe/skunks/nudagitty`.
+Keep this checkout on `main`; it owns the shared Git repository and dependencies.
+Production is configured for `joesite-nudagitty.service` on port 8502, reading
+`apps/web/dist` here. Do NOT build feature branches in this checkout: a preview service
+reads its build output live.
 
-In-progress work lives in a separate worktree, `/home/joe/skunks/nudagitty-canary`
-(branch `output-redesign`), served at `canary-nudag.joeha.kim` (port 8506). Build and review
-there. Push `output-redesign` → the webhook deploys the canary; prod is untouched. Full deploy
-+ tunnel details: `/home/joe/skunks/joeha.kim/ops/joesite-status/README.md` ("Canary /
-Preview Environments").
+Build and review in `/home/joe/skunks/nudagitty-model-integration`, branch `code-cleanup`.
+Its running local preview is `http://localhost:4173/workbench`, user service
+`nudagitty-local-preview.service`. The public canary definition also uses that checkout,
+on port 8506. At the 2026-09-27 consolidation the public service units were not installed;
+check live state before deployment. Cleanup does not publish branches or start public services.
+
+The old canary and Aladynoulli directories were removed. Their refs are retained as
+`archive/canary-worktree-2026-09-27` and `aladynoulli-stretch`. Recovery instructions:
+`/home/joe/.local/state/nudagitty/recovery/2026-09-27-worktrees/README.md`.
+Deployment configuration: `/home/joe/skunks/joeha.kim/ops/joesite-status/README.md`.

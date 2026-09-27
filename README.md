@@ -2,6 +2,10 @@
 
 Clean-room TypeScript causal graph workbench inspired by DAGitty's public behavior, without copying DAGitty source, assets, examples, parser grammar, or UI styling.
 
+Active development and the current cleanup plan are in
+`/home/joe/skunks/nudagitty-model-integration`, branch `code-cleanup`.
+This primary checkout remains on `main`. See that worktree's `ROLLING_TODOS.md` for current work.
+
 ## What Works
 
 - DAGitty-compatible model-code import/export for common DAG syntax.
@@ -31,9 +35,11 @@ npm run screenshots:examples   # regenerate example screenshots (NUDAGITTY_SCREE
 
 ## Web Deployment
 
-The public site at `https://nudag.joeha.kim/` is served from this checkout by
-the `joesite-status` control plane in `/home/joe/skunks/joesite-status`, not by
-Cloudflare Pages or a per-push hosted build.
+The public site at `https://nudag.joeha.kim/` is configured to deploy from this checkout
+through `/home/joe/skunks/joeha.kim/ops/joesite-status`. At the 2026-09-27 worktree
+consolidation neither public Nudagitty service was installed or listening. Check live
+state before deployment; the running local development preview is
+`http://localhost:4173/workbench` from the integration checkout.
 
 Deployment shape:
 
@@ -49,7 +55,7 @@ Deployment shape:
 Useful status command:
 
 ```bash
-/home/joe/skunks/joesite-status/joesitectl.py status nudagitty
+/home/joe/skunks/joeha.kim/ops/joesite-status/joesitectl.py status nudagitty
 ```
 
 Normal deploys refuse to run from a dirty checkout. If the status reports
