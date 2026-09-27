@@ -262,7 +262,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   const computedEdges = useMemo<FlowGraphEdge[]>(() => props.graph.edges.filter((edge) => !hiddenNodeIds.has(edge.source) && !hiddenNodeIds.has(edge.target)).map((edge) => {
     const source = liveNodesById.get(edge.source);
     const target = liveNodesById.get(edge.target);
-    const mechanism = normalizeEdgeMechanism(props.edgeMechanisms[edge.id]);
+    const statisticalDisplay = props.statisticalEdgeDisplays?.[edge.id];
+    const mechanism = statisticalDisplay?.mechanism ?? normalizeEdgeMechanism(props.edgeMechanisms[edge.id]);
     const enabled = !props.disabledEdgeIds.has(edge.id);
     const edgeStrength = edgeMechanismDisplayStrength(mechanism);
     const width = edgeStrokeWidth(edgeStrength, denseEdges);
@@ -277,6 +278,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         source: source ?? createNode(edge.source, { x: 0, y: 0 }),
         target: target ?? createNode(edge.target, { x: 0, y: 0 }),
         mechanism,
+        statisticalDisplay,
         geometry: source && target ? edgeGeometry(edge, source, target, width, props.graph.edges, liveNodesById) : {
           path: `M 0 0 L 0 0`,
           control: { x: 0, y: 0 },
@@ -297,7 +299,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       },
       className: `prov-${props.edgeProvenanceById.get(edge.id) ?? "authored"}`
     };
-  }), [denseEdges, hiddenNodeIds, liveNodesById, props.causalAssertionsByEdgeId, props.disabledEdgeIds, props.edgeMechanisms, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.relationSemanticsByEdgeId, props.selection, props.showProvenance]);
+  }), [denseEdges, hiddenNodeIds, liveNodesById, props.causalAssertionsByEdgeId, props.disabledEdgeIds, props.edgeMechanisms, props.statisticalEdgeDisplays, props.edgeProvenanceById, props.graph.edges, props.highlightedEdges, props.inertEdgeIds, props.onEdgeClick, props.relationSemanticsByEdgeId, props.selection, props.showProvenance]);
 
   useEffect(() => {
     setNodes(computedNodes); // computedNodes.selected already reflects selectedIds — no merge needed
@@ -600,7 +602,7 @@ function FlowGraphEdge(props: FlowEdgeProps<FlowGraphEdge>) {
   const visiblePath = edgeVisibleStrokePath(data.geometry, startArrow, endArrow);
   return (
     <g className={flowEdgeClassName(data, props.selected)}>
-      <title>{edgeMechanismTitle(data.edge, data.source, data.target, data.mechanism)}{data.relationSemantics
+      <title>{data.statisticalDisplay?.title ?? edgeMechanismTitle(data.edge, data.source, data.target, data.mechanism)}{data.relationSemantics
         ? ` Relation semantics: ${data.relationSemantics.statistical && data.relationSemantics.causal ? "statistical and causal" : data.relationSemantics.statistical ? "statistical only" : "causal only"}.`
         : ""}</title>
       <path
@@ -636,8 +638,8 @@ function FlowGraphArrowLayer({ edges }: { edges: FlowGraphEdge[] }) {
           const label = data.geometry.label;
           // An INERT edge must never print a coefficient. `+1.00` on an arrow the engine ignores is the
           // canvas promising a model that is not running — so it says what it is instead.
-          const edgeLabel = data.inert ? INERT_EDGE_LABEL : edgeMechanismCanvasLabel(data.mechanism);
-          const showEdgeLabel = data.enabled && (data.inert || data.mechanism.kind !== "linear" || Math.abs(edgeStrength) > 0.001);
+          const edgeLabel = data.statisticalDisplay ?? (data.inert ? INERT_EDGE_LABEL : edgeMechanismCanvasLabel(data.mechanism));
+          const showEdgeLabel = data.enabled && (data.statisticalDisplay || data.inert || data.mechanism.kind !== "linear" || Math.abs(edgeStrength) > 0.001);
           if (!startArrow && !endArrow && !showEdgeLabel) return null;
           return (
             <g key={edge.id} className={flowEdgeClassName(data, edge.selected)}>
@@ -649,7 +651,7 @@ function FlowGraphArrowLayer({ edges }: { edges: FlowGraphEdge[] }) {
                   <tspan className="edge-value-number" x={label.x} dy="10">{edgeLabel.value}</tspan>
                 </text>
               )}
-              {showEdgeLabel && <EdgeFunctionGlyph kind={data.mechanism.kind} x={label.x} y={label.y} />}
+              {showEdgeLabel && (!data.statisticalDisplay || data.statisticalDisplay.hasCoefficients) && <EdgeFunctionGlyph kind={data.mechanism.kind} x={label.x} y={label.y} />}
               {data.showProvenance && edge.selected && data.causalBasis && (
                 <text className="edge-causal-basis" x={label.x} y={label.y + 18}>
                   {causalBasisLabel(data.causalBasis)}

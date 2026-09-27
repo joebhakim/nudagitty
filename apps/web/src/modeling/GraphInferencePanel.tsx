@@ -67,6 +67,14 @@ export function GraphInferencePanel(props: {
     }
   }, [activeNodeIds, props.document]);
   const hasLatents = compilation.value?.model.variables.some((variable) => variable.role === "latent") ?? false;
+  const activeBinding = response && props.document.scenario.runBindings?.find((binding) => binding.runId === response.run.id);
+  const runIsActive = Boolean(activeBinding &&
+    activeBinding.realization === (response!.run.draws.length > 0 ? realization : "point") &&
+    activeBinding.factorIds.every((factorId) => {
+      const nodeId = props.document.dgp.statisticalModel?.factors[factorId]?.nodeId;
+      const source = nodeId ? props.document.scenario.valueSources?.[nodeId] : undefined;
+      return source?.kind === "fitted_model" && source.factorId === factorId;
+    }));
 
   const execute = async () => {
     if (!compilation.value) return;
@@ -118,6 +126,7 @@ export function GraphInferencePanel(props: {
       response.run.draws.length > 0 ? realization : "point"
     );
     if (!bound.ok) { setError(bound.conflict ?? "The run could not be activated."); return; }
+    setError(null);
     props.onCommit(bound.document);
   };
 
@@ -234,7 +243,8 @@ export function GraphInferencePanel(props: {
                 <div className="predictive-means"><span>Observed mean <strong>{series.observedMean?.toFixed(3) ?? "—"}</strong></span><span>Replicated mean range <strong>{series.replicatedMeans.length ? `${Math.min(...series.replicatedMeans).toFixed(3)}–${Math.max(...series.replicatedMeans).toFixed(3)}` : "—"}</strong></span></div>
               </article>)}
               {response.run.draws.length > 0 && <label className="number-setting"><span>Generation uncertainty</span><select value={realization} onChange={(event) => setRealization(event.target.value as ParameterRealizationPolicy)}><option value="posterior_draw_per_dataset">Draw once per generated dataset</option><option value="posterior_draw_per_row">Draw a coherent vector per row</option><option value="point">Posterior mean plug-in</option></select></label>}
-              <button type="button" className="run-button use-run-button" onClick={useRun}><Check size={17} /> Use for simulation</button>
+              <button type="button" className="run-button use-run-button" disabled={running || runIsActive} onClick={useRun}><Check size={17} /> {runIsActive ? "In use for simulation" : "Use for simulation"}</button>
+              {runIsActive && <p role="status">The selected variables now generate from this fitted run. Close this panel to inspect their simulated distributions. You can refit and activate a new result to replace it.</p>}
             </>}
           </section>
         </div>

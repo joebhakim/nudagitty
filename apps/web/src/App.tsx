@@ -257,6 +257,7 @@ import {
 } from "./compute/relationSummary";
 import { Checkbox, IconButton, ModuleFrame, RadioGroup, Section } from "./controls";
 import { FlowGraphCanvas } from "./canvas/FlowGraphCanvas";
+import { statisticalEdgeDisplays } from "./canvas/statisticalEdgeDisplay";
 import type { JointSourceCloud, CopulaCoupling } from "./canvas/types";
 import { applyFamilyChange } from "./editors/familyChange";
 import { DataPrepNote } from "./panels/DataPrepNote";
@@ -1720,6 +1721,7 @@ export function App() {
     if (commands.length > 0) commitCommands(commands);
   }, [authoringDocument, commitCommands, document]);
 
+  const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(authoringDocument, inferenceArtifacts), [authoringDocument, inferenceArtifacts]);
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
       <FlowGraphCanvas
@@ -1733,6 +1735,7 @@ export function App() {
         simulation={simulation}
         derived={simulationDerived}
         edgeMechanisms={document.simulation.edges}
+        statisticalEdgeDisplays={statisticalCanvasEdges}
         modulations={modulations}
         copulaCouplings={copulaCouplings}
         jointSources={jointSources}

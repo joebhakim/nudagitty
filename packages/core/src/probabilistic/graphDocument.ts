@@ -467,9 +467,17 @@ export function bindInferenceRun(
   realization: ParameterRealizationPolicy = run.draws.length > 0 ? "posterior_draw_per_dataset" : "point"
 ): BindRunResult {
   const existing = input.scenario.runBindings ?? [];
-  const overlap = existing.find((binding) => binding.parameterIds.some((id) => selection.parameterIds.includes(id)));
-  if (overlap && overlap.runId !== run.id) {
-    return { ok: false, document: input, conflict: `Run ${overlap.runId} already supplies at least one selected parameter.` };
+  const overlaps = existing.filter((binding) =>
+    binding.parameterIds.some((id) => selection.parameterIds.includes(id)) ||
+    binding.factorIds.some((id) => selection.factorIds.includes(id)));
+  // Explicit activation replaces a previous fit of the same model. Keep joint
+  // bindings indivisible so a partial refit cannot orphan other fitted factors
+  // or mix parameter vectors from independently sampled posterior runs.
+  const partial = overlaps.find((binding) =>
+    !binding.factorIds.every((id) => selection.factorIds.includes(id)) ||
+    !binding.parameterIds.every((id) => selection.parameterIds.includes(id)));
+  if (partial) {
+    return { ok: false, document: input, conflict: "The active fit also supplies other factors or parameters. Select all variables from that fit before replacing it." };
   }
   const document = structuredClone(input);
   const binding: ScenarioRunBinding = {
@@ -482,7 +490,7 @@ export function bindInferenceRun(
     realization,
     ...(run.draws.length === 0 ? { point: structuredClone(run.point) } : {})
   };
-  document.scenario.runBindings = [...existing.filter((candidate) => candidate.runId !== run.id), binding];
+  document.scenario.runBindings = [...existing.filter((candidate) => !overlaps.includes(candidate) && candidate.runId !== run.id), binding];
   document.scenario.valueSources ??= {};
   const factors = factorMap(document);
   for (const factorId of selection.factorIds) {

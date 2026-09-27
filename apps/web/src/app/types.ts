@@ -189,6 +189,7 @@ export type FlowGraphNodeData = Record<string, unknown> & {
   onNoiseClick?: (id: string) => void;
 };
 export type FlowGraphEdgeData = Record<string, unknown> & {
+  statisticalDisplay?: import("../canvas/statisticalEdgeDisplay").StatisticalEdgeDisplay;
   edge: GraphEdge;
   source: GraphNode;
   target: GraphNode;

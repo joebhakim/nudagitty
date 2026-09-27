@@ -2,6 +2,7 @@ import type { AnalysisReport, CausalEdgeAssertion, EdgeMechanism, GraphEdge, Gra
 import type { ModulationLink, ResultPendingState, SimulationDerivedCache } from "../app/types";
 import type { Selection, ToolMode } from "../shared/appState";
 import type { WorkbenchMode } from "../shared/workbench";
+import type { StatisticalEdgeDisplay } from "./statisticalEdgeDisplay";
 
 /** A pairwise copula coupling to draw on the canvas (a bidirected dependence link). */
 export interface CopulaCoupling { id: string; aId: string; bId: string; short: string; label: string }
@@ -36,6 +37,7 @@ export interface GraphCanvasProps {
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
   edgeMechanisms: Record<string, EdgeMechanism>;
+  statisticalEdgeDisplays?: Record<string, StatisticalEdgeDisplay>;
   modulations: ModulationLink[];
   copulaCouplings: CopulaCoupling[];
   jointSources: JointSourceCloud[];

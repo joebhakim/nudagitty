@@ -123,6 +123,20 @@ describe("graph-native probability factors", () => {
     expect(simulation.nodeStates.heads?.empirical.samples).toHaveLength(500);
     expect(simulation.nodeStates.heads?.empirical.mean).toBeGreaterThan(0.65);
     expect(simulation.nodeStates.heads?.empirical.mean).toBeLessThan(0.85);
+
+    // Activating a later result replaces the generator, not the authored model
+    // or observed data, and repeated activation does not accumulate bindings.
+    const rerun = { ...response.run, id: "refitted-coin", point: { p: [0] } };
+    const replaced = bindInferenceRun(bound.document, rerun, compilation.selection, compilation.compatibilitySignature, "refitted-inline");
+    expect(replaced.ok).toBe(true);
+    expect(replaced.document.scenario.runBindings?.map((binding) => binding.runId)).toEqual([rerun.id]);
+    expect(runGraphDocumentSimulation(replaced.document).nodeStates.heads?.empirical.samples).toEqual(Array(500).fill(0));
+    expect(replaced.document.dgp).toEqual(document.dgp);
+    expect(replaced.document.data).toEqual(document.data);
+    expect(bound.document.scenario.runBindings?.[0]?.runId).toBe(response.run.id);
+    const repeated = bindInferenceRun(replaced.document, rerun, compilation.selection, compilation.compatibilitySignature, "refitted-inline");
+    expect(repeated.ok).toBe(true);
+    expect(repeated.document.scenario.runBindings).toHaveLength(1);
   });
 
   it("uses one posterior parameter vector across the whole row", () => {
@@ -162,6 +176,13 @@ describe("graph-native probability factors", () => {
     const ys = simulation.nodeStates.Y!.empirical.samples;
     expect(xs.every((value, index) => Math.sign(value) === Math.sign(ys[index]!))).toBe(true);
     expect(new Set(xs.map(Math.sign))).toEqual(new Set([-1, 1]));
+
+    const partial = bindInferenceRun(bound.document, { ...run, id: "partial-refit" }, {
+      factorIds: ["factor:X"], nodeIds: ["X"], parameterIds, attachmentIds: [], includedRows: 0, excludedRows: 0
+    }, signature, "partial");
+    expect(partial.ok).toBe(false);
+    expect(partial.conflict).toContain("Select all variables");
+    expect(partial.document).toBe(bound.document);
   });
 
   it("refuses to silently fall back to authored equations when a selected fitted artifact is missing", () => {
