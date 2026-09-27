@@ -42,4 +42,4 @@ export function formatWeightedCount(value: number): string {
 // Canonical clamp/coerce helpers live in the shared stats lib. `clampFinite` is the
 // NaN-guarded clamp this module historically exposed as `clamp`, and `coerceBinary`
 // is byte-identical to the local copy that used to live here.
-export { clampFinite as clamp,coerceBinary } from "@nudagitty/core";
+export { clampFinite as clamp, coerceBinary } from "@nudagitty/core";

@@ -363,7 +363,7 @@ export interface ScenarioRunBinding {
 
 export interface ScenarioSpec {
   /** Portable fitted joint sources. Absent in legacy documents. */
-  distributionSources?: Record<string, import("../distributionSource").DistributionSource>;
+  distributionSources?: Record<string, import("./sources/distribution").DistributionSource>;
   seed: number;
   overrides: Record<string, number>;
   selections: Record<string, SimulationSelectionCondition>;

@@ -3,6 +3,8 @@ import { basisLabel, createDefaultOutcomeModelSpec, fitOutcomeModelSpec } from "
 import { normalizeVariableModel } from "../graph/index";
 import { runSimulation } from "../simulation/index";
 import { quantileSorted } from "../stats/index";
+import { solveNormalEquations } from "../stats/linalg";
+import { weightedMean } from "../stats/moments";
 import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
 
 // ---------------------------------------------------------------------------
@@ -115,60 +117,9 @@ function adjustmentCovariates(graph: GraphModel, xId: string, yId: string): stri
   return [...new Set(parents)].filter(eligible);
 }
 
-// Weighted OLS via ridge-regularized normal equations. `design` rows include the
-// leading 1 for the intercept. Returns the coefficient vector, or null if singular.
-function weightedLeastSquares(design: number[][], y: number[], weights: number[]): number[] | null {
-  const p = design[0]?.length ?? 0;
-  if (p === 0) return null;
-  const xtwx = Array.from({ length: p }, () => new Array<number>(p).fill(0));
-  const xtwy = new Array<number>(p).fill(0);
-  for (let i = 0; i < design.length; i += 1) {
-    const row = design[i]!;
-    const w = weights[i] ?? 1;
-    const yi = y[i]!;
-    for (let a = 0; a < p; a += 1) {
-      xtwy[a]! += w * row[a]! * yi;
-      for (let b = 0; b < p; b += 1) xtwx[a]![b]! += w * row[a]! * row[b]!;
-    }
-  }
-  for (let a = 0; a < p; a += 1) xtwx[a]![a]! += 1e-8;
-  return solveLinearSystem(xtwx, xtwy);
-}
-
-// Gauss-Jordan solve of A x = b for small dense A; null if singular.
-function solveLinearSystem(matrix: number[][], rhs: number[]): number[] | null {
-  const n = matrix.length;
-  const m = matrix.map((row, i) => [...row, rhs[i]!]);
-  for (let col = 0; col < n; col += 1) {
-    let pivot = col;
-    for (let r = col + 1; r < n; r += 1) if (Math.abs(m[r]![col]!) > Math.abs(m[pivot]![col]!)) pivot = r;
-    [m[col], m[pivot]] = [m[pivot]!, m[col]!];
-    const diag = m[col]![col]!;
-    if (Math.abs(diag) < 1e-12) return null;
-    for (let j = col; j <= n; j += 1) m[col]![j]! /= diag;
-    for (let r = 0; r < n; r += 1) {
-      if (r === col) continue;
-      const factor = m[r]![col]!;
-      for (let j = col; j <= n; j += 1) m[r]![j]! -= factor * m[col]![j]!;
-    }
-  }
-  return m.map((row) => row[n]!);
-}
-
 function normalPdf(x: number, mean: number, sd: number): number {
   const z = (x - mean) / sd;
   return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
-}
-
-function weightedMean(values: number[], weights: number[]): number {
-  let sw = 0;
-  let acc = 0;
-  for (let i = 0; i < values.length; i += 1) {
-    const w = weights[i] ?? 1;
-    sw += w;
-    acc += w * values[i]!;
-  }
-  return acc / Math.max(1e-9, sw);
 }
 
 function effectiveSampleSizeFraction(weights: number[]): number {
@@ -236,8 +187,8 @@ export function analyzeContinuousEffect(
   const gridSize = Math.max(5, options.gridSize ?? 13);
   const grid = Array.from({ length: gridSize }, (_, i) => lo + ((hi - lo) * i) / (gridSize - 1));
 
-  const meanX = weightedMean(xs, ws);
-  const meanY = weightedMean(ys, ws);
+  const meanX = weightedMean(xs, ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 });
+  const meanY = weightedMean(ys, ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 });
   // A line from slope + a pinned anchor point (x0, y0): y = y0 + slope·(x − x0).
   const lineCurve = (slope: number, x0: number, y0: number): number[] => grid.map((x) => y0 + slope * (x - x0));
   const readContrast = (slope: number): { slope: number; standardized: number } => ({ slope, standardized: slope * (p90 - p10) });
@@ -261,14 +212,14 @@ export function analyzeContinuousEffect(
   const fittedOutcome = fitOutcomeModelSpec({ result: baseResult, rows: cohortRows, weights: ws, sampleSize: cohortRows.length }, outcomeModelSpec);
 
   // --- crude: weighted OLS of Y on X ---
-  const crude = weightedLeastSquares(xs.map((x) => [1, x]), ys, ws);
+  const crude = solveNormalEquations(xs.map((x) => [1, x]), ys, ws, { ridge: 1e-8 });
   const crudeSlope = crude ? crude[1]! : 0;
   methods.push({ id: "crude", label: "crude (unadjusted)", ...readContrast(crudeSlope), curve: lineCurve(crudeSlope, meanX, meanY), ess: null, adjusted: false });
 
   // --- g-computation: selected E[Y|X,L], standardized over the observed L distribution ---
   const outcomeFit = fittedOutcome.ok ? fittedOutcome.model : null;
   const gcompCurve = outcomeFit
-    ? grid.map((dose) => weightedMean(cohortRows.map((row) => outcomeFit.predict(row, new Map([[pair.x, dose]]))), ws))
+    ? grid.map((dose) => weightedMean(cohortRows.map((row) => outcomeFit.predict(row, new Map([[pair.x, dose]]))), ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 }))
     : grid.map(() => Number.NaN);
   const exposureTerm = outcomeModelSpec.terms.find((term) => term.predictor.id === pair.x);
   methods.push({
@@ -293,7 +244,7 @@ export function analyzeContinuousEffect(
       ? { ok: true as const, model: outcomeFit }
       : fitOutcomeModelSpec({ result: baseResult, rows: cohortRows, weights: ws, sampleSize: cohortRows.length }, candidateSpec);
     if (!candidate.ok) return { basis, slope: null, standardized: null, curve: null, refusal: candidate.reason };
-    const curve = grid.map((dose) => weightedMean(cohortRows.map((row) => candidate.model.predict(row, new Map([[pair.x, dose]]))), ws));
+    const curve = grid.map((dose) => weightedMean(cohortRows.map((row) => candidate.model.predict(row, new Map([[pair.x, dose]]))), ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 }));
     const contrast = readCurveContrast(curve);
     return { basis, ...contrast, curve, refusal: null };
   });
@@ -304,14 +255,14 @@ export function analyzeContinuousEffect(
   let ipwEss: number | null = null;
   if (covariates.length > 0) {
     const treatDesign = xs.map((_, i) => [1, ...cs[i]!]);
-    const treatBeta = weightedLeastSquares(treatDesign, xs, ws);
+    const treatBeta = solveNormalEquations(treatDesign, xs, ws, { ridge: 1e-8 });
     if (treatBeta) {
       const predicted = treatDesign.map((row) => row.reduce((s, v, j) => s + v * treatBeta[j]!, 0));
       let rss = 0;
       let sw = 0;
       for (let i = 0; i < xs.length; i += 1) { const r = xs[i]! - predicted[i]!; rss += ws[i]! * r * r; sw += ws[i]!; }
       const sigma = Math.sqrt(Math.max(1e-6, rss / Math.max(1, sw - (covariates.length + 1))));
-      const sdX = Math.sqrt(Math.max(1e-6, weightedMean(xs.map((x) => (x - meanX) ** 2), ws)));
+      const sdX = Math.sqrt(Math.max(1e-6, weightedMean(xs.map((x) => (x - meanX) ** 2), ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 })));
       // Stabilized weight w = f(X) / f(X | C). Under strong confounding the conditional
       // density is much narrower than the marginal (σ < S/√2), so these weights have no
       // finite variance — a real generalized-propensity pathology. Truncate at the 99th
@@ -321,7 +272,7 @@ export function analyzeContinuousEffect(
       const cap = quantileSorted([...stabRaw].sort((a, b) => a - b), 0.99) || Infinity;
       const stab = stabRaw.map((w) => Math.min(w, cap));
       const combined = stab.map((w, i) => w * ws[i]!);
-      const ipwFit = weightedLeastSquares(xs.map((x) => [1, x]), ys, combined);
+      const ipwFit = solveNormalEquations(xs.map((x) => [1, x]), ys, combined, { ridge: 1e-8 });
       if (ipwFit) ipwSlope = ipwFit[1]!;
       ipwEss = effectiveSampleSizeFraction(combined);
       const medianW = quantileSorted([...stabRaw].sort((a, b) => a - b), 0.5) || 1;
@@ -351,7 +302,7 @@ export function analyzeContinuousEffect(
     );
     if (augmentation.ok) {
       aipwCurve = grid.map((dose, index) => {
-        const correction = weightedMean(residualRows.map((row) => augmentation.model.predict(row, new Map([[pair.x, dose]]))), combined);
+        const correction = weightedMean(residualRows.map((row) => augmentation.model.predict(row, new Map([[pair.x, dose]]))), combined, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 });
         return gcompCurve[index]! + correction;
       });
     }

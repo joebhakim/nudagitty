@@ -1,6 +1,7 @@
 import { lookupDataset } from "../data/registry";
 import { dot, gaussianSolve, solveNormalEquations } from "../stats/linalg";
 import { sigmoid } from "../stats/links";
+import { weightedMean } from "../stats/moments";
 import {
   assessIdentification,
   METHOD_CAPABILITIES,
@@ -385,8 +386,8 @@ function nhefsFaithfulIpw(rows: Array<Record<string, number>>): { effect: number
     const p = Math.max(0.001, Math.min(0.999, fit.predictions[index]!));
     return arm === 1 ? marginal / p : (1 - marginal) / (1 - p);
   });
-  const treated = weightedMean(rows.map((row) => num(row, "wt82_71")), weights, treatment.map((arm) => arm === 1));
-  const untreated = weightedMean(rows.map((row) => num(row, "wt82_71")), weights, treatment.map((arm) => arm === 0));
+  const treated = weightedMean(rows.map((row) => num(row, "wt82_71")), weights, finiteGroupMeanOptions(treatment.map((arm) => arm === 1)));
+  const untreated = weightedMean(rows.map((row) => num(row, "wt82_71")), weights, finiteGroupMeanOptions(treatment.map((arm) => arm === 0)));
   if (treated === null || untreated === null) return null;
   return { effect: treated - untreated, minWeight: Math.min(...weights), meanWeight: mean(weights), maxWeight: Math.max(...weights) };
 }
@@ -494,8 +495,8 @@ function meanContrast(rows: Array<Record<string, number>>, treatment: string, ou
 }
 
 function normalizedIpw(treatment: number[], outcome: number[], propensity: number[]): number | null {
-  const treated = weightedMean(outcome, treatment.map((arm, index) => arm / propensity[index]!), treatment.map((arm) => arm === 1));
-  const untreated = weightedMean(outcome, treatment.map((arm, index) => (1 - arm) / (1 - propensity[index]!)), treatment.map((arm) => arm === 0));
+  const treated = weightedMean(outcome, treatment.map((arm, index) => arm / propensity[index]!), finiteGroupMeanOptions(treatment.map((arm) => arm === 1)));
+  const untreated = weightedMean(outcome, treatment.map((arm, index) => (1 - arm) / (1 - propensity[index]!)), finiteGroupMeanOptions(treatment.map((arm) => arm === 0)));
   return treated === null || untreated === null ? null : treated - untreated;
 }
 
@@ -519,12 +520,6 @@ function propensityMatch(treatment: number[], outcome: number[], propensity: num
   return differences.length ? mean(differences) : null;
 }
 
-function weightedMean(values: number[], weights: number[], include: boolean[]): number | null {
-  let numerator = 0; let denominator = 0;
-  for (let i = 0; i < values.length; i += 1) if (include[i] && Number.isFinite(values[i]) && Number.isFinite(weights[i]) && weights[i]! > 0) { numerator += values[i]! * weights[i]!; denominator += weights[i]!; }
-  return denominator > 0 ? numerator / denominator : null;
-}
-
 function mean(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length);
 }
@@ -538,4 +533,8 @@ function choose(n: number, k: number): number {
   let value = 1;
   for (let i = 1; i <= k; i += 1) value = value * (n - k + i) / i;
   return value;
+}
+
+function finiteGroupMeanOptions(include: boolean[]) {
+  return { accept: (value: number, weight: number, index: number) => Boolean(include[index]) && Number.isFinite(value) && Number.isFinite(weight) && weight > 0 };
 }

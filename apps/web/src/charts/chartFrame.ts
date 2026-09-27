@@ -72,7 +72,7 @@ export interface ChartFrame {
 // `niceTicks` and `paddedDomain` now live in the canonical stats lib (stats/viz),
 // ported verbatim from here. Re-exported so existing chartFrame importers are
 // unchanged.
-export { niceTicks,paddedDomain } from "@nudagitty/core";
+export { niceTicks, paddedDomain } from "@nudagitty/core";
 
 export function chartFrame(spec: ChartFrameSpec): ChartFrame {
   const pad = spec.pad ?? 10;

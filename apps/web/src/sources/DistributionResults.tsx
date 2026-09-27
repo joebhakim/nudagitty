@@ -1,11 +1,11 @@
 import type { ModelDocument, SimulationResult } from '@nudagitty/core';
-import { activeDistributionSources, distributionData } from '@nudagitty/core';
+import { distributionData, distributionSourceMembership } from "@nudagitty/core";
 import { formatValue } from '../shared/formatting';
 import { DistributionPlot } from './DistributionPlot';
 
 export function DistributionResults({ document, simulation }: { document: ModelDocument; simulation: SimulationResult }) {
-  const sources = activeDistributionSources(document);
-  const hidden = new Set(Object.values(document.dgp.empiricalBlocks).filter(b => b.members.every(m => document.scenario.valueSources?.[m.nodeId]?.kind === 'distribution_source')).map(b => b.sourceNodeId));
+  const { sources, hiddenEmpiricalNodeIds } = distributionSourceMembership(document);
+  const hidden = new Set(hiddenEmpiricalNodeIds);
   return <div className="distribution-results">
     <h3>Generated sample</h3>
     <p>The fitted joint sources feed the existing SEM. Select a variable to change its intervention or inspect downstream behavior.</p>

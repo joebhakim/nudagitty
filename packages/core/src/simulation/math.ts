@@ -7,7 +7,7 @@ import { EMPIRICAL_SAMPLE_MAX, EMPIRICAL_SAMPLE_MIN, VARIANCE_EPSILON } from "./
 
 // Re-export the canonical implementations so `./math` (and the simulation barrel)
 // keep resolving these names for existing importers.
-export { clampProbability,probit,standardNormalCdf,standardNormalPdf };
+export { clampProbability, probit, standardNormalCdf, standardNormalPdf };
 
 // The historical `inverseStandardNormalCdf` is the canonical probit with the wider
 // 1e-15 boundary clamp (vs. `probit`'s 1e-12).

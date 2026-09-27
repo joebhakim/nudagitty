@@ -1,5 +1,6 @@
+import { sigmoid } from "../stats/links";
+import { softplus } from "./math";
 import type { Expression } from "./types";
-import { sigmoid, softplus } from "./math";
 
 export interface EvaluationContext {
   parameters: Record<string, number[]>;

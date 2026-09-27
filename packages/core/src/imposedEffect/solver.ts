@@ -7,7 +7,7 @@ import type { ImposedEffect, LegacyGraphDocument } from "../types";
 import { buildImposedEffectContext, type ImposedEffectContext } from "./kernel";
 
 export { sigmoid01 } from "./kernel";
-export type { ImposedEffectContext,ImposedEffectSolution } from "./kernel";
+export type { ImposedEffectContext, ImposedEffectSolution } from "./kernel";
 
 /**
  * V2 compatibility adapter. All scientific math lives in the explicit-input kernel; this function only

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitJointFromDataset } from "../fitJoint";
+import { fitJointFromDataset } from "../compatibility/fitJoint";
 import { setCopulaCorrelation } from "../model/sources/copulaCommands";
 import { simpleEdge } from "../stats/copula/vine";
 import type { CopulaBlock } from "../types";

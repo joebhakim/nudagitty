@@ -9,9 +9,9 @@ import type {
   SimulationResult
 } from "@nudagitty/core";
 import {
-  activeDistributionSources,
   DEPENDENCE_LADDER,
   dependenceState,
+  distributionSourceMembership,
   nodeDgpAxes,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
@@ -128,9 +128,10 @@ export function DgpInspector(props: { document: LegacyGraphDocument; intent?: Mo
   const dependence = dependenceState(props.document);
   const { document, simulation } = props;
   const graph = document.graph;
-  const distributionSources = props.intent ? activeDistributionSources(props.intent) : [];
-  const sourceByNode = new Map(distributionSources.flatMap(source => source.members.map(member => [member.nodeId, source] as const)));
-  const hiddenPlumbing = new Set(Object.values(props.intent?.dgp.empiricalBlocks ?? {}).filter(block => block.sourceNodeId && block.members.every(member => sourceByNode.has(member.nodeId))).map(block => block.sourceNodeId));
+  const membership = props.intent ? distributionSourceMembership(props.intent) : null;
+  const distributionSources = membership?.sources ?? [];
+  const sourceByNode = membership?.byNodeId ?? new Map<string, (typeof distributionSources)[number]>();
+  const hiddenPlumbing = new Set(membership?.hiddenEmpiricalNodeIds ?? []);
   const order = topologicalOrder(graph) ?? graph.nodes.map((node) => node.id);
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
   const parentEdges = (id: string): GraphEdge[] => graph.edges.filter((edge) => edge.kind === "directed" && edge.target === id &&

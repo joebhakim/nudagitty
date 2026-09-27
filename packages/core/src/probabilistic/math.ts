@@ -30,15 +30,6 @@ export function createRandomSource(seed: number): RandomSource {
   };
 }
 
-export function sigmoid(value: number): number {
-  if (value >= 0) {
-    const z = Math.exp(-value);
-    return 1 / (1 + z);
-  }
-  const z = Math.exp(value);
-  return z / (1 + z);
-}
-
 export function softplus(value: number): number {
   if (value > 30) return value;
   if (value < -30) return Math.exp(value);

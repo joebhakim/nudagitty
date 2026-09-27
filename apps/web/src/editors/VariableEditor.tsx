@@ -18,6 +18,7 @@ import type {
   VariableModel
 } from "@nudagitty/core";
 import {
+  distributionSourceForNode,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
   normalizeVariableModel,
@@ -699,7 +700,7 @@ export function VariableEditor(props: {
           const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
           const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
           const scenarioSource = props.intent.scenario.valueSources?.[node.id];
-          const distributionSource = scenarioSource?.kind === "distribution_source" ? props.intent.scenario.distributionSources?.[scenarioSource.sourceId] : null;
+          const distributionSource = distributionSourceForNode(props.intent, node.id);
           const factorSource = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model"
             ? scenarioSource
             : null;

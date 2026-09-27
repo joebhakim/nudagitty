@@ -16,7 +16,7 @@ import {
 
 // Re-export the canonical link / clamp helpers under their historical names so the
 // simulation barrel (and existing importers) keep resolving them.
-export { clamp01,coerceBinary,coerceVariableValue,ordinalThresholds,safeExp,sigmoid,softplus,softplusMean };
+export { clamp01, coerceBinary, coerceVariableValue, ordinalThresholds, safeExp, sigmoid, softplus, softplusMean };
 export type { StructuralContribution };
 
 export function edgeContribution(parentValue: number, mechanism: EdgeMechanism): number {

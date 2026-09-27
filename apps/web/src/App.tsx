@@ -41,6 +41,7 @@ import {
   defaultNodeDistribution,
   deleteEdge,
   deleteNode,
+  distributionSourceMembership,
   documentDgpProvenance,
   edgeId,
   exampleDenouement,
@@ -1678,7 +1679,7 @@ export function App() {
         modulations={modulations}
         copulaCouplings={copulaCouplings}
         jointSources={jointSources}
-        hiddenSourceNodeIds={Object.values(authoringDocument.dgp.empiricalBlocks).filter(b => b.sourceNodeId && b.members.every(m => authoringDocument.scenario.valueSources?.[m.nodeId]?.kind === "distribution_source")).map(b => b.sourceNodeId!)}
+        hiddenSourceNodeIds={distributionSourceMembership(authoringDocument).hiddenEmpiricalNodeIds}
         showProvenance={showProvenance}
         nodeProvenanceById={provenance.nodes}
         edgeProvenanceById={provenance.edges}

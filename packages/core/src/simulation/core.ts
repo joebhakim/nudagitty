@@ -1,6 +1,5 @@
 import { copulaInertReason, labelOf } from "../model/sources/copulaPolicy";
 import type { ModelDocument, ScenarioSpec } from "../model/types";
-import { createScenarioValueProvider } from "../probabilistic/graphDocument";
 import type { InferenceRunArtifact } from "../probabilistic/types";
 import type { ResolutionExecution } from "../resolution/resolvedDgp";
 import { resolveDgp } from "../resolution/resolveDgp";
@@ -33,6 +32,7 @@ import { evaluatePreparedNode } from "./evaluator";
 import { runPreparedInterpretedForward } from "./forward";
 import type { PreparedDgp, PreparedNode } from "./prepare";
 import { bindExecutionScenario, prepareDgp, prepareLegacyDgp } from "./prepare";
+import { createScenarioValueProvider } from "./scenarioSources";
 
 export interface SimulationInterventionContext {
   nodeId: string;
@@ -47,7 +47,7 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   return runPreparedSimulation(prepareLegacyDgp(graph, spec), spec, previous);
 }
 
-/** Canonical schema-v3 entry point. Resolution errors are surfaced without blocking graph-only analysis. */
+/** Resolved execution entry point. Resolution errors are surfaced without blocking graph-only analysis. */
 export function runResolvedSimulation(
   resolution: ResolutionExecution,
   scenario: ScenarioSpec,

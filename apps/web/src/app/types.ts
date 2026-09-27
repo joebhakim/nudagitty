@@ -1,11 +1,4 @@
-import type {
-  EdgeMechanism,
-  GraphEdge,
-  GraphNode,
-  Point,
-  SimulatedNodeState,
-  SimulationResult
-} from "@nudagitty/core";
+import type { EdgeMechanism, GraphEdge, GraphNode, Point, SimulatedNodeState, SimulationResult } from "@nudagitty/core";
 import type { ScatterPoint } from "../charts/CategoryOutcomePlot";
 import type { BasicOutputPunchlineMetric } from "../outputs/modules";
 
@@ -124,13 +117,6 @@ export type StabilizedIpwBalance = {
   weightedUntreatedMean: number | null;
   rawSmd: number | null;
   weightedSmd: number | null;
-};
-export type StabilizedIpwRow = {
-  treatment: 0 | 1;
-  outcome: number | null;
-  covariates: number[];
-  baseWeight: number;
-  weight: number;
 };
 export type BinnedAdjustmentNode = {
   node: GraphNode;

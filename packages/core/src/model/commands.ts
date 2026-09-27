@@ -1,8 +1,6 @@
 import type { DatasetAssetResolver } from "../data/assets";
 import { documentDatasetAssets } from "../data/assets";
 import { datasetFingerprint } from "../data/identity";
-import type { DistributionSource } from "../distributionSource";
-import { activateDistributionSource, deactivateDistributionSource } from "../distributionSource";
 import {
   addEdge,
   createNode,
@@ -22,6 +20,8 @@ import { resolveDgp } from "../resolution/resolveDgp";
 import { responseLawFromDistribution } from "../simulation/response";
 import type { CopulaBlock, EdgeMechanism, GraphModel, NodeDistribution, NodeMechanism } from "../types";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles, validateAnalysisIntent } from "./analysisPlan";
+import type { DistributionSource } from "./sources/distribution";
+import { activateDistributionSource, deactivateDistributionSource } from "./sources/distribution";
 import { addStatisticalRelation, materializeStatisticalModel, removeStatisticalRelation } from "./statisticalModel";
 import type {
   ColumnAttachment,

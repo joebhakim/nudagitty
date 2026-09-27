@@ -2,6 +2,7 @@ import type { OutcomeModelSpec } from "../fit/outcomeModel";
 import { createDefaultOutcomeModelSpec, fitOutcomeModelSpec } from "../fit/outcomeModel";
 import { normalizeVariableModel } from "../graph/index";
 import { runSimulation } from "../simulation/index";
+import { weightedMean } from "../stats/moments";
 import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
 
 // ---------------------------------------------------------------------------
@@ -63,17 +64,6 @@ function adjustmentCovariates(graph: GraphModel, xId: string, yId: string): stri
   return [...new Set(parents)].filter(eligible);
 }
 
-function weightedMean(values: number[], weights: number[]): number {
-  let sw = 0;
-  let acc = 0;
-  for (let i = 0; i < values.length; i += 1) {
-    const w = weights[i] ?? 1;
-    sw += w;
-    acc += w * values[i]!;
-  }
-  return acc / Math.max(1e-9, sw);
-}
-
 /**
  * Per-level causal-effect comparison for a categorical exposure, or null when the
  * pairing is not a categorical exposure with an ordered-numeric outcome.
@@ -130,7 +120,7 @@ export function analyzeCategoricalEffect(
     const wsum = rowsAtK.reduce((sum, row) => sum + row.w, 0);
     const crude = wsum > 0 ? rowsAtK.reduce((sum, row) => sum + row.w * row.y, 0) / wsum : NaN;
     const adjusted = fit.ok
-      ? weightedMean(rows.map((row) => fit.model.predict(row, new Map([[pair.x, k]]))), ws)
+      ? weightedMean(rows.map((row) => fit.model.predict(row, new Map([[pair.x, k]]))), ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 })
       : Number.NaN;
     const oracleResult = runSimulation(graph, { ...spec, overrides: { ...spec.overrides, [pair.x]: k }, selections: {} });
     const oracle = oracleResult.nodeStates[pair.y]?.empirical.mean ?? NaN;

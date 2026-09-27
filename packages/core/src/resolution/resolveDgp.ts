@@ -1,7 +1,7 @@
 import { assetMatchesDescriptor, documentDatasetAssets, type DatasetAssetResolver, type ResolvedDatasetAsset } from "../data/assets";
 import { datasetFingerprint } from "../data/identity";
+import { fitGaussianJoint } from "../fit/copula";
 import { solveEquationFit } from "../fit/equationKernel";
-import { fitGaussianJoint } from "../fitJoint";
 import { cloneGraph, normalizeVariableModel } from "../graph/index";
 import { buildImposedEffectContext } from "../imposedEffect/kernel";
 import type {

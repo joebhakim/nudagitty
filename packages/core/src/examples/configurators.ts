@@ -1,9 +1,9 @@
 import { addPointMassIndicator } from "../compatibility/derivedNodes";
+import { fitJointFromDataset } from "../compatibility/fitJoint";
 import { datasetColumnIndex, datasetRows } from "../data/registry";
 import { pinKeys } from "../fit/keys";
 import { reconcilePins } from "../fit/reconcile";
 import { authorNumber, pinNodeEquation } from "../fit/stateTransitions";
-import { fitJointFromDataset } from "../fitJoint";
 import {
   addEdge,
   normalizeEdgeMechanism,

@@ -1,3 +1,4 @@
+import { weightedMean } from "../stats/moments";
 import type { GraphModel } from "../types";
 
 // Instrumental-variable estimation (Wald / 2SLS) and structural candidate-IV detection.
@@ -27,19 +28,6 @@ export interface IvEstimate {
 
 const WEAK_INSTRUMENT_THRESHOLD = 0.1;
 
-function weightedMean(values: number[], weights: number[]): number | null {
-  let sum = 0;
-  let weight = 0;
-  for (let i = 0; i < values.length; i += 1) {
-    const value = values[i];
-    const w = weights[i] ?? 1;
-    if (value === undefined || !Number.isFinite(value) || w <= 0) continue;
-    sum += value * w;
-    weight += w;
-  }
-  return weight > 0 ? sum / weight : null;
-}
-
 export function estimateInstrument(
   rows: Array<Record<string, number>>,
   weights: number[],
@@ -64,7 +52,7 @@ export function estimateInstrument(
   const lo: number[] = [];
   const hi: number[] = [];
   zs.forEach((z, i) => (Math.round(z) >= 1 ? hi : lo).push(i));
-  const cell = (idx: number[], arr: number[]) => weightedMean(idx.map((i) => arr[i]!), idx.map((i) => ws[i]!));
+  const cell = (idx: number[], arr: number[]) => weightedMean(idx.map((i) => arr[i]!), idx.map((i) => ws[i]!), { missingWeight: 1, missingValue: NaN, accept: (value, weight) => Number.isFinite(value) && !(weight <= 0) });
   const aGivenZ0 = cell(lo, as_);
   const aGivenZ1 = cell(hi, as_);
   const yGivenZ0 = cell(lo, ys);
@@ -74,9 +62,9 @@ export function estimateInstrument(
   const wald = Number.isFinite(firstStage) && Math.abs(firstStage) > 1e-9 ? reducedForm / firstStage : null;
 
   // 2SLS via covariances (general): Cov(Z,Y) / Cov(Z,A).
-  const zbar = weightedMean(zs, ws);
-  const abar = weightedMean(as_, ws);
-  const ybar = weightedMean(ys, ws);
+  const zbar = weightedMean(zs, ws, { missingWeight: 1, missingValue: NaN, accept: (value, weight) => Number.isFinite(value) && !(weight <= 0) });
+  const abar = weightedMean(as_, ws, { missingWeight: 1, missingValue: NaN, accept: (value, weight) => Number.isFinite(value) && !(weight <= 0) });
+  const ybar = weightedMean(ys, ws, { missingWeight: 1, missingValue: NaN, accept: (value, weight) => Number.isFinite(value) && !(weight <= 0) });
   let covZA = 0;
   let covZY = 0;
   if (zbar !== null && abar !== null && ybar !== null) {

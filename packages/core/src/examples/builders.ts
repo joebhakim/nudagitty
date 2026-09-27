@@ -23,7 +23,7 @@ import type {
   VariableModel
 } from "../types";
 
-export { setLinearCoefficient,setNode,ZERO_NOISE } from "../simulation/specEditing";
+export { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
 
 type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "adjustment">> & {
   measurement?: Partial<VariableModel["measurement"]>;

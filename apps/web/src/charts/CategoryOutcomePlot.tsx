@@ -8,15 +8,15 @@ import { chartFrame, niceTicks, paddedDomain } from "./chartFrame";
 // Keep the type + helper exports resolvable from "../charts/CategoryOutcomePlot" for the many
 // existing importers, even though they now live in sibling files.
 export {
-binaryOutcomeSummaries,
-binnedBinaryRiskSummaries,
-categoryOutcomeDomain,
-continuousOutcomeSummaries,
-multiLevelContinuousSummaries,
-weightedPointMoments,
-wilsonInterval
+  binaryOutcomeSummaries,
+  binnedBinaryRiskSummaries,
+  categoryOutcomeDomain,
+  continuousOutcomeSummaries,
+  multiLevelContinuousSummaries,
+  weightedPointMoments,
+  wilsonInterval
 } from "./categoryOutcomePlotHelpers";
-export type { CategoryOutcomeSummary,RiskBin,ScatterPoint } from "./categoryOutcomePlotTypes";
+export type { CategoryOutcomeSummary, RiskBin, ScatterPoint } from "./categoryOutcomePlotTypes";
 
 // Measure a container so a chart can render at its actual pixel size (and fill it) instead
 // of being locked to a fixed viewBox aspect ratio that leaves whitespace.

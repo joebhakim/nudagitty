@@ -4,6 +4,7 @@ import type { CovariateBasis, LongitudinalCohort } from "../longitudinal/types";
 import { quantileSorted } from "../stats/index";
 import { dot, solveNormalEquations } from "../stats/linalg";
 import { sigmoid } from "../stats/links";
+import { weightedMean } from "../stats/moments";
 import type { GraphModel, VariableValueType } from "../types";
 
 export type ModelVariableRef = { kind: "node"; id: string } | { kind: "group"; id: string };
@@ -269,17 +270,6 @@ interface CompiledDesign {
   columns: string[];
 }
 
-function weightedMean(values: number[], weights: number[]): number {
-  let total = 0;
-  let weight = 0;
-  for (let index = 0; index < values.length; index += 1) {
-    const w = weights[index] ?? 1;
-    total += values[index]! * w;
-    weight += w;
-  }
-  return total / Math.max(1e-12, weight);
-}
-
 function termValues(cohort: LongitudinalCohort, id: string): number[] {
   return cohort.rows.map((row) => row[id]).filter((value): value is number => value !== undefined && Number.isFinite(value));
 }
@@ -288,7 +278,7 @@ function resolveTerm(cohort: LongitudinalCohort, term: OutcomeTermSpec): Resolve
   if (term.predictor.kind !== "node" || term.target.kind !== "node") return null;
   const values = termValues(cohort, term.predictor.id);
   if (values.length === 0) return null;
-  const mean = weightedMean(values, values.map(() => 1));
+  const mean = weightedMean(values, values.map(() => 1), { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-12 });
   const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, values.length - 1);
   const sd = Math.sqrt(Math.max(1e-9, variance));
   const basis = normalizeOutcomeBasis(term.basis);

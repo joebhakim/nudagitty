@@ -1,24 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { csvFromDataset } from "./data/csv";
-import reference from './data/faithful-mixture-reference.json';
-import { parseCsvToDataFrame } from './data/frame';
-import { documentFromDataFrameV3 } from './data/import';
-import { OLD_FAITHFUL_DATASET } from './data/old-faithful';
-import type { DistributionSource } from './distributionSource';
-import {
-  activateDistributionSource,
-  createDistributionSourceProvider,
-  deactivateDistributionSource,
-  distributionData,
-  distributionResponsibilities,
-  distributionSampler,
-  fitDistribution
-} from './distributionSource';
-import { createNode, defaultEdgeMechanism, defaultNodeMechanism, edgeId } from "./graph/index";
-import { applyDgpCommand } from './model/commands';
-import { hydrateModelDocument } from './model/lifecycle';
-import { causalGraphProjection } from './model/semantics';
-import { runGraphDocumentSimulation } from './simulation/index';
+import { csvFromDataset } from "../../data/csv";
+import reference from '../../data/faithful-mixture-reference.json';
+import { parseCsvToDataFrame } from '../../data/frame';
+import { documentFromDataFrameV3 } from '../../data/import';
+import { OLD_FAITHFUL_DATASET } from '../../data/old-faithful';
+import { distributionResponsibilities, fitDistribution } from "../../fit/distributions";
+import { createNode, defaultEdgeMechanism, defaultNodeMechanism, edgeId } from "../../graph/index";
+import { createDistributionSourceProvider } from "../../simulation/distributionSources";
+import { runGraphDocumentSimulation } from '../../simulation/index';
+import { distributionSampler } from "../../stats/multivariate";
+import { applyDgpCommand } from '../commands';
+import { hydrateModelDocument } from '../lifecycle';
+import { causalGraphProjection } from '../semantics';
+import type { DistributionSource } from "./distribution";
+import { activateDistributionSource, deactivateDistributionSource, distributionData } from "./distribution";
 
 export function faithfulSource() {
   const document = documentFromDataFrameV3(parseCsvToDataFrame(csvFromDataset('old-faithful')!));

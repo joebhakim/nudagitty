@@ -12,18 +12,6 @@ export function effectiveSampleSize(weights: number[]): number | null {
   return (sum * sum) / sumSquares;
 }
 
-/** Weighted mean Σ(vᵢ·wᵢ) / Σwᵢ. Null when Σw ≤ 0. */
-export function weightedMean(values: number[], weights: number[]): number | null {
-  let numerator = 0;
-  let denominator = 0;
-  for (let i = 0; i < values.length; i += 1) {
-    const w = weights[i] ?? 0;
-    numerator += (values[i] ?? 0) * w;
-    denominator += w;
-  }
-  return denominator > 0 ? numerator / denominator : null;
-}
-
 /** Pool point estimates by weight: Σ(valueᵢ·weightᵢ) / Σweightᵢ. Null when Σw ≤ 0. */
 export function weightedAverageOfEstimates(estimates: Array<{ value: number; weight: number }>): number | null {
   const denominator = estimates.reduce((sum, estimate) => sum + estimate.weight, 0);
@@ -83,4 +71,31 @@ export function weightedMoments(values: number[], weights: number[], options: We
     variance: divisor > 0 ? sumWeightedSquares / divisor : null,
     nEff: sumWeightSquared > 0 ? (sumWeight * sumWeight) / sumWeightSquared : null
   };
+}
+
+export interface WeightedMeanOptions {
+  /** Unspecified weights contribute zero by default; model-fitting callers use one. */
+  missingWeight?: number;
+  /** Sparse values contribute zero by default; fitting can explicitly propagate NaN. */
+  missingValue?: number;
+  /** Keep an estimator's denominator regularization, including empty-sample behavior. */
+  denominatorFloor?: number;
+  /** Filter before multiplication, so excluded nonfinite values cannot poison the sum. */
+  accept?: (value: number, weight: number, index: number) => boolean;
+}
+
+export function weightedMean(values: number[], weights: number[], options: WeightedMeanOptions & { denominatorFloor: number }): number;
+export function weightedMean(values: number[], weights: number[], options?: WeightedMeanOptions): number | null;
+/** Weighted mean with explicit missing-data and empty-weight policies. Defaults preserve plotting semantics. */
+export function weightedMean(values: number[], weights: number[], options: WeightedMeanOptions = {}): number | null {
+  let numerator = 0, denominator = 0;
+  for (let i = 0; i < values.length; i += 1) {
+    const value = values[i] ?? options.missingValue ?? 0;
+    const weight = weights[i] ?? options.missingWeight ?? 0;
+    if (options.accept && !options.accept(value, weight, i)) continue;
+    numerator += value * weight;
+    denominator += weight;
+  }
+  if (options.denominatorFloor !== undefined) return numerator / Math.max(options.denominatorFloor, denominator);
+  return denominator > 0 ? numerator / denominator : null;
 }

@@ -97,24 +97,29 @@ Legacy projections remain explicit read adapters for existing estimators and old
 
 ## 3. Numerical routines and fitting
 
-- [ ] Define missing/invalid/empty-weight contracts and consolidate the six weightedMean variants.
-- [ ] Consolidate sigmoid, linear solving, and genuinely shared quantile/covariance routines.
-- [ ] Preserve intentional distinctions such as positive-definite versus semidefinite Cholesky requirements.
-- [ ] Move actual statistical fitting out of web compute/ipw.ts; preserve distinct cross-sectional and longitudinal estimators.
-- [ ] Separate distributionSource and copula code into data-free mathematics, document operations, and execution adapters.
-- [ ] Keep numerical reference checks near their owning algorithms; use task-specific wrappers only for real policy differences.
+- [x] Define missing/invalid/empty-weight contracts and consolidate the six weightedMean variants.
+- [x] Consolidate sigmoid, linear solving, and genuinely shared quantile/covariance routines.
+- [x] Preserve intentional distinctions such as positive-definite versus semidefinite Cholesky requirements.
+- [x] Move actual statistical fitting out of web compute/ipw.ts; preserve distinct cross-sectional and longitudinal estimators.
+- [x] Separate distributionSource and copula code into data-free mathematics, document operations, and execution adapters.
+- [x] Keep numerical reference checks near their owning algorithms; use task-specific wrappers only for real policy differences.
 
 Exit: shared calculations have one implementation and explicit failure semantics; UI code does not estimate models.
 
 ## 4. Source and execution integration
 
-- [ ] Document and implement one clear document -> resolution -> preparation -> execution path, including scenario providers.
-- [ ] Centralize source activation, replacement, restoration, eligibility, and diagnostics consumed by UI and execution.
-- [ ] Preserve empirical, copula, fitted-joint, equation, and advanced-factor semantics; source clouds do not invent causal assertions.
-- [ ] Consolidate provider/override precedence and condition translation; retire superseded orchestration after converting callers.
-- [ ] Verify scalar/compiled parity, seeded joint behavior, unavailable sources, and stale data using a compact mechanism matrix.
+- [x] Document and implement one clear document -> resolution -> preparation -> execution path, including scenario providers.
+- [x] Centralize source activation, replacement, restoration, eligibility, and diagnostics consumed by UI and execution.
+- [x] Preserve empirical, copula, fitted-joint, equation, and advanced-factor semantics; source clouds do not invent causal assertions.
+- [x] Consolidate provider/override precedence and condition translation; retire superseded orchestration after converting callers.
+- [x] Verify scalar/compiled parity, seeded joint behavior, unavailable sources, and stale data using a compact mechanism matrix.
 
 Exit: the canvas and execution agree about which mechanism supplies every variable.
+
+Stages 3–4 validation: 562 tests, typecheck, production build and five source/inference browser workflows pass.
+Numerical baselines are unchanged. Rank versus interpolated quantiles retain their distinct contracts.
+Shared weighted means expose missing-data/denominator policies; covariance factorization distinguishes PD from PSD.
+Source providers remain explicit scenario execution inputs; current execution semantics are documented.
 
 ## 5. Web workflow ownership
 

@@ -1,8 +1,9 @@
+import { sigmoid } from "../stats/links";
 import { distributionExpressions, logProbability, sampleDistribution } from "./distributions";
 import type { EvaluationContext } from "./expression";
 import { expressionParameterIds, expressionVariableIds } from "./expression";
 import type { RandomSource } from "./math";
-import { fingerprint, sigmoid } from "./math";
+import { fingerprint } from "./math";
 import type {
   DistributionSpec,
   ModelData,

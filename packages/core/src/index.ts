@@ -8,6 +8,7 @@ export * from "./analysis/runtime";
 export * from "./compatibility/dataQueries";
 export * from "./compatibility/documentV2";
 export * from "./compatibility/fitDgp";
+export * from "./compatibility/fitJoint";
 export * from "./compatibility/replay";
 export * from "./data/csv";
 export * from "./data/dataset";
@@ -19,8 +20,8 @@ export * from "./data/registry";
 export * from "./examples/datasets";
 export * from "./examples/dependence";
 export * from "./examples/index";
+export * from "./fit/copula";
 export * from "./fit/outcomeModel";
-export * from "./fitJoint";
 export * from "./graph/index";
 export * from "./graph/parser";
 export * from "./longitudinal/estimation/learners";
@@ -37,10 +38,14 @@ export * from "./simulation/index";
 export * from "./stats";
 export * from "./stats/copula/gaussian";
 export * from "./stats/copula/vine";
+export * from "./stats/correlationMatrix";
 export { buildDistributionQuantile } from "./stats/distributions";
 export * from "./types";
 
-export * from "./distributionSource";
+export * from "./fit/distributions";
+export * from "./model/sources/distribution";
+export * from "./simulation/distributionSources";
+export * from "./stats/multivariate";
 
 export * from "./compatibility/computationDocument";
 export { migrateGraphDocumentV2 } from "./compatibility/migrateV2";
@@ -51,3 +56,9 @@ export * from "./examples/documents";
 export * from "./resolution/parameterSlots";
 export * from "./resolution/resolvedDgp";
 export * from "./resolution/resolveDgp";
+
+export * from "./analysis/ipw";
+export * from "./fit/propensity";
+
+export { createScenarioValueProvider } from "./simulation/scenarioSources";
+export type { ScenarioProviderResult } from "./simulation/scenarioSources";
