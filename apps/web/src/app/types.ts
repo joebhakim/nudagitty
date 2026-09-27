@@ -172,6 +172,7 @@ export type EdgeGeometry = { path: string; control: Point; label: Point; start: 
 // carry — the recipient will need to re-upload the CSV. Better to say so than to hand over a broken model.
 export type ShareStatus = "idle" | "copied" | "copied-no-data" | "too-large" | "failed";
 export type FlowGraphNodeData = Record<string, unknown> & {
+  fittedMarginal?: import("../sources/fittedMarginals").FittedMarginal;
   node: GraphNode;
   selected: boolean;
   edgeSource: boolean;

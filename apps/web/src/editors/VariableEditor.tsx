@@ -1,3 +1,4 @@
+import { sourceFamilyLabel } from "@nudagitty/core";
 import { useEffect, useMemo, useRef } from "react";
 import { useWorkbenchStore } from "../store/workbenchStore";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, ownableResponseParameters, residualDiagnostics } from "@nudagitty/core";
@@ -692,6 +693,7 @@ export function VariableEditor(props: {
           const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
           const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
           const scenarioSource = props.intent.scenario.valueSources?.[node.id];
+          const distributionSource = scenarioSource?.kind === "distribution_source" ? props.intent.scenario.distributionSources?.[scenarioSource.sourceId] : null;
           const factorSource = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model"
             ? scenarioSource
             : null;
@@ -740,14 +742,14 @@ export function VariableEditor(props: {
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>How it&rsquo;s generated</strong></div>
-              <GraphFactorEditor
+              {!distributionSource && <details><summary>Advanced probability law</summary><GraphFactorEditor
                 document={props.intent}
                 node={node}
                 defaultMean={state?.empirical.mean ?? undefined}
                 onAdd={props.onAddStatisticalFactor}
                 onChange={props.onStatisticalModel}
-              />
-              {!factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
+              /></details>}
+              {!distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
                 <label className="generation-source compact-source-row">
                   <span>source</span>
                   <select aria-label={`${node.id} generation source`} value={generationMode === "empirical" ? "empirical" : generationMode === "copula" ? "copula" : "equation"}
@@ -758,7 +760,11 @@ export function VariableEditor(props: {
                   </select>
                 </label>
               )}
-              {factorSource ? (
+              {distributionSource ? <div className="generation-regime-card">
+                <strong>Fitted distribution source</strong>
+                <p>{sourceFamilyLabel(distributionSource.fit.family)} · {distributionSource.members.map(m => m.column).join(" · ")}</p>
+                <p>Generated jointly from fitted parameters. Observed rows stay attached. Inspect, refit or restore the previous source using <b>Distribution sources</b>.</p>
+              </div> : factorSource ? (
                 <div className="generation-regime-card statistical-factor-regime">
                   <div className="generation-regime-summary">
                     <strong>{factorSource.kind === "fitted_model" ? "Fitted probability factor" : "Authored probability factor"}</strong>

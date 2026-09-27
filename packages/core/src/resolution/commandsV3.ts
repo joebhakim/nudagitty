@@ -1,3 +1,5 @@
+import { activateDistributionSource, deactivateDistributionSource } from "../distributionSource";
+import type { DistributionSource } from "../distributionSource";
 import type { DatasetAssetResolver } from "./datasetAssets";
 import { documentDatasetAssets } from "./datasetAssets";
 import {
@@ -37,6 +39,8 @@ import { responseLawFromDistribution } from "../simulation/response";
 import { addStatisticalRelation, materializeStatisticalModel, removeStatisticalRelation } from "./statisticalModel";
 
 export type DgpAuthoringCommand =
+  | { kind: "activate_distribution_source"; source: DistributionSource }
+  | { kind: "deactivate_distribution_source"; sourceId: string }
   | { kind: "replace_graph"; graph: GraphModel }
   | { kind: "set_node_equation"; nodeId: string; template: NodeMechanism; authoredRefs?: ParameterRef[] }
   | { kind: "set_edge_equation"; edgeId: string; template: EdgeMechanism; authorCoefficient?: boolean }
@@ -114,6 +118,14 @@ export function applyDgpCommand(
 
 function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): DgpCommandConflict | null {
   switch (command.kind) {
+    case "activate_distribution_source": {
+      try { document.scenario = activateDistributionSource(document, command.source).scenario; return null; }
+      catch (e) { return { code: "invalid_command", message: e instanceof Error ? e.message : String(e) }; }
+    }
+    case "deactivate_distribution_source": {
+      document.scenario = deactivateDistributionSource(document, command.sourceId).scenario;
+      return null;
+    }
     case "replace_graph": {
       replaceGraphIntent(document, command.graph);
       return null;
@@ -258,6 +270,9 @@ function editIntent(document: GraphDocumentV3, command: DgpAuthoringCommand): Dg
       return null;
     }
     case "set_scenario_value_source": {
+      if (command.source.kind === "distribution_source" || document.scenario.valueSources?.[command.nodeId]?.kind === "distribution_source") {
+        return { code: "invalid_command", message: "Use Distribution sources to activate or restore every member of a joint source together." };
+      }
       if (!document.graph.nodes.some((node) => node.id === command.nodeId)) {
         return { code: "invalid_command", message: `Variable ${command.nodeId} does not exist.` };
       }
@@ -622,6 +637,9 @@ function replaceGraphIntent(document: GraphDocumentV3, graph: GraphModel): void 
     if (previousNodes.has(node.id)) continue;
     document.dgp.nodeSources[node.id] = { kind: "equation" };
     document.dgp.nodeEquations[node.id] = { nodeId: node.id, template: defaultResponseNodeMechanism(node) };
+  }
+  for (const source of Object.values(document.scenario.distributionSources ?? {})) {
+    if (source.members.some(member => !nextNodes.has(member.nodeId))) document.scenario = deactivateDistributionSource(document, source.id).scenario;
   }
   for (const nodeId of previousNodes) {
     if (nextNodes.has(nodeId)) continue;

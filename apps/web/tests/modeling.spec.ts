@@ -55,11 +55,13 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await expect(page.getByText("double-click canvas to add variable")).toBeVisible();
   await waiting.click();
+  if (!await page.getByRole("button", { name: "Add probability law" }).isVisible()) await page.getByText("Advanced probability law", { exact: true }).click();
   await page.getByRole("button", { name: "Add probability law" }).click();
   await page.getByLabel("waiting probability family").selectOption("normal_mixture");
   await expect(page.getByText("waiting ~ mixture of two Normal components")).toBeVisible();
 
   await eruptions.click();
+  if (!await page.getByRole("button", { name: "Add probability law" }).isVisible()) await page.getByText("Advanced probability law", { exact: true }).click();
   await page.getByRole("button", { name: "Add probability law" }).click();
   await expect(page.getByText("eruptions | waiting ~ Normal · identity")).toBeVisible();
 
@@ -69,6 +71,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
 
   await waiting.click();
   await eruptions.click({ modifiers: ["Shift"] });
+  await page.getByText("Advanced modeling", { exact: true }).click();
   await page.getByRole("button", { name: "Fit / infer selected model" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });

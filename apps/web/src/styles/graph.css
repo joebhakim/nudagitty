@@ -988,3 +988,6 @@
 .copula-coupling-label {
   fill: #9b6dd6; font-size: 10px; font-weight: 700; paint-order: stroke; stroke: var(--panel, #fff); stroke-width: 3px;
 }
+
+.distribution-observed { fill: #64748b; opacity: 0.65; }
+.fitted-marginal-legend { font-size: 9px; fill: #475569; font-weight: 500; }

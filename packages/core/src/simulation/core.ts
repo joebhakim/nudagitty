@@ -165,7 +165,7 @@ function runPreparedSimulation(
   const analyticResult = jointResult.ok
     ? conditionPreparedLinearGaussianJointResult(prepared, jointResult.value)
     : jointResult;
-  const candidateAnalyticConditioning = analyticResult.ok ? analyticResult.value : null;
+  const candidateAnalyticConditioning = !externalProvider && analyticResult.ok ? analyticResult.value : null;
   // …and a block that is authored but INERT (a member gained a parent) must say so. It used to be dropped in
   // silence while the canvas kept drawing the cloud and the τ sliders kept moving.
   for (const status of prepared.inertCopulaBlocks) diagnostics.push(copulaInertReason(status, labelOf(activeGraph)));

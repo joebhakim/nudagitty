@@ -1,3 +1,5 @@
+import { activeDistributionSources, sourceFamilyLabel } from "@nudagitty/core";
+import { DistributionSummary } from "../sources/DistributionSummary";
 import { dependenceState, DEPENDENCE_LADDER, nodeDgpAxes, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, topologicalOrder } from "@nudagitty/core";
 import { InfoDot } from "../controls";
 import type {
@@ -117,6 +119,9 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
   const dependence = dependenceState(props.document);
   const { document, simulation } = props;
   const graph = document.graph;
+  const distributionSources = props.intent ? activeDistributionSources(props.intent) : [];
+  const sourceByNode = new Map(distributionSources.flatMap(source => source.members.map(member => [member.nodeId, source] as const)));
+  const hiddenPlumbing = new Set(Object.values(props.intent?.dgp.empiricalBlocks ?? {}).filter(block => block.sourceNodeId && block.members.every(member => sourceByNode.has(member.nodeId))).map(block => block.sourceNodeId));
   const order = topologicalOrder(graph) ?? graph.nodes.map((node) => node.id);
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node]));
   const parentEdges = (id: string): GraphEdge[] => graph.edges.filter((edge) => edge.kind === "directed" && edge.target === id &&
@@ -152,7 +157,9 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
   // --- structural equation per node ---
   const equations = order.map((id) => {
     const node = nodeById.get(id);
-    if (!node) return null;
+    if (!node || hiddenPlumbing.has(id)) return null;
+    const fittedSource = sourceByNode.get(id);
+    if (fittedSource) return { id, binary: false, text: `${id} ← ${sourceFamilyLabel(fittedSource.fit.family)} (${fittedSource.members.map(m => m.column).join(", ")}), sampled jointly` };
     const mech = mechOf(id);
     const parents = parentEdges(id);
     const variable = normalizeVariableModel(node.variable);
@@ -189,8 +196,9 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
       {showStructural && (<>
       <section>
         <h4>Data-generating mechanism</h4>
-        <p><strong>{dgmName}</strong></p>
-        <p className="muted">{dgmNote}</p>
+        <p><strong>{distributionSources.length ? "Fitted distribution sources + downstream SEM" : dgmName}</strong></p>
+        <p className="muted">{distributionSources.length ? "Source variables are drawn jointly from fitted parameters. Attached observed rows are retained separately. Downstream variables use their existing equations." : dgmNote}</p>
+        {distributionSources.map(source => <DistributionSummary key={source.id} source={source} />)}
         <p className="muted">seed {simulation.seed} · {samplesOf(corrNodes[0] ?? graph.nodes[0]?.id ?? "").length || "—"} simulated draws</p>
       </section>
 
@@ -205,7 +213,9 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
       {props.intent && <section>
         <h4>Intent and resolution</h4>
         <div className="dgp-equations">
-          {graph.nodes.map((node) => {
+          {graph.nodes.filter(node => !hiddenPlumbing.has(node.id)).map((node) => {
+            const fitted = sourceByNode.get(node.id);
+            if (fitted) return <div className="dgp-eq" key={node.id}><code>{node.label}: observed {fitted.members.find(m => m.nodeId === node.id)?.column} · generates from fitted distribution · parameters fitted</code></div>;
             const axes = nodeDgpAxes(props.intent!, node.id);
             const ownership = [...new Set(axes.parameters.map((parameter) => parameter.authority.kind))].join(" / ") || "none";
             const observed = axes.observed.map((attachment) => attachment.column).join(", ") || "none";
@@ -274,7 +284,7 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
         <table className="dgp-table">
           <thead><tr><th>variable</th><th>analytic</th><th>empirical mean</th><th>sd</th></tr></thead>
           <tbody>
-            {order.map((id) => {
+            {order.filter(id => !hiddenPlumbing.has(id)).map((id) => {
               const st = simulation.nodeStates[id];
               const mean = st?.empirical.mean;
               const variance = st?.empirical.variance;
@@ -293,7 +303,8 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
         <table className="dgp-table">
           <thead><tr><th>edge</th><th>mechanism</th><th>params</th></tr></thead>
           <tbody>
-            {graph.edges.filter((edge) => edge.kind === "directed").map((edge) => {
+            {graph.edges.filter((edge) => edge.kind === "directed" && !hiddenPlumbing.has(edge.source)).map((edge) => {
+              if (sourceByNode.has(edge.target)) return <tr key={edge.id}><th>{edge.source} → {edge.target}</th><td colSpan={2}>Inactive for generation: target uses a fitted joint source</td></tr>;
               const m = edgeMechOf(edge);
               return (
                 <tr key={edge.id}><th scope="row">{edge.source} → {edge.target}</th><td>{m.kind}</td><td>{edgeParamSummary(m)}</td></tr>
@@ -305,7 +316,7 @@ export function DgpInspector(props: { document: GraphDocument; intent?: GraphDoc
 
       <section>
         <h4>Imposed truth</h4>
-        {truthEdge ? (
+        {distributionSources.length ? <p className="muted">A fitted distribution describes observed dependence. It does not supply an imposed causal effect or certify identification.</p> : truthEdge ? (
           <p>
             Direct structural effect <code>{exposure!.id} → {outcome!.id}</code>: <strong>{edgeParamSummary(edgeMechOf(truthEdge))}</strong>.
             <br /><span className="muted">This is the effect we built in. For a linear, no-mediator outcome it equals the true ATE — the number every estimator should recover. (It is our construction, not a published estimate.)</span>

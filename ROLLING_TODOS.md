@@ -9,7 +9,10 @@ Keep lightweight follow-ups here when a branch is reviewable but still needs pro
 
 The next version narrows new modeling to **data → fitted distribution → generated values → existing SEM**.
 The agreed scope, implementation sequence, compatibility requirements and acceptance checks are in
-**[docs/plan-distribution-sources.md](docs/plan-distribution-sources.md)**. Implementation has not started.
+**[docs/plan-distribution-sources.md](docs/plan-distribution-sources.md)**. The first source workflow is now
+implemented on `distribution-sources`: Normal, joint Gaussian and two-component full-covariance mixtures,
+candidate preview, atomic activation/restoration, joint generation through the SEM, and portable projects.
+Causal estimator integration for these new sources and promotion to canary/main remain follow-ups.
 
 Checkpoint `1178928` on `model-integration` preserves the existing inference work plus the activation,
 replacement-fit and fitted-edge-display fixes. New work is on `distribution-sources`. The broader inference

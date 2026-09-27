@@ -1,3 +1,8 @@
+import { fittedMarginals } from "./sources/fittedMarginals";
+import { DistributionResults } from "./sources/DistributionResults";
+import { activeDistributionSources, sourceFamilyLabel } from "@nudagitty/core";
+import { DistributionSummary } from "./sources/DistributionSummary";
+import { DistributionSourcePanel } from "./sources/DistributionSourcePanel";
 import CodeMirror from "@uiw/react-codemirror";
 import {
   Background,
@@ -480,6 +485,7 @@ export function App() {
   const [showOverlap, setShowOverlap] = useState(false);
   const [showData, setShowData] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showDistributionSources, setShowDistributionSources] = useState(false);
   const [presentationMode, setPresentationMode] = useState(false);
   const artifactRefs = useMemo(() => [...new Set((authoringDocument.scenario.runBindings ?? [])
     .flatMap((binding) => [binding.artifactHash, binding.runId]))].sort(), [authoringDocument.scenario.runBindings]);
@@ -494,12 +500,13 @@ export function App() {
   const artifactReadinessSignature = (authoringDocument.scenario.runBindings ?? []).map((binding) =>
     `${binding.id}:${inferenceArtifacts[binding.artifactHash]?.hash ?? inferenceArtifacts[binding.runId]?.hash ?? "missing"}`).sort().join("|");
   const nativeSimulationIntent = useMemo(() => ({
+    distributionSources: authoringDocument.scenario.distributionSources,
     statisticalModel: authoringDocument.dgp.statisticalModel,
     valueSources: authoringDocument.scenario.valueSources,
     runBindings: authoringDocument.scenario.runBindings,
     generatedRows: authoringDocument.scenario.generatedRows,
     artifactReadinessSignature
-  }), [artifactReadinessSignature, authoringDocument.dgp.statisticalModel, authoringDocument.scenario.generatedRows, authoringDocument.scenario.runBindings, authoringDocument.scenario.valueSources]);
+  }), [artifactReadinessSignature, authoringDocument.scenario.distributionSources, authoringDocument.dgp.statisticalModel, authoringDocument.scenario.generatedRows, authoringDocument.scenario.runBindings, authoringDocument.scenario.valueSources]);
   const causalAnalysisGraph = useMemo(
     () => causalGraphProjection(authoringDocument, document.graph),
     [authoringDocument.metadata.causal.edgeAssertions, document.graph]
@@ -651,8 +658,12 @@ export function App() {
       if (source.covariates.length < 2) continue;
       clouds.push({ id: `plasmode:${source.sourceId}`, kind: "plasmode", nodeIds: source.covariates.map((c) => c.nodeId), moderatorIds: [], label: "shared hidden causes", sublabel: "real rows", sourceId: source.sourceId });
     }
-    return clouds;
-  }, [document]);
+    const active = activeDistributionSources(authoringDocument);
+    const generated = new Set(active.flatMap(s => s.members.map(m => m.nodeId)));
+    const remaining = clouds.map(cloud => ({ ...cloud, nodeIds: cloud.nodeIds.filter(id => !generated.has(id)) })).filter(cloud => cloud.nodeIds.length);
+    for (const source of active) remaining.push({ id: source.id, kind: "distribution", nodeIds: source.members.map(m => m.nodeId), moderatorIds: [], label: "fitted distribution", sublabel: sourceFamilyLabel(source.fit.family) });
+    return remaining;
+  }, [document, authoringDocument.scenario.distributionSources, authoringDocument.scenario.valueSources]);
   const hasCopulaSource = jointSources.some((cloud) => cloud.kind === "copula");
   // Any plasmode wiring — true even when the joint is BROKEN (independent per-covariate sources, no cloud),
   // so the Plasmode tab stays reachable to restore the shared joint.
@@ -1672,7 +1683,7 @@ export function App() {
   const replay = useMemo(() => {
     const state = replayState(document);
     const factorGenerated = new Set(Object.entries(authoringDocument.scenario.valueSources ?? {}).flatMap(([nodeId, source]) =>
-      source.kind === "statistical_model" || source.kind === "fitted_model" ? [nodeId] : []));
+      source.kind === "statistical_model" || source.kind === "fitted_model" || source.kind === "distribution_source" ? [nodeId] : []));
     const replayNodes = state.replayNodes.filter((nodeId) => !factorGenerated.has(nodeId));
     const replaying = new Set(replayNodes);
     const inertEdges = state.inertEdges.filter((id) => {
@@ -1721,6 +1732,7 @@ export function App() {
     if (commands.length > 0) commitCommands(commands);
   }, [authoringDocument, commitCommands, document]);
 
+  const canvasFittedMarginals = useMemo(() => fittedMarginals(authoringDocument), [authoringDocument.data, authoringDocument.scenario.distributionSources, authoringDocument.scenario.valueSources, authoringDocument.graph.nodes]);
   const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(authoringDocument, inferenceArtifacts), [authoringDocument, inferenceArtifacts]);
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
@@ -1735,10 +1747,12 @@ export function App() {
         simulation={simulation}
         derived={simulationDerived}
         edgeMechanisms={document.simulation.edges}
+        fittedMarginals={canvasFittedMarginals}
         statisticalEdgeDisplays={statisticalCanvasEdges}
         modulations={modulations}
         copulaCouplings={copulaCouplings}
         jointSources={jointSources}
+        hiddenSourceNodeIds={Object.values(authoringDocument.dgp.empiricalBlocks).filter(b => b.sourceNodeId && b.members.every(m => authoringDocument.scenario.valueSources?.[m.nodeId]?.kind === "distribution_source")).map(b => b.sourceNodeId!)}
         showProvenance={showProvenance}
         nodeProvenanceById={provenance.nodes}
         edgeProvenanceById={provenance.edges}
@@ -1762,7 +1776,7 @@ export function App() {
         onEdgeClick={selectEdge}
         onEdgeControl={(edge) => replaceGraph(upsertEdge(document.graph, edge))}
         onResample={resample}
-        onOpenJointLab={(source) => openJointLab(source?.kind)}
+        onOpenJointLab={(source) => source?.kind === "distribution" ? setShowDistributionSources(true) : openJointLab(source?.kind)}
         onSelectCoupling={selectCoupling}
         onWireMany={wireManyToTarget}
         onAdjustMany={adjustMany}
@@ -1844,7 +1858,9 @@ export function App() {
     </Panel>
   );
 
-  const renderDemoResultsPane = (order: number) => (
+  const distributionSourcesActive = activeDistributionSources(authoringDocument).length > 0;
+  const renderDistributionResultsPane = () => <Panel id="distribution-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel"><aside className="side-panel module-pane"><DistributionResults document={authoringDocument} simulation={simulation}/></aside></Panel>;
+  const renderDemoResultsPane = (order: number) => distributionSourcesActive ? renderDistributionResultsPane() : (
     <Panel id="demo-results" defaultSize={compactWorkspace ? 28 : 30} minSize={compactWorkspace ? 24 : 22} className="workspace-panel results-pane" key="demo-results">
       <aside className="side-panel module-pane basic-results-column" aria-label="Results">
         <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
@@ -1883,7 +1899,7 @@ export function App() {
     </Panel>
   );
 
-  const renderProOutputsPane = (order: number) => (
+  const renderProOutputsPane = (order: number) => distributionSourcesActive ? renderDistributionResultsPane() : (
     <Panel id="outputs" defaultSize={compactWorkspace ? 28 : presentationActive ? 42 : 28} minSize={compactWorkspace ? 24 : 22} className="workspace-panel outputs-panel" key="outputs">
       <div className="question-space-output-shell">
       <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
@@ -2024,7 +2040,8 @@ export function App() {
           </> : <>
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
-            {!presentationActive && <IconButton label="Fit / infer selected model" pressed={showInference} onClick={openGraphInference}><FlaskConical size={18} /></IconButton>}
+            {!presentationActive && <IconButton label="Distribution sources" pressed={showDistributionSources} onClick={() => setShowDistributionSources(true)}><FlaskConical size={18} /></IconButton>}
+            {!presentationActive && <details className="advanced-modeling"><summary>Advanced modeling</summary><button onClick={openGraphInference}>Fit / infer selected model</button><p>Legacy probability factors and inference.</p></details>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
             <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
@@ -2087,6 +2104,7 @@ export function App() {
       {showInsight && activeInsight && (
         <ExampleInsightModal insight={activeInsight} onClose={() => setShowInsight(false)} />
       )}
+      {showDistributionSources && <DistributionSourcePanel document={authoringDocument} selectedNodeIds={inferenceSelectionIds} onCommit={commitAuthoring} onClose={() => setShowDistributionSources(false)} onImport={() => { setShowDistributionSources(false); setShowImport(true); }} />}
       {showInference && (
         <GraphInferencePanel
           document={authoringDocument}
@@ -2125,7 +2143,7 @@ export function App() {
               </button>
             </div>
             {dgpTab === "structural" && <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="structural" pair={activeOutputPair} />}
-            {dgpTab === "joint" && (
+            {dgpTab === "joint" && (distributionSourcesActive ? <div className="distribution-results"><p>Fitted sources generate these columns jointly. This grouping does not assert a causal relationship.</p>{activeDistributionSources(authoringDocument).map(source => <DistributionSummary key={source.id} source={source}/>)}</div> :
               <>
                 <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="dependence" />
                 <CopulaBlockEditor key={activeExample?.id ?? "custom"} document={document} onCommit={commitCopulaBlock} />

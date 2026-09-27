@@ -342,6 +342,7 @@ export interface DgpIntent {
 
 export type ScenarioValueSource =
   | { kind: "equation" }
+  | { kind: "distribution_source"; sourceId: string }
   | { kind: "statistical_model"; factorId: string }
   | { kind: "fitted_model"; factorId: string }
   | { kind: "preserve_rows"; attachmentId: string }
@@ -362,6 +363,8 @@ export interface ScenarioRunBinding {
 }
 
 export interface ScenarioSpec {
+  /** Portable fitted joint sources. Absent in legacy documents. */
+  distributionSources?: Record<string, import("../distributionSource").DistributionSource>;
   seed: number;
   overrides: Record<string, number>;
   selections: Record<string, SimulationSelectionCondition>;

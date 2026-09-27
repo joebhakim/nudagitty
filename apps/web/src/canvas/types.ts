@@ -14,7 +14,7 @@ export interface CopulaCoupling { id: string; aId: string; bId: string; short: s
  *  names the real latent node this cloud stands in for (hidden from the canvas with its table_lookup edges). */
 export interface JointSourceCloud {
   id: string;
-  kind: "copula" | "plasmode";
+  kind: "copula" | "plasmode" | "distribution";
   nodeIds: string[];
   moderatorIds: string[];
   label: string;
@@ -37,10 +37,12 @@ export interface GraphCanvasProps {
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
   edgeMechanisms: Record<string, EdgeMechanism>;
+  fittedMarginals?: Record<string, import("../sources/fittedMarginals").FittedMarginal>;
   statisticalEdgeDisplays?: Record<string, StatisticalEdgeDisplay>;
   modulations: ModulationLink[];
   copulaCouplings: CopulaCoupling[];
   jointSources: JointSourceCloud[];
+  hiddenSourceNodeIds?: string[];
   showProvenance: boolean;
   nodeProvenanceById: Map<string, Provenance>;
   edgeProvenanceById: Map<string, Provenance>;
@@ -69,7 +71,7 @@ export interface GraphCanvasProps {
   onResample: () => void;
   /** Open the Joint / DGM editor for the confounder joint. Passing a joint source routes to its
    *  mechanism tab; called with no arg (e.g. double-clicking a coupling arc) opens the default tab. */
-  onOpenJointLab?: (source?: { id: string; kind: "copula" | "plasmode" }) => void;
+  onOpenJointLab?: (source?: { id: string; kind: "copula" | "plasmode" | "distribution" }) => void;
   /** Select a coupling arc (single click) so it can be deleted / highlighted. */
   onSelectCoupling?: (id: string) => void;
   /** Multi-select group actions (Shift+drag / Shift-click selects ≥2 nodes → the action bar). */

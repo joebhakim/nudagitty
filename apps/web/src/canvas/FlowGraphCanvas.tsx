@@ -1,3 +1,4 @@
+import { FittedMarginalMiniPlot } from "../sources/FittedMarginalMiniPlot";
 import type React from "react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -76,7 +77,7 @@ const FLOW_NODE_TYPES = { graphNode: FlowGraphNode, copulaCloud: FlowCopulaCloud
 const FLOW_EDGE_TYPES = { graphEdge: FlowGraphEdge };
 
 type FlowGraphNode = FlowNode<FlowGraphNodeData, "graphNode">;
-type FlowCloudNode = FlowNode<{ label: string; sublabel?: string; kind: "copula" | "plasmode"; onEdit?: () => void; nodeCount: number }, "copulaCloud">;
+type FlowCloudNode = FlowNode<{ label: string; sublabel?: string; kind: "copula" | "plasmode" | "distribution"; onEdit?: () => void; nodeCount: number }, "copulaCloud">;
 type AnyFlowNode = FlowGraphNode | FlowCloudNode;
 type FlowGraphEdge = FlowEdge<FlowGraphEdgeData, "graphEdge">;
 
@@ -89,7 +90,7 @@ const CLOUD_NODE_H = 112;
 // PLASMODE row-source (empirical, the real latent node hidden behind it). Click → the Joint / DGM editor.
 function FlowCopulaCloudNode(props: FlowNodeProps<FlowCloudNode>) {
   const { label, sublabel, kind, onEdit } = props.data;
-  const title = kind === "plasmode"
+  const title = kind === "distribution" ? `${sublabel} — jointly generated variables. This source groups generation; it does not assert a causal relationship. Click to inspect the fitted distribution.` : kind === "plasmode"
     ? `${label} — these variables come from the same real rows (a plasmode source), so their joint is exact. Click to edit it in the Joint / DGM editor.`
     : `${label} — the latent common cause these variables share (a copula block, the ↔ / bidirected structure). Click to edit it in the Joint / DGM editor.`;
   return (
@@ -177,6 +178,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         value: props.simulation.values[node.id],
         state: props.simulation.nodeStates[node.id],
         summary: props.derived.nodes.get(node.id),
+        fittedMarginal: props.fittedMarginals?.[node.id],
         candidateInstrument: candidateInstrumentIds.has(node.id),
         showNoise: props.showNoiseNodes,
         showProvenance: props.showProvenance,
@@ -190,7 +192,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.derived.nodes, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.simulation.nodeStates, props.simulation.values, props.showNoiseNodes]);
+  }), [props.fittedMarginals, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.derived.nodes, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.simulation.nodeStates, props.simulation.values, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -221,10 +223,10 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   // mechanisms are now the same object, so they hide the same way and the cloud finally depicts a node that
   // EXISTS. It used to be painted over nothing.
   const hiddenNodeIds = useMemo(() => {
-    const hidden = new Set<string>();
+    const hidden = new Set<string>(props.hiddenSourceNodeIds ?? []);
     for (const cloud of props.jointSources) if (cloud.sourceId) hidden.add(cloud.sourceId);
     return hidden;
-  }, [props.jointSources]);
+  }, [props.jointSources, props.hiddenSourceNodeIds]);
 
   // Synthetic cloud nodes (one per joint source), floating above their coupled covariates by default but
   // freely DRAGGABLE (aesthetic only) — a manual drag position (kept in `cloudPositions`) overrides the
@@ -485,7 +487,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 // square outcomes and circular covariates by SHAPE rather than colour.
 
 function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
-  const { node, selected, edgeSource, ancestor, changed, value, state, summary, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
+  const { node, selected, edgeSource, ancestor, changed, value, state, summary, fittedMarginal, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
   const showInstrumentHint = candidateInstrument && !node.roles.instrument;
   const variable = normalizeVariableModel(node.variable);
   const labelLines = nodeLabelLines(node.label);
@@ -580,8 +582,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
             </tspan>
           ))}
         </text>
-        <NodeDistributionMiniPlot state={state} variable={variable} summary={summary} />
-        <NodeDistributionAnnotation state={state} value={value} variable={variable} />
+        <>{fittedMarginal ? <FittedMarginalMiniPlot marginal={fittedMarginal}/> : <><NodeDistributionMiniPlot state={state} variable={variable} summary={summary} /><NodeDistributionAnnotation state={state} value={value} variable={variable} /></>}</>
       </svg>
     </div>
   );

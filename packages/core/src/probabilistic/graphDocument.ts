@@ -1,3 +1,4 @@
+import { createDistributionSourceProvider } from "../distributionSource";
 import { lookupDataset } from "../datasets";
 import { createNode, edgeId, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph";
 import { createGraphDocumentV3 } from "../resolution/examplesV3";
@@ -466,6 +467,10 @@ export function bindInferenceRun(
   artifactHash: string,
   realization: ParameterRealizationPolicy = run.draws.length > 0 ? "posterior_draw_per_dataset" : "point"
 ): BindRunResult {
+  if (selection.factorIds.some(id => {
+    const nodeId = factorMap(input)[id]?.nodeId;
+    return nodeId && input.scenario.valueSources?.[nodeId]?.kind === "distribution_source";
+  })) return { ok: false, document: input, conflict: "Restore the previous source in Distribution sources before activating an advanced factor fit for these variables." };
   const existing = input.scenario.runBindings ?? [];
   const overlaps = existing.filter((binding) =>
     binding.parameterIds.some((id) => selection.parameterIds.includes(id)) ||
@@ -531,8 +536,9 @@ export function createScenarioValueProvider(
 ): ScenarioProviderResult {
   const model = document.dgp.statisticalModel;
   const sources = document.scenario.valueSources ?? {};
-  if (!model || Object.keys(sources).length === 0) return { diagnostics: [], activeNodeIds: [], blocked: false };
-  const diagnostics: string[] = [];
+  const joint = createDistributionSourceProvider(document);
+  if (!model || Object.keys(sources).length === 0) return { ...joint, activeNodeIds: Object.keys(sources) };
+  const diagnostics: string[] = [...joint.diagnostics];
   const factors = model.factors;
   const bindings = document.scenario.runBindings ?? [];
   const valueRandom = createRandomSource((document.scenario.seed || 1) ^ 0x51f15e);
@@ -662,6 +668,7 @@ export function createScenarioValueProvider(
       }
       return rows[index % rows.length];
     }
+    if (source.kind === "distribution_source") return joint.provider?.({ nodeId, sampleIndex, values, variable: document.graph.nodes.find(n => n.id === nodeId)!.variable });
     const factor = factors[source.factorId];
     if (!factor || factor.nodeId !== nodeId) return undefined;
     const parameters = structuredClone(defaults);
@@ -683,5 +690,5 @@ export function createScenarioValueProvider(
       return undefined;
     }
   };
-  return { provider, diagnostics, activeNodeIds, blocked: missing.size > 0 };
+  return { provider, diagnostics, activeNodeIds, blocked: joint.blocked || missing.size > 0 };
 }

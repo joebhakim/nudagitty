@@ -34,3 +34,5 @@ export * from "./resolution";
 export * from "./probabilistic";
 export * from "./longitudinal/estimation/learners";
 export { buildDistributionQuantile } from "./distributions";
+
+export * from "./distributionSource";

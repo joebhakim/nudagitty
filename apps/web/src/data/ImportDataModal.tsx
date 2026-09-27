@@ -64,7 +64,7 @@ export function ImportDataModal(props: { onImport: (doc: GraphDocumentV3) => voi
           </button>
         ))}
       </div>
-      <p className="import-blurb">…or bring your own. Upload or paste a CSV. <b>Each column becomes a node</b> (type inferred), all fed by one resample source so the real joint is preserved — then draw the causal edges and add your own (e.g. latent) nodes. Session-only; the data isn't saved with the model.</p>
+      <p className="import-blurb">…or bring your own. Upload or paste a CSV. <b>Each column becomes a node</b> (type inferred), all fed by one resample source so the real joint is preserved — then draw the causal edges and add your own (e.g. latent) nodes. Imported data is included in downloaded project snapshots. Use Distribution sources to fit a joint distribution.</p>
       <div className="import-actions">
         <button type="button" className="import-file" onClick={() => fileRef.current?.click()}>⭳ Choose CSV file…</button>
         <input ref={fileRef} type="file" accept=".csv,text/csv,text/plain" style={{ display: "none" }} onChange={onFile} />
