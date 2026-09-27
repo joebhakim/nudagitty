@@ -56,18 +56,6 @@ export function analyticDistributionBounds(analytic: SimulatedAnalyticDistributi
   return [center - 3.5 * sd, center + 3.5 * sd];
 }
 
-export function histogram(samples: number[], domain: [number, number], binCount: number, weights: number[] = []): number[] {
-  const [min, max] = domain;
-  const span = max - min || 1;
-  const bins = Array.from({ length: binCount }, () => 0);
-  for (const [sampleIndex, sample] of samples.entries()) {
-    if (!Number.isFinite(sample)) continue;
-    const index = Math.min(binCount - 1, Math.max(0, Math.floor(((sample - min) / span) * binCount)));
-    bins[index] = (bins[index] ?? 0) + (weights[sampleIndex] ?? 1);
-  }
-  return bins;
-}
-
 export function analyticDistributionPath(analytic: SimulatedAnalyticDistribution, domain: [number, number], width: number, height: number): string | null {
   const distribution = analytic.distribution;
   const [min, max] = domain;

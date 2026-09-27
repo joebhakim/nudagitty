@@ -14,21 +14,15 @@ import {
   useReactFlow,
   useStore
 } from "@xyflow/react";
-import type { Edge as FlowEdge, EdgeProps as FlowEdgeProps, Node as FlowNode, NodeChange, NodeProps as FlowNodeProps } from "@xyflow/react";
-import {
-  candidateInstruments,
-  createNode,
-  normalizeEdgeMechanism,
-  normalizeVariableModel
-} from "@nudagitty/core";
 import type {
-  EdgeMechanism,
-  EdgeMechanismKind,
-  GraphEdge,
-  GraphNode,
-  SimulatedNodeState,
-  VariableModel
-} from "@nudagitty/core";
+  Edge as FlowEdge,
+  EdgeProps as FlowEdgeProps,
+  Node as FlowNode,
+  NodeChange,
+  NodeProps as FlowNodeProps
+} from "@xyflow/react";
+import { candidateInstruments, createNode, normalizeEdgeMechanism, normalizeVariableModel } from "@nudagitty/core";
+import type { EdgeMechanism, EdgeMechanismKind, GraphEdge, GraphNode, SimulatedNodeState, VariableModel } from "@nudagitty/core";
 import { clamp, formatPercent, formatSignedValue, formatValue } from "../shared/formatting";
 import {
   FLOW_NODE_CENTER_X,
@@ -61,11 +55,11 @@ import {
   analyticDistributionPath,
   binaryProbabilityFromState,
   distributionPlotDomain,
-  histogram,
   isBinaryDistributionState,
   nodeDistributionAnnotationLines,
   nodeDistributionFullSummary
 } from "../compute/distributionPlot";
+import { histogram } from "@nudagitty/core";
 import { resultPendingActive, resultPendingShortLabel } from "../compute/relationSummary";
 import { PendingChip } from "../controls";
 import { useMediaQuery } from "../app/useMediaQuery";

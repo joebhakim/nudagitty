@@ -44,6 +44,9 @@ export function useUnifiedAdjustment(
     return { comparison, outcomeScale: spec.outcomeScale, outcomeUnit: outcomeNode?.variable.unit ?? "", points: observed.points, treatmentId: spec.treatments[0] ?? pair.x };
   }, [activeExample, analysisIntent, authoringGraph, computationDocument, simulationDerived]);
   const unifiedAdjustment = useMemo(() => computeUnifiedAdjustment(activeOutputPair), [computeUnifiedAdjustment, activeOutputPair]);
-  const demoUnifiedAdjustment = useMemo(() => computeUnifiedAdjustment(defaultOutputPair), [computeUnifiedAdjustment, defaultOutputPair]);
+  const demoUnifiedAdjustment = useMemo(() =>
+    activeOutputPair.x === defaultOutputPair.x && activeOutputPair.y === defaultOutputPair.y
+      ? unifiedAdjustment : computeUnifiedAdjustment(defaultOutputPair),
+  [activeOutputPair, defaultOutputPair, unifiedAdjustment, computeUnifiedAdjustment]);
   return { unifiedAdjustment, demoUnifiedAdjustment };
 }

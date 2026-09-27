@@ -198,3 +198,7 @@ export type FlowGraphEdgeData = Record<string, unknown> & {
 export type ModulationLink = { id: string; gateId: string; sourceId: string; targetId: string; sign: number; coefficient: number };
 export type ArrowHeadGeometry = { path: string; base: Point };
 export type ModuleTone = "edit" | "output" | "scenario";
+
+export type ToolMode = "select" | "node" | "edge" | "couple";
+export type Selection = { kind: "node"; id: string } | { kind: "edge"; id: string } | { kind: "coupling"; id: string } | null;
+export type BibliographyTopic = "sem" | "nonlinear" | "probability" | "deep";

@@ -1,7 +1,7 @@
 import type { LegacyGraphDocument, SimulationResult } from "@nudagitty/core";
 import { findNode } from "@nudagitty/core";
 import { RefreshCw } from "lucide-react";
-import { EMPIRICAL_DRAW_DEFAULT, EMPIRICAL_DRAW_MAX, EMPIRICAL_DRAW_MIN, EMPIRICAL_DRAW_STEP, ROADMAP_TODOS } from "../app/constants";
+import { clampDrawCount, EMPIRICAL_DRAW_MAX, EMPIRICAL_DRAW_MIN, EMPIRICAL_DRAW_STEP, ROADMAP_TODOS } from "../app/constants";
 import { analyticSummaryLabel, designModulesForMode, inferenceModeLabel } from "../compute/format";
 import { shortNodeLabel } from "../compute/relationSummary";
 import { PendingChip } from "../controls";
@@ -238,12 +238,6 @@ export function RoadmapTodoPanel() {
 function designModuleScopeLabel(mode: WorkbenchMode): string {
   if (mode === "basic") return "Small set for quick DAG explanations and common internet-argument traps.";
   return "All tools are visible, including TODO modules that still need data and code plumbing.";
-}
-
-export function clampDrawCount(value: number): number {
-  if (!Number.isFinite(value)) return EMPIRICAL_DRAW_DEFAULT;
-  const stepped = Math.round(value / EMPIRICAL_DRAW_STEP) * EMPIRICAL_DRAW_STEP;
-  return Math.min(EMPIRICAL_DRAW_MAX, Math.max(EMPIRICAL_DRAW_MIN, stepped));
 }
 
 function simulationBlocked(result: SimulationResult): boolean {

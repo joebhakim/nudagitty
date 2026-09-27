@@ -1,82 +1,44 @@
 import type {
   AnalysisPlan,
   AnalysisReport,
-  CopulaBlock,
-  DgpAuthoringCommand,
-  EdgeMechanism,
   EffectKind,
-  EquationFitFamily,
-  GraphEdge,
   GraphModel,
   InferenceRunArtifact,
-  LegacyGraphDocument,
   ModelDocument,
-  NodeMechanism,
-  NodeResponseLaw,
   NodeRoleFlags,
   OutcomeModelSpec,
-  ParameterRef,
-  Point,
   SimulationResult,
-  SimulationSelectionCondition,
-  StatisticalModelIntent,
-  VariableModel,
   ViewMode
 } from "@nudagitty/core";
 import {
   activeDistributionSources,
   addCategoryDummiesV3,
-  addEdge,
-  addNode,
   addPointMassIndicatorV3,
   analysisIntentFromLegacyGraph,
   analysisPlanForQuestion,
   analyzeGraph,
   analyzeQuestionSpace,
-  applyDgpCommand,
   causalGraphProjection,
-  coerceVariableValue,
-  createNewNodeId,
-  createNode,
-  defaultNodeDistribution,
-  deleteEdge,
-  deleteNode,
   distributionSourceMembership,
   documentDgpProvenance,
   edgeId,
   exampleDenouement,
-  exampleModelDocument,
   EXAMPLES,
   findEdge,
   findNode,
-  isExogenous,
   legacyComputationDocument,
-  mergeStatisticalModels,
-  normalizeEdgeMechanism,
-  normalizeNodeMechanism,
   normalizeVariableModel,
   orphanDataColumns,
-  ownableResponseParameters,
   parseModel,
   plasmodeSources,
-  readTemplateParameter,
-  reconcileAnalysisOutcomeModel,
-  renameAnalysisNode,
-  renameNode,
   replayState,
   residualDiagnostics,
   runGraphDocumentSimulation,
   serializeModel,
-  setNodeRole,
-  simpleEdge,
   sourceFamilyLabel,
-  statisticalModelFromEquationDgp,
   updateNode,
   upsertEdge,
-  withAnalysisPlan,
-  withCoupling,
-  withoutCoupling,
-  withQuestionMembership
+  withAnalysisPlan
 } from "@nudagitty/core";
 import CodeMirror from "@uiw/react-codemirror";
 import "@xyflow/react/dist/style.css";
@@ -109,15 +71,18 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from "react-resizable-panels";
-import { startEngagementMilestones, trackAnalyticsEvent, trackEditCommitted, trackInfoOverlayOpened } from "./analytics";
-import { CUSTOM_DENOUEMENT, EMPIRICAL_DRAW_DEFAULT, EMPIRICAL_DRAW_MIN, MAX_SHARE_URL_LENGTH } from "./app/constants";
-import type { ShareStatus } from "./app/types";
+import { startEngagementMilestones, trackAnalyticsEvent, trackInfoOverlayOpened } from "./analytics";
+import { clampDrawCount, CUSTOM_DENOUEMENT, EMPIRICAL_DRAW_DEFAULT, EMPIRICAL_DRAW_MIN } from "./app/constants";
+import { exampleRoutePath, WORKBENCH_ROUTE_PATH } from "./app/routes";
 import { useMediaQuery } from "./app/useMediaQuery";
+import { useModelCommands } from "./app/useModelCommands";
+import { useScenarioActions } from "./app/useScenarioActions";
+import { useWorkspaceNavigation } from "./app/useWorkspaceNavigation";
 import { FlowGraphCanvas } from "./canvas/FlowGraphCanvas";
 import { statisticalEdgeDisplays } from "./canvas/statisticalEdgeDisplay";
-import type { CopulaCoupling, JointSourceCloud } from "./canvas/types";
+import type { JointSourceCloud } from "./canvas/types";
+import { useCanvasEditing } from "./canvas/useCanvasEditing";
 import { shouldShowAdjustedOutputColumn } from "./compute/adjustmentOutput";
-import { inferValueTypeFromMechanism } from "./compute/distributionPlot";
 import { nodeDisplayName } from "./compute/format";
 import { basicDemoRecommendedAdjustmentId, nodeAdjusted, resultPendingActive } from "./compute/relationSummary";
 import { buildSimulationDerivedCache } from "./compute/scatterStats";
@@ -126,10 +91,12 @@ import { CopulaBlockEditor } from "./copula/CopulaBlockEditor";
 import { DataTablePanel } from "./data/DataTablePanel";
 import { ImportDataModal } from "./data/ImportDataModal";
 import { PlasmodeSourcePanel } from "./data/PlasmodeSourcePanel";
-import { applyFamilyChange } from "./editors/familyChange";
+import { fittableDgpIntent, useFitActions } from "./editors/useFitActions";
+import { useMechanismEditing } from "./editors/useMechanismEditing";
 import { SelectionEditor } from "./editors/VariableEditor";
 import { ExampleExplanation } from "./examples/ExampleExplanation";
 import { ExampleMenu } from "./examples/ExampleMenu";
+import { documentMatchesExample } from "./examples/identity";
 import { useAppTelemetry } from "./hooks/useAppTelemetry";
 import { useBasicOutputs } from "./hooks/useBasicOutputs";
 import { useCanvasOverlays } from "./hooks/useCanvasOverlays";
@@ -157,7 +124,6 @@ import { DataPrepNote } from "./panels/DataPrepNote";
 import { BasicExampleTabs, DemoResultPanel } from "./panels/demo";
 import {
   AnalysisSampleBanner,
-  clampDrawCount,
   DesignModulePanel,
   RoadmapTodoPanel,
   ScenarioPanel,
@@ -167,36 +133,19 @@ import { AdjustedOutputPanel } from "./panels/output";
 import { ScatterplotPanel } from "./panels/ScatterplotPanel";
 import { K562_NETWORK_STUDY } from "./papers/k562Study";
 import { PaperNetworkView } from "./papers/PaperNetworkView";
+import { missingDatasets } from "./persistence/serialization";
+import { useProjectFiles } from "./persistence/useProjectFiles";
+import { emptyStateDocument } from "./persistence/workspace";
 import {
-  compactShareUrlForDocument,
   downloadText,
   exportBitmap,
   exportSvg,
-  fullShareUrlForDocument,
   hashMatchesPaperNetwork,
   shareStatusLabel,
   tikzDocument
 } from "./share/exportDocument";
-import {
-  createWorkbenchAutosave,
-  createWorkbenchSnapshot,
-  documentMatchesExample,
-  emptyStateDocument,
-  exampleIdFromPath,
-  exampleRoutePath,
-  hasDocumentShareHash,
-  loadPersistedWorkbenchState,
-  missingDatasets,
-  parseWorkbenchSnapshotText,
-  SHARE_EXAMPLE_HASH_KEY,
-  shareDropsImportedData,
-  snapshotFilename,
-  WORKBENCH_ROUTE_PATH,
-  WORKSPACE_STORAGE_KEY
-} from "./shared/appState";
 import { NodeNamesProvider } from "./shared/NodeNames";
 import { reconcileScatterPair } from "./shared/pairs";
-import type { WorkbenchMode } from "./shared/workbench";
 import { DistributionResults } from "./sources/DistributionResults";
 import { DistributionSourcePanel } from "./sources/DistributionSourcePanel";
 import { DistributionSummary } from "./sources/DistributionSummary";
@@ -204,78 +153,6 @@ import { fittedMarginals } from "./sources/fittedMarginals";
 import { useWorkbenchStore } from "./store/workbenchStore";
 import { LALONDE_CONFOUNDERS, LALONDE_OUTCOME, LALONDE_TREATMENT, LALONDE_TUTORIAL } from "./tutorial/lalondeTutorial";
 import { TutorialController } from "./tutorial/TutorialController";
-
-
-
-
-// Order-independent id for a coupling arc, so canvas selection matches regardless of vine direction.
-function couplingId(blockId: string, a: string, b: string): string {
-  return `${blockId}:${[a, b].sort().join("~")}`;
-}
-
-function fitFamilyFor(node: LegacyGraphDocument["graph"]["nodes"][number], mechanism: NodeMechanism): EquationFitFamily {
-  const valueType = normalizeVariableModel(node.variable).valueType;
-  if (valueType === "binary") return "binary_logit";
-  if (valueType === "proportion") return "proportion_logit";
-  if (valueType === "semicontinuous") return mechanism.combiner === "positive_softplus" ? "two_part_identity" : "two_part_log";
-  if (valueType === "positive") return mechanism.combiner === "positive_softplus" ? "positive_identity" : "positive_log";
-  return "continuous_identity";
-}
-
-function equationFitCommandForNode(
-  intent: ModelDocument,
-  projection: LegacyGraphDocument,
-  nodeId: string,
-  requested?: ParameterRef[]
-): DgpAuthoringCommand | null {
-  const outcome = intent.data.attachments.find((attachment) => attachment.nodeId === nodeId);
-  const node = intent.graph.nodes.find((candidate) => candidate.id === nodeId);
-  if (!outcome || !node) return null;
-  const existing = intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === nodeId);
-  const outputs: ParameterRef[] = requested
-    ? [...new Map([...(existing?.kind === "equation" ? existing.outputs : []), ...requested]
-      .map((item) => [JSON.stringify(item), item])).values()]
-    : intent.dgp.parameters.flatMap((parameter): ParameterRef[] => {
-      if (parameter.authority.kind === "derived") return [];
-      if ("nodeId" in parameter.ref && parameter.ref.nodeId === nodeId) return [parameter.ref];
-      if (parameter.ref.kind === "edge_coefficient") {
-        const edgeId = parameter.ref.edgeId;
-        if (intent.graph.edges.some((edge) => edge.id === edgeId && edge.target === nodeId)) return [parameter.ref];
-      }
-      return [];
-    });
-  const predictors = intent.graph.edges
-    .filter((edge) => edge.kind === "directed" && edge.target === nodeId && intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
-    .flatMap((edge) => {
-      const attachment = intent.data.attachments.find((candidate) =>
-        candidate.nodeId === edge.source && candidate.datasetId === outcome.datasetId);
-      return attachment ? [{ nodeId: edge.source, attachmentId: attachment.id, edgeIds: [edge.id] }] : [];
-    });
-  return {
-    kind: "fit_parameters",
-    fit: {
-      kind: "equation",
-      id: existing?.id ?? `fit:equation:${encodeURIComponent(nodeId)}`,
-      nodeId,
-      datasetId: outcome.datasetId,
-      outcome: { nodeId, attachmentId: outcome.id },
-      predictors,
-      outputs,
-      family: fitFamilyFor(node, normalizeNodeMechanism(projection.simulation.nodes[nodeId]))
-    }
-  };
-}
-
-function fittableDgpIntent(intent: ModelDocument): boolean {
-  return intent.graph.nodes.some((node) => {
-    const outcome = intent.data.attachments.find((attachment) => attachment.nodeId === node.id);
-    if (!outcome || intent.dgp.nodeSources[node.id]?.kind !== "empirical") return false;
-    return intent.graph.edges.some((edge) => edge.kind === "directed" && edge.target === node.id &&
-      intent.dgp.edgeRealizations[edge.id]?.kind === "equation" &&
-      intent.data.attachments.some((attachment) =>
-        attachment.nodeId === edge.source && attachment.datasetId === outcome.datasetId));
-  });
-}
 
 export function App() {
   const authoringDocument = useWorkbenchStore((state) => state.document);
@@ -325,21 +202,8 @@ export function App() {
   const modelText = useWorkbenchStore((state) => state.modelText);
   const modelDirty = useWorkbenchStore((state) => state.modelDirty);
   const commitAuthoring = useWorkbenchStore((state) => state.commit);
-  const commitCommands = useCallback((commands: DgpAuthoringCommand[]) => {
-    let next = authoringDocument;
-    for (const command of commands) {
-      const result = applyDgpCommand(next, command);
-      if (!result.ok) {
-        window.alert(result.conflict.message);
-        return;
-      }
-      next = result.document;
-    }
-    if (next !== authoringDocument) commitAuthoring(next);
-  }, [authoringDocument, commitAuthoring]);
-  const commitCopulaBlock = useCallback((block: CopulaBlock | null) => {
-    commitCommands([{ kind: "set_copula_block", block }]);
-  }, [commitCommands]);
+  const { commitCommands, commitCopulaBlock } = useModelCommands();
+
   const focusedPlan = useMemo(
     () => analysisPlanForQuestion(authoringDocument.analysis, focusedQuestion, authoringDocument.graph),
     [authoringDocument.analysis, authoringDocument.graph, focusedQuestion]
@@ -371,7 +235,6 @@ export function App() {
   const redo = useWorkbenchStore((state) => state.redo);
   const replaceGraph = useWorkbenchStore((state) => state.replaceGraph);
   const setSelection = useWorkbenchStore((state) => state.setSelection);
-  const focusResidualPanel = useWorkbenchStore((state) => state.focusResidualPanel);
   const setTool = useWorkbenchStore((state) => state.setTool);
   const setEdgeSource = useWorkbenchStore((state) => state.setEdgeSource);
   const setViewMode = useWorkbenchStore((state) => state.setViewMode);
@@ -392,8 +255,6 @@ export function App() {
 
   const [analysis, setAnalysis] = useState<AnalysisReport>(() => analyzeGraph(causalGraphProjection(authoringDocument, document.graph)));
   const snapshotInputRef = useRef<HTMLInputElement | null>(null);
-  const [compactShareStatus, setCompactShareStatus] = useState<ShareStatus>("idle");
-  const [fullShareStatus, setFullShareStatus] = useState<ShareStatus>("idle");
   const [paperNetworkOpen, setPaperNetworkOpen] = useState(() => hashMatchesPaperNetwork(window.location.hash));
   const [showExplanation, setShowExplanation] = useState(false);
   const [showDgp, setShowDgp] = useState(false);
@@ -406,8 +267,6 @@ export function App() {
   // This merges the former separate "Joint / DGM" modal — same object, so they belong under one roof.
   const [dgpTab, setDgpTab] = useState<"structural" | "joint" | "replay">("structural");
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
-  const [couplingHint, setCouplingHint] = useState<string | null>(null);
-  const [relationPrompt, setRelationPrompt] = useState<{ edgeIds: string[]; targetId: string } | null>(null);
   const [showGlossary, setShowGlossary] = useState(false);
   const [showOverlap, setShowOverlap] = useState(false);
   const [showData, setShowData] = useState(false);
@@ -443,10 +302,8 @@ export function App() {
     analysisSignature,
     analysisGraph,
     setAnalysisResultSignature,
-    simulationGraph,
     simulationSignature,
     setSimulationResultSignature,
-    outputSimulation,
     analysisPending,
     simulationPending,
     resultsPending,
@@ -495,6 +352,7 @@ export function App() {
     activeOutputPair,
     defaultOutputPair,
     binaryAdjustmentOutput,
+    demoBinaryAdjustmentOutput,
     binaryContinuousAdjustmentOutput,
     frameOperation
   } = useOutputComputations(outputContext, simulationDerived, activeExample, computationDocument, scatterPair, document, focusedPlan);
@@ -516,7 +374,7 @@ export function App() {
       : frameOperation === "condition" ? "Each stratum shown separately — not combined or standardized"
         : frameOperation === "select" ? "Restricted to the selected sub-population; the complement is unobserved"
           : "Derived from the DAG structure — set an operation on a variable to refine the estimand");
-  const { demoBinaryAdjustmentOutput, basicRelationSummary, basicDemoContext } = useBasicOutputs(outputContext, simulationDerived, defaultOutputPair, activeExample, completedOutput, isBasicMode, document, simulation);
+  const { basicRelationSummary, basicDemoContext } = useBasicOutputs(outputContext, simulationDerived, demoBinaryAdjustmentOutput, activeExample, completedOutput, isBasicMode, document, simulation);
   const showAdjustedOutputColumn = shouldShowAdjustedOutputColumn(computationDocument, simulation, activeExample?.outputModule ?? null, activeOutputPair);
   // Keep the raw scatter visible for continuous exposures (the cloud IS the teaching view, e.g. the
   // collider examples) even when the adjusted column also shows its estimand/structure; hide it only
@@ -535,23 +393,30 @@ export function App() {
     defaultOutputPair
   );
   const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, simulation, activeOutputPair, outcomeModelSpec);
-  // Copula couplings (Tree-1 direct pairs) surfaced as bidirected arcs on the canvas.
-  const copulaCouplings = useMemo<CopulaCoupling[]>(() => {
-    const out: CopulaCoupling[] = [];
-    for (const block of document.simulation.copulaBlocks ?? []) {
-      const t1 = block.edges[0] ?? [];
-      for (let e = 0; e < t1.length; e += 1) {
-        const c0 = t1[e]?.components[0];
-        if (!c0 || c0.family === "independence") continue;
-        const moderated = c0.tau.by !== null;
-        const tau = moderated ? null : c0.tau.constant;
-        if (tau !== null && Math.abs(tau) < 0.03) continue;
-        const aId = block.nodes[block.order[e]!]!, bId = block.nodes[block.order[e + 1]!]!;
-        out.push({ id: couplingId(block.id, aId, bId), aId, bId, short: moderated ? "τ~" : (tau! >= 0 ? "+" : "") + tau!.toFixed(2), label: `copula ${c0.family}${moderated ? " (moderated)" : ` · τ ${tau!.toFixed(2)}`}` });
-      }
-    }
-    return out;
-  }, [document.simulation.copulaBlocks]);
+  const {
+    copulaCouplings,
+    createOrSelectCoupling,
+    selectCoupling,
+    wireManyToTarget,
+    adjustMany,
+    deleteMany,
+    coupleMany,
+    deleteNodeById,
+    deleteEdgeById,
+    deleteSelection,
+    toggleRole,
+    renameNodeById,
+    renameSelectedNode,
+    addNodeAt,
+    selectNode,
+    selectNoiseNode,
+    selectEdge,
+    createOrSelectEdge,
+    chooseRelationSemantics,
+    couplingHint,
+    setCouplingHint,
+    relationPrompt
+  } = useCanvasEditing(authoringDocument, document, focusedPlan, focusedQuestion, updateFocusedPlan);
 
   // The document's "joint sources" as clouds — one unified visual for however the covariates' shared
   // dependence is generated. Two mechanisms today: a COPULA block (parametric — the latent projection
@@ -619,97 +484,6 @@ export function App() {
     replaceGraph(graph);
   }, [document.graph, replaceGraph]);
 
-  // Root covariates (confounders) — the nodes a copula block may couple: roots that aren't the
-  // exposure/outcome/latent. Mirrors CopulaBlockEditor.rootCovariates so canvas + Joint Lab agree.
-  // EXOGENOUS, not "parentless": a coupled variable now has a parent — its own joint source — and is still
-  // exogenous. Using the naive test here would drop every coupled variable out of the Couple tool and the
-  // joint editor the moment its block gained a latent. See isExogenous.
-  const rootCovariateIds = useMemo(() => document.graph.nodes
-    .filter((node) => isExogenous(document.graph, document.simulation, node.id) && !node.roles.exposure && !node.roles.outcome && !node.roles.latent)
-    .map((node) => node.id), [document]);
-
-  const createOrSelectCoupling = useCallback((target: string) => {
-    if (!rootCovariateIds.includes(target)) {
-      setCouplingHint("Couplings connect two root covariates (confounders). Pick one of those.");
-      setEdgeSource(null);
-      return;
-    }
-    if (!edgeSource) { setEdgeSource(target); setCouplingHint(null); return; }
-    if (edgeSource === target) { setEdgeSource(null); return; }
-    const block = document.simulation.copulaBlocks?.[0] ?? null;
-    const result = withCoupling(block, rootCovariateIds, edgeSource, target, simpleEdge("gaussian", 0.4));
-    setEdgeSource(null);
-    if (!result.ok) { setCouplingHint(result.reason); return; }
-    setCouplingHint(null);
-    trackAnalyticsEvent("graph_action", { action: "add_coupling" });
-    commitCopulaBlock(result.block);
-    setSelection({ kind: "coupling", id: couplingId(result.block.id, edgeSource, target) });
-  }, [commitCopulaBlock, document, edgeSource, rootCovariateIds, setEdgeSource, setSelection]);
-
-  const selectCoupling = useCallback((id: string) => setSelection({ kind: "coupling", id }), [setSelection]);
-  const deleteCouplingById = useCallback((id: string) => {
-    const block = document.simulation.copulaBlocks?.[0];
-    const coupling = copulaCouplings.find((c) => c.id === id);
-    if (!block || !coupling) return;
-    commitCopulaBlock(withoutCoupling(block, rootCovariateIds, coupling.aId, coupling.bId));
-    setSelection(null);
-  }, [commitCopulaBlock, copulaCouplings, document, rootCovariateIds, setSelection]);
-  // Multi-select group actions (from the canvas action bar). Each folds into ONE commit.
-  const wireManyToTarget = useCallback((sourceIds: string[], targetId: string) => {
-    let graph = document.graph;
-    const existing = new Set(graph.edges.map((edge) => edge.id));
-    const added: string[] = [];
-    for (const source of sourceIds) {
-      if (source === targetId || !graph.nodes.some((node) => node.id === source)) continue;
-      const id = edgeId(source, targetId, "directed");
-      graph = upsertEdge(graph, { id, source, target: targetId, kind: "directed" });
-      if (!existing.has(id)) added.push(id);
-    }
-    replaceGraph(graph);
-    if (added.length > 0) setRelationPrompt({ edgeIds: added, targetId });
-  }, [document.graph, replaceGraph]);
-  const adjustMany = useCallback((ids: string[]) => {
-    const eligible = ids.filter((id) => {
-      const node = authoringDocument.graph.nodes.find((candidate) => candidate.id === id);
-      return node && !node.roles.latent && !focusedQuestion.treatments.includes(id) && focusedQuestion.outcome !== id;
-    });
-    if (eligible.length === 0) return;
-    const existing = focusedPlan.view.kind === "adjusted" ? focusedPlan.view.covariates : [];
-    const present = new Set(existing.map((covariate) => covariate.nodeId));
-    const covariates = [
-      ...existing,
-      ...eligible.filter((id) => !present.has(id)).map((nodeId) => ({
-        nodeId,
-        encoding: { kind: "native" as const }
-      }))
-    ];
-    updateFocusedPlan({
-      ...focusedPlan,
-      outcomeModelSpec: reconcileAnalysisOutcomeModel(
-        focusedPlan.outcomeModelSpec,
-        authoringDocument.graph,
-        focusedQuestion,
-        covariates
-      ),
-      view: { kind: "adjusted", covariates }
-    });
-  }, [authoringDocument.graph.nodes, focusedPlan, focusedQuestion, updateFocusedPlan]);
-  const deleteMany = useCallback((ids: string[]) => {
-    let graph = document.graph;
-    for (const id of ids) graph = deleteNode(graph, id);
-    replaceGraph(graph);
-  }, [document.graph, replaceGraph]);
-  const coupleMany = useCallback((ids: string[]) => {
-    const couplable = ids.filter((id) => rootCovariateIds.includes(id));
-    if (couplable.length < 2) { setCouplingHint("Grouping into a shared cloud needs ≥2 root covariates (not the exposure/outcome)."); return; }
-    let block = document.simulation.copulaBlocks?.[0] ?? null;
-    for (let i = 0; i < couplable.length - 1; i += 1) {
-      const result = withCoupling(block, rootCovariateIds, couplable[i]!, couplable[i + 1]!, simpleEdge("gaussian", 0.4));
-      if (result.ok) block = result.block;
-    }
-    if (block) commitCopulaBlock(block);
-  }, [commitCopulaBlock, document, rootCovariateIds, setCouplingHint]);
-
   // Provenance overlay: each node/edge's origin (authored / read-from-data / pinned-by-fit) + the
   // elements whose pinned numbers just moved (for the change flash).
   const provenance = useMemo(() => {
@@ -771,16 +545,6 @@ export function App() {
   }, [authoringDocument.analysis, document.graph, setScatterPair]);
 
   useEffect(() => {
-    // Catalog examples are immutable destinations, not autosaved workspaces. Keep the last mutable draft
-    // while the user browses examples so Back can return to it instead of finding that it was overwritten.
-    if (!workspaceModified) return;
-    window.localStorage.setItem(
-      WORKSPACE_STORAGE_KEY,
-      JSON.stringify(createWorkbenchAutosave(authoringDocument, activeExampleId))
-    );
-  }, [activeExampleId, authoringDocument, workspaceModified]);
-
-  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (paperNetworkOpen) return;
       const target = event.target as HTMLElement | null;
@@ -815,121 +579,6 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const deleteNodeById = useCallback((nodeId: string) => {
-    const graph = deleteNode(document.graph, nodeId);
-    setSelection(null);
-    replaceGraph(graph);
-  }, [document.graph, replaceGraph]);
-
-  const deleteEdgeById = useCallback((edgeId: string) => {
-    setSelection(null);
-    replaceGraph(deleteEdge(document.graph, edgeId));
-  }, [document.graph, replaceGraph]);
-
-  const deleteSelection = useCallback(() => {
-    if (!selection) return;
-    if (selection.kind === "node") {
-      deleteNodeById(selection.id);
-      return;
-    }
-    if (selection.kind === "coupling") {
-      deleteCouplingById(selection.id);
-      return;
-    }
-    deleteEdgeById(selection.id);
-  }, [deleteCouplingById, deleteEdgeById, deleteNodeById, selection]);
-
-  const toggleRole = useCallback((nodeId: string, role: keyof NodeRoleFlags) => {
-    const node = findNode(authoringDocument.graph, nodeId);
-    if (!node) return;
-    if (role === "exposure" || role === "outcome") {
-      const field = role === "exposure" ? "exposureCandidates" : "outcomeCandidates";
-      const included = authoringDocument.analysis.questionSpace[field].includes(nodeId);
-      commitCommands([{
-        kind: "update_analysis",
-        analysis: withQuestionMembership(authoringDocument.analysis, nodeId, role, !included)
-      }]);
-      return;
-    }
-    if (role === "adjusted") {
-      if (node.roles.latent || focusedQuestion.treatments.includes(nodeId) || focusedQuestion.outcome === nodeId) return;
-      const current = focusedPlan.view.kind === "adjusted" ? focusedPlan.view.covariates : [];
-      const present = current.some((item) => item.nodeId === nodeId);
-      const covariates = present
-        ? current.filter((item) => item.nodeId !== nodeId)
-        : [...current, {
-          nodeId,
-          encoding: node.variable.adjustment.method === "bins"
-            ? { kind: "bins" as const, cutpoints: [...node.variable.adjustment.cutpoints] }
-            : { kind: "native" as const }
-        }];
-      updateFocusedPlan({
-        ...focusedPlan,
-        outcomeModelSpec: reconcileAnalysisOutcomeModel(
-          focusedPlan.outcomeModelSpec,
-          authoringDocument.graph,
-          focusedQuestion,
-          covariates
-        ),
-        view: covariates.length > 0
-          ? { kind: "adjusted", covariates }
-          : { kind: "crude" }
-      });
-      return;
-    }
-    if (role === "instrument") {
-      updateFocusedPlan({
-        ...focusedPlan,
-        view: focusedPlan.view.kind === "instrumental" && focusedPlan.view.instrument === nodeId
-          ? { kind: "crude" }
-          : { kind: "instrumental", instrument: nodeId }
-      });
-      return;
-    }
-    replaceGraph(setNodeRole(authoringDocument.graph, nodeId, role, !node.roles[role]));
-  }, [authoringDocument.analysis, authoringDocument.graph, commitCommands, focusedPlan, focusedQuestion, replaceGraph, updateFocusedPlan]);
-
-  const renameNodeById = useCallback((nodeId: string) => {
-    const nextId = window.prompt("Rename variable", nodeId);
-    if (!nextId) return;
-    const graph = renameNode(document.graph, nodeId, nextId);
-    const renamed = graph.nodes.find((node) => node.label === nextId || node.id === nextId);
-    setSelection((current) => current?.kind === "node" && current.id === nodeId ? (renamed ? { kind: "node", id: renamed.id } : null) : current);
-    const nextIdResolved = renamed?.id;
-    if (!nextIdResolved) return;
-    commitCommands([
-      { kind: "replace_graph", graph },
-      { kind: "update_analysis", analysis: renameAnalysisNode(authoringDocument.analysis, nodeId, nextIdResolved) }
-    ]);
-  }, [authoringDocument.analysis, commitCommands, document.graph]);
-
-  const renameSelectedNode = useCallback(() => {
-    if (selection?.kind !== "node") return;
-    renameNodeById(selection.id);
-  }, [renameNodeById, selection]);
-
-  const addNodeAt = useCallback((point: Point) => {
-    const id = createNewNodeId(document.graph);
-    const graph = addNode(document.graph, createNode(id, point));
-    trackAnalyticsEvent("graph_action", { action: "add_node" });
-    setSelection({ kind: "node", id });
-    replaceGraph(graph);
-  }, [document.graph, replaceGraph]);
-
-  const selectNode = useCallback((id: string) => {
-    setSelection({ kind: "node", id });
-  }, []);
-
-  // Clicking a disturbance (ε) satellite selects the node AND scrolls its residual-test panel into view.
-  const selectNoiseNode = useCallback((id: string) => {
-    setSelection({ kind: "node", id });
-    focusResidualPanel(id);
-  }, [focusResidualPanel]);
-
-  const selectEdge = useCallback((id: string) => {
-    setSelection({ kind: "edge", id });
-  }, []);
-
   const openGraphInference = useCallback(() => {
     const factors = Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {});
     const available = new Set(factors.map((factor) => factor.nodeId));
@@ -943,61 +592,16 @@ export function App() {
     setInferencePanelNodeIds(chosen);
     setShowInference(true);
   }, [authoringDocument.data.attachments, authoringDocument.dgp.statisticalModel?.factors, inferenceSelectionIds, selection]);
-
-  const setStatisticalModel = useCallback((model: StatisticalModelIntent) => {
-    commitCommands([{ kind: "set_statistical_model", model }]);
-  }, [commitCommands]);
-
-  const addStatisticalFactor = useCallback((nodeId: string) => {
-    try {
-      const addition = statisticalModelFromEquationDgp(authoringDocument, [nodeId]);
-      const current = authoringDocument.dgp.statisticalModel ?? {
-        schemaVersion: 2 as const,
-        parameters: [],
-        factors: {},
-        plates: [],
-        relations: {}
-      };
-      const model = mergeStatisticalModels(current, addition);
-      const factor = Object.values(model.factors).find((candidate) => candidate.nodeId === nodeId);
-      if (!factor) throw new Error(`Could not create a probability factor for ${nodeId}.`);
-      commitCommands([
-        { kind: "set_statistical_model", model },
-        { kind: "set_scenario_value_source", nodeId, source: { kind: "statistical_model", factorId: factor.id } }
-      ]);
-    } catch (caught) {
-      window.alert(caught instanceof Error ? caught.message : String(caught));
-    }
-  }, [authoringDocument, commitCommands]);
-
-  const createOrSelectEdge = useCallback((target: string) => {
-    if (!edgeSource) {
-      setEdgeSource(target);
-      return;
-    }
-    if (edgeSource === target) {
-      setEdgeSource(null);
-      return;
-    }
-    const id = edgeId(edgeSource, target, "directed");
-    const graph = addEdge(document.graph, edgeSource, target, "directed");
-    trackAnalyticsEvent("graph_action", { action: "add_edge" });
-    selectEdge(id);
-    setEdgeSource(null);
-    replaceGraph(graph);
-    setRelationPrompt({ edgeIds: [id], targetId: target });
-  }, [document.graph, edgeSource, replaceGraph, selectEdge]);
-
-  const chooseRelationSemantics = useCallback((statistical: boolean, causal: boolean) => {
-    if (!relationPrompt) return;
-    commitCommands(relationPrompt.edgeIds.map((edgeId) => ({
-      kind: "set_relation_semantics" as const,
-      edgeId,
-      statistical,
-      causal
-    })));
-    setRelationPrompt(null);
-  }, [commitCommands, relationPrompt]);
+  const {
+    setStatisticalModel,
+    addStatisticalFactor,
+    updateNodeMechanism,
+    updateVariableModel,
+    updateEdgeMechanism,
+    updateEdgeCoefficient,
+    changeNodeFamily,
+    changeNodeResponseLaw
+  } = useMechanismEditing(authoringDocument, document, commitCommands);
 
   const updateModelFromText = useCallback(() => {
     const parsed = parseModel(modelText, document.title);
@@ -1006,20 +610,7 @@ export function App() {
       { kind: "update_analysis", analysis: analysisIntentFromLegacyGraph(parsed.document.graph) }
     ]);
   }, [commitCommands, document.title, modelText]);
-
-  const loadExample = useCallback((id: string, navigation: "push" | "none" = "push") => {
-    const document = exampleModelDocument(id);
-    if (!document) return;
-    const example = EXAMPLES.find((candidate) => candidate.id === id);
-    trackAnalyticsEvent("example_loaded", {
-      example_id: id,
-      domain: example?.domain,
-      mode: workbenchMode
-    });
-    setPaperNetworkOpen(false);
-    openDocument(document, id, false);
-    if (navigation === "push") window.history.pushState(null, "", exampleRoutePath(id));
-  }, [openDocument, workbenchMode]);
+  const { loadExample } = useWorkspaceNavigation(useCallback(() => setPaperNetworkOpen(false), []));
 
   const loadSnapshotState = useCallback((nextDocument: ModelDocument, nextExampleId: string | null, artifacts: InferenceRunArtifact[] = []) => {
     const canonical = documentMatchesExample(nextDocument, nextExampleId);
@@ -1030,70 +621,19 @@ export function App() {
     }
     setTool("select");
     setEdgeSource(null);
-    setCompactShareStatus("idle");
-    setFullShareStatus("idle");
+    resetShareStatus();
     setPaperNetworkOpen(false);
     window.history.replaceState(null, "", canonical && nextExampleId ? exampleRoutePath(nextExampleId) : WORKBENCH_ROUTE_PATH);
   }, [openDocument, setEdgeSource, setTool]);
-
-  const openSnapshotFile = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (!file) return;
-    const text = await file.text();
-    const loaded = parseWorkbenchSnapshotText(text);
-    if (!loaded) {
-      window.alert("This is not a valid Nudagitty snapshot.");
-      return;
-    }
-    loadSnapshotState(loaded.document, loaded.activeExampleId, loaded.inferenceArtifacts);
-  }, [loadSnapshotState]);
-
-  const downloadSnapshot = useCallback(() => {
-    const uniqueArtifacts = new Map<string, InferenceRunArtifact>();
-    for (const binding of authoringDocument.scenario.runBindings ?? []) {
-      const artifact = inferenceArtifacts[binding.artifactHash] ?? inferenceArtifacts[binding.runId];
-      if (artifact) uniqueArtifacts.set(artifact.hash, artifact);
-    }
-    const snapshot = createWorkbenchSnapshot(authoringDocument, activeExampleId, [...uniqueArtifacts.values()]);
-    downloadText(snapshotFilename(authoringDocument), JSON.stringify(snapshot, null, 2), "application/json");
-  }, [activeExampleId, authoringDocument, inferenceArtifacts]);
-
-  const copyCompactShareLink = useCallback(async () => {
-    const url = await compactShareUrlForDocument(authoringDocument, activeExampleId);
-    trackAnalyticsEvent("share_clicked", { kind: "compact" });
-    if (url.length > MAX_SHARE_URL_LENGTH) {
-      setCompactShareStatus("too-large");
-      return;
-    }
-    try {
-      await copyTextToClipboard(url);
-      const shared = new URL(url);
-      window.history.replaceState(null, "", `${shared.pathname}${shared.search}${shared.hash}`);
-      // A compact link cannot carry an imported table (it would blow the URL cap), so say so rather than
-      // handing over a model whose data columns silently resolve to nothing.
-      setCompactShareStatus(shareDropsImportedData(authoringDocument) ? "copied-no-data" : "copied");
-    } catch {
-      setCompactShareStatus("failed");
-    }
-  }, [activeExampleId, authoringDocument]);
-
-  const copyFullShareLink = useCallback(async () => {
-    const url = await fullShareUrlForDocument(authoringDocument, activeExampleId);
-    trackAnalyticsEvent("share_clicked", { kind: "full" });
-    if (url.length > MAX_SHARE_URL_LENGTH) {
-      setFullShareStatus("too-large");
-      return;
-    }
-    try {
-      await copyTextToClipboard(url);
-      const shared = new URL(url);
-      window.history.replaceState(null, "", `${shared.pathname}${shared.search}${shared.hash}`);
-      setFullShareStatus("copied");
-    } catch {
-      setFullShareStatus("failed");
-    }
-  }, [activeExampleId, authoringDocument]);
+  const {
+    compactShareStatus,
+    fullShareStatus,
+    resetShareStatus,
+    openSnapshotFile,
+    downloadSnapshot,
+    copyCompactShareLink,
+    copyFullShareLink
+  } = useProjectFiles(authoringDocument, activeExampleId, inferenceArtifacts, loadSnapshotState);
 
   const closePaperNetwork = useCallback(() => {
     setPaperNetworkOpen(false);
@@ -1101,409 +641,36 @@ export function App() {
       window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
     }
   }, []);
+  const { setOverride, resample, setSeed, clearOverrides, clearSelections, updateEmpiricalDraws, setSelectionCondition } = useScenarioActions(authoringDocument, document, commitCommands);
 
-  // Normalize old #example= links and the bare entry URL into the first-class route model. Exact-state
-  // share hashes stay intact: they identify a document payload, whereas the pathname identifies a place.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const legacyExampleId = params.get(SHARE_EXAMPLE_HASH_KEY);
-    if (legacyExampleId && activeExampleId === legacyExampleId && !workspaceModified) {
-      window.history.replaceState(null, "", exampleRoutePath(legacyExampleId));
-      return;
-    }
-    if (hasDocumentShareHash(window.location.hash)) return;
-    const desired = activeExampleId && !workspaceModified
-      ? exampleRoutePath(activeExampleId)
-      : WORKBENCH_ROUTE_PATH;
-    if (window.location.pathname !== desired || window.location.hash) {
-      const editingCanonicalExample = workspaceModified && Boolean(exampleIdFromPath(window.location.pathname));
-      if (editingCanonicalExample) window.history.pushState(null, "", desired);
-      else window.history.replaceState(null, "", desired);
-    }
-  }, [activeExampleId, workspaceModified]);
+  const {
+    updateImposedEffectIntent,
+    imposeEffectIntent,
+    clearImposedEffectIntent,
+    fitParameterIntent,
+    authorParameterIntent,
+    unsetParameterIntent,
+    setNodeDataModeIntent,
+    fitDgpIntent
+  } = useFitActions(authoringDocument, document, commitCommands);
 
-  // Path navigation is application navigation: Back/Forward reloads canonical examples, while returning to
-  // /workbench restores the last mutable autosave that browsing examples deliberately did not overwrite.
-  useEffect(() => {
-    const applyLocation = () => {
-      const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-      const id = exampleIdFromPath(window.location.pathname) ?? params.get(SHARE_EXAMPLE_HASH_KEY);
-      if (id) {
-        if (id !== activeExampleId || workspaceModified) loadExample(id, "none");
-        return;
-      }
-      if (window.location.pathname !== WORKBENCH_ROUTE_PATH && window.location.pathname !== "/") return;
-      if (hasDocumentShareHash(window.location.hash)) return;
-      const restored = loadPersistedWorkbenchState();
-      if (restored) {
-        openDocument(restored.document, restored.activeExampleId, restored.workspaceModified, true);
-      } else {
-        openDocument(emptyStateDocument(), null, true);
-      }
-    };
-    window.addEventListener("popstate", applyLocation);
-    window.addEventListener("hashchange", applyLocation);
-    return () => {
-      window.removeEventListener("popstate", applyLocation);
-      window.removeEventListener("hashchange", applyLocation);
-    };
-  }, [activeExampleId, loadExample, openDocument, workspaceModified]);
-
-  useEffect(() => {
-    if (compactShareStatus === "idle") return undefined;
-    const timer = window.setTimeout(() => setCompactShareStatus("idle"), 2200);
-    return () => window.clearTimeout(timer);
-  }, [compactShareStatus]);
-
-  useEffect(() => {
-    if (fullShareStatus === "idle") return undefined;
-    const timer = window.setTimeout(() => setFullShareStatus("idle"), 2200);
-    return () => window.clearTimeout(timer);
-  }, [fullShareStatus]);
-
-  const updateNodeMechanism = useCallback((nodeId: string, patch: Partial<NodeMechanism>) => {
-    trackEditCommitted("node");
-    const current = normalizeNodeMechanism(document.simulation.nodes[nodeId]);
-    const nextMechanism = normalizeNodeMechanism({ ...current, ...patch });
-    const currentNode = findNode(document.graph, nodeId);
-    const isRoot = document.graph.edges.every((edge) => edge.kind !== "directed" || edge.target !== nodeId);
-    const graph = currentNode && ("distribution" in patch || "noise" in patch || "combiner" in patch)
-      ? updateNode(document.graph, nodeId, {
-        variable: normalizeVariableModel({
-          ...normalizeVariableModel(currentNode.variable),
-          valueType: inferValueTypeFromMechanism(isRoot, nextMechanism, normalizeVariableModel(currentNode.variable).valueType)
-        })
-      })
-      : document.graph;
-    const overrides = { ...document.simulation.overrides };
-    const nextVariable = normalizeVariableModel(findNode(graph, nodeId)?.variable);
-    if (Object.hasOwn(overrides, nodeId)) overrides[nodeId] = coerceVariableValue(overrides[nodeId] ?? 0, nextVariable);
-    const authoredRefs = [] as import("@nudagitty/core").ParameterRef[];
-    if ("intercept" in patch) authoredRefs.push({ kind: "node_intercept", nodeId });
-    if ("response" in patch) {
-      for (const parameter of ownableResponseParameters(nextMechanism.response)) {
-        authoredRefs.push({ kind: "node_response", nodeId, parameter });
+  const modelReplayTargets = useCallback((ids: string[]) => {
+    const requested = new Set(ids);
+    for (const edge of authoringDocument.graph.edges) {
+      if (edge.kind !== "directed" || !requested.has(edge.target)) continue;
+      if (authoringDocument.dgp.edgeRealizations[edge.id]?.kind !== "equation") continue;
+      if (authoringDocument.data.attachments.some((attachment) => attachment.nodeId === edge.source)) {
+        requested.add(edge.source);
       }
     }
-    const commands: DgpAuthoringCommand[] = [];
-    if (graph !== document.graph) commands.push({ kind: "replace_graph", graph });
-    commands.push({ kind: "set_node_equation", nodeId, template: nextMechanism, authoredRefs });
-    if (JSON.stringify(overrides) !== JSON.stringify(authoringDocument.scenario.overrides)) {
-      commands.push({ kind: "update_scenario", scenario: { ...authoringDocument.scenario, overrides } });
-    }
-    commitCommands(commands);
-  }, [authoringDocument.scenario, commitCommands, document]);
-
-  const updateVariableModel = useCallback((nodeId: string, variable: VariableModel) => {
-    trackEditCommitted("node");
-    const currentNode = findNode(document.graph, nodeId);
-    const previous = normalizeVariableModel(currentNode?.variable);
-    const nextVariable = normalizeVariableModel(variable);
-    const graph = updateNode(document.graph, nodeId, { variable: nextVariable });
-    const overrides = { ...authoringDocument.scenario.overrides };
-    if (Object.hasOwn(overrides, nodeId)) overrides[nodeId] = coerceVariableValue(overrides[nodeId] ?? 0, nextVariable);
-    const currentMechanism = normalizeNodeMechanism(document.simulation.nodes[nodeId]);
-    const becameBinary = previous.valueType !== "binary" && nextVariable.valueType === "binary";
-    const becameDistributional = previous.valueType !== "distributional" && nextVariable.valueType === "distributional";
-    const isRoot = graph.edges.every((edge) => edge.kind !== "directed" || edge.target !== nodeId);
-    const nextMechanism = becameBinary && isRoot
-      ? { ...currentMechanism, distribution: defaultNodeDistribution("bernoulli") }
-      : becameBinary
-        ? { ...currentMechanism, combiner: "bernoulli_logit" as const }
-        : isRoot && currentMechanism.distribution.kind === "constant"
-          ? { ...currentMechanism, distribution: defaultNodeDistribution("normal") }
-          : currentMechanism;
-    const commands: DgpAuthoringCommand[] = [{ kind: "replace_graph", graph }];
-    if (becameBinary || becameDistributional) commands.push({ kind: "set_node_equation", nodeId, template: nextMechanism });
-    if (JSON.stringify(overrides) !== JSON.stringify(authoringDocument.scenario.overrides)) {
-      commands.push({ kind: "update_scenario", scenario: { ...authoringDocument.scenario, overrides } });
-    }
-    commitCommands(commands);
-  }, [authoringDocument.scenario, commitCommands, document]);
-
-  const updateEdgeMechanism = useCallback((edge: GraphEdge, patch: Partial<EdgeMechanism>) => {
-    trackEditCommitted("edge");
-    const current = normalizeEdgeMechanism(document.simulation.edges[edge.id]);
-    const nextMechanism = normalizeEdgeMechanism({ ...current, ...patch });
-    commitCommands([{
-      kind: "set_edge_equation",
-      edgeId: edge.id,
-      template: nextMechanism,
-      // The function/basis is authored separately from the scale parameter. Only a direct scale edit takes
-      // ownership away from a fit; changing a basis leaves the fitted slot fitted and explicitly stale.
-      authorCoefficient: Object.hasOwn(patch, "coefficient")
-    }]);
-  }, [commitCommands, document]);
-
-  const updateEdgeCoefficient = useCallback((edge: GraphEdge, coefficient: number) => {
-    updateEdgeMechanism(edge, { coefficient, beta1: coefficient, scale: coefficient });
-  }, [updateEdgeMechanism]);
-
-  const changeNodeFamily = useCallback((nodeId: string, kind: VariableModel["valueType"]) => {
-    const next = applyFamilyChange(document, nodeId, kind);
-    const template = next.simulation.nodes[nodeId];
-    if (!template) return;
-    commitCommands([
-      { kind: "replace_graph", graph: next.graph },
-      {
-        kind: "set_node_equation",
-        nodeId,
-        template,
-        authoredRefs: ownableResponseParameters(template.response).map((parameter) => ({ kind: "node_response" as const, nodeId, parameter }))
-      }
-    ]);
-  }, [commitCommands, document]);
-
-  const changeNodeResponseLaw = useCallback((nodeId: string, family: VariableModel["valueType"], response: NodeResponseLaw) => {
-    const currentNode = findNode(document.graph, nodeId);
-    if (!currentNode) return;
-    const variable = normalizeVariableModel(currentNode.variable);
-    const patch: Partial<VariableModel> = { valueType: family };
-    if ((family === "ordinal" || family === "categorical") && variable.categories.length < 2) {
-      patch.categories = ["level 1", "level 2", "level 3"];
-    }
-    const graph = updateNode(document.graph, nodeId, {
-      variable: normalizeVariableModel({ ...variable, ...patch })
-    });
-    const template = normalizeNodeMechanism({
-      ...document.simulation.nodes[nodeId],
-      response
-    });
-    commitCommands([
-      { kind: "replace_graph", graph },
-      {
-        kind: "set_node_equation",
-        nodeId,
-        template,
-        authoredRefs: ownableResponseParameters(response).map((parameter) => ({ kind: "node_response" as const, nodeId, parameter }))
-      }
-    ]);
-  }, [commitCommands, document]);
-
-  const setOverride = useCallback((nodeId: string, value: number | null) => {
-    const overrides = { ...authoringDocument.scenario.overrides };
-    if (value === null) delete overrides[nodeId];
-    else {
-      const variable = normalizeVariableModel(findNode(document.graph, nodeId)?.variable);
-      overrides[nodeId] = coerceVariableValue(value, variable);
-    }
-    commitCommands([{ kind: "update_scenario", scenario: { ...authoringDocument.scenario, overrides } }]);
-  }, [authoringDocument.scenario, commitCommands, document.graph]);
-
-  const resample = useCallback(() => {
-    trackAnalyticsEvent("graph_action", { action: "resample" });
-    commitCommands([{ kind: "update_scenario", scenario: { ...authoringDocument.scenario, seed: authoringDocument.scenario.seed + 1 } }]);
-  }, [authoringDocument.scenario, commitCommands]);
-
-  const setSeed = useCallback((seed: number) => {
-    if (!Number.isFinite(seed) || seed === authoringDocument.scenario.seed) return;
-    commitCommands([{ kind: "update_scenario", scenario: { ...authoringDocument.scenario, seed: Math.max(0, Math.trunc(seed)) } }]);
-  }, [authoringDocument.scenario, commitCommands]);
-
-  const clearOverrides = useCallback(() => {
-    commitCommands([{ kind: "update_scenario", scenario: { ...authoringDocument.scenario, overrides: {} } }]);
-  }, [authoringDocument.scenario, commitCommands]);
-
-  const clearSelections = useCallback(() => {
-    commitCommands([{ kind: "update_scenario", scenario: { ...authoringDocument.scenario, selections: {} } }]);
-  }, [authoringDocument.scenario, commitCommands]);
-
-  const updateEmpiricalDraws = useCallback((sampleSize: number) => {
-    const nextSampleSize = clampDrawCount(sampleSize);
-    replaceGraph({
-      ...document.graph,
-      nodes: document.graph.nodes.map((node) => {
-          const variable = normalizeVariableModel(node.variable);
-          return {
-            ...node,
-            variable: {
-              ...variable,
-              simulation: {
-                ...variable.simulation,
-                sampleSize: nextSampleSize
-              }
-            }
-          };
-      })
-    });
-  }, [document.graph, replaceGraph]);
-
-  const setSelectionCondition = useCallback((nodeId: string, condition: SimulationSelectionCondition | null) => {
-    const selections = { ...(document.simulation.selections ?? {}) };
-    if (condition === null) delete selections[nodeId];
-    else selections[nodeId] = condition;
-    commitCommands([{ kind: "update_scenario", scenario: { ...authoringDocument.scenario, selections } }]);
-  }, [authoringDocument.scenario, commitCommands, document.simulation.selections]);
-
-  const updateImposedEffectIntent = useCallback((patch: { target?: number; extensiveShare?: number }) => {
-    const constraint = authoringDocument.dgp.constraints.find((item) => item.kind === "imposed_effect");
-    if (!constraint) return;
-    commitCommands([{
-      kind: "update_imposed_effect",
-      constraintId: constraint.id,
-      patch: {
-        ...(patch.target === undefined ? {} : { target: patch.target }),
-        ...(patch.extensiveShare === undefined ? {} : { extensiveShare: patch.extensiveShare })
-      }
-    }]);
-  }, [authoringDocument.dgp.constraints, commitCommands]);
-
-  const imposeEffectIntent = useCallback((spec: { exposure: string; outcome: string; target: number; extensiveShare?: number }) => {
-    const edge = authoringDocument.graph.edges.find((candidate) =>
-      candidate.kind === "directed" && candidate.source === spec.exposure && candidate.target === spec.outcome);
-    if (!edge) return;
-    const outputs: import("@nudagitty/core").ParameterRef[] = [{ kind: "edge_coefficient", edgeId: edge.id }];
-    const equation = authoringDocument.dgp.nodeEquations[spec.outcome]?.template;
-    if (equation?.gate?.coefficients[spec.exposure] !== undefined) {
-      outputs.push({ kind: "gate_coefficient", nodeId: spec.outcome, sourceId: spec.exposure });
-    }
-    const existing = authoringDocument.dgp.constraints.find((item) => item.kind === "imposed_effect");
-    const datasetId = authoringDocument.data.attachments.find((item) => item.nodeId === spec.outcome)?.datasetId;
-    commitCommands([{
-      kind: "impose_constraint",
-      constraint: {
-        id: existing?.id ?? `constraint:imposed:${encodeURIComponent(edge.id)}`,
-        kind: "imposed_effect",
-        exposure: spec.exposure,
-        outcome: spec.outcome,
-        target: spec.target,
-        ...(spec.extensiveShare === undefined ? {} : { extensiveShare: spec.extensiveShare }),
-        ...(datasetId ? { datasetId } : {}),
-        outputs
-      }
-    }]);
-  }, [authoringDocument, commitCommands]);
-
-  const clearImposedEffectIntent = useCallback(() => {
-    const constraint = authoringDocument.dgp.constraints.find((item) => item.kind === "imposed_effect");
-    if (constraint) commitCommands([{ kind: "clear_constraint", constraintId: constraint.id }]);
-  }, [authoringDocument.dgp.constraints, commitCommands]);
-
-  const fitParameterIntent = useCallback((ref: ParameterRef) => {
-    const nodeId = ref.kind === "edge_coefficient"
-      ? authoringDocument.graph.edges.find((edge) => edge.id === ref.edgeId)?.target
-      : ref.nodeId;
-    if (!nodeId) return;
-    const outcome = authoringDocument.data.attachments.find((attachment) => attachment.nodeId === nodeId);
-    const node = authoringDocument.graph.nodes.find((candidate) => candidate.id === nodeId);
-    if (!outcome || !node) {
-      window.alert("Fit requires an observed outcome attachment.");
-      return;
-    }
-    const predictors = authoringDocument.graph.edges
-      .filter((edge) => edge.kind === "directed" && edge.target === nodeId && authoringDocument.dgp.edgeRealizations[edge.id]?.kind === "equation")
-      .flatMap((edge) => {
-        const attachment = authoringDocument.data.attachments.find((candidate) =>
-          candidate.nodeId === edge.source && candidate.datasetId === outcome.datasetId);
-        return attachment ? [{ nodeId: edge.source, attachmentId: attachment.id, edgeIds: [edge.id] }] : [];
-      });
-    const existing = authoringDocument.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === nodeId);
-    const outputs = [...new Map([...(existing?.kind === "equation" ? existing.outputs : []), ref]
-      .map((item) => [JSON.stringify(item), item])).values()];
-    commitCommands([{
-      kind: "fit_parameters",
-      fit: {
-        kind: "equation",
-        id: existing?.id ?? `fit:equation:${encodeURIComponent(nodeId)}`,
-        nodeId,
-        datasetId: outcome.datasetId,
-        outcome: { nodeId, attachmentId: outcome.id },
-        predictors,
-        outputs,
-        family: fitFamilyFor(node, normalizeNodeMechanism(document.simulation.nodes[nodeId]))
-      }
-    }]);
-  }, [authoringDocument, commitCommands, document.simulation.nodes]);
-
-  const authorParameterIntent = useCallback((ref: ParameterRef) => {
-    const nodeMechanism = ref.kind === "edge_coefficient" ? null : normalizeNodeMechanism(document.simulation.nodes[ref.nodeId]);
-    const value = ref.kind === "edge_coefficient"
-      ? normalizeEdgeMechanism(document.simulation.edges[ref.edgeId]).coefficient
-      : ref.kind === "node_intercept"
-        ? nodeMechanism!.intercept
-        : ref.kind === "node_response"
-          ? readTemplateParameter(authoringDocument.dgp, ref)
-          : null;
-    if (value !== null) commitCommands([{ kind: "set_parameter", ref, value }]);
-  }, [commitCommands, document.simulation]);
-
-  const unsetParameterIntent = useCallback((ref: ParameterRef) => {
-    commitCommands([{ kind: "unset_parameter", ref }]);
-  }, [commitCommands]);
-
-  const setNodeDataModeIntent = useCallback((nodeId: string, mode: "read" | "fit" | "author") => {
-    let block = Object.values(authoringDocument.dgp.empiricalBlocks).find((candidate) =>
-      candidate.members.some((member) => member.nodeId === nodeId));
-    const attachment = authoringDocument.data.attachments.find((item) => item.nodeId === nodeId);
-    if (mode === "read" && !block && attachment) {
-      const sibling = Object.values(authoringDocument.dgp.empiricalBlocks).find((candidate) =>
-        candidate.datasetId === attachment.datasetId && candidate.sourceNodeId);
-      block = sibling ? {
-        ...sibling,
-        members: [...sibling.members, { nodeId, column: attachment.column, attachmentId: attachment.id }]
-      } : {
-        id: `empirical:rows:${encodeURIComponent(attachment.datasetId)}:${encodeURIComponent(nodeId)}`,
-        datasetId: attachment.datasetId,
-        sourceFingerprint: null,
-        members: [{ nodeId, column: attachment.column, attachmentId: attachment.id }],
-        sampling: "independent_rows"
-      };
-    }
-    const sourceRelationEdgeIds = authoringDocument.graph.edges
-      .filter((edge) => edge.target === nodeId && (
-        authoringDocument.dgp.edgeRealizations[edge.id]?.kind === "source_relation" ||
-        Boolean(block?.sourceNodeId && edge.source === block.sourceNodeId)))
-      .map((edge) => edge.id);
-    if (mode === "read") {
-      if (block) commitCommands([{ kind: "use_observed_rows", block, relationEdgeIds: sourceRelationEdgeIds }]);
-      return;
-    }
-    if (mode === "author") {
-      commitCommands([{ kind: "use_equation", nodeId, sourceRelationEdgeIds }]);
-      return;
-    }
-    const outcome = authoringDocument.data.attachments.find((attachment) => attachment.nodeId === nodeId);
-    const node = authoringDocument.graph.nodes.find((candidate) => candidate.id === nodeId);
-    if (!outcome || !node) return;
-    const outputs: ParameterRef[] = [];
-    for (const parameter of authoringDocument.dgp.parameters) {
-      if (parameter.authority.kind === "derived") continue;
-      if ("nodeId" in parameter.ref && parameter.ref.nodeId === nodeId) {
-        outputs.push(parameter.ref);
-        continue;
-      }
-      if (parameter.ref.kind === "edge_coefficient") {
-        const edgeId = parameter.ref.edgeId;
-        if (authoringDocument.graph.edges.some((edge) => edge.id === edgeId && edge.target === nodeId)) outputs.push(parameter.ref);
-      }
-    }
-    const predictors = authoringDocument.graph.edges
-      .filter((edge) => edge.kind === "directed" && edge.target === nodeId && authoringDocument.dgp.edgeRealizations[edge.id]?.kind === "equation")
-      .flatMap((edge) => {
-        const attachment = authoringDocument.data.attachments.find((candidate) =>
-          candidate.nodeId === edge.source && candidate.datasetId === outcome.datasetId);
-        return attachment ? [{ nodeId: edge.source, attachmentId: attachment.id, edgeIds: [edge.id] }] : [];
-      });
-    const existing = authoringDocument.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === nodeId);
-    commitCommands([{
-      kind: "fit_parameters",
-      fit: {
-        kind: "equation",
-        id: existing?.id ?? `fit:equation:${encodeURIComponent(nodeId)}`,
-        nodeId,
-        datasetId: outcome.datasetId,
-        outcome: { nodeId, attachmentId: outcome.id },
-        predictors,
-        outputs,
-        family: fitFamilyFor(node, normalizeNodeMechanism(document.simulation.nodes[nodeId]))
-      }
-    }]);
-  }, [authoringDocument, commitCommands, document.simulation.nodes]);
-
-  const changeWorkbenchMode = useCallback((mode: WorkbenchMode) => {
-    trackAnalyticsEvent("mode_changed", { mode });
-    setWorkbenchMode(mode);
-  }, [setWorkbenchMode]);
+    const selected = authoringDocument.graph.nodes
+      .map((node) => node.id)
+      .filter((id) => requested.has(id) && authoringDocument.data.attachments.some((attachment) => attachment.nodeId === id));
+    setInferenceSelectionIds(selected);
+    const modeled = new Set(Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).map((factor) => factor.nodeId));
+    const next = selected.find((id) => !modeled.has(id)) ?? selected[0];
+    if (next) setSelection({ kind: "node", id: next });
+  }, [authoringDocument.data.attachments, authoringDocument.dgp.edgeRealizations, authoringDocument.dgp.statisticalModel?.factors, authoringDocument.graph.edges, authoringDocument.graph.nodes]);
 
   const createNewDocument = useCallback(() => {
     trackAnalyticsEvent("graph_action", { action: "new_graph" });
@@ -1628,36 +795,6 @@ export function App() {
     (id: string) => document.graph.nodes.find((n) => n.id === id)?.label ?? id,
     [document]
   );
-  const modelReplayTargets = useCallback((ids: string[]) => {
-    const requested = new Set(ids);
-    for (const edge of authoringDocument.graph.edges) {
-      if (edge.kind !== "directed" || !requested.has(edge.target)) continue;
-      if (authoringDocument.dgp.edgeRealizations[edge.id]?.kind !== "equation") continue;
-      if (authoringDocument.data.attachments.some((attachment) => attachment.nodeId === edge.source)) {
-        requested.add(edge.source);
-      }
-    }
-    const selected = authoringDocument.graph.nodes
-      .map((node) => node.id)
-      .filter((id) => requested.has(id) && authoringDocument.data.attachments.some((attachment) => attachment.nodeId === id));
-    setInferenceSelectionIds(selected);
-    const modeled = new Set(Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).map((factor) => factor.nodeId));
-    const next = selected.find((id) => !modeled.has(id)) ?? selected[0];
-    if (next) setSelection({ kind: "node", id: next });
-  }, [authoringDocument.data.attachments, authoringDocument.dgp.edgeRealizations, authoringDocument.dgp.statisticalModel?.factors, authoringDocument.graph.edges, authoringDocument.graph.nodes]);
-  const fitDgpIntent = useCallback(() => {
-    const nodeIds = Object.entries(authoringDocument.dgp.nodeSources).flatMap(([nodeId, source]) => {
-      if (source.kind !== "empirical") return [];
-      const hasEquationParent = authoringDocument.graph.edges.some((edge) =>
-        edge.target === nodeId && authoringDocument.dgp.edgeRealizations[edge.id]?.kind === "equation");
-      return hasEquationParent ? [nodeId] : [];
-    });
-    const commands = nodeIds.flatMap((nodeId) => {
-      const command = equationFitCommandForNode(authoringDocument, document, nodeId);
-      return command ? [command] : [];
-    });
-    if (commands.length > 0) commitCommands(commands);
-  }, [authoringDocument, commitCommands, document]);
 
   const canvasFittedMarginals = useMemo(() => fittedMarginals(authoringDocument), [authoringDocument.data, authoringDocument.scenario.distributionSources, authoringDocument.scenario.valueSources, authoringDocument.graph.nodes]);
   const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(authoringDocument, inferenceArtifacts), [authoringDocument, inferenceArtifacts]);
@@ -2284,22 +1421,4 @@ function graphEmpiricalDraws(graph: GraphModel): number {
     return Math.max(max, variable.simulation.sampleSize);
   }, EMPIRICAL_DRAW_MIN);
   return clampDrawCount(requested);
-}
-
-
-async function copyTextToClipboard(text: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.style.position = "fixed";
-  textarea.style.left = "-9999px";
-  document.body.appendChild(textarea);
-  textarea.focus();
-  textarea.select();
-  const copied = document.execCommand("copy");
-  textarea.remove();
-  if (!copied) throw new Error("copy failed");
 }

@@ -3,9 +3,9 @@ import { findNode, structuralRoleOf } from "@nudagitty/core";
 import { useMemo } from "react";
 import type { ChartKind, EmptyReason, FunnelRole, OutputKind } from "../analytics";
 import { useAnalyticsTelemetry, type TelemetrySignals } from "../analyticsTelemetry";
+import type { Selection } from "../app/types";
 import { isBinaryGraphNode } from "../compute/scatterStats";
 import type { ComputedCompletedOutput } from "../outputs/modules";
-import type { Selection } from "../shared/appState";
 import type { ScatterPair } from "../shared/pairs";
 
 // Granular, privacy-preserving telemetry (see analyticsTelemetry). Every field is

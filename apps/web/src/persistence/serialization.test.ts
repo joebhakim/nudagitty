@@ -1,19 +1,16 @@
 import { exampleModelDocument, EXAMPLES, legacyExampleDocument, projectGraphDocumentV3ToV2, withAnalysisPlan } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
+import { exampleIdFromPath, examplePublicSlug, exampleRoutePath } from "../app/routes";
+import { documentMatchesExample, inferCanonicalExampleId } from "../examples/identity";
 import {
-  createWorkbenchAutosave,
   decodeCompactShareDocument,
-  documentMatchesExample,
   encodeCompactShareDocument,
-  exampleIdFromPath,
-  examplePublicSlug,
-  exampleRoutePath,
-  inferCanonicalExampleId,
   missingDatasets,
   normalizeGraphDocument,
   parseWorkbenchSnapshotText,
   shareDropsImportedData
-} from "./appState";
+} from "./serialization";
+import { createWorkbenchAutosave } from "./workspace";
 
 const CASES = ["simpson-severity", "lalonde-fit-recover-2part", "confounder-joint-copula"];
 

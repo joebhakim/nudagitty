@@ -1,7 +1,7 @@
 import type { AnalysisReport, EffectKind } from "@nudagitty/core";
-import { List } from "../controls";
 import { BIBLIOGRAPHY, BIBLIOGRAPHY_TOPICS } from "../app/constants";
-import type { BibliographyTopic } from "../shared/appState";
+import type { BibliographyTopic } from "../app/types";
+import { List } from "../controls";
 
 export function EffectPanel({ effectKind, analysis }: { effectKind: EffectKind; analysis: AnalysisReport }) {
   if (effectKind === "instrument") {

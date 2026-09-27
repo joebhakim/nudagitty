@@ -11,7 +11,8 @@ import type {
   SimulationDerivedCache,
   WeightedScatterSummary
 } from "../app/types";
-import { distributionPlotDomain, histogram } from "./distributionPlot";
+import { distributionPlotDomain } from "./distributionPlot";
+import { histogram } from "@nudagitty/core";
 
 
 export function buildSimulationDerivedCache(simulation: SimulationResult): SimulationDerivedCache {

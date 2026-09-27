@@ -1,10 +1,5 @@
-import type { CanvasViewport, DesignModuleStatus } from "./types";
-import type {
-  EdgeMechanismKind,
-  ExampleDenouement,
-  VariableModel
-} from "@nudagitty/core";
-import type { BibliographyTopic } from "../shared/appState";
+import type { EdgeMechanismKind, ExampleDenouement, VariableModel } from "@nudagitty/core";
+import type { BibliographyTopic, CanvasViewport, DesignModuleStatus } from "./types";
 
 export const BASE_VIEWBOX = { width: 1000, height: 700 };
 export const DEFAULT_VIEWPORT: CanvasViewport = { cx: 0, cy: 0, zoom: 1 };
@@ -305,3 +300,9 @@ export const NODE_DISTRIBUTION_BOUNDS = {
   top: NODE_DISTRIBUTION_PLOT_Y - 5,
   bottom: NODE_DISTRIBUTION_ANNOTATION_Y + 16
 };
+
+export function clampDrawCount(value: number): number {
+  if (!Number.isFinite(value)) return EMPIRICAL_DRAW_DEFAULT;
+  const stepped = Math.round(value / EMPIRICAL_DRAW_STEP) * EMPIRICAL_DRAW_STEP;
+  return Math.min(EMPIRICAL_DRAW_MAX, Math.max(EMPIRICAL_DRAW_MIN, stepped));
+}

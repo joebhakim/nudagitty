@@ -6,7 +6,6 @@ import { computeBasicRelationSummary, formatActiveInterventions } from "../compu
 import type { buildSimulationDerivedCache } from "../compute/scatterStats";
 import type { ComputedCompletedOutput } from "../outputs/modules";
 import type { OutputContext } from "../outputs/types";
-import type { ScatterPair } from "../shared/pairs";
 
 type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
 
@@ -16,14 +15,13 @@ type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
 export function useBasicOutputs(
   outputContext: OutputContext,
   simulationDerived: SimulationDerived,
-  defaultOutputPair: ScatterPair,
+  demoBinaryAdjustmentOutput: ReturnType<typeof computeBinaryAdjustmentOutput>,
   activeExample: ExampleModel | null,
   completedOutput: ComputedCompletedOutput | null,
   isBasicMode: boolean,
   document: LegacyGraphDocument,
   simulation: SimulationResult
 ) {
-  const demoBinaryAdjustmentOutput = useMemo(() => computeBinaryAdjustmentOutput(outputContext, simulationDerived, defaultOutputPair), [defaultOutputPair, outputContext, simulationDerived]);
   const basicRelationSummary = useMemo(
     () => computeBasicRelationSummary({ ...outputContext, moduleId: activeExample?.outputModule ?? null }, completedOutput, simulationDerived, demoBinaryAdjustmentOutput, { hideOracle: isBasicMode }),
     [activeExample?.outputModule, completedOutput, demoBinaryAdjustmentOutput, isBasicMode, outputContext, simulationDerived]
@@ -32,5 +30,5 @@ export function useBasicOutputs(
     interventions: formatActiveInterventions(document),
     selections: simulation.conditioning.activeConditions
   }), [document.graph, document.simulation.overrides, simulation.conditioning.activeConditions]);
-  return { demoBinaryAdjustmentOutput, basicRelationSummary, basicDemoContext };
+  return { basicRelationSummary, basicDemoContext };
 }

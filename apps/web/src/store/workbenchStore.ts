@@ -1,8 +1,10 @@
 import type { EffectKind, GraphModel, ModelDocument, ViewMode } from "@nudagitty/core";
 import { applyDgpCommand, projectQuestionSpaceToGraph, resolveDgp, serializeModel } from "@nudagitty/core";
 import { create } from "zustand";
-import type { BibliographyTopic, LoadedWorkbenchState, Selection, ToolMode } from "../shared/appState";
-import { documentMatchesExample, emptyStateDocument, loadInitialWorkbenchState } from "../shared/appState";
+import type { BibliographyTopic, Selection, ToolMode } from "../app/types";
+import { documentMatchesExample } from "../examples/identity";
+import type { LoadedWorkbenchState } from "../persistence/formats";
+import { emptyStateDocument, loadInitialWorkbenchState } from "../persistence/workspace";
 import type { ScatterPair } from "../shared/pairs";
 import { defaultScatterPair, reconcileScatterPair } from "../shared/pairs";
 import type { WorkbenchMode } from "../shared/workbench";

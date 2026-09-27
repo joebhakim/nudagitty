@@ -42,6 +42,10 @@ export function useOutputComputations(
   const activeOutputPair = useMemo(() => reconcileScatterPair(computationDocument.graph, scatterPair), [computationDocument.graph, scatterPair]);
   const defaultOutputPair = useMemo(() => defaultScatterPair(computationDocument.graph), [computationDocument.graph]);
   const binaryAdjustmentOutput = useMemo(() => computeBinaryAdjustmentOutput(outputContext, simulationDerived, activeOutputPair), [activeOutputPair, outputContext, simulationDerived]);
+  const demoBinaryAdjustmentOutput = useMemo(() =>
+    activeOutputPair.x === defaultOutputPair.x && activeOutputPair.y === defaultOutputPair.y
+      ? binaryAdjustmentOutput : computeBinaryAdjustmentOutput(outputContext, simulationDerived, defaultOutputPair),
+  [activeOutputPair, defaultOutputPair, binaryAdjustmentOutput, outputContext, simulationDerived]);
   const binaryContinuousAdjustmentOutput = useMemo(() => computeBinaryContinuousAdjustmentOutput(outputContext, simulationDerived, activeOutputPair), [activeOutputPair, outputContext, simulationDerived]);
   // The output frame is operation-aware: select / condition / adjust are distinct estimands,
   // not all "adjustment". With no conditioning operation it is a structural diagnosis of the
@@ -60,6 +64,7 @@ export function useOutputComputations(
     activeOutputPair,
     defaultOutputPair,
     binaryAdjustmentOutput,
+    demoBinaryAdjustmentOutput,
     binaryContinuousAdjustmentOutput,
     frameOperation
   };

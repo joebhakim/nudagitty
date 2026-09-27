@@ -1,6 +1,14 @@
-import type { AnalysisReport, CausalEdgeAssertion, EdgeMechanism, GraphEdge, GraphModel, Point, Provenance, SimulationResult } from "@nudagitty/core";
-import type { ModulationLink, ResultPendingState, SimulationDerivedCache } from "../app/types";
-import type { Selection, ToolMode } from "../shared/appState";
+import type {
+  AnalysisReport,
+  CausalEdgeAssertion,
+  EdgeMechanism,
+  GraphEdge,
+  GraphModel,
+  Point,
+  Provenance,
+  SimulationResult
+} from "@nudagitty/core";
+import type { ModulationLink, ResultPendingState, Selection, SimulationDerivedCache, ToolMode } from "../app/types";
 import type { WorkbenchMode } from "../shared/workbench";
 import type { StatisticalEdgeDisplay } from "./statisticalEdgeDisplay";
 

@@ -1,4 +1,4 @@
-import type { Selection, ToolMode } from "../shared/appState";
+import type { Selection, ToolMode } from "../app/types";
 
 export function CanvasCoachmark(props: { tool: ToolMode; edgeSource: string | null; selection: Selection; nodeCount: number }) {
   let title = "Choose a variable";

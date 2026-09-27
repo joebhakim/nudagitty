@@ -1,16 +1,9 @@
 import type { GraphModel, ModelDocument } from "@nudagitty/core";
 import { serializeTikz } from "@nudagitty/core";
+import { exampleRoutePath, SHARE_COMPACT_HASH_KEY, SHARE_DOCUMENT_HASH_KEY, WORKBENCH_ROUTE_PATH } from "../app/routes";
 import type { ShareStatus } from "../app/types";
-import {
-  createWorkbenchSnapshot,
-  documentMatchesExample,
-  encodeCompactShareDocument,
-  encodeWorkbenchSnapshot,
-  exampleRoutePath,
-  SHARE_COMPACT_HASH_KEY,
-  SHARE_DOCUMENT_HASH_KEY,
-  WORKBENCH_ROUTE_PATH
-} from "../shared/appState";
+import { documentMatchesExample } from "../examples/identity";
+import { createWorkbenchSnapshot, encodeCompactShareDocument, encodeWorkbenchSnapshot } from "../persistence/serialization";
 
 export async function compactShareUrlForDocument(document: ModelDocument, activeExampleId: string | null): Promise<string> {
   const url = new URL(window.location.href);

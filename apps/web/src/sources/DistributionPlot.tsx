@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { distributionSampler } from '@nudagitty/core';
 import type { DistributionSource } from '@nudagitty/core';
+import { distributionSampler, histogram } from "@nudagitty/core";
+import { useMemo, useState } from 'react';
 
 export function DistributionPlot({ source, rows, generatedRows }: { source: DistributionSource; rows: number[][]; generatedRows?: number[][] }) {
   const [pair, setPair] = useState([0, 1]);
@@ -20,12 +20,8 @@ export function DistributionPlot({ source, rows, generatedRows }: { source: Dist
   const [xlo, xhi] = extent(xIndex), [ylo, yhi] = extent(yIndex);
   const x = (v: number) => 50 + (v - xlo) / (xhi - xlo) * 480;
   const y = (v: number) => 325 - (v - ylo) / (yhi - ylo) * 280;
-  const histogram = (data: number[][]) => {
-    const bins = Array(24).fill(0) as number[];
-    for (const row of data) bins[Math.max(0, Math.min(23, Math.floor((row[0]! - xlo) / (xhi - xlo) * 24)))]! += 1 / data.length;
-    return bins;
-  };
-  const histObserved = d === 1 ? histogram(observed) : [], histGenerated = d === 1 ? histogram(generated) : [];
+  const probabilityBins = (data: number[][]) => histogram(data.map(row => row[0]!), [xlo, xhi], 24, data.map(() => 1 / data.length));
+  const histObserved = d === 1 ? probabilityBins(observed) : [], histGenerated = d === 1 ? probabilityBins(generated) : [];
   const maxBin = Math.max(...histObserved, ...histGenerated, 0.01);
   return <div className="distribution-plot">
     <h4>{d === 1 ? 'Observed and generated distributions' : 'Observed and generated joint distribution'}</h4>
