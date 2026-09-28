@@ -47,8 +47,6 @@ export function useCanvasEditing(
 
   const [couplingHint, setCouplingHint] = useState<string | null>(null);
 
-  const [relationPrompt, setRelationPrompt] = useState<{ edgeIds: string[]; targetId: string } | null>(null);
-
   // Copula couplings (Tree-1 direct pairs) surfaced as bidirected arcs on the canvas.
   const copulaCouplings = useMemo<CopulaCoupling[]>(() => {
     const out: CopulaCoupling[] = [];
@@ -115,9 +113,12 @@ export function useCanvasEditing(
       graph = upsertEdge(graph, { id, source, target: targetId, kind: "directed" });
       if (!existing.has(id)) added.push(id);
     }
-    replaceGraph(graph);
-    if (added.length > 0) setRelationPrompt({ edgeIds: added, targetId });
-  }, [document.graph, replaceGraph]);
+    if (added.length === 0) return;
+    commitCommands([
+      { kind: "replace_graph", graph },
+      ...added.map((edgeId) => ({ kind: "set_relation_semantics" as const, edgeId, statistical: true, causal: true }))
+    ]);
+  }, [commitCommands, document.graph]);
 
   const adjustMany = useCallback((ids: string[]) => {
     const eligible = ids.filter((id) => {
@@ -288,24 +289,20 @@ export function useCanvasEditing(
       return;
     }
     const id = edgeId(edgeSource, target, "directed");
-    const graph = addEdge(document.graph, edgeSource, target, "directed");
-    trackAnalyticsEvent("graph_action", { action: "add_edge" });
     selectEdge(id);
     setEdgeSource(null);
-    replaceGraph(graph);
-    setRelationPrompt({ edgeIds: [id], targetId: target });
-  }, [document.graph, edgeSource, replaceGraph, selectEdge]);
+    if (document.graph.edges.some((edge) => edge.id === id)) return;
+    const graph = addEdge(document.graph, edgeSource, target, "directed");
+    trackAnalyticsEvent("graph_action", { action: "add_edge" });
+    commitCommands([
+      { kind: "replace_graph", graph },
+      { kind: "set_relation_semantics", edgeId: id, statistical: true, causal: true }
+    ]);
+  }, [commitCommands, document.graph, edgeSource, selectEdge]);
 
-  const chooseRelationSemantics = useCallback((statistical: boolean, causal: boolean) => {
-    if (!relationPrompt) return;
-    commitCommands(relationPrompt.edgeIds.map((edgeId) => ({
-      kind: "set_relation_semantics" as const,
-      edgeId,
-      statistical,
-      causal
-    })));
-    setRelationPrompt(null);
-  }, [commitCommands, relationPrompt]);
+  const setRelationSemantics = useCallback((edgeId: string, statistical: boolean, causal: boolean) => {
+    commitCommands([{ kind: "set_relation_semantics", edgeId, statistical, causal }]);
+  }, [commitCommands]);
   return {
     copulaCouplings,
     rootCovariateIds,
@@ -327,10 +324,8 @@ export function useCanvasEditing(
     selectNoiseNode,
     selectEdge,
     createOrSelectEdge,
-    chooseRelationSemantics,
+    setRelationSemantics,
     couplingHint,
-    setCouplingHint,
-    relationPrompt,
-    setRelationPrompt
+    setCouplingHint
   };
 }

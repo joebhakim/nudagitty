@@ -47,7 +47,7 @@ test('fits joint sources, separates candidates, and carries active parameters to
   await page.getByRole('button', {name:'Connect',exact:true}).click();
   await page.locator('.react-flow__node[data-id="waiting"]').click();
   await downstream.click();
-  await page.getByRole('button', {name:'Statistical + causal',exact:true}).click();
+  await expect(page.getByRole('dialog', {name:'Choose relation meaning'})).toHaveCount(0);
   await page.getByRole('button', {name:'Select',exact:true}).click();
   const downstreamRow = page.locator('.distribution-results tr').filter({has:page.getByRole('rowheader',{name:'V',exact:true})});
   await expect.poll(async () => Number(await downstreamRow.locator('td').first().textContent())).toBeGreaterThan(65);

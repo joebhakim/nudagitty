@@ -7,10 +7,11 @@ import { exampleModelDocument } from "../examples/documents";
 import { legacyExampleDocument } from "../examples/index";
 import { addEdge, addNode, createNode, normalizeEdgeMechanism } from "../graph/index";
 import { simpleEdge } from "../stats/copula/vine";
+import { runGraphDocumentSimulation } from "../simulation/index";
 import { applyDgpCommand } from "./commands";
 import { createModelDocument } from "./document";
 import { nodeDgpAxes } from "./provenance";
-import { causalGraphProjection } from "./semantics";
+import { causalGraphProjection, relationSemantics } from "./semantics";
 import { parameterRefKey } from "./types";
 
 describe("schema-v3 authoring commands", () => {
@@ -58,6 +59,7 @@ describe("schema-v3 authoring commands", () => {
       nodes: [createNode("A", { x: 0, y: 0 }), createNode("B", { x: 160, y: 0 })],
       edges: []
     });
+    document.scenario.overrides = { A: 2 };
     const added = applyDgpCommand(document, {
       kind: "replace_graph",
       graph: addEdge(document.graph, "A", "B", "directed")
@@ -65,8 +67,15 @@ describe("schema-v3 authoring commands", () => {
     expect(added.ok).toBe(true);
     if (!added.ok) return;
     const edge = added.document.graph.edges[0]!;
-
-    const statistical = applyDgpCommand(added.document, {
+    const scaled = applyDgpCommand(added.document, {
+      kind: "set_edge_equation",
+      edgeId: edge.id,
+      template: normalizeEdgeMechanism({ kind: "linear", coefficient: 3, enabled: true }),
+      authorCoefficient: true
+    });
+    expect(scaled.ok).toBe(true);
+    if (!scaled.ok) return;
+    const statistical = applyDgpCommand(scaled.document, {
       kind: "set_relation_semantics",
       edgeId: edge.id,
       statistical: true,
@@ -76,6 +85,9 @@ describe("schema-v3 authoring commands", () => {
     if (!statistical.ok) return;
     expect(statistical.document.dgp.edgeRealizations[edge.id]?.kind).toBe("equation");
     expect(causalGraphProjection(statistical.document).edges).toHaveLength(0);
+    expect(relationSemantics(statistical.document, edge.id)).toEqual({ statistical: true, causal: false });
+    const generated = runGraphDocumentSimulation(statistical.document);
+    expect(generated.contributions[edge.id]).toBe(6);
 
     const causal = applyDgpCommand(statistical.document, {
       kind: "set_relation_semantics",
@@ -87,6 +99,10 @@ describe("schema-v3 authoring commands", () => {
     if (!causal.ok) return;
     expect(causal.document.dgp.edgeRealizations[edge.id]?.kind).toBe("structural_only");
     expect(causalGraphProjection(causal.document).edges.map((candidate) => candidate.id)).toEqual([edge.id]);
+    expect(relationSemantics(causal.document, edge.id)).toEqual({ statistical: false, causal: true });
+    const diagram = runGraphDocumentSimulation(causal.document);
+    expect(diagram.contributions[edge.id] ?? 0).toBe(0);
+    expect(generated.nodeStates.B!.empirical.mean! - diagram.nodeStates.B!.empirical.mean!).toBeCloseTo(6, 10);
 
     const both = applyDgpCommand(causal.document, {
       kind: "set_relation_semantics",
@@ -98,6 +114,8 @@ describe("schema-v3 authoring commands", () => {
     if (!both.ok) return;
     expect(both.document.dgp.edgeRealizations[edge.id]?.kind).toBe("equation");
     expect(causalGraphProjection(both.document).edges).toHaveLength(1);
+    expect(relationSemantics(both.document, edge.id)).toEqual({ statistical: true, causal: true });
+    expect(runGraphDocumentSimulation(both.document).contributions[edge.id]).toBe(2);
   });
 
   it("adopts causal completeness only for an explicit question and invalidates it after a graph edit", () => {

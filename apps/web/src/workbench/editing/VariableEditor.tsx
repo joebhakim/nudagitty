@@ -298,6 +298,7 @@ export function SelectionEditor(props: {
   onUnlearnNumber: (ref: ParameterRef) => void;
   onAddStatisticalFactor: (nodeId: string) => void;
   onStatisticalModel: (model: StatisticalModelIntent) => void;
+  onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
 }) {
   if (props.mode === "basic") return <BasicSelectionEditor {...props} />;
   if (props.node) return <VariableEditor
@@ -341,6 +342,7 @@ export function SelectionEditor(props: {
     onChangeFamily={props.onChangeFamily}
     onAuthorNumber={props.onAuthorNumber}
     onStatisticalModel={props.onStatisticalModel}
+    onRelationSemantics={props.onRelationSemantics}
   />;
   return (
     <div className="selection-empty-state">

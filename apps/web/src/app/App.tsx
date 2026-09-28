@@ -32,6 +32,7 @@ import {
   parseModel,
   plasmodeSources,
   replayState,
+  relationSemantics,
   residualDiagnostics,
   runGraphDocumentSimulation,
   serializeModel,
@@ -409,10 +410,9 @@ export function App() {
     selectNoiseNode,
     selectEdge,
     createOrSelectEdge,
-    chooseRelationSemantics,
+    setRelationSemantics,
     couplingHint,
-    setCouplingHint,
-    relationPrompt
+    setCouplingHint
   } = useCanvasEditing(authoringDocument, document, focusedPlan, focusedQuestion, updateFocusedPlan);
 
   // The document's "joint sources" as clouds — one unified visual for however the covariates' shared
@@ -490,15 +490,9 @@ export function App() {
     () => new Map(Object.entries(document.metadata.causal.edgeAssertions)),
     [document.metadata.causal.edgeAssertions]
   );
-  const relationSemanticsByEdgeId = useMemo(() => {
-    const factorRelations = new Set(Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {})
-      .flatMap((factor) => factor.relationIds));
-    return new Map(authoringDocument.graph.edges.map((edge) => {
-      const realization = authoringDocument.dgp.edgeRealizations[edge.id];
-      const statistical = factorRelations.has(edge.id) || Boolean(realization && realization.kind !== "structural_only" && realization.kind !== "legacy_noop");
-      return [edge.id, { statistical, causal: Boolean(authoringDocument.metadata.causal.edgeAssertions[edge.id]) }] as const;
-    }));
-  }, [authoringDocument.dgp.edgeRealizations, authoringDocument.dgp.statisticalModel?.factors, authoringDocument.graph.edges, authoringDocument.metadata.causal.edgeAssertions]);
+  const relationSemanticsByEdgeId = useMemo(() => new Map(authoringDocument.graph.edges.map((edge) =>
+    [edge.id, relationSemantics(authoringDocument, edge.id)]
+  )), [authoringDocument]);
   // The residual IS the estimated disturbance ε, so its check verdict lives on the always-shown ε satellites.
   // residualDiagnostics caches by fit signature, so recomputing every commit is cheap (only changed fits re-run).
   const [diagnosticsRunNonce, setDiagnosticsRunNonce] = useState(0);
@@ -755,6 +749,7 @@ export function App() {
             onAuthorNumber={authorParameterIntent}
             onAddStatisticalFactor={addStatisticalFactor}
             onStatisticalModel={setStatisticalModel}
+            onRelationSemantics={setRelationSemantics}
             // A DERIVED gate coefficient is changed by moving the STORY, on the effect's pad.
             onSelectEdge={selectEdge}
           />
@@ -845,31 +840,13 @@ export function App() {
         onDeleteMany={deleteMany}
       />
       {couplingHint && <div className="couple-hint error" role="status">{couplingHint}</div>}
-      {relationPrompt && (() => {
-        const relation = document.graph.edges.find((edge) => edge.id === relationPrompt.edgeIds[0]);
-        if (!relation) return null;
-        const source = document.graph.nodes.find((node) => node.id === relation.source)?.label ?? relation.source;
-        const target = document.graph.nodes.find((node) => node.id === relation.target)?.label ?? relation.target;
-        const label = relationPrompt.edgeIds.length === 1 ? `${source} → ${target}` : `${relationPrompt.edgeIds.length} new relations into ${target}`;
-        return (
-          <div className="wire-prompt relation-semantics-prompt" role="dialog" aria-label="Choose relation meaning">
-            <span><b>{label}</b>: what {relationPrompt.edgeIds.length === 1 ? "does this relation" : "do these relations"} assert?</span>
-            <div className="wire-prompt-actions">
-              <button type="button" className="wp-fit" onClick={() => chooseRelationSemantics(true, true)}>Statistical + causal</button>
-              <button type="button" onClick={() => chooseRelationSemantics(true, false)}>Statistical only</button>
-              <button type="button" className="wp-leave" onClick={() => chooseRelationSemantics(false, true)}>Causal only</button>
-            </div>
-            <small>Statistical relations factorize or generate values. Causal relations enter identification and do(·) questions.</small>
-          </div>
-        );
-      })()}
       {/* REPLAY — the loudest thing on the canvas, because it is the quietest failure in the app.
           Every imported node replays its data column, which DISCARDS its incoming structural edges. So a
           freshly drawn DAG generates nothing, and if the OUTCOME is replaying then do() is exactly 0 — a
           precise, confident, structurally-guaranteed-wrong causal effect. Not dismissible: the state is not
           a notification, it is what the model currently IS. It clears when an equation or probability
           factor explicitly becomes the scenario source. */}
-      {replay.any && !relationPrompt && (
+      {replay.any && (
         <div className="wire-prompt replay" role="status">
           <span>
             {replay.outcomeReplays ? (

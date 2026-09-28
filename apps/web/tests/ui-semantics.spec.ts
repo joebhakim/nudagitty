@@ -24,8 +24,8 @@ test("the model toolbar wraps instead of overflowing", async ({ page }) => {
   await expect(topbar).toBeVisible();
 });
 
-test("a hand-built two-node graph keeps simulating after its first arrow", async ({ page }) => {
-  await page.goto("/");
+test("a hand-built arrow is immediate, editable, and reversible", async ({ page }) => {
+  await page.goto("/workbench");
   await page.getByRole("button", { name: "New", exact: true }).click();
   const pane = page.locator(".react-flow__pane");
   const box = await pane.boundingBox();
@@ -42,6 +42,51 @@ test("a hand-built two-node graph keeps simulating after its first arrow", async
   await nodes.nth(0).click({ force: true });
   await nodes.nth(1).click({ force: true });
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "Choose relation meaning" })).toHaveCount(0);
+  const connection = page.locator(".connection-editor");
+  await expect(connection.getByLabel("function V to V1")).toBeVisible();
+  await expect(connection.getByRole("button", { name: "coefficient: 1; edit", exact: true })).toBeVisible();
+  await expect(connection.getByLabel("Arrow meaning")).toBeHidden();
+
+  // Drawing and installing the default mechanism are one undo operation.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".react-flow__edge")).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.locator(".react-flow__edge .edge-hit").dispatchEvent("pointerdown");
+  await connection.getByRole("button", { name: "coefficient: 1; edit", exact: true }).click();
+  await connection.getByRole("spinbutton", { name: "coefficient", exact: true }).fill("3");
+  await connection.getByRole("button", { name: "Done", exact: true }).click();
+  await connection.getByRole("button", { name: "Commit & simulate", exact: true }).click();
+  await connection.locator(".edge-causal-ledger > summary").click();
+  await connection.getByLabel("Arrow meaning").selectOption("generation");
+  const storedMeaning = () => page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
+    const id = doc.graph.edges[0].id;
+    return { kind: doc.dgp.edgeRealizations[id].kind, causal: Boolean(doc.metadata.causal.edgeAssertions[id]) };
+  });
+  await expect.poll(storedMeaning).toEqual({ kind: "equation", causal: false });
+
+  // Connecting the same nodes again selects the arrow without resetting its meaning.
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await nodes.nth(0).click({ force: true });
+  await nodes.nth(1).click({ force: true });
+  await expect(connection.getByLabel("Arrow meaning")).toHaveValue("generation");
+  await expect(connection.getByRole("button", { name: "coefficient: 3; edit", exact: true })).toBeVisible();
+  await connection.getByLabel("Arrow meaning").selectOption("diagram");
+  await expect.poll(storedMeaning).toEqual({ kind: "structural_only", causal: true });
+  await expect(connection.getByLabel("function V to V1")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(connection.getByLabel("Arrow meaning")).toHaveValue("generation");
+  await expect(connection.getByRole("button", { name: "coefficient: 3; edit", exact: true })).toBeVisible();
+  await connection.getByLabel("Arrow meaning").selectOption("both");
+  await expect.poll(storedMeaning).toEqual({ kind: "equation", causal: true });
+  await page.reload();
+  await page.locator(".react-flow__edge .edge-hit").dispatchEvent("pointerdown");
+  await expect(connection.getByRole("button", { name: "coefficient: 3; edit", exact: true })).toBeVisible();
+  await connection.locator(".edge-causal-ledger > summary").click();
+  await expect(connection.getByLabel("Arrow meaning")).toHaveValue("both");
 
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await nodes.nth(1).click({ force: true });

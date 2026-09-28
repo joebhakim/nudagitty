@@ -1385,6 +1385,7 @@ button.prov-chip { cursor: pointer; }
 .edge-causal-ledger { border: 1px solid #d9e0e4; border-radius: 8px; background: #f8fafb; padding: 8px 10px; }
 .edge-causal-ledger > summary { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; color: #35434d; }
 .edge-causal-ledger > summary span { color: #73551f; font-size: 10px; font-weight: 750; text-transform: uppercase; }
+.edge-causal-ledger > .field, .edge-causal-ledger > details { margin-top: 10px; }
 .edge-causal-ledger-grid { display: grid; gap: 4px; margin-top: 8px; }
 .edge-causal-ledger-grid p { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; margin: 0; padding-top: 4px; border-top: 1px solid #e2e8eb; font-size: 11px; line-height: 1.35; }
 .edge-causal-ledger .muted { margin: 7px 0 0; font-size: 10px; line-height: 1.4; }

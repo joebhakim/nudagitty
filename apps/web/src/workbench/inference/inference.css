@@ -38,7 +38,6 @@
 .inference-model-contract .editor-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .inference-model-contract .editor-actions button { display: inline-flex; align-items: center; gap: 5px; }
 .inference-model-contract .editor-message { white-space: pre-wrap; }
-.relation-semantics-prompt small { display: block; max-width: 620px; color: #61706b; font-size: 10px; line-height: 1.35; }
 .edge-relation-semantics { fill: #315f58; font-size: 8px; font-weight: 800; letter-spacing: .04em; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .graph-predictive-card { margin-top: 14px; padding-top: 10px; border-top: 1px solid #d7dfda; }
 .graph-predictive-card h4 { margin: 0 0 5px; }

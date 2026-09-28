@@ -11,7 +11,7 @@ import type {
   StatisticalModelIntent,
   VariableModel
 } from "@nudagitty/core";
-import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism } from "@nudagitty/core";
+import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism, relationSemantics } from "@nudagitty/core";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EDGE_MECHANISMS } from "./mechanisms";
@@ -42,12 +42,15 @@ export function EdgeEditor(props: {
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAuthorNumber: (ref: ParameterRef) => void;
   onStatisticalModel: (model: StatisticalModelIntent) => void;
+  onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
 }) {
   const committed = useMemo(() => normalizeEdgeMechanism(props.document.simulation.edges[props.edge.id]), [props.document.simulation.edges, props.edge.id]);
   // The edge is edited as a local draft so dragging/typing only repaints the transfer
   // preview; the simulation is only rebuilt when the user commits.
   const [draft, setDraft] = useState<EdgeMechanism>(committed);
-  useEffect(() => { setDraft(committed); }, [props.edge.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const committedKey = JSON.stringify(committed);
+  // Follow commits and undo without discarding a draft on an unrelated document update.
+  useEffect(() => { setDraft(committed); }, [props.edge.id, committedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(committed), [draft, committed]);
   const commitPatch = useMemo(() => Object.fromEntries(
     Object.entries(draft).filter(([key, value]) =>
@@ -63,6 +66,36 @@ export function EdgeEditor(props: {
   const imposed = imposedEffectEdgeV3(props.intent)?.edgeId === props.edge.id;
   const causalBasis = props.intent.metadata.causal.edgeAssertions[props.edge.id];
   const statisticalRelation = props.intent.dgp.statisticalModel?.relations?.[props.edge.id];
+  const semantics = relationSemantics(props.intent, props.edge.id);
+  const meaning = semantics.statistical ? semantics.causal ? "both" : "generation" : "diagram";
+  const meaningLabel = semantics.statistical ? semantics.causal ? "Generation + causal" : "Generation only" : "Causal diagram only";
+  const realization = props.intent.dgp.edgeRealizations[props.edge.id];
+  const editableMeaning = props.edge.kind === "directed" && (!realization ||
+    ["equation", "structural_only", "legacy_noop"].includes(realization.kind));
+  const hasTargetFactor = Object.values(props.intent.dgp.statisticalModel?.factors ?? {})
+    .some((factor) => factor.nodeId === props.edge.target);
+  const expressionRelation = !statisticalRelation && Object.values(props.intent.dgp.statisticalModel?.factors ?? {})
+    .some((factor) => factor.relationIds.includes(props.edge.id));
+  const equationEditor = <>
+    <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft} />
+    <div className="edge-commit-row">
+      <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, commitPatch)}>
+        {dirty ? "Commit & simulate" : "Up to date"}
+      </button>
+      <button type="button" disabled={!dirty} onClick={() => setDraft(committed)}>Reset</button>
+    </div>
+    <EdgeTransferPlot
+      mechanism={draft}
+      state={sourceState}
+      sourceLabel={sourceLabel}
+      targetLabel={targetLabel}
+      onPoints={editablePoints ? (points) => setDraft({ ...draft, points }) : undefined}
+    />
+    <div className="value-card">
+      <strong>current contribution</strong>
+      <span className={contribution >= 0 ? "positive" : "negative"}>{formatSignedValue(contribution)}</span>
+    </div>
+  </>;
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
       <div className="selection-editor-header">
@@ -72,92 +105,62 @@ export function EdgeEditor(props: {
         </div>
       </div>
       <div className="selection-editor-body">
-        <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} />
-        <details className="edge-causal-ledger" open>
-          <summary><strong>Causal assertion</strong><span>{causalBasis ? causalOriginLabel(causalBasis.origin) : "not asserted"}</span></summary>
-          <div className="edge-causal-ledger-grid">
-            <p><b>Arrow</b><span>{!causalBasis ? "not asserted causally" : causalBasis.support === "explicit" ? "explicitly supported by a cited source" : causalBasis.support === "interpretive" ? "an interpretation informed by the cited source" : "an authored causal assumption"}</span></p>
-            <p><b>Certainty</b><span>{!causalBasis ? "statistical relation only" : causalBasis.certainty === "timing_uncertain" ? "within-period timing is uncertain" : "asserted for this working graph"}</span></p>
-            <p><b>Sources</b><span>{causalBasis?.sourceIds.length ? causalBasis.sourceIds.map((id) => props.intent.metadata.sources.find((source) => source.id === id)?.label ?? id).join(", ") : "none attached"}</span></p>
-          </div>
-          {causalBasis?.note && <p className="muted">{causalBasis.note}</p>}
-          <p className="muted">This is the scientific basis of the arrow. The fitted/authored state of its number is a separate DGP-parameter provenance axis.</p>
-        </details>
-        {/* When this edge carries an IMPOSED effect, its coefficient is DERIVED from the estimand — so the
-            control is the estimand's story (the extensive/intensive split), not the raw number below. */}
-        <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
-        {/* On the EFFECT edge only: a positive control whose outcome family cannot generate its own outcome
-            is worse than no benchmark at all, so say it before the target is ever typed. */}
-        {(imposableEffectV3(props.intent, props.edge.id) || imposedEffectEdgeV3(props.intent)?.edgeId === props.edge.id) && (
-          <FamilyGuardrail
+        {semantics.statistical ? <>
+          {/* Probability terms have their own coefficients. Ordinary SEM arrows need no probability-law setup. */}
+          {hasTargetFactor && <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} />}
+          <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
+          {imposed ? <>
+            <ImposedEffectPad document={props.intent} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
+            <details className="edge-derived-mech">
+              <summary>the derived mechanism (read-only — the pad above is the control)</summary>
+              <EdgeTransferPlot mechanism={committed} state={sourceState} sourceLabel={sourceLabel} targetLabel={targetLabel} />
+              <p className="muted">
+                δ = <b>{committed.kind === "linear" ? formatValue(committed.coefficient) : "—"}</b> — derived from the imposed estimand.
+              </p>
+            </details>
+          </> : statisticalRelation ? <details className="edge-derived-mech">
+            <summary>Equation-simulation fallback</summary>
+            <p className="muted">Used when the target generates from its equation instead of its probability law.</p>
+            {equationEditor}
+          </details> : equationEditor}
+          {(imposableEffectV3(props.intent, props.edge.id) || imposed) && <FamilyGuardrail
             document={props.document}
             nodeId={props.edge.target}
             samples={props.simulation.nodeStates[props.edge.target]?.empirical.samples}
             onChangeFamily={props.onChangeFamily}
-          />
-        )}
-        <ImposeEffectCard document={props.intent} edgeId={props.edge.id} onImpose={props.onImposeEffect} />
-        <ImposedEffectPad document={props.intent} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
-        {/* When this edge CARRIES an imposed effect its coefficient is DERIVED — re-solved from the estimand
-            on every commit. Showing an editable "coefficient", a transfer plot and an enabled-checkbox
-            alongside the pad invited the user to type a number that would be silently overwritten, and the
-            "current contribution" read +0.00 because it is evaluated at the exposure's MEAN. The pad is the
-            control; the raw mechanism is its output. Collapsed, not deleted — you can still inspect it. */}
-        {imposed ? (
-          <details className="edge-derived-mech">
-            <summary>the derived mechanism (read-only — the pad above is the control)</summary>
-            <EdgeTransferPlot
-              mechanism={committed}
-              state={sourceState}
-              sourceLabel={sourceLabel}
-              targetLabel={targetLabel}
-            />
-            <p className="muted">
-              δ&nbsp;=&nbsp;<b>{committed.kind === "linear" ? formatValue(committed.coefficient) : "—"}</b>{" "}
-              — <b>derived</b> from the imposed estimand, never typed. Change it by moving the story on the pad.
-            </p>
+          />}
+          <ImposeEffectCard document={props.intent} edgeId={props.edge.id} onImpose={props.onImposeEffect} />
+        </> : <p className="muted">This arrow belongs to the causal diagram only. It contributes no values to the simulation.</p>}
+        <details className="edge-causal-ledger">
+          <summary><strong>Advanced</strong><span>{meaningLabel}</span></summary>
+          {editableMeaning ? <>
+            <label className="field">
+              <span>Arrow meaning</span>
+              <select aria-label="Arrow meaning" value={meaning} onChange={(event) => props.onRelationSemantics(
+                props.edge.id, event.target.value !== "diagram", event.target.value !== "generation"
+              )}>
+                <option value="both">Generation + causal</option>
+                <option value="generation">Generation only</option>
+                <option value="diagram" disabled={imposed || expressionRelation}>Causal diagram only</option>
+              </select>
+            </label>
+            <p className="muted">Generation uses the arrow in the target’s model. Causal arrows also enter causal analysis.</p>
+            <p className="muted">{imposed
+              ? "Clear the imposed effect before making this arrow diagram-only."
+              : expressionRelation ? "Remove this relation from its probability expression before making it diagram-only."
+              : "Diagram only removes the numerical term. Undo restores it; enabling generation again starts a default term."}</p>
+          </> : <p className="muted">This relation is managed by its data source.</p>}
+          <details>
+            <summary>Causal assertion · {causalBasis ? causalOriginLabel(causalBasis.origin) : "not asserted"}</summary>
+            <div className="edge-causal-ledger-grid">
+              <p><b>Arrow</b><span>{!causalBasis ? "not asserted causally" : causalBasis.support === "explicit" ? "explicitly supported by a cited source" : causalBasis.support === "interpretive" ? "an interpretation informed by the cited source" : "an authored causal assumption"}</span></p>
+              <p><b>Certainty</b><span>{!causalBasis ? "statistical relation only" : causalBasis.certainty === "timing_uncertain" ? "within-period timing is uncertain" : "asserted for this working graph"}</span></p>
+              <p><b>Sources</b><span>{causalBasis?.sourceIds.length ? causalBasis.sourceIds.map((id) => props.intent.metadata.sources.find((source) => source.id === id)?.label ?? id).join(", ") : "none attached"}</span></p>
+            </div>
+            {causalBasis?.note && <p className="muted">{causalBasis.note}</p>}
+            <p className="muted">Fitting a coefficient does not establish a causal claim.</p>
           </details>
-        ) : statisticalRelation ? (<details className="edge-derived-mech">
-          <summary>Equation-simulation fallback</summary>
-          <p className="muted">The statistical term above is used by the probability factor. This older equation mechanism is retained only when the scenario explicitly uses equation simulation.</p>
-        <EdgeTransferPlot
-          mechanism={draft}
-          state={sourceState}
-          sourceLabel={sourceLabel}
-          targetLabel={targetLabel}
-          onPoints={editablePoints ? (points) => setDraft({ ...draft, points }) : undefined}
-        />
-        <div className="value-card">
-          <strong>current contribution</strong>
-          <span className={contribution >= 0 ? "positive" : "negative"}>{formatSignedValue(contribution)}</span>
-        </div>
-        <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft} />
-        <div className="edge-commit-row">
-          <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, commitPatch)}>
-            {dirty ? "Commit & simulate" : "Up to date"}
-          </button>
-          <button type="button" disabled={!dirty} onClick={() => setDraft(committed)}>Reset</button>
-        </div>
-        </details>) : (<>
-          <EdgeTransferPlot
-            mechanism={draft}
-            state={sourceState}
-            sourceLabel={sourceLabel}
-            targetLabel={targetLabel}
-            onPoints={editablePoints ? (points) => setDraft({ ...draft, points }) : undefined}
-          />
-          <div className="value-card">
-            <strong>current contribution</strong>
-            <span className={contribution >= 0 ? "positive" : "negative"}>{formatSignedValue(contribution)}</span>
-          </div>
-          <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft} />
-          <div className="edge-commit-row">
-            <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, commitPatch)}>
-              {dirty ? "Commit & simulate" : "Up to date"}
-            </button>
-            <button type="button" disabled={!dirty} onClick={() => setDraft(committed)}>Reset</button>
-          </div>
-        </>)}
+        </details>
         <div className="button-row">
           <button type="button" onClick={() => props.onDelete(props.edge.id)}>delete</button>
         </div>

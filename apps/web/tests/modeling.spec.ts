@@ -46,10 +46,10 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await eruptions.click();
 
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
-  await expect(page.getByRole("dialog", { name: "Choose relation meaning" })).toBeVisible();
-  await expect(page.locator(".wire-prompt.replay")).toHaveCount(0);
-  await page.getByRole("button", { name: "Statistical only" }).click();
-  await expect(page.getByRole("button", { name: "Define probability law for eruptions →" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Choose relation meaning" })).toHaveCount(0);
+  await page.locator(".connection-editor .edge-causal-ledger > summary").click();
+  await page.getByLabel("Arrow meaning").selectOption("generation");
+  await expect(page.getByLabel("function waiting to eruptions")).toBeVisible();
   await expect(page.getByRole("button", { name: /Fit eruptions from data/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Select", exact: true }).click();

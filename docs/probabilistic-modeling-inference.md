@@ -106,13 +106,19 @@ an undifferentiated quality claim.
 Model assumptions are authored on the main graph. **Advanced inference** only executes and inspects a
 model that the graph already defines.
 
+Drawing an arrow immediately creates a generating equation and a causal assertion, in one undo step.
+The edge editor opens on its function and coefficient. **Advanced → Arrow meaning** can change an
+ordinary directed arrow to generation only or causal diagram only. Diagram only removes the numerical
+term; undo restores it, while re-enabling generation creates a default term. Source-managed relations
+remain controlled by their source, and imposed effects must be cleared before removing generation.
+
 1. Attach/import data. Select a variable and use **Add probability law** in **How it’s generated**. Observation
    remains a separate attachment; adding a law makes that factor the variable's explicit scenario source.
 2. Choose the response family/link and mark each node-owned parameter as **estimate** or **fixed**. Ordinary
    editable families are Normal, Student-t, Laplace, Lognormal, Bernoulli-logit, Poisson-log, Gamma-log-mean,
    Exponential-log-mean, Beta-logit-mean, and a two-Normal marginal mixture.
 3. Select a statistical arrow to edit its predictor term independently: linear or linear-plus-quadratic basis,
-   centering, coefficients, and fixed/estimated authority. Its causal assertion is a separate ledger.
+   centering, coefficients, and fixed/estimated authority. Its causal assertion is under **Advanced**.
 4. Select one or more modeled variables on the graph (Shift-click or marquee), then open **Fit / infer selected
    model**. Inspect the selected factor closure and common complete-row count. The advanced JSON escape hatch exposes every
    supported expression, distribution, parameter domain, vector, fixed value, and prior.
