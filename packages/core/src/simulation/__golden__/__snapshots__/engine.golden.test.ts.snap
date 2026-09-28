@@ -1,0 +1,789 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`engine golden > berkson-hospital — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Disease_A=1)−do(0) on Disease_B": 0,
+  },
+  "joint": {
+    "Disease_A~Disease_B": -0.083558,
+    "Disease_A~Hospitalized": 0.313525,
+    "Disease_B~Hospitalized": 0.24236,
+  },
+  "nodes": {
+    "Disease_A": {
+      "mean": 0.171875,
+      "sd": 0.377272,
+    },
+    "Disease_B": {
+      "mean": 0.1125,
+      "sd": 0.315981,
+    },
+    "Hospitalized": {
+      "mean": 0.13125,
+      "sd": 0.337674,
+    },
+  },
+}
+`;
+
+exports[`engine golden > categorical-regimen — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Regimen↑)−do(↓) on Recovery": 3.2,
+  },
+  "joint": {
+    "Regimen~Recovery": -0.268165,
+    "Severity~Recovery": -0.843279,
+    "Severity~Regimen": 0.652123,
+  },
+  "nodes": {
+    "Recovery": {
+      "mean": 7.64179,
+      "sd": 2.996107,
+    },
+    "Regimen": {
+      "mean": 1.0024,
+      "sd": 0.872464,
+    },
+    "Severity": {
+      "mean": -0.017656,
+      "sd": 0.998842,
+    },
+  },
+}
+`;
+
+exports[`engine golden > confounder-joint-copula — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Dose↑)−do(↓) on Recovery": 4.765411,
+  },
+  "joint": {
+    "Dose~Recovery": -0.664782,
+    "Dose~joint:cov": 0,
+    "Recovery~joint:cov": 0,
+    "Severity_A~Dose": 0.84527,
+    "Severity_A~Recovery": -0.764753,
+    "Severity_A~Severity_B": 0.680117,
+    "Severity_A~joint:cov": 0,
+    "Severity_B~Dose": 0.856825,
+    "Severity_B~Recovery": -0.754031,
+    "Severity_B~joint:cov": 0,
+  },
+  "nodes": {
+    "Dose": {
+      "mean": 5.021247,
+      "sd": 2.317538,
+    },
+    "Recovery": {
+      "mean": 3.951565,
+      "sd": 2.225251,
+    },
+    "Severity_A": {
+      "mean": 0.020875,
+      "sd": 0.985695,
+    },
+    "Severity_B": {
+      "mean": 0.011314,
+      "sd": 0.974798,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
+exports[`engine golden > epistasis-coat-color — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(B_locus=1)−do(0) on Coat_darkness": 0.505463,
+  },
+  "joint": {
+    "B_locus~Coat_darkness": 0.221717,
+    "E_locus~B_locus": 0.005704,
+    "E_locus~Coat_darkness": 0.833376,
+  },
+  "nodes": {
+    "B_locus": {
+      "mean": 0.4965,
+      "sd": 0.499988,
+    },
+    "Coat_darkness": {
+      "mean": 0.750634,
+      "sd": 0.912521,
+    },
+    "E_locus": {
+      "mean": 0.502667,
+      "sd": 0.499993,
+    },
+  },
+}
+`;
+
+exports[`engine golden > er-visits-count — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Program=1)−do(0) on Visits": -1.89375,
+  },
+  "joint": {
+    "Illness~Program": 0.398538,
+    "Illness~Visits": 0.466697,
+    "Program~Visits": -0.14327,
+  },
+  "nodes": {
+    "Illness": {
+      "mean": -0.032154,
+      "sd": 1.016299,
+    },
+    "Program": {
+      "mean": 0.449,
+      "sd": 0.497392,
+    },
+    "Visits": {
+      "mean": 3.39625,
+      "sd": 2.395253,
+    },
+  },
+}
+`;
+
+exports[`engine golden > galton-regression — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {},
+  "joint": {
+    "E_father~E_son": 0.085905,
+    "E_father~Father_height": 0.514287,
+    "E_father~Son_height": 0.041378,
+    "E_son~Father_height": 0.121885,
+    "E_son~Son_height": 0.76919,
+    "Father_height~Son_height": 0.434936,
+    "G_shared~E_father": -0.096589,
+    "G_shared~E_son": 0.081271,
+    "G_shared~Father_height": 0.771677,
+    "G_shared~G_son_other": -0.102913,
+    "G_shared~Son_height": 0.473184,
+    "G_son_other~E_father": 0.056827,
+    "G_son_other~E_son": -0.014121,
+    "G_son_other~Father_height": -0.034698,
+    "G_son_other~Son_height": 0.365808,
+  },
+  "nodes": {
+    "E_father": {
+      "mean": 0.007105,
+      "sd": 1.031407,
+    },
+    "E_son": {
+      "mean": -0.047131,
+      "sd": 0.937001,
+    },
+    "Father_height": {
+      "mean": 69.087645,
+      "sd": 2.799728,
+    },
+    "G_shared": {
+      "mean": 0.033798,
+      "sd": 1.059057,
+    },
+    "G_son_other": {
+      "mean": 0.065677,
+      "sd": 0.998393,
+    },
+    "Son_height": {
+      "mean": 69.023534,
+      "sd": 2.752163,
+    },
+  },
+}
+`;
+
+exports[`engine golden > lalonde-fit-recover-2part — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(In_program=1)−do(0) on Earnings_78": 1781.643823,
+  },
+  "joint": {
+    "Age~Black": -0.101269,
+    "Age~Earnings_74": 0.255912,
+    "Age~Earnings_74_is_zero": 0.04798,
+    "Age~Earnings_75": 0.229457,
+    "Age~Earnings_75_is_zero": 0.062822,
+    "Age~Earnings_78": 0.074198,
+    "Age~Education": -0.119264,
+    "Age~Hispanic": 0.010316,
+    "Age~In_program": -0.245896,
+    "Age~Married": 0.277244,
+    "Age~No_degree": 0.154312,
+    "Black~Earnings_74": -0.290758,
+    "Black~Earnings_74_is_zero": 0.109678,
+    "Black~Earnings_75": -0.301025,
+    "Black~Earnings_75_is_zero": 0.099974,
+    "Black~Earnings_78": -0.264171,
+    "Black~Hispanic": -0.118356,
+    "Black~In_program": 0.239167,
+    "Black~Married": -0.230633,
+    "Black~No_degree": 0.321377,
+    "Earnings_74_is_zero~Earnings_75_is_zero": 0.747957,
+    "Earnings_74~Earnings_74_is_zero": -0.592192,
+    "Earnings_74~Earnings_75": 0.851937,
+    "Earnings_74~Earnings_75_is_zero": -0.488527,
+    "Earnings_74~Earnings_78": 0.678148,
+    "Earnings_74~In_program": -0.374758,
+    "Earnings_75~Earnings_74_is_zero": -0.503496,
+    "Earnings_75~Earnings_75_is_zero": -0.589374,
+    "Earnings_75~Earnings_78": 0.721732,
+    "Earnings_75~In_program": -0.375208,
+    "Earnings_78~Earnings_74_is_zero": -0.382622,
+    "Earnings_78~Earnings_75_is_zero": -0.412715,
+    "Education~Black": -0.358607,
+    "Education~Earnings_74": 0.346946,
+    "Education~Earnings_74_is_zero": -0.136397,
+    "Education~Earnings_75": 0.365028,
+    "Education~Earnings_75_is_zero": -0.135946,
+    "Education~Earnings_78": 0.378703,
+    "Education~Hispanic": -0.102876,
+    "Education~In_program": -0.197164,
+    "Education~Married": 0.081474,
+    "Education~No_degree": -0.829127,
+    "Hispanic~Earnings_74": -0.039513,
+    "Hispanic~Earnings_74_is_zero": 0.03166,
+    "Hispanic~Earnings_75": -0.063211,
+    "Hispanic~Earnings_75_is_zero": 0.06115,
+    "Hispanic~Earnings_78": -0.035279,
+    "Hispanic~In_program": 0.048157,
+    "Hispanic~Married": -0.00033,
+    "Hispanic~No_degree": 0.094006,
+    "In_program~Earnings_74_is_zero": 0.475236,
+    "In_program~Earnings_75_is_zero": 0.363155,
+    "In_program~Earnings_78": -0.242519,
+    "Married~Earnings_74": 0.290955,
+    "Married~Earnings_74_is_zero": -0.214338,
+    "Married~Earnings_75": 0.283521,
+    "Married~Earnings_75_is_zero": -0.194696,
+    "Married~Earnings_78": 0.230277,
+    "Married~In_program": -0.367401,
+    "Married~No_degree": -0.114958,
+    "No_degree~Earnings_74": -0.29053,
+    "No_degree~Earnings_74_is_zero": 0.154116,
+    "No_degree~Earnings_75": -0.308725,
+    "No_degree~Earnings_75_is_zero": 0.156355,
+    "No_degree~Earnings_78": -0.311183,
+    "No_degree~In_program": 0.224357,
+    "Row_source~Age": 0.416022,
+    "Row_source~Black": -0.041825,
+    "Row_source~Earnings_74": 0.483892,
+    "Row_source~Earnings_74_is_zero": -0.385747,
+    "Row_source~Earnings_75": 0.396419,
+    "Row_source~Earnings_75_is_zero": -0.287043,
+    "Row_source~Earnings_78": 0.232603,
+    "Row_source~Education": -0.393694,
+    "Row_source~Hispanic": 0.023401,
+    "Row_source~In_program": -0.293491,
+    "Row_source~Married": 0.269918,
+    "Row_source~No_degree": 0.554091,
+  },
+  "nodes": {
+    "Age": {
+      "mean": 34.01425,
+      "sd": 10.394544,
+    },
+    "Black": {
+      "mean": 0.28625,
+      "sd": 0.452008,
+    },
+    "Earnings_74": {
+      "mean": 18379.441272,
+      "sd": 13859.137409,
+    },
+    "Earnings_74_is_zero": {
+      "mean": 0.13475,
+      "sd": 0.341456,
+    },
+    "Earnings_75": {
+      "mean": 17998.22433,
+      "sd": 14006.52218,
+    },
+    "Earnings_75_is_zero": {
+      "mean": 0.13325,
+      "sd": 0.339845,
+    },
+    "Earnings_78": {
+      "mean": 20911.327892,
+      "sd": 16526.00917,
+    },
+    "Education": {
+      "mean": 12.039,
+      "sd": 3.057937,
+    },
+    "Hispanic": {
+      "mean": 0.03375,
+      "sd": 0.180585,
+    },
+    "In_program": {
+      "mean": 0.0735,
+      "sd": 0.260955,
+    },
+    "Married": {
+      "mean": 0.8155,
+      "sd": 0.387891,
+    },
+    "No_degree": {
+      "mean": 0.327,
+      "sd": 0.469117,
+    },
+    "Row_source": {
+      "mean": 1325.08689,
+      "sd": 771.224846,
+    },
+  },
+}
+`;
+
+exports[`engine golden > moderated-confounding — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment↑)−do(↓) on Outcome": 3.380483,
+  },
+  "joint": {
+    "Age~Outcome": -0.423905,
+    "Age~Sex": 0.015968,
+    "Age~Smoking": 0.031382,
+    "Age~Treatment": 0.551015,
+    "Age~joint:cov": 0,
+    "Outcome~joint:cov": 0,
+    "Sex~Outcome": -0.10926,
+    "Sex~Smoking": -0.02181,
+    "Sex~Treatment": 0.232539,
+    "Sex~joint:cov": 0,
+    "Smoking~Outcome": -0.42205,
+    "Smoking~Treatment": 0.519649,
+    "Smoking~joint:cov": 0,
+    "Treatment~Outcome": -0.209899,
+    "Treatment~joint:cov": 0,
+  },
+  "nodes": {
+    "Age": {
+      "mean": -0.020434,
+      "sd": 1.006819,
+    },
+    "Outcome": {
+      "mean": 3.821937,
+      "sd": 1.63231,
+    },
+    "Sex": {
+      "mean": 0.5018,
+      "sd": 0.499997,
+    },
+    "Smoking": {
+      "mean": 0.019359,
+      "sd": 0.99585,
+    },
+    "Treatment": {
+      "mean": 5.391499,
+      "sd": 1.743014,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
+exports[`engine golden > regime-hidden-dependence — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment↑)−do(↓) on Outcome": 3.142893,
+  },
+  "joint": {
+    "Conf_A~Conf_B": -0.018703,
+    "Conf_A~Outcome": -0.412637,
+    "Conf_A~Regime": -0.001119,
+    "Conf_A~Treatment": 0.530683,
+    "Conf_A~joint:cov": 0,
+    "Conf_B~Outcome": -0.392291,
+    "Conf_B~Treatment": 0.533604,
+    "Conf_B~joint:cov": 0,
+    "Outcome~joint:cov": 0,
+    "Regime~Conf_B": 0.00927,
+    "Regime~Outcome": 0.005267,
+    "Regime~Treatment": -0.001354,
+    "Regime~joint:cov": 0,
+    "Treatment~Outcome": -0.154764,
+    "Treatment~joint:cov": 0,
+  },
+  "nodes": {
+    "Conf_A": {
+      "mean": 0.026876,
+      "sd": 1.007329,
+    },
+    "Conf_B": {
+      "mean": -0.005966,
+      "sd": 1.001689,
+    },
+    "Outcome": {
+      "mean": 3.954023,
+      "sd": 1.571862,
+    },
+    "Regime": {
+      "mean": 0.498333,
+      "sd": 0.499997,
+    },
+    "Treatment": {
+      "mean": 4.997784,
+      "sd": 1.659684,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
+exports[`engine golden > simpson-severity — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment=1)−do(0) on Recovery": 0.090625,
+  },
+  "joint": {
+    "Severity~Recovery": -0.717569,
+    "Severity~Treatment": 0.708082,
+    "Treatment~Recovery": -0.472861,
+  },
+  "nodes": {
+    "Recovery": {
+      "mean": 0.53125,
+      "sd": 0.499022,
+    },
+    "Severity": {
+      "mean": 0.134905,
+      "sd": 1.004412,
+    },
+    "Treatment": {
+      "mean": 0.521875,
+      "sd": 0.499521,
+    },
+  },
+}
+`;
+
+exports[`engine golden > tail-dependent-confounders — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Dose↑)−do(↓) on Recovery": 4.859614,
+  },
+  "joint": {
+    "Dose~Recovery": -0.699307,
+    "Dose~joint:cov": 0,
+    "Recovery~joint:cov": 0,
+    "Severity_A~Dose": 0.854,
+    "Severity_A~Recovery": -0.773957,
+    "Severity_A~Severity_B": 0.677273,
+    "Severity_A~joint:cov": 0,
+    "Severity_B~Dose": 0.856191,
+    "Severity_B~Recovery": -0.771347,
+    "Severity_B~joint:cov": 0,
+  },
+  "nodes": {
+    "Dose": {
+      "mean": 5.018196,
+      "sd": 2.336712,
+    },
+    "Recovery": {
+      "mean": 3.988764,
+      "sd": 2.240795,
+    },
+    "Severity_A": {
+      "mean": 0.01235,
+      "sd": 0.997373,
+    },
+    "Severity_B": {
+      "mean": 0.000773,
+      "sd": 0.990618,
+    },
+    "joint:cov": {
+      "mean": 0,
+      "sd": 0,
+    },
+  },
+}
+`;
+
+exports[`engine golden > wg-dgm-plasmode — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Quit_smoking=1)−do(0) on Weight_gain": 3.5,
+  },
+  "joint": {
+    "Age~Baseline_weight": 0.073887,
+    "Age~Exercise": 0.189777,
+    "Age~Quit_smoking": 0.150139,
+    "Age~Smoking_intensity": -0.037408,
+    "Age~Weight_gain": -0.195881,
+    "Age~Years_smoking": 0.870931,
+    "Baseline_weight~Quit_smoking": 0.043599,
+    "Baseline_weight~Weight_gain": -0.104738,
+    "Exercise~Baseline_weight": 0.055174,
+    "Exercise~Quit_smoking": -0.002672,
+    "Exercise~Weight_gain": 0.057251,
+    "Quit_smoking~Weight_gain": 0.119546,
+    "Row_source~Age": -0.10158,
+    "Row_source~Baseline_weight": -0.02649,
+    "Row_source~Exercise": -0.13396,
+    "Row_source~Quit_smoking": -0.017549,
+    "Row_source~Sex": 0.027105,
+    "Row_source~Smoking_intensity": 0.086282,
+    "Row_source~Weight_gain": 0.007044,
+    "Row_source~Years_smoking": -0.080176,
+    "Sex~Age": -0.054018,
+    "Sex~Baseline_weight": -0.475245,
+    "Sex~Exercise": 0.131945,
+    "Sex~Quit_smoking": -0.062044,
+    "Sex~Smoking_intensity": -0.250846,
+    "Sex~Weight_gain": 0.054691,
+    "Sex~Years_smoking": -0.190662,
+    "Smoking_intensity~Baseline_weight": 0.11471,
+    "Smoking_intensity~Exercise": -0.035882,
+    "Smoking_intensity~Quit_smoking": -0.070044,
+    "Smoking_intensity~Weight_gain": 0.099964,
+    "Smoking_intensity~Years_smoking": 0.070077,
+    "Years_smoking~Baseline_weight": 0.104007,
+    "Years_smoking~Exercise": 0.145943,
+    "Years_smoking~Quit_smoking": 0.144365,
+    "Years_smoking~Weight_gain": -0.175782,
+  },
+  "nodes": {
+    "Age": {
+      "mean": 43.6745,
+      "sd": 11.900149,
+    },
+    "Baseline_weight": {
+      "mean": 70.783165,
+      "sd": 15.560696,
+    },
+    "Exercise": {
+      "mean": 1.2,
+      "sd": 0.732803,
+    },
+    "Quit_smoking": {
+      "mean": 0.242,
+      "sd": 0.428294,
+    },
+    "Row_source": {
+      "mean": 782.268116,
+      "sd": 454.278955,
+    },
+    "Sex": {
+      "mean": 0.5115,
+      "sd": 0.499868,
+    },
+    "Smoking_intensity": {
+      "mean": 20.6605,
+      "sd": 12.038988,
+    },
+    "Weight_gain": {
+      "mean": 2.619699,
+      "sd": 7.873821,
+    },
+    "Years_smoking": {
+      "mean": 24.598,
+      "sd": 11.84873,
+    },
+  },
+}
+`;
+
+exports[`engine golden > what-if-nhefs-mortality-survival — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Quit_smoking=1)−do(0) on Death_10y": -0.054714,
+  },
+  "joint": {
+    "Age~Baseline_risk": 0.004015,
+    "Age~Censoring_5y": 0.085434,
+    "Age~Death_10y": 0.195955,
+    "Age~Death_2y": 0.111197,
+    "Age~Death_4y": 0.143829,
+    "Age~Death_6y": 0.168891,
+    "Age~Death_8y": 0.180402,
+    "Age~Quit_smoking": -0.085727,
+    "Age~Weight_gain_2y": -0.055253,
+    "Baseline_risk~Censoring_5y": 0.069989,
+    "Baseline_risk~Death_10y": 0.361061,
+    "Baseline_risk~Death_2y": 0.186946,
+    "Baseline_risk~Death_4y": 0.26331,
+    "Baseline_risk~Death_6y": 0.285125,
+    "Baseline_risk~Death_8y": 0.326082,
+    "Baseline_risk~Quit_smoking": -0.389483,
+    "Baseline_risk~Weight_gain_2y": -0.419772,
+    "Censoring_5y~Death_10y": 0.052088,
+    "Censoring_5y~Death_2y": 0.031462,
+    "Censoring_5y~Death_4y": 0.050692,
+    "Censoring_5y~Death_6y": 0.049868,
+    "Censoring_5y~Death_8y": 0.042492,
+    "Death_2y~Death_10y": 0.362655,
+    "Death_2y~Death_4y": 0.671641,
+    "Death_2y~Death_6y": 0.523983,
+    "Death_2y~Death_8y": 0.423447,
+    "Death_4y~Death_10y": 0.539954,
+    "Death_4y~Death_6y": 0.780153,
+    "Death_4y~Death_8y": 0.630466,
+    "Death_6y~Death_10y": 0.692112,
+    "Death_6y~Death_8y": 0.808131,
+    "Death_8y~Death_10y": 0.856436,
+    "Quit_smoking~Censoring_5y": -0.043742,
+    "Quit_smoking~Death_10y": -0.19622,
+    "Quit_smoking~Death_2y": -0.10286,
+    "Quit_smoking~Death_4y": -0.14976,
+    "Quit_smoking~Death_6y": -0.168739,
+    "Quit_smoking~Death_8y": -0.181135,
+    "Quit_smoking~Weight_gain_2y": 0.705752,
+    "Weight_gain_2y~Censoring_5y": -0.045658,
+    "Weight_gain_2y~Death_10y": -0.185144,
+    "Weight_gain_2y~Death_2y": -0.099344,
+    "Weight_gain_2y~Death_4y": -0.149283,
+    "Weight_gain_2y~Death_6y": -0.165298,
+    "Weight_gain_2y~Death_8y": -0.168801,
+  },
+  "nodes": {
+    "Age": {
+      "mean": 49.992825,
+      "sd": 10.106525,
+    },
+    "Baseline_risk": {
+      "mean": -0.003208,
+      "sd": 1.004252,
+    },
+    "Censoring_5y": {
+      "mean": 0.169857,
+      "sd": 0.375507,
+    },
+    "Death_10y": {
+      "mean": 0.338286,
+      "sd": 0.473126,
+    },
+    "Death_2y": {
+      "mean": 0.063,
+      "sd": 0.242963,
+    },
+    "Death_4y": {
+      "mean": 0.129714,
+      "sd": 0.335989,
+    },
+    "Death_6y": {
+      "mean": 0.196714,
+      "sd": 0.397514,
+    },
+    "Death_8y": {
+      "mean": 0.272714,
+      "sd": 0.445355,
+    },
+    "Quit_smoking": {
+      "mean": 0.506714,
+      "sd": 0.499955,
+    },
+    "Weight_gain_2y": {
+      "mean": 4.298216,
+      "sd": 3.432198,
+    },
+  },
+}
+`;
+
+exports[`engine golden > what-if-snaft-survival — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(Treatment_start=1)−do(0) on Failure_time": 3.8,
+    "do(Treatment_start=1)−do(0) on Observed_death": -0.000667,
+  },
+  "joint": {
+    "Baseline_risk~Censoring": 0.024557,
+    "Baseline_risk~Failure_time": -0.686855,
+    "Baseline_risk~Observed_death": 0.051772,
+    "Baseline_risk~Treatment_start": 0.352837,
+    "Baseline_risk~Visit_schedule": 0.46568,
+    "Censoring~Observed_death": 0.028159,
+    "Failure_time~Censoring": -0.017301,
+    "Failure_time~Observed_death": -0.049399,
+    "Failure_time~Visit_schedule": -0.323361,
+    "Treatment_start~Censoring": 0.024799,
+    "Treatment_start~Failure_time": 0.047341,
+    "Treatment_start~Observed_death": 0.026474,
+    "Treatment_start~Visit_schedule": 0.195859,
+    "Visit_schedule~Censoring": -0.036703,
+    "Visit_schedule~Observed_death": 0.018126,
+  },
+  "nodes": {
+    "Baseline_risk": {
+      "mean": -0.014152,
+      "sd": 1.000061,
+    },
+    "Censoring": {
+      "mean": 0.022,
+      "sd": 0.146683,
+    },
+    "Failure_time": {
+      "mean": 25.855682,
+      "sd": 5.460365,
+    },
+    "Observed_death": {
+      "mean": 0.001167,
+      "sd": 0.034137,
+    },
+    "Treatment_start": {
+      "mean": 0.4705,
+      "sd": 0.499129,
+    },
+    "Visit_schedule": {
+      "mean": 2.995744,
+      "sd": 0.907788,
+    },
+  },
+}
+`;
+
+exports[`engine golden > what-if-treatment-feedback — simulation + do-contrasts are stable 1`] = `
+{
+  "doContrasts": {
+    "do(A0=1)−do(0) on Y": -0.0436,
+    "do(A1=1)−do(0) on Y": -0.0682,
+  },
+  "joint": {
+    "A0~A1": 0.315057,
+    "A0~L1": 0.183243,
+    "A0~Y": -0.049911,
+    "A1~Y": -0.033284,
+    "Baseline_risk~A0": -0.022863,
+    "Baseline_risk~A1": 0.110481,
+    "Baseline_risk~L1": 0.396738,
+    "Baseline_risk~Y": 0.252081,
+    "L1~A1": 0.314326,
+    "L1~Y": 0.208602,
+  },
+  "nodes": {
+    "A0": {
+      "mean": 0.4872,
+      "sd": 0.499836,
+    },
+    "A1": {
+      "mean": 0.69,
+      "sd": 0.462493,
+    },
+    "Baseline_risk": {
+      "mean": -0.004977,
+      "sd": 0.995658,
+    },
+    "L1": {
+      "mean": 0.5556,
+      "sd": 0.496899,
+    },
+    "Y": {
+      "mean": 0.1574,
+      "sd": 0.364177,
+    },
+  },
+}
+`;

@@ -6,8 +6,19 @@
 export interface CovariateDataset {
   name: string;
   source: string;
+  asset?: {
+    sourceUrls: string[];
+    citation: string;
+    sha256: string;
+    expectedRows: number;
+    expectedColumns: number;
+  };
   columns: string[];
   rows: number[][];
+  /** Integer encodings for categorical columns. CSV export restores these labels for user-facing import. */
+  levels?: Record<string, string[]>;
+  /** Missing-value counts retained from the source asset; useful when dense numeric rows use NaN. */
+  missingCounts?: Record<string, number>;
   /** Pre-treatment covariate columns (the L vector a plasmode source resamples). */
   covariates: string[];
   /** Observed treatment column (0/1), if the dataset carries one. */

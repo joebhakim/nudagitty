@@ -1,4 +1,4 @@
-import type { TreatmentStrategy } from "../../../types";
+import type { TreatmentStrategy } from "../../metadata";
 import type { GMethodArmSummary, GMethodEstimate, GMethodsComparisonConfig, LongitudinalCohort } from "../../types";
 import { matchesStrategy } from "../../internal";
 import { armSummary, difference, weightedOutcomeMean } from "../shared";

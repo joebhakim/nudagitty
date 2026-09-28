@@ -1,5 +1,5 @@
 import type { LongitudinalCohort } from "./types";
-import type { SurvivalOutputSpec, TreatmentStrategy } from "../types";
+import type { SurvivalOutputSpec, TreatmentStrategy } from "./metadata";
 import { quantileEdges } from "../stats/quantile";
 
 // The canonical ESS returns null on degenerate weights; the historical name is kept

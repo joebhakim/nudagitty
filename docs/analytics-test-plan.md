@@ -13,7 +13,7 @@ See [`analytics.md`](analytics.md) for the taxonomy and [`infra/umami/README.md`
 
 ## 1. Privacy contract (automated — the no-banner guarantee)
 
-Run `apps/web/src/analytics.test.ts`. It must assert:
+Run `apps/web/src/app/telemetry/analytics.test.ts`. It must assert:
 
 | Check | Why |
 |---|---|
@@ -31,7 +31,7 @@ the guard has a hole.
 
 ## 2. Structural role classification (automated)
 
-`packages/core/src/structural-role.test.ts` — `structuralRoleOf` must return:
+`packages/core/src/analysis/structural-role.test.ts` — `structuralRoleOf` must return:
 `Brought_to_vet → collider`, `Injury_severity → mediator`, `Fall_height → exposure`,
 `Survival → outcome` (cats); `Severity → confounder` (Simpson). These feed
 `node_selected.role` and `operation_set.classification`, so a wrong role silently

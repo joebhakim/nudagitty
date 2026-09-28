@@ -24,22 +24,23 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        // Two pages: the app, and a standalone chart gallery (deployable to a
-        // gallery.* subdomain). In dev both are served at / and /gallery.html.
+        // The app plus standalone review/explainer artifacts. Vite serves each HTML entry directly in dev
+        // and emits the same path in production.
         main: resolve(root, "index.html"),
         gallery: resolve(root, "gallery.html"),
         "joint-lab": resolve(root, "joint-lab.html"),
         effects: resolve(root, "effects.html"),
-        // Prototype-only: side-by-side design variants for editor chrome (see src/uilab/).
+        dependence: resolve(root, "dependence.html"),
+        modeling: resolve(root, "modeling.html"),
+        "setup-summary": resolve(root, "setup-summary.html"),
+        // Prototype-only: side-by-side design variants for editor chrome (see src/pages/uilab/).
         "ui-lab": resolve(root, "ui-lab.html")
       }
     }
   },
   resolve: {
     alias: {
-      "@nudagitty/core": resolve(root, "../../packages/core/src/index.ts"),
-      "@nudagitty/analysis-worker": resolve(root, "../../packages/analysis-worker/src/index.ts"),
-      "@nudagitty/sim-worker": resolve(root, "../../packages/sim-worker/src/index.ts")
+      "@nudagitty/core": resolve(root, "../../packages/core/src/index.ts")
     }
   },
   server: {

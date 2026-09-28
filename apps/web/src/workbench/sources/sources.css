@@ -1,0 +1,31 @@
+.distribution-source-modal { width: min(1120px, 96vw); max-width: 96vw; padding: 20px; overflow: auto; }
+.distribution-source-grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.8fr); gap: 24px; }
+.distribution-source-modal section { min-width: 0; }
+.distribution-source-modal label { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; }
+.distribution-source-modal select { max-width: 100%; padding: 8px; }
+.distribution-source-modal fieldset { max-height: 220px; overflow: auto; margin: 12px 0; border: 1px solid #cbd5e1; }
+.distribution-source-modal label.distribution-column { flex-direction: row; align-items: center; gap: 8px; }
+.distribution-source-modal p { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.distribution-source-modal [role=alert], .distribution-warning { color: #92400e; }
+.distribution-source-modal [role=status] { color: #0f766e; }
+.distribution-component { border-top: 1px solid #e2e8f0; padding-top: 10px; margin: 10px 0; }
+.distribution-table-scroll { overflow-x: auto; }
+.distribution-summary td { padding: 5px 10px; font-variant-numeric: tabular-nums; }
+.distribution-summary caption { text-align: left; font-size: 12px; }
+.distribution-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.active-distribution-sources { border: 1px solid #99d5ce; background: #f0fdfa; padding: 14px; margin: 12px 0; border-radius: 8px; }
+.active-distribution-sources details { margin: 8px 0; }
+.distribution-plot svg { width: 100%; height: auto; display: block; font-size: 11px; }
+.distribution-pair { display: flex; gap: 12px; }
+.observed-key { color: #64748b; }.generated-key { color: #0f766e; }
+@media(max-width: 700px) { .distribution-source-grid { grid-template-columns: minmax(0, 1fr); } .distribution-source-modal { padding: 12px; } }
+.distribution-results { padding: 12px; overflow-wrap: anywhere; }
+.distribution-results p { font-size: 12px; line-height: 1.5; }
+.distribution-summary-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+.distribution-summary-table td, .distribution-summary-table th { padding: 7px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+.advanced-modeling { position: relative; font-size: 12px; }
+.advanced-modeling[open] { padding: 8px; background: #f8fafc; border: 1px solid #cbd5e1; }
+.copula-cloud-node--distribution .copula-cloud-node-sublabel { font-size: 9px; }
+
+.distribution-source-modal .distribution-column input { width: auto; margin: 0; flex: none; }
+.distribution-source-modal .explanation-modal-header { position: sticky; top: -20px; background: white; z-index: 2; padding: 12px 0; }

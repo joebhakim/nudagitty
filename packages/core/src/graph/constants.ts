@@ -1,13 +1,5 @@
-import type {
-  AdjustmentMethodKind,
-  InterventionKind,
-  LongitudinalEstimandType,
-  LongitudinalVariableRole,
-  MeasurementModelKind,
-  NodeRoleFlags,
-  SimulationDisplayMode,
-  VariableValueType
-} from "../types";
+import type { AdjustmentMethodKind, MeasurementModelKind, NodeRoleFlags, SimulationDisplayMode, VariableValueType } from "./types";
+import type { LongitudinalEstimandType, LongitudinalVariableRole } from "../longitudinal/metadata";
 
 export const GRAPH_DOCUMENT_SCHEMA_VERSION = 2 as const;
 
@@ -70,15 +62,6 @@ export const MEASUREMENT_MODEL_KINDS: ReadonlySet<MeasurementModelKind> = new Se
   "censored",
   "rounded",
   "missing_prone"
-]);
-
-export const INTERVENTION_KINDS: ReadonlySet<InterventionKind> = new Set([
-  "none",
-  "hard_do",
-  "soft_shift",
-  "stochastic",
-  "policy",
-  "manual_override"
 ]);
 
 export const SIMULATION_DISPLAY_MODES: ReadonlySet<SimulationDisplayMode> = new Set([

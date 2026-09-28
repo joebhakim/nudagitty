@@ -1,28 +1,23 @@
-import { normalizeGraphDocumentMetadata } from "../../graph";
-import type { GraphDocument, TreatmentStrategy } from "../../types";
-import type {
-  GMethodEstimate,
-  GMethodsComparison,
-  GMethodsComparisonConfig,
-  LongitudinalCohort,
-  StrategyEvaluation
-} from "../types";
-import { simulateLongitudinalCohort, validateLongitudinalMetadata } from "../extract";
-import { evaluateTreatmentStrategy, summarizeStrategySupport } from "../survival";
-import { fitLinearModel } from "./fit";
+import { normalizeGraphDocumentMetadata } from "../../graph/index";
 import { predictLinear } from "../../stats/linalg";
-import { weightedOutcomeMean } from "./shared";
-import { naiveEstimate } from "./estimators/naive";
-import { stratifiedEstimate } from "./estimators/stratified";
+import type { LegacyGraphDocument } from "../../compatibility/types";
+import type { TreatmentStrategy } from "../metadata";
+import { simulateLongitudinalCohort, validateLongitudinalMetadata } from "../extract";
+import { assignedTreatmentValue, effectiveSampleSize, isUncensored } from "../internal";
+import { evaluateTreatmentStrategy, summarizeStrategySupport } from "../survival";
+import type { GMethodEstimate, GMethodsComparison, GMethodsComparisonConfig, LongitudinalCohort, StrategyEvaluation } from "../types";
+import { aipwEstimate } from "./estimators/aipw";
+import { gEstimationEstimate } from "./estimators/gEstimation";
 import { gFormulaEstimate } from "./estimators/gFormula";
 import { ipwEstimate } from "./estimators/ipw";
-import { gEstimationEstimate } from "./estimators/gEstimation";
-import { outcomeRegressionEstimate } from "./estimators/outcomeRegression";
 import { matchingEstimate } from "./estimators/matching";
-import { aipwEstimate } from "./estimators/aipw";
-import { assignedTreatmentValue, effectiveSampleSize, isUncensored } from "../internal";
+import { naiveEstimate } from "./estimators/naive";
+import { outcomeRegressionEstimate } from "./estimators/outcomeRegression";
+import { stratifiedEstimate } from "./estimators/stratified";
+import { fitLinearModel } from "./fit";
+import { weightedOutcomeMean } from "./shared";
 
-export function compareLongitudinalGMethods(document: GraphDocument, config: GMethodsComparisonConfig): GMethodsComparison | null {
+export function compareLongitudinalGMethods(document: LegacyGraphDocument, config: GMethodsComparisonConfig): GMethodsComparison | null {
   const fullMetadata = normalizeGraphDocumentMetadata(document.metadata);
   const metadata = fullMetadata.longitudinal;
   const strategies = config.strategies ?? resolveStrategies(metadata.treatmentStrategies, config.strategyIds);
@@ -95,7 +90,7 @@ function standardizedOutcomeModelMean(cohort: LongitudinalCohort, config: Pick<G
   return weightTotal > 0 ? total / weightTotal : null;
 }
 
-function inferredTimeVaryingCovariates(document: GraphDocument, treatmentVariables: string[], outcome: string): string[] {
+function inferredTimeVaryingCovariates(document: LegacyGraphDocument, treatmentVariables: string[], outcome: string): string[] {
   const treatmentSet = new Set(treatmentVariables);
   return Object.entries(normalizeGraphDocumentMetadata(document.metadata).longitudinal.variables)
     .filter(([id, variable]) => id !== outcome && !treatmentSet.has(id) && (variable.role === "baseline" || variable.role === "time_varying_confounder"))

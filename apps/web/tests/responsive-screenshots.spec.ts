@@ -1,22 +1,23 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { EXAMPLES } from "@nudagitty/core";
 
 // Reusable responsive-screenshot tool. Drives the running app to a target view
 // and captures it at four representative screen sizes — a current mainline
 // iPhone (real mobile emulation), a 1440 laptop, 1080p, and native 4K — so a
 // major change can be eyeballed across the layout spectrum in one command.
 //
-//   npm run screenshots:responsive            # cats Pro view, default
-//   SHOT_EXAMPLE="Simpson" SHOT_MODE=demo npm run screenshots:responsive
+//   npm run screenshots:responsive            # cats view, default
+//   SHOT_EXAMPLE="simpson-severity" npm run screenshots:responsive
 //   SHOT_NAME=edge-editor SHOT_SELECTOR=".connection-editor" npm run screenshots:responsive
 //
-// Env knobs: SHOT_NAME (file prefix), SHOT_EXAMPLE ("" to skip), SHOT_MODE
-// (pro|demo), SHOT_SELECT_NODE (0 to skip), SHOT_SELECTOR (one element instead
+// Env knobs: SHOT_NAME (file prefix), SHOT_EXAMPLE ("" to skip),
+// SHOT_SELECT_NODE (0 to skip), SHOT_SELECTOR (one element instead
 // of the viewport), SHOT_FULLPAGE (1), SHOT_BASE_URL.
 
-const BASE_URL = process.env.SHOT_BASE_URL ?? "http://127.0.0.1:5173";
+const BASE_URL = process.env.SHOT_BASE_URL ?? `http://127.0.0.1:${process.env.NUDAGITTY_E2E_PORT ?? 5173}`;
 const OUTPUT_ROOT = path.join(process.cwd(), "screenshots", "responsive");
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
@@ -35,7 +36,6 @@ const SIZES = [
 const SHOT = {
   name: process.env.SHOT_NAME ?? "responsive",
   example: process.env.SHOT_EXAMPLE ?? "Falling-cats",
-  mode: (process.env.SHOT_MODE ?? "pro").toLowerCase(),
   selectNode: process.env.SHOT_SELECT_NODE !== "0",
   selector: process.env.SHOT_SELECTOR ?? "",
   fullPage: process.env.SHOT_FULLPAGE === "1"
@@ -45,41 +45,37 @@ test.skip(process.env.NUDAGITTY_RESPONSIVE !== "1", "Set NUDAGITTY_RESPONSIVE=1 
 test.describe.configure({ mode: "serial" });
 
 async function prepare(page: Page) {
-  await page.goto(BASE_URL);
-  await page.waitForTimeout(300);
+  const exactExample = EXAMPLES.find((example) => example.id === SHOT.example);
+  const route = exactExample ? `/examples/${exactExample.id.replace(/^wip-/, "")}` : "";
+  await page.goto(`${BASE_URL}${route}`);
+  await expect(page.getByLabel("Editable causal graph")).toBeVisible();
 
-  if (SHOT.mode === "pro") {
-    const pro = page.getByRole("button", { name: "Pro" });
-    if (await pro.isVisible().catch(() => false)) {
-      await pro.click().catch(() => {});
-      await page.waitForTimeout(200);
-    }
-  }
-
-  if (SHOT.example) {
-    await page.getByLabel("Examples").click().catch(() => {});
-    await page.waitForTimeout(200);
-    await page.locator(".example-menu-popover").getByRole("menuitem").filter({ hasText: SHOT.example }).first().click().catch(() => {});
-    await page.waitForTimeout(500);
+  if (SHOT.example && !exactExample) {
+    await page.getByLabel("Examples", { exact: true }).click();
+    await page.getByPlaceholder("Search examples — dose, longitudinal, outcomes…").fill(SHOT.example);
+    await page.locator(".example-menu-popover").getByRole("menuitem").filter({ hasText: SHOT.example }).first().click();
+    await expect(page.getByLabel("Examples", { exact: true })).toContainText(SHOT.example);
   }
 
   if (SHOT.selectNode) {
-    const nodes = page.locator(".react-flow__node");
-    const count = await nodes.count().catch(() => 0);
-    for (let i = 0; i < count; i += 1) {
-      await nodes.nth(i).click({ force: true }).catch(() => {});
-      await page.waitForTimeout(120);
-      if (await page.locator(".operation-estimand, .completed-output-card").first().isVisible().catch(() => false)) break;
-    }
-    await page.waitForTimeout(300);
+    await page.getByRole("button", { name: "Fit View", exact: true }).click();
+    await page.locator(".react-flow__node").first().click();
+    await expect(page.locator(".selection-editor").first()).toBeVisible();
   }
+  await expect(page.locator(".canvas-computation-status")).toHaveCount(0, { timeout: 20_000 });
+  await page.evaluate(() => document.fonts.ready);
+  const literatureFigure = page.locator(".literature-figure").first();
+  if (await literatureFigure.count()) await literatureFigure.waitFor({ state: "visible", timeout: 20_000 });
 }
 
 test("responsive screenshots across screen sizes", async ({ browser }) => {
+  test.setTimeout(120_000);
   mkdirSync(OUTPUT_ROOT, { recursive: true });
   for (const size of SIZES) {
     const context = await browser.newContext({ baseURL: BASE_URL, ...size.context });
     const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
     await prepare(page);
     const file = path.join(OUTPUT_ROOT, `${SHOT.name}-${size.id}.png`);
     if (SHOT.selector) {
@@ -87,6 +83,7 @@ test("responsive screenshots across screen sizes", async ({ browser }) => {
     } else {
       await page.screenshot({ path: file, fullPage: SHOT.fullPage });
     }
+    expect(errors).toEqual([]);
     // eslint-disable-next-line no-console
     console.log(`saved ${file}`);
     await context.close();

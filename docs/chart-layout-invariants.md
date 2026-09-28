@@ -5,7 +5,7 @@ to verify a layout change actually renders, not just that a label string updated
 
 ## The layout primitive: `chartFrame`
 
-`apps/web/src/charts/chartFrame.ts` is a margin-convention layout helper. Instead
+`apps/web/src/shared/charts/chartFrame.ts` is a margin-convention layout helper. Instead
 of hand-computing pixel offsets (`plot.left = 54`, `height = axisY + 34`), a chart
 **declares** what each edge needs and gets back the inner plot rect, anchor
 positions for ticks/titles, and linear scales:
@@ -79,9 +79,9 @@ needs the label, and it isn't subject to the same vertical crunch.
 ## Verifying a layout change
 
 Per `CLAUDE.md`: confirm the **actual rendered output**, not that a string updated.
-Two complementary loops, both throwaway and deleted afterward:
+Use the retained gallery and geometry checks:
 
-- **The gallery** (`apps/web/gallery.html`, hosted at the gallery subdomain) renders
+- **The gallery** (`apps/web/gallery.html`) renders
   every chart × data boundary × container size, each subplot tagged with a stable
   two-letter code (AA, AB, …) for quick referencing.
 - **Invariant check** (`npm run gallery:check`, `tests/gallery.spec.ts`) walks every
@@ -93,16 +93,6 @@ Two complementary loops, both throwaway and deleted afterward:
 Measure, don't eyeball: a label can sit 9px inside the box (no clip) yet still look
 cramped because of an unrelated problem (too few ticks). Read the geometry —
 `getBoundingClientRect()` of the text vs the `.g-chart` box — before concluding.
-
-## TODO
-
-- [ ] **Set up mathematical auto-checks for layout health.** Today `gallery:check`
-      only catches hard geometry overflow. We should add invariants for: clipping
-      (any glyph/mark past its frame), minimum padding/margins, whitespace ratios
-      (chart shouldn't be mostly empty band), and **resolution/legibility ratios**
-      (font size vs container, mark size vs container — flag anything too small to
-      read). These would run across the full gallery variation space and the app
-      sample, turning "looks off" into a failing assertion. Later.
 
 ## Color vocabulary (one meaning per color)
 
@@ -120,3 +110,17 @@ prompted this). `charts/chartColors.ts` is the single source, split into two axe
 So: effect-by-treatment uses the method axis (gray/ochre/blue); effect-by-moderator uses the subgroup
 axis (slate marginal + violet ramp). Stratified small-multiples carry no series color. Add new groups via
 `subgroupColor`, never by reaching back into the reserved method tokens.
+
+
+## Distribution layers and units
+
+`stats/viz.histogram` owns finite-sample bin assignment. Unit weights produce counts;
+`1/n` produces probability mass per bin; `1/(n × binWidth)` produces density. Callers
+choose the units explicitly. Do not overlay a density curve on unscaled count bars.
+
+Source-node mini-plots compare observed density bars with fitted **unconditional marginal**
+densities. These retain the observed rows and active fitted parameters when the simulation is
+intervened on or filtered. The source results panel instead compares observations with current
+generated rows. Advanced predictive checks compare observations with complete replicated data.
+Ordinary SEM mini-plots describe generated samples and any available analytic distribution.
+These are different questions; shared binning does not make their inputs interchangeable.

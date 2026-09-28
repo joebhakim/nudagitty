@@ -5,15 +5,20 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": {
-      "@nudagitty/core": ["../../packages/core/src"],
-      "@nudagitty/analysis-worker": ["../../packages/analysis-worker/src"],
-      "@nudagitty/sim-worker": ["../../packages/sim-worker/src"]
+      "@nudagitty/core": [
+        "../../packages/core/src"
+      ]
     }
   },
   "references": [
-    { "path": "../../packages/core" },
-    { "path": "../../packages/analysis-worker" },
-    { "path": "../../packages/sim-worker" }
+    {
+      "path": "../../packages/core"
+    }
   ],
-  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
 }

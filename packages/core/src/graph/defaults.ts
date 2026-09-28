@@ -1,20 +1,7 @@
-import type {
-  EdgeKind,
-  EdgeMechanism,
-  EdgeMechanismKind,
-  GraphDocumentMetadata,
-  GraphDocument,
-  GraphModel,
-  GraphNode,
-  NodeDistribution,
-  NodeMechanism,
-  NodeRoleFlags,
-  Point,
-  VariableModel
-} from "../types";
-import { DEFAULT_ROLES, GRAPH_DOCUMENT_SCHEMA_VERSION } from "./constants";
-import { cloneEdge, cloneNode } from "./clone";
-import { defaultSimulationSpec } from "./manipulate";
+import type { EdgeKind, GraphNode, NodeRoleFlags, Point, VariableModel } from "./types";
+import type { EdgeMechanism, EdgeMechanismKind, NodeDistribution, NodeMechanism, NodeResponseLaw } from "../simulation/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import { DEFAULT_ROLES } from "./constants";
 
 export function roles(overrides: Partial<NodeRoleFlags> = {}): NodeRoleFlags {
   return { ...DEFAULT_ROLES, ...overrides };
@@ -33,12 +20,6 @@ export function defaultVariableModel(): VariableModel {
       missingRate: 0,
       lowerLimit: null,
       upperLimit: null
-    },
-    intervention: {
-      kind: "none",
-      value: 0,
-      shift: 0,
-      probability: 0.5
     },
     simulation: {
       mode: "single_draw",
@@ -65,7 +46,8 @@ export function defaultGraphDocumentMetadata(): GraphDocumentMetadata {
     },
     sources: [],
     pins: [],
-    authored: []
+    authored: [],
+    causal: { status: "partial", completeFor: [], edgeAssertions: {} }
   };
 }
 
@@ -107,6 +89,34 @@ export function defaultNodeMechanism(node: GraphNode): NodeMechanism {
   };
 }
 
+/** Canonical equation default for schema-v4 authoring. The older helper remains the v2 compatibility default. */
+export function defaultResponseNodeMechanism(node: GraphNode): NodeMechanism {
+  const value = node.roles.exposure ? 1 : 0;
+  return {
+    response: defaultResponseLaw(node.variable.valueType),
+    distribution: { kind: "constant", value },
+    intercept: value,
+    noise: defaultNoise(),
+    combiner: "additive",
+    interactions: []
+  };
+}
+
+export function defaultResponseLaw(kind: VariableModel["valueType"]): NodeResponseLaw {
+  if (kind === "binary") return { kind: "bernoulli", probability: "logit" };
+  if (kind === "count") return { kind: "poisson" };
+  if (kind === "positive") return { kind: "lognormal", logSd: 1 };
+  if (kind === "semicontinuous") return {
+    kind: "two_part",
+    gate: { intercept: 0, coefficients: {} },
+    amount: { kind: "lognormal", logSd: 1 }
+  };
+  if (kind === "proportion") return { kind: "beta", precision: 4 };
+  if (kind === "ordinal") return { kind: "ordinal_logit", thresholds: [-0.69314718056, 0.69314718056] };
+  if (kind === "categorical") return { kind: "categorical_softmax", baselines: [0, 0, 0] };
+  return { kind: "normal", sd: 1 };
+}
+
 export function defaultEdgeMechanism(kind: EdgeMechanismKind = "linear"): EdgeMechanism {
   return {
     kind,
@@ -140,22 +150,5 @@ export function createNode(id: string, position: Point, roleOverrides: Partial<N
     position,
     roles: roles(roleOverrides),
     variable: defaultVariableModel()
-  };
-}
-
-export function createGraphDocument(graph?: Partial<GraphModel>, title = "Untitled model"): GraphDocument {
-  const model: GraphModel = {
-    kind: graph?.kind ?? "dag",
-    nodes: graph?.nodes ? graph.nodes.map(cloneNode) : [],
-    edges: graph?.edges ? graph.edges.map(cloneEdge) : []
-  };
-  return {
-    schemaVersion: GRAPH_DOCUMENT_SCHEMA_VERSION,
-    id: `model-${Math.random().toString(36).slice(2, 10)}`,
-    title,
-    graph: model,
-    simulation: defaultSimulationSpec(model),
-    metadata: defaultGraphDocumentMetadata(),
-    updatedAt: nowIso()
   };
 }

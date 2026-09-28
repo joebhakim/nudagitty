@@ -43,3 +43,9 @@ export function formatWeightedCount(value: number): string {
 // NaN-guarded clamp this module historically exposed as `clamp`, and `coerceBinary`
 // is byte-identical to the local copy that used to live here.
 export { clampFinite as clamp, coerceBinary } from "@nudagitty/core";
+
+export function roundToStep(value: number, step: number): number {
+  if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0) return value;
+  const decimals = step >= 1 ? 0 : Math.min(6, Math.ceil(Math.abs(Math.log10(step))));
+  return Number(value.toFixed(decimals));
+}

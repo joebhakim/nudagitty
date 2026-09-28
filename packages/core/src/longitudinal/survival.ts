@@ -1,14 +1,6 @@
-import { runIntervenedEmpiricalSimulation } from "../simulation";
-import type { GraphDocument, SurvivalOutputSpec, TreatmentStrategy } from "../types";
-import type {
-  GMethodsComparisonConfig,
-  LongitudinalCohort,
-  MethodSurvivalCurve,
-  PersonTimeRow,
-  StrategyEvaluation,
-  StrategySupportSummary,
-  SurvivalCurvePoint
-} from "./types";
+import { runIntervenedEmpiricalSimulation } from "../simulation/index";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { SurvivalOutputSpec, TreatmentStrategy } from "./metadata";
 import {
   asBinary,
   assignedTreatmentValue,
@@ -22,6 +14,15 @@ import {
   survivalEventVariables,
   treatmentHistory
 } from "./internal";
+import type {
+  GMethodsComparisonConfig,
+  LongitudinalCohort,
+  MethodSurvivalCurve,
+  PersonTimeRow,
+  StrategyEvaluation,
+  StrategySupportSummary,
+  SurvivalCurvePoint
+} from "./types";
 
 // Per-row IPW weight for following `strategy` (stabilized treatment × censoring), 0 for
 // rows whose observed history does not follow it. Mirrors weightedIpwArm's weighting so
@@ -77,7 +78,7 @@ export function observedMethodSurvivalCurves(cohort: LongitudinalCohort, spec: S
   };
 }
 
-export function evaluateTreatmentStrategy(document: GraphDocument, strategy: TreatmentStrategy, outcome: string): StrategyEvaluation {
+export function evaluateTreatmentStrategy(document: LegacyGraphDocument, strategy: TreatmentStrategy, outcome: string): StrategyEvaluation {
   const treatmentVariables = strategyTreatmentVariables(strategy);
   const treatmentSet = new Set(treatmentVariables);
   const result = runIntervenedEmpiricalSimulation(document.graph, {

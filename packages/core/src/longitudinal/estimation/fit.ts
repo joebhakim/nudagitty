@@ -1,4 +1,4 @@
-import type { TreatmentStrategy } from "../../types";
+import type { TreatmentStrategy } from "../metadata";
 import type { CovariateBasis, LongitudinalCohort } from "../types";
 import { asBinary, assignedTreatmentValue } from "../internal";
 import { sigmoid } from "../../stats/links";

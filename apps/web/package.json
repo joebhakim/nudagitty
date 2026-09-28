@@ -10,12 +10,12 @@
     "screenshots:examples": "NUDAGITTY_SCREENSHOTS=1 playwright test tests/example-screenshots.spec.ts --workers=1",
     "screenshots:responsive": "NUDAGITTY_RESPONSIVE=1 playwright test tests/responsive-screenshots.spec.ts --workers=1",
     "gallery:check": "NUDAGITTY_GALLERY=1 playwright test tests/gallery.spec.ts --workers=1",
-    "app-states:check": "NUDAGITTY_APPSTATES=1 playwright test tests/app-states.spec.ts --workers=1",
-    "test:e2e": "playwright test"
+    "oracle:simulation": "NUDAGITTY_A6=1 playwright test tests/simulation-oracle.spec.ts --workers=1",
+    "oracle:authoring": "NUDAGITTY_B4=1 playwright test tests/authoring-resolution-oracle.spec.ts --workers=1",
+    "test:e2e": "playwright test",
+    "screenshots:uilab": "NUDAGITTY_UILAB=1 playwright test tests/uilab-shot.spec.ts --workers=1"
   },
   "dependencies": {
-    "@nudagitty/analysis-worker": "0.1.0",
-    "@nudagitty/core": "0.1.0",
-    "@nudagitty/sim-worker": "0.1.0"
+    "@nudagitty/core": "0.1.0"
   }
 }

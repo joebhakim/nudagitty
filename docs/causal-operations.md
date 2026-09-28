@@ -1,31 +1,31 @@
 # Causal operations: intervene, select, condition, adjust
 
-Nudagitty distinguishes four operations you can apply to a variable `V` when reading a
-relationship between an exposure `X` and an outcome `Y`. They are technically distinct in
-causal inference, and the app keeps them distinct on **two orthogonal axes**.
+Nudagitty distinguishes scenario transformations from analysis views. Intervention and sample
+selection change the simulated world or observed population. Stratification and adjustment change
+how a particular causal question is read. They are not mutually exclusive per-node "roles."
 
-## The two axes
+## The two domains
 
-- **Axis A — graphical conditioning membership.** Does `V` enter the conditioning set used
-  for d-separation? `select`, `condition`, and `adjust` all do; `intervene` does not
-  (it mutates the graph instead). On this axis the three conditioning operations are
-  *identical* — they block non-colliders and **open colliders** exactly alike. This is why
-  `analysis.ts` historically lumped them into one `conditioned` set.
+- **Scenario.** `do(V=v)` enters `ScenarioSpec.overrides`; sample inclusion enters
+  `ScenarioSpec.selections`. These transformations apply to the generated or observed population
+  independently of which exposure–outcome question is in focus.
 
-- **Axis B — estimand operation.** *What number* the operation produces, and over what
-  population. Here the three conditioning operations diverge sharply.
+- **Analysis.** A question declares treatment node(s) and one outcome. Its view is crude,
+  stratified, adjusted, or instrumental. Stratification and adjustment carry an explicit set of
+  observed, non-endpoint covariates. The plan is scoped to that question rather than stored on the
+  covariate nodes.
 
 | Operation | Estimand (formal) | Strata of V used | Re-marginalize over V? | Population | Intent |
 |---|---|---|---|---|---|
 | **Intervene** `do(V=v)` | `P(Y \| do(V=v))` | — | — | counterfactual | manipulate the system |
 | **Select** on `V=v` | `P(Y \| X, V=v)` | one (`v`); complement **unobservable** | No | the selected sub-population | sampling / a bias to expose |
-| **Condition** on `V` | `{ P(Y \| X, V=v) }` for each `v`, shown **separately** | all, kept apart | No | each stratum | a diagnostic |
+| **Stratify** on `V` | `{ P(Y \| X, V=v) }` for each `v`, shown **separately** | all, kept apart | No | each stratum | a diagnostic |
 | **Adjust** for `V` | `Σ_v P(Y \| X, v) · P(v)` | all, **combined** | **Yes** | the whole population | backdoor identification |
 
 ### Precise relationships
 
-- **Conditioning** is the primitive: hold/stratify `V`. Selection and adjustment are
-  *specific uses* of conditioning.
+- **Conditioning** is the graphical primitive: hold/stratify `V`. Selection and adjustment are
+  specific uses of conditioning, but they live in different application domains.
 - **Selection** is conditioning on **one** level as a *sample-inclusion* criterion. You keep
   only `V=v`; the complement is not merely ignored, it is **unobserved** (it never entered
   the data). You stay inside the sub-population — no re-marginalization.
@@ -60,14 +60,18 @@ variable is classified against the target estimand as one of:
 
 ## How this maps onto the data model
 
-- `intervene` → `SimulationSpec.overrides` (the value, with incoming edges cut).
-- `select` → `SimulationSpec.selections` (a `SimulationSelectionCondition`; one stratum).
-- `condition` / `adjust` → the variable's `adjustment` bins/cutpoints; `condition` shows the
-  strata, `adjust` standardizes them.
-- The single source of truth is `VariableModel.analysisOperation`
-  (`"none" | "intervene" | "select" | "condition" | "adjust"`). The legacy
-  `roles.adjusted` / `roles.selected` booleans are derived from it for compatibility.
-- `exposure` / `outcome` / `latent` remain **structural roles**, orthogonal to the operation.
+- `AnalysisIntent.questionSpace` owns the exposure- and outcome-candidate pools. A node may be in
+  both pools, but self-questions are excluded.
+- `AnalysisIntent.plans` stores one normalized plan for every atomic exposure–outcome question.
+  Older or partial documents receive a complete crude default when they are hydrated.
+- An adjusted or stratified plan owns its covariate set and any covariate encoding such as bins.
+- Each plan owns its pair-scoped outcome-model specification. Its active adjustment terms are reconciled
+  to that plan's covariates; estimator settings never live on `VariableModel` or in a separate sidecar.
+- `ScenarioSpec.overrides` owns interventions.
+- `ScenarioSpec.selections` owns sample-inclusion conditions.
+- Current authoring graphs persist no exposure/outcome/adjusted/selected/instrument decoration. The v2
+  compatibility projection derives those flags for legacy computation modules at one boundary.
+- `VariableModel` describes the variable itself; it has no `analysisOperation`.
 
 ## Reading the output
 

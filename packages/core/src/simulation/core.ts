@@ -1,33 +1,30 @@
-import { topologicalOrder } from "../analysis";
-import { createSeededRandomSource, sampleDistribution } from "../distributions";
-import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import { registerRuntimeDataset } from "../datasets";
-import type {
-  EdgeMechanism,
-  GraphModel,
-  NodeDistribution,
-  NodeMechanism,
-  SimulatedAnalyticDistribution,
-  SimulatedNodeState,
-  SimulationConditioningSummary,
-  SimulationResult,
-  SimulationSpec,
-  VariableModel
-} from "../types";
-import { buildLinearGaussianJoint, conditionLinearGaussianJoint } from "./analytic";
-import { compileModel, runCompiledForward } from "./compiled";
+import { copulaInertReason, labelOf } from "../model/sources/copulaPolicy";
+import type { ModelDocument, ScenarioSpec } from "../model/types";
+import type { InferenceRunArtifact } from "../probabilistic/types";
+import type { ResolutionExecution } from "../resolution/resolvedDgp";
+import { resolveDgp } from "../resolution/resolveDgp";
+import { drawCopulaBlockSample } from "../stats/copula/vine";
+import { createSeededRandomSource } from "../stats/distributions";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { NodeDistribution, SimulatedAnalyticDistribution, SimulatedNodeState, SimulationConditioningSummary, SimulationResult, SimulationSpec } from "./types";
+import { buildPreparedLinearGaussianJointResult, conditionPreparedLinearGaussianJointResult } from "./analytic";
+import { firstCapabilityReason } from "./capabilities";
+import { compilePreparedModelResult, runCompiledForward } from "./compiled";
 import {
-  activeSelectionConditions,
   computeEffectiveSampleSize,
   emptyConditioningSummary,
   primaryConditioningMethod,
   requestedInferenceMode,
   shouldApplyAnalyticInference
 } from "./conditioning";
-import { empiricalDistribution, emptyEmpiricalDistribution, simulateEmpiricalDistributions } from "./empirical";
-import type { StructuralContribution } from "./interpreter";
-import { coerceVariableValue, edgeContribution, finalizeNodeValue, gateProbability, interactionContribution, plasmodePassthroughMechanism, sampleRootValue } from "./interpreter";
-import { empiricalSampleSize } from "./math";
+import { empiricalDistribution, emptyEmpiricalDistribution, simulatePreparedEmpiricalDistributions } from "./empirical";
+import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";
+import type { RootValueProvider } from "./evaluator";
+import { evaluatePreparedNode } from "./evaluator";
+import { runPreparedInterpretedForward } from "./forward";
+import type { PreparedDgp, PreparedNode } from "./prepare";
+import { bindExecutionScenario, prepareDgp, prepareLegacyDgp } from "./prepare";
+import { createScenarioValueProvider } from "./scenarioSources";
 
 export interface SimulationInterventionContext {
   nodeId: string;
@@ -39,21 +36,65 @@ export interface SimulationInterventionContext {
 export type SimulationIntervention = (context: SimulationInterventionContext) => number | null | undefined;
 
 export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?: SimulationResult): SimulationResult {
-  // Spec-carried datasets (imported CSVs) → the runtime registry, so `table_lookup` resolves them
-  // here — including in a worker thread, which has its own module instance and empty global registry.
-  if (spec.datasets) for (const [name, dataset] of Object.entries(spec.datasets)) registerRuntimeDataset(name, dataset);
-  const diagnostics: string[] = [];
-  if (graph.kind !== "dag" && graph.kind !== "digraph") diagnostics.push("Simulation is only enabled for DAG-like graphs.");
-  if (graph.edges.some((edge) => edge.kind !== "directed")) diagnostics.push("Simulation ignores non-directed edges.");
-  const activeGraph = {
-    ...graph,
-    edges: graph.edges.filter((edge) => edge.kind === "directed" && normalizeEdgeMechanism(spec.edges[edge.id]).enabled)
-  };
-  const disabledCount = graph.edges.filter((edge) => edge.kind === "directed" && !normalizeEdgeMechanism(spec.edges[edge.id]).enabled).length;
-  if (disabledCount > 0) diagnostics.push(`${disabledCount} disabled directed edge${disabledCount === 1 ? " is" : "s are"} omitted.`);
-  const order = topologicalOrder(activeGraph);
-  if (!order) {
-    diagnostics.push("Simulation disabled because the enabled directed graph contains a cycle.");
+  return runPreparedSimulation(prepareLegacyDgp(graph, spec), spec, previous);
+}
+
+/** Resolved execution entry point. Resolution errors are surfaced without blocking graph-only analysis. */
+export function runResolvedSimulation(
+  resolution: ResolutionExecution,
+  scenario: ScenarioSpec,
+  previous?: SimulationResult,
+  externalProvider?: RootValueProvider
+): SimulationResult {
+  if (!resolution.ok) {
+    return unavailableSimulationResult(scenario.seed, [
+      "Simulation disabled because the DGP is unresolved.",
+      ...resolution.diagnostics.map((item) => item.message)
+    ], previous);
+  }
+  const prepared = bindExecutionScenario(prepareDgp(resolution.dgp), scenario);
+  return runPreparedSimulation(prepared, prepared.spec, previous, externalProvider);
+}
+
+/** Canonical document entry point, including graph-native factor sources and fitted-run bindings. */
+export function runGraphDocumentSimulation(
+  document: ModelDocument,
+  artifacts: Readonly<Record<string, InferenceRunArtifact>> = {},
+  previous?: SimulationResult
+): SimulationResult {
+  const executable = document.scenario.generatedRows && document.scenario.generatedRows > 0
+    ? {
+        ...document,
+        scenario: {
+          ...document.scenario,
+          nodeViews: Object.fromEntries(Object.entries(document.scenario.nodeViews).map(([nodeId, view]) => [
+            nodeId,
+            { ...view, sampleSize: Math.max(1, Math.trunc(document.scenario.generatedRows!)) }
+          ]))
+        }
+      }
+    : document;
+  const scenarioProvider = createScenarioValueProvider(executable, artifacts);
+  if (scenarioProvider.blocked) {
+    return unavailableSimulationResult(document.scenario.seed, [
+      "Simulation disabled because an active scenario value source is unavailable.",
+      ...scenarioProvider.diagnostics
+    ], previous);
+  }
+  const result = runResolvedSimulation(resolveDgp(executable).execution, executable.scenario, previous, scenarioProvider.provider);
+  result.diagnostics.push(...scenarioProvider.diagnostics);
+  return result;
+}
+
+function runPreparedSimulation(
+  prepared: PreparedDgp,
+  spec: SimulationSpec,
+  previous?: SimulationResult,
+  externalProvider?: RootValueProvider
+): SimulationResult {
+  const { activeGraph, order } = prepared;
+  const diagnostics = [...prepared.diagnostics];
+  if (!prepared.valid) {
     return {
       seed: spec.seed,
       values: previous?.values ?? {},
@@ -65,73 +106,68 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
     };
   }
   const rng = createSeededRandomSource(spec.seed || 1);
-  const nodesById = new Map(activeGraph.nodes.map((node) => [node.id, node]));
   const values: Record<string, number> = {};
   const analyticByNode = new Map<string, SimulatedAnalyticDistribution | null>();
   const contributions: Record<string, number> = {};
-  for (const id of order) {
-    const mechanism = normalizeNodeMechanism(spec.nodes[id]);
-    const variable = normalizeVariableModel(nodesById.get(id)?.variable);
-    if (Object.hasOwn(spec.overrides, id)) {
-      const value = coerceVariableValue(spec.overrides[id] ?? 0, variable);
-      values[id] = value;
-      analyticByNode.set(id, analyticConstant(value, "hard do intervention"));
-      continue;
-    }
-    const parents = directedParents(activeGraph, id);
-    if (parents.length === 0) {
-      const analytic = analyticDistribution(mechanism.distribution, "root distribution");
-      const value = sampleRootValue(mechanism.distribution, variable, rng);
-      values[id] = variable.valueType === "distributional" ? distributionProjection(analytic, value) : value;
-      analyticByNode.set(id, analytic);
-      continue;
-    }
-    let value = mechanism.intercept;
-    const nodeContributions: StructuralContribution[] = [];
-    let lookupContribution: number | null = null;
-    const parentMechanisms: Record<string, EdgeMechanism> = {};   // the gate needs each parent's basis
-    for (const parent of parents) {
-      const edge = activeGraph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === id);
-      if (!edge) continue;
-      const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-      if (!edgeMechanism.enabled) continue;
-      parentMechanisms[parent] = edgeMechanism;
-      const contribution = edgeContribution(values[parent] ?? 0, edgeMechanism);
-      contributions[edge.id] = contribution;
-      const absorbing = edgeMechanism.kind === "absorbing";
-      nodeContributions.push({ value: contribution, absorbing });
-      if (edgeMechanism.kind === "table_lookup") lookupContribution = contribution;
-      if (!absorbing) value += contribution;
-    }
-    // Plasmode: a node read from data (a table_lookup edge, no interactions) IS the cell value — ignore the
-    // other structural edges (the causal DAG for adjustment, not a regenerating model) AND the node's own
-    // intercept/noise/combiner (a stale fitted marginal must not be added on top). Matches compiled.
-    const rawLookup = lookupContribution !== null && mechanism.interactions.length === 0;
-    const mech = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
-    if (rawLookup) value = lookupContribution!;
-    const interaction = interactionContribution(values, mech);
-    const noise = sampleDistribution(mech.noise, rng);
-    value += interaction + noise;
-    const analytic = analyticForStructuralNode(activeGraph, id, spec, mech, analyticByNode);
-    const gateProb = variable.valueType === "semicontinuous" ? gateProbability(mech, values, parentMechanisms) : 1;
-    const finalized = finalizeNodeValue(value, mech, variable, nodeContributions, mech.intercept + interaction + noise, rng, false, gateProb, noise, rawLookup);
-    values[id] = variable.valueType === "distributional" ? distributionProjection(analytic, finalized) : finalized;
+
+  // THE SINGLE DRAW IS NOW COUPLED. It never was: runSimulation contained no reference to copulaBlocks, so
+  // the scalar on each node chip was drawn INDEPENDENTLY from its marginal while the histogram beside it —
+  // from simulateEmpiricalDistributions — was coupled. The chip and its own plot disagreed about the joint.
+  // (This costs no golden churn: the empirical distributions run on their own rng stream.)
+  const blockDraw: Record<string, number> = {};
+  if (prepared.preparedCopulaBlocks.length > 0) {
+    for (const preparedBlock of prepared.preparedCopulaBlocks) Object.assign(blockDraw, drawCopulaBlockSample(preparedBlock, rng));
+  }
+  const rootProvider = composeRootProviders(externalProvider, composeRootProviders(
+    ({ nodeId }) => Object.hasOwn(blockDraw, nodeId) ? blockDraw[nodeId] : undefined,
+    createEmpiricalValueProvider(prepared.empiricalBlocks, rng, "representative")
+  ));
+
+  for (const preparedNode of prepared.nodes) {
+    const { id, mechanism, variable } = preparedNode;
+    const evaluated = evaluatePreparedNode(preparedNode, values, {
+      realization: "representative",
+      sampleIndex: 0,
+      rng,
+      overrides: spec.overrides,
+      rootProvider,
+      traceContributions: true
+    });
+    for (const contribution of evaluated.contributions ?? []) contributions[contribution.edgeId] = contribution.value;
+
+    const analytic = evaluated.source === "hard_override"
+      ? analyticConstant(evaluated.value, "hard do intervention")
+      : evaluated.source === "root_provider" || evaluated.source === "empirical"
+        ? null
+        : analyticForEquationNode(preparedNode, analyticByNode);
+    const authored = evaluated.source === "equation";
+    values[id] = authored && variable.valueType === "distributional"
+      ? distributionProjection(analytic, evaluated.value)
+      : evaluated.value;
     analyticByNode.set(id, analytic);
   }
-  const selectionConditions = activeSelectionConditions(spec, activeGraph);
+  const selectionConditions = prepared.selectionConditions;
   const requestedInference = requestedInferenceMode(selectionConditions);
-  const joint = buildLinearGaussianJoint(activeGraph, spec, order);
-  const candidateAnalyticConditioning = joint ? conditionLinearGaussianJoint(joint, selectionConditions) : null;
+  const jointResult = buildPreparedLinearGaussianJointResult(prepared);
+  const analyticResult = jointResult.ok
+    ? conditionPreparedLinearGaussianJointResult(prepared, jointResult.value)
+    : jointResult;
+  const candidateAnalyticConditioning = !externalProvider && analyticResult.ok ? analyticResult.value : null;
+  // …and a block that is authored but INERT (a member gained a parent) must say so. It used to be dropped in
+  // silence while the canvas kept drawing the cloud and the τ sliders kept moving.
+  for (const status of prepared.inertCopulaBlocks) diagnostics.push(copulaInertReason(status, labelOf(activeGraph)));
   const analyticConditioning = shouldApplyAnalyticInference(requestedInference) ? candidateAnalyticConditioning : null;
-  const empirical = simulateEmpiricalDistributions(activeGraph, spec, order);
+  const empirical = simulatePreparedEmpiricalDistributions(prepared, externalProvider);
   if (empirical.conditioning.activeConditions.length > 0 && empirical.conditioning.acceptedSamples === 0) {
     diagnostics.push("No empirical samples matched the active conditioning filters.");
   }
   if (selectionConditions.some(([, condition]) => condition.sampling === "importance") && empirical.conditioning.empiricalMethod === "rejection") {
-    diagnostics.push("Importance sampling is not available for the active conditioning filters; using rejection sampling.");
+    const reason = firstCapabilityReason(prepared.capabilities.linearGaussianImportance);
+    diagnostics.push(`Importance sampling is not available for the active conditioning filters${reason ? `: ${reason.replace(/\.$/, "")}` : ""}; using rejection sampling.`);
   }
   if (selectionConditions.some(([, condition]) => condition.sampling === "analytic") && !candidateAnalyticConditioning) {
-    diagnostics.push("Analytic inference is not available for the active conditioning filters; using empirical inference.");
+    const reason = analyticResult.ok ? null : analyticResult.reasons[0]?.message ?? null;
+    diagnostics.push(`Analytic inference is not available for the active conditioning filters${reason ? `: ${reason.replace(/\.$/, "")}` : ""}; using empirical inference.`);
   }
   const primaryMethod = primaryConditioningMethod(requestedInference, candidateAnalyticConditioning, empirical.conditioning.empiricalMethod, selectionConditions.length > 0);
   const conditioning: SimulationConditioningSummary = {
@@ -141,8 +177,8 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
     primaryMethod
   };
   const nodeStates: Record<string, SimulatedNodeState> = {};
-  for (const id of order) {
-    const variable = normalizeVariableModel(nodesById.get(id)?.variable);
+  for (const preparedNode of prepared.nodes) {
+    const { id, variable } = preparedNode;
     const value = values[id] ?? 0;
     const analytic = selectionConditions.length > 0
       ? analyticConditioning?.nodeAnalytics.get(id) ?? null
@@ -159,19 +195,23 @@ export function runSimulation(graph: GraphModel, spec: SimulationSpec, previous?
   return { seed: spec.seed, values, nodeStates, contributions, changedNodes, diagnostics, conditioning };
 }
 
-export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: SimulationSpec, intervention: SimulationIntervention): SimulationResult {
-  const diagnostics: string[] = [];
-  if (graph.kind !== "dag" && graph.kind !== "digraph") diagnostics.push("Simulation is only enabled for DAG-like graphs.");
-  if (graph.edges.some((edge) => edge.kind !== "directed")) diagnostics.push("Simulation ignores non-directed edges.");
-  const activeGraph = {
-    ...graph,
-    edges: graph.edges.filter((edge) => edge.kind === "directed" && normalizeEdgeMechanism(spec.edges[edge.id]).enabled)
+function unavailableSimulationResult(seed: number, diagnostics: string[], previous?: SimulationResult): SimulationResult {
+  return {
+    seed,
+    values: previous?.values ?? {},
+    nodeStates: previous?.nodeStates ?? {},
+    contributions: {},
+    changedNodes: [],
+    diagnostics,
+    conditioning: previous?.conditioning ?? emptyConditioningSummary()
   };
-  const disabledCount = graph.edges.filter((edge) => edge.kind === "directed" && !normalizeEdgeMechanism(spec.edges[edge.id]).enabled).length;
-  if (disabledCount > 0) diagnostics.push(`${disabledCount} disabled directed edge${disabledCount === 1 ? " is" : "s are"} omitted.`);
-  const order = topologicalOrder(activeGraph);
-  if (!order) {
-    diagnostics.push("Simulation disabled because the enabled directed graph contains a cycle.");
+}
+
+export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: SimulationSpec, intervention: SimulationIntervention): SimulationResult {
+  const prepared = prepareLegacyDgp(graph, spec);
+  const { order } = prepared;
+  const diagnostics = [...prepared.diagnostics];
+  if (!prepared.valid) {
     return {
       seed: spec.seed,
       values: {},
@@ -183,73 +223,26 @@ export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: Simula
     };
   }
 
-  const sampleCount = empiricalSampleSize(activeGraph);
+  const sampleCount = prepared.sampleCount;
   const rng = createSeededRandomSource((spec.seed || 1) ^ 0x45d9f3b);
-  const nodesById = new Map(activeGraph.nodes.map((node) => [node.id, node]));
   let samples: Record<string, number[]>;
   let lastValues: Record<string, number>;
 
-  const compiled = compileModel(activeGraph, spec, order);
-  if (compiled) {
-    const result = runCompiledForward(compiled, spec, rng, sampleCount, intervention);
+  const compiled = compilePreparedModelResult(prepared);
+  if (compiled.ok) {
+    const result = runCompiledForward(compiled.value, spec, rng, sampleCount, intervention);
     samples = result.samples;
     lastValues = result.lastValues;
   } else {
-    samples = Object.fromEntries(order.map((id) => [id, []]));
-    lastValues = {};
-    for (let sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
-      const values: Record<string, number> = {};
-      for (const id of order) {
-        const mechanism = normalizeNodeMechanism(spec.nodes[id]);
-        const variable = normalizeVariableModel(nodesById.get(id)?.variable);
-        const intervened = intervention({ nodeId: id, sampleIndex, values, variable });
-        if (intervened !== null && intervened !== undefined) {
-          values[id] = coerceVariableValue(intervened, variable);
-          continue;
-        }
-        if (Object.hasOwn(spec.overrides, id)) {
-          values[id] = coerceVariableValue(spec.overrides[id] ?? 0, variable);
-          continue;
-        }
-        const parents = directedParents(activeGraph, id);
-        if (parents.length === 0) {
-          values[id] = sampleRootValue(mechanism.distribution, variable, rng, true);
-          continue;
-        }
-        const nodeContributions: StructuralContribution[] = [];
-        let value = mechanism.intercept;
-        let lookupContribution: number | null = null;
-        const parentMechanisms: Record<string, EdgeMechanism> = {};
-        for (const parent of parents) {
-          const edge = activeGraph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === id);
-          if (!edge) continue;
-          const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-          if (!edgeMechanism.enabled) continue;
-          parentMechanisms[parent] = edgeMechanism;   // the gate needs each parent's basis
-          const contribution = edgeContribution(values[parent] ?? 0, edgeMechanism);
-          const absorbing = edgeMechanism.kind === "absorbing";
-          nodeContributions.push({ value: contribution, absorbing });
-          if (edgeMechanism.kind === "table_lookup") lookupContribution = contribution;
-          if (!absorbing) value += contribution;
-        }
-        const rawLookup = lookupContribution !== null && mechanism.interactions.length === 0;
-        const mech = rawLookup ? plasmodePassthroughMechanism(mechanism) : mechanism;
-        if (rawLookup) value = lookupContribution!;
-        const interaction = interactionContribution(values, mech);
-        const noise = sampleDistribution(mech.noise, rng);
-        value += interaction + noise;
-        const gateProb = variable.valueType === "semicontinuous" ? gateProbability(mech, values, parentMechanisms) : 1;
-        values[id] = finalizeNodeValue(value, mech, variable, nodeContributions, mech.intercept + interaction + noise, rng, true, gateProb, noise, rawLookup);
-      }
-      lastValues = values;
-      for (const id of order) samples[id]?.push(values[id] ?? 0);
-    }
+    const result = runPreparedInterpretedForward(prepared, rng, sampleCount, intervention);
+    samples = result.samples;
+    lastValues = result.lastValues;
   }
 
   const weights = Array.from({ length: sampleCount }, () => 1);
   const nodeStates: Record<string, SimulatedNodeState> = {};
-  for (const id of order) {
-    const variable = normalizeVariableModel(nodesById.get(id)?.variable);
+  for (const preparedNode of prepared.nodes) {
+    const { id, variable } = preparedNode;
     const empirical = empiricalDistribution(samples[id] ?? [], weights);
     const value = empirical.mean ?? lastValues[id] ?? 0;
     nodeStates[id] = {
@@ -281,25 +274,19 @@ export function runIntervenedEmpiricalSimulation(graph: GraphModel, spec: Simula
   };
 }
 
-function analyticForStructuralNode(
-  graph: GraphModel,
-  nodeId: string,
-  spec: SimulationSpec,
-  mechanism: NodeMechanism,
+function analyticForEquationNode(
+  preparedNode: PreparedNode,
   analyticByNode: Map<string, SimulatedAnalyticDistribution | null>
 ): SimulatedAnalyticDistribution | null {
-  if (mechanism.combiner !== "additive" || mechanism.interactions.length > 0) return null;
-  const noiseMoments = distributionMoments(mechanism.noise);
-  if (!noiseMoments) return null;
-  if (!Number.isFinite(noiseMoments.mean) || !Number.isFinite(noiseMoments.variance)) return null;
-  let mean = mechanism.intercept + noiseMoments.mean;
-  let variance = noiseMoments.variance;
-  let exactNormal = isNormalLike(mechanism.noise);
-  for (const parent of directedParents(graph, nodeId)) {
-    const edge = graph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === nodeId);
-    if (!edge) continue;
-    const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-    if (!edgeMechanism.enabled) continue;
+  const { mechanism, response } = preparedNode;
+  if (mechanism.interactions.length > 0) return null;
+  if (response.law.kind !== "deterministic" && response.law.kind !== "normal") return null;
+  let mean = response.intercept;
+  let variance = response.law.kind === "normal" ? response.law.sd * response.law.sd : 0;
+  let exactNormal = true;
+  for (const preparedEdge of preparedNode.activeIncoming) {
+    const parent = preparedEdge.edge.source;
+    const edgeMechanism = preparedEdge.mechanism;
     if (edgeMechanism.kind !== "linear") return null;
     const parentAnalytic = analyticByNode.get(parent);
     if (!parentAnalytic || parentAnalytic.mean === null || parentAnalytic.variance === null) return null;

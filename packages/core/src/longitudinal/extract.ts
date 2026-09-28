@@ -1,9 +1,10 @@
-import { normalizeGraphDocumentMetadata } from "../graph";
-import { runSimulation } from "../simulation";
-import type { GraphDocument, SimulationResult } from "../types";
+import { normalizeGraphDocumentMetadata } from "../graph/index";
+import { runSimulation } from "../simulation/index";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { SimulationResult } from "../simulation/types";
 import type { ExtractedLongitudinalGraph, ExtractedLongitudinalNode, LongitudinalCohort } from "./types";
 
-export function extractLongitudinalGraph(document: GraphDocument): ExtractedLongitudinalGraph {
+export function extractLongitudinalGraph(document: LegacyGraphDocument): ExtractedLongitudinalGraph {
   const metadata = normalizeGraphDocumentMetadata(document.metadata);
   const timeById = new Map(metadata.longitudinal.timePoints.map((point) => [point.id, point]));
   const nodes = document.graph.nodes.flatMap((node): ExtractedLongitudinalNode[] => {
@@ -28,7 +29,7 @@ export function extractLongitudinalGraph(document: GraphDocument): ExtractedLong
   };
 }
 
-export function validateLongitudinalMetadata(document: GraphDocument): string[] {
+export function validateLongitudinalMetadata(document: LegacyGraphDocument): string[] {
   const metadata = normalizeGraphDocumentMetadata(document.metadata).longitudinal;
   const diagnostics: string[] = [];
   const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
@@ -55,7 +56,7 @@ export function validateLongitudinalMetadata(document: GraphDocument): string[] 
   return diagnostics;
 }
 
-export function simulateLongitudinalCohort(document: GraphDocument): LongitudinalCohort {
+export function simulateLongitudinalCohort(document: LegacyGraphDocument): LongitudinalCohort {
   const result = runSimulation(document.graph, document.simulation);
   return cohortFromSimulationResult(result);
 }

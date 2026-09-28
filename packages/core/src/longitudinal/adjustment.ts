@@ -1,15 +1,12 @@
-import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph";
-import type { GraphDocument, TreatmentStrategy } from "../types";
-import type {
-  AdjustmentSpec,
-  GMethodsComparison,
-  GMethodsComparisonConfig,
-  OverlapDiagnostic,
-  PositivityStatus
-} from "./types";
-import { simulateLongitudinalCohort } from "./extract";
+import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph/index";
+import type { AnalysisPlan } from "../model/analysisPlan";
+import { analysisViewCovariateIds, reconcileAnalysisOutcomeModel } from "../model/analysisPlan";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { TreatmentStrategy } from "./metadata";
 import { compareLongitudinalGMethods } from "./estimation";
+import { simulateLongitudinalCohort } from "./extract";
 import { binaryProbabilityTable, effectiveSampleSize, matchesStrategy, probabilityFromTable } from "./internal";
+import type { AdjustmentSpec, GMethodsComparison, GMethodsComparisonConfig, OverlapDiagnostic, PositivityStatus } from "./types";
 
 function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, TreatmentStrategy] {
   const make = (id: string, label: string, value: number): TreatmentStrategy => ({
@@ -24,7 +21,7 @@ function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, T
 }
 
 export function deriveAdjustmentSpec(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   override?: { exposure?: string; outcome?: string }
 ): AdjustmentSpec | null {
   const meta = normalizeGraphDocumentMetadata(document.metadata).longitudinal;
@@ -37,8 +34,8 @@ export function deriveAdjustmentSpec(
   };
   const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
 
-  // The adjustment set is exactly the nodes the operation marks as adjusted — uniform
-  // for classic and longitudinal graphs (their covariates are all [adjusted]).
+  // Compatibility path for projected v2 documents. Canonical v3 callers use
+  // deriveAdjustmentSpecFromPlan below and supply the controls explicitly.
   let covariates = document.graph.nodes
     .filter((node) => node.roles.adjusted)
     .map((node) => node.id)
@@ -81,7 +78,23 @@ export function deriveAdjustmentSpec(
   return { treatments, covariates, outcome: outcomeId, standardize, censoring, outcomeScale, strategies };
 }
 
-export function analyzeAdjustment(document: GraphDocument, spec: AdjustmentSpec): GMethodsComparison | null {
+/** Compile canonical pair-level analysis intent into the estimator's existing execution contract. */
+export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan: AnalysisPlan): AdjustmentSpec | null {
+  const base = deriveAdjustmentSpec(document, { exposure: plan.treatments[0], outcome: plan.outcome });
+  if (!base) return null;
+  const covariateIds = analysisViewCovariateIds(plan.view);
+  const covariates = covariateIds.map((nodeId) => ({ nodeId, encoding: { kind: "native" as const } }));
+  return {
+    ...base,
+    treatments: [...plan.treatments],
+    outcome: plan.outcome,
+    covariates: covariateIds,
+    standardize: plan.view.kind === "adjusted",
+    outcomeModelSpec: reconcileAnalysisOutcomeModel(plan.outcomeModelSpec, document.graph, plan, covariates)
+  };
+}
+
+export function analyzeAdjustment(document: LegacyGraphDocument, spec: AdjustmentSpec): GMethodsComparison | null {
   return compareLongitudinalGMethods(document, {
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
@@ -90,11 +103,12 @@ export function analyzeAdjustment(document: GraphDocument, spec: AdjustmentSpec)
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
-    outcomeModel: spec.outcomeModel      // absent ⇒ `ols`, the smallest hypothesis class
+    outcomeModel: spec.outcomeModel,
+    outcomeModelSpec: spec.outcomeModelSpec
   });
 }
 
-export function computeOverlapDiagnostic(document: GraphDocument, config: GMethodsComparisonConfig): OverlapDiagnostic | null {
+export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: GMethodsComparisonConfig): OverlapDiagnostic | null {
   const treatment = config.treatmentVariables[0];
   if (!treatment || config.timeVaryingCovariates.length === 0 || !config.strategies) return null;
   const cohort = simulateLongitudinalCohort(document);
@@ -126,7 +140,7 @@ export function computeOverlapDiagnostic(document: GraphDocument, config: GMetho
   };
 }
 
-export function adjustmentOverlap(document: GraphDocument, spec: AdjustmentSpec): OverlapDiagnostic | null {
+export function adjustmentOverlap(document: LegacyGraphDocument, spec: AdjustmentSpec): OverlapDiagnostic | null {
   return computeOverlapDiagnostic(document, {
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
@@ -135,7 +149,8 @@ export function adjustmentOverlap(document: GraphDocument, spec: AdjustmentSpec)
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
-    outcomeModel: spec.outcomeModel      // absent ⇒ `ols`, the smallest hypothesis class
+    outcomeModel: spec.outcomeModel,
+    outcomeModelSpec: spec.outcomeModelSpec
   });
 }
 

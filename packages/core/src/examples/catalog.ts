@@ -1,10 +1,87 @@
-import { parseModel } from "../parser";
-import { analyzeGraph } from "../analysis";
-import { datasetColumnIndex, datasetRows } from "../datasets";
-import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
-import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
-import { HIV_CD4_SEQUENCE_VISITS, UNIT_NORMAL, ZERO_NOISE, addCopulaCovariates, addPlasmodeCovariates, applyWhatIfMetadata, binaryStrategies, dynamicLowRiskStrategy, exampleSeed, layoutExampleDocument, markExposures, prepareDocument, riskEstimand, setBinaryVariable, setContinuousVariable, setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setLogitNode, setNode, setSelection, setSmoothGate, setVariable, staticStrategy, survivalSpec } from "./builders";
-import { configureBerksonHospital, configureBirthweightParadox, configureCaseControlSelection, configureCategoricalRegimen, configureCatsHighriseSyndrome, configureCausalMlRefutation, configureChessIntelligencePractice, configureChessIntelligenceSimpleFlip, configureCollegeEarnings, configureBiasAmplificationZ, configureConfounderJointCopula, configureConfounderTripleCopula, configureContinuousDoseResponse, configureDiscreteMarginConfession, configureGlut4DoseResponse, configureImmortalTimeBias, configureModeratedConfounding, configureReceptorSynergyCopula, configureSuppressorConfounding, configureTable2Fallacy, configureTailDependentConfounders, configureEducationMediation, configureErVisitsCount, configureEffectModificationCrossover, configureEffectModificationOrdinal, configureEpistasisCoatColor, configureFlexibleAdjustment, configureFrontDoorSmoking, configureGaltonExample, configureIcuMortalityTriage, configureIncrementalityUplift, configureInstrumentalEncouragement, configureJohnSnowCholera, configureLalondeGenerative, configureLalondeIndependent, configureLalondePlasmode, configureLalondeReplay, configureLalondeFitRecover, configureLalondeFitRecoverTwoPart, configureLalondeHeterogeneous, configureLordsParadox, configureMBiasAdjustment, configureMeasurementErrorLatent, configureMediationDirectTotal, configureModeratedMediation, configureObesityParadox, configureOpsRootCause, configureOtaGeneProgramTraits, configurePolicingEncounters, configurePolicyEventStudy, configurePositivityCorrelatedConfounders, configureRestaurantCollider, configureSimpsonSeverity, configureTargetTrialFollowup, configureTutoringScores, configureWhatIfCensoringIpcw, configureWhatIfDynamicGFormula, configureWhatIfHazardSelection, configureWhatIfHivCd4Variants, configureWhatIfIpwPseudopopulation, configureWhatIfNhefsMortalitySurvival, configureWhatIfNhefsWeightGain, configureWhatIfNhefsWeightGainConfounderDag, configureWhatIfNhefsWeightGainCopula, configureWhatIfNhefsWeightGainGenerative, configureWhatIfNhefsWeightGainPlasmode, configureWhatIfNhefsWeightGainPositivity, configureWhatIfSnaftSurvival, configureWhatIfTreatmentFeedback, configureWhatIfWeightGainGEstimation } from "./configurators";
+import { analyzeGraph } from "../analysis/graph";
+import { parseModel } from "../graph/parser";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import { exampleSeed, HIV_CD4_SEQUENCE_VISITS, layoutExampleDocument, prepareDocument } from "./builders";
+import {
+  configureBerksonHospital,
+  configureBiasAmplificationZ,
+  configureBirthweightParadox,
+  configureCaseControlSelection,
+  configureCategoricalRegimen,
+  configureCatsHighriseSyndrome,
+  configureCausalMlRefutation,
+  configureChessIntelligencePractice,
+  configureChessIntelligenceSimpleFlip,
+  configureCollegeEarnings,
+  configureConfounderJointCopula,
+  configureConfounderTripleCopula,
+  configureContinuousDoseResponse,
+  configureCopulaHiddenConfounder,
+  configureDiscreteMarginConfession,
+  configureEducationMediation,
+  configureEffectModificationCrossover,
+  configureEffectModificationOrdinal,
+  configureEpistasisCoatColor,
+  configureErVisitsCount,
+  configureFitJointPerturb,
+  configureFlexibleAdjustment,
+  configureFrontDoorSmoking,
+  configureGaltonExample,
+  configureGlut4DoseResponse,
+  configureIcuMortalityTriage,
+  configureImmortalTimeBias,
+  configureIncrementalityUplift,
+  configureInstrumentalEncouragement,
+  configureJohnSnowCholera,
+  configureLalondeFitRecover,
+  configureLalondeFitRecoverTwoPart,
+  configureLalondeGenerative,
+  configureLalondeHeterogeneous,
+  configureLalondeIndependent,
+  configureLalondePlasmode,
+  configureLalondeReplay,
+  configureLordsParadox,
+  configureMBiasAdjustment,
+  configureMeasurementErrorLatent,
+  configureMediationDirectTotal,
+  configureModeratedConfounding,
+  configureModeratedMediation,
+  configureObesityParadox,
+  configureOpsRootCause,
+  configureOtaGeneProgramTraits,
+  configurePolicingEncounters,
+  configurePolicyEventStudy,
+  configurePositivityCorrelatedConfounders,
+  configureReceptorSynergyCopula,
+  configureRegimeHiddenDependence,
+  configureRestaurantCollider,
+  configureSimpsonSeverity,
+  configureSupportRhc,
+  configureSuppressorConfounding,
+  configureTable2Fallacy,
+  configureTailDependentConfounders,
+  configureTailOverlapPositivity,
+  configureTargetTrialFollowup,
+  configureTutoringScores,
+  configureTwoLadderTail,
+  configureWhatIfCensoringIpcw,
+  configureWhatIfDynamicGFormula,
+  configureWhatIfHazardSelection,
+  configureWhatIfHivCd4Variants,
+  configureWhatIfIpwPseudopopulation,
+  configureWhatIfNhefsMortalitySurvival,
+  configureWhatIfNhefsWeightGain,
+  configureWhatIfNhefsWeightGainConfounderDag,
+  configureWhatIfNhefsWeightGainCopula,
+  configureWhatIfNhefsWeightGainGenerative,
+  configureWhatIfNhefsWeightGainPlasmode,
+  configureWhatIfNhefsWeightGainPositivity,
+  configureWhatIfSnaftSurvival,
+  configureWhatIfTreatmentFeedback,
+  configureWhatIfWeightGainGEstimation
+} from "./configurators";
+import { configurePendingReviewExample, PENDING_REVIEW_EXAMPLES } from "./pendingReviewCatalog";
 
 export const EXAMPLE_DOMAINS = [
   { id: "classic", label: "Classic DAG patterns", description: "Compact examples for teaching and fast bias checks." },
@@ -18,10 +95,20 @@ export const EXAMPLE_DOMAINS = [
   { id: "social", label: "Social science / education / psychology", description: "Mediation, latent constructs, surveys, attrition, and multilevel designs." },
   { id: "dgm", label: "Simulation design / DGMs", description: "How synthetic data is generated: independent vs correlated (copula), real (plasmode), and learned (generative) joints — same causal truth, different data." },
   { id: "disambiguation", label: "Term disambiguation", description: "Telling apart the things people conflate: moderation (a node acting on an edge), mediation (a chain through a variable), and interaction — ordinal vs disordinal (crossover)." },
-  { id: "genetics", label: "Genetics", description: "The causal structure of genetic data: gene–gene interaction (epistasis), genotype as instrument (Mendelian randomization), and confounding by ancestry." }
+  { id: "genetics", label: "Genetics", description: "The causal structure of genetic data: gene–gene interaction (epistasis), genotype as instrument (Mendelian randomization), and confounding by ancestry." },
+  { id: "outcomes", label: "Multiple outcomes & trade-offs", description: "Benefits, harms, costs, event counts, ordinal grades, and truncation represented together instead of forcing one endpoint to stand for the whole decision." },
+  { id: "structured", label: "Grouped / repeated / structured data", description: "Households, paired organs, sites, panels, time-varying treatment, compositions, recurrent events, spatial spillovers, and linked data sources." },
+  { id: "designs", label: "Identification designs & estimands", description: "Factorial effects, distributional effects, transport, nonresponse, discontinuities, negative controls, and encouragement designs." }
 ] as const;
 
 export type ExampleDomain = typeof EXAMPLE_DOMAINS[number]["id"];
+
+export interface ExampleReviewDraft {
+  dataShape: string;
+  logic: string;
+  userValue: string;
+  nodeTypes: Record<string, VariableModel["valueType"]>;
+}
 
 export interface ExampleModel {
   id: string;
@@ -29,6 +116,8 @@ export interface ExampleModel {
   domain: ExampleDomain;
   summary: string;
   outputModule?: string;
+  reviewStatus?: "pending_review";
+  draft?: ExampleReviewDraft;
   code: string;
 }
 
@@ -445,6 +534,72 @@ export const EXAMPLES: ExampleModel[] = [
 }`
   },
   {
+    id: "copula-hidden-confounder",
+    title: "The invisible confounder: a copula the DAG must see",
+    domain: "dependence",
+    summary: "Provider predicts who gets TREATED; Frailty predicts the OUTCOME. Look at the arrows: neither is a confounder. Provider has no path to the outcome, Frailty has no path to treatment — a careful analyst adjusts for NEITHER, and is right about the graph as drawn. But Provider and Frailty are COUPLED (a shared neighbourhood cause, ρ ≈ 0.95), and a copula coupling is a latent common cause. So the real graph is Treatment ← Provider ← U → Frailty → Outcome — a wide-open backdoor. Unadjusted, every estimator returns +3.23 against a true effect of +1.00: a 220% bias with nothing in the DAG, as drawn, to explain it. This is the example the copula redesign was built for. The coupling is now a REAL latent node (the cloud), so the structural diagnosis SEES the backdoor and lists it; adjust for Provider OR Frailty and the truth returns (+0.99 / +1.00). The lesson is exact and uncomfortable: a correlation you author between two 'non-confounders' is confounding, and before the joint became a node, the app drew the cloud but reported no confounding at all.",
+    code: `dag {
+  Provider [label="provider",pos="-1.7,-1.4"]
+  Frailty [label="frailty",pos="1.7,-1.4"]
+  Treatment [exposure,label="treatment",pos="-1.7,0.4"]
+  Outcome [outcome,label="outcome",pos="1.7,0.4"]
+  Provider -> Treatment
+  Frailty -> Outcome
+  Treatment -> Outcome
+}`
+  },
+  {
+    id: "fit-joint-perturb",
+    title: "Fit the joint from data, then perturb it",
+    domain: "dependence",
+    summary: "The thing a DGM sandbox is FOR, and the thing neither replay nor a guess can do: learn the real dependence, then ask what if it were different. The confounders' joint here is LEARNED from the real LaLonde columns — the DGP panel shows a teal 'fitted — learned from lalonde-obs' chip, not the 'authored' one every other copula example shows. In the real data Age and Education are weakly, negatively coupled (Spearman ≈ −0.13; the fit recovers τ̂ ≈ −0.07, ρ ≈ −0.11), so at the fitted joint the crude estimate is barely biased (naive ≈ +0.2 against a true +1.0). Now PERTURB: drag ρ up in the DGP panel and the crude confounding grows as the confounders become collinear — naive falls to ≈ −1.3 at ρ = 0.9 — while a correct adjustment (AIPW) holds near +1.0 the whole way. You didn't guess the starting point and you didn't have to accept it: you learned it from data, then turned the one knob replay can't.",
+    code: `dag {
+  Age [adjusted,label="age",pos="-1.6,-1.4"]
+  Education [adjusted,label="education",pos="0.4,-1.6"]
+  Treatment [exposure,label="treatment",pos="-1.3,0.3"]
+  Outcome [outcome,label="outcome",pos="1.4,1.0"]
+  Age -> Treatment
+  Education -> Treatment
+  Age -> Outcome
+  Education -> Outcome
+  Treatment -> Outcome
+}`
+  },
+  {
+    id: "two-ladder-tail",
+    title: "The tail bites only a small model (two ladders)",
+    domain: "dependence",
+    summary: "The sequel to the positivity pit, and the sharpest 'one number isn't enough' in the set — because here flipping the copula CHANGES THE ANSWER. Same pit (Clayton-coupled risks, a treated-free joint-low corner), but the true outcome now curves in the confounders (a +2.5·(A²+B²) term). The default estimator is a straight line in the covariates, so it must extrapolate flat into the corner where the truth bends up — and there is no data to stop it. Truth +1.0: on the shipped Clayton copula the doubly-robust estimate reads ≈ +1.7 (badly high). FLIP the copula to Gaussian in the Joint Lab — Kendall τ (0.85), Spearman (0.96) and every marginal stay pinned — and the SAME estimator crashes to ≈ +0.7, with the plain outcome regression swinging from ≈ +1.9 all the way to ≈ +0.4: a factor-of-four move in the answer, from a copula every correlation number calls identical. The copula's tail is a causal quantity, and it bites. Now climb the OTHER ladder: switch the outcome model's covariate basis from linear to quadratic (the selector under the methods panel) and both families snap to +1.0 — the model can finally see the curve, and the tail stops mattering. Two ladders that interact: a model too small to represent the confounder surface makes you vulnerable to the joint's tail; climbing the model ladder immunizes you. The honest limit: it rescues the model-based methods (g-formula, AIPW) but NOT IPW (≈4) or matching — those stay broken at every basis, because their problem is positivity, and no model flexibility conjures data into an empty corner.",
+    code: `dag {
+  Risk_A [adjusted,label="risk A",pos="-1.6,-1.4"]
+  Risk_B [adjusted,label="risk B",pos="0.4,-1.6"]
+  Treatment [exposure,label="treatment",pos="-1.3,0.3"]
+  Outcome [outcome,label="outcome",pos="1.4,1.0"]
+  Risk_A -> Treatment
+  Risk_B -> Treatment
+  Risk_A -> Outcome
+  Risk_B -> Outcome
+  Treatment -> Outcome
+}`
+  },
+  {
+    id: "tail-overlap-positivity",
+    title: "Tail dependence digs a positivity pit",
+    domain: "dependence",
+    summary: "A hole you can fall into. Two risk factors are strongly Clayton-coupled (lower-tail: they co-crash together), and treatment is assigned STEEPLY by them — so the joint-low corner is a hard positivity violation: ≈1,100 of 6,000 units (about 19% of the sample) sit where BOTH risks are in their bottom fifth, with EXACTLY ZERO treated among them. There is simply no data there to compare treated to untreated. Watch what each method does with a true effect of +1.0: the crude comparison reads +5.7 (confounded); IPW DETONATES to +4.1 — a stray treated unit in the near-zero-propensity region gets an astronomical weight and hijacks the estimate; matching degrades to +1.9; and only the g-formula and AIPW survive at +1.0 — but they survive by EXTRAPOLATING the (correctly specified) outcome model into a corner with no data, which is a modelling promise you cannot check, not a measurement. The tail is why the dead zone is a concentrated PIT rather than a diffuse thinning: Clayton dumps the mass into one corner. Flip the copula to Gaussian in the Joint Lab — τ and Spearman don't budge (0.85 / 0.96) — and the pit redistributes and shrinks, though at this coupling strength it doesn't rescue the design-based methods. The honest point: τ tells you the risks are correlated, not that the correlation piles them exactly where treatment never goes. Open Σ → Overlap / positivity to stare into the hole.",
+    code: `dag {
+  Risk_A [adjusted,label="risk A",pos="-1.6,-1.4"]
+  Risk_B [adjusted,label="risk B",pos="0.4,-1.6"]
+  Treatment [exposure,label="treatment",pos="-1.3,0.3"]
+  Outcome [outcome,label="outcome",pos="1.4,1.0"]
+  Risk_A -> Treatment
+  Risk_B -> Treatment
+  Risk_A -> Outcome
+  Risk_B -> Outcome
+  Treatment -> Outcome
+}`
+  },
+  {
     id: "tail-dependent-confounders",
     title: "Tail-dependent confounders (Clayton copula)",
     domain: "dependence",
@@ -459,6 +614,24 @@ export const EXAMPLES: ExampleModel[] = [
   Severity_A -> Recovery
   Severity_B -> Recovery
   Dose -> Recovery
+}`
+  },
+  {
+    id: "regime-hidden-dependence",
+    title: "Hidden dependence: a Simpson's paradox of the joint",
+    domain: "dependence",
+    summary: "The sharpest case for the top authored rung of the ladder (rung 4, moderated τ). Two confounders are coupled by a copula whose sign FLIPS by a 50/50 regime: τ ≈ +0.8 in one regime, ≈ −0.8 in the other. The flip is symmetric, so the halves cancel and the POOLED correlation is ≈ 0 (measured Spearman −0.02). Every one-number check — a single Kendall τ, a rung-≤2 fit, a scatter of the raw data — says the two are independent. They are not: WITHIN each regime they are ±0.94 Spearman coupled (measured −0.95 and +0.94). The dependence is strong, real, and completely invisible in the margin — a Simpson's paradox of the joint. This is why a single number cannot be the whole story: dependence can live entirely in the interaction with another variable, exactly as a treatment effect can live entirely in effect modification. Open Σ → the Joint Lab, focus the Conf_A–Conf_B | Regime conditional edge, and watch the copula flip from strong-negative to strong-positive across the regime while the pooled scatter stays a round, uncorrelated blob.",
+    code: `dag {
+  Conf_A [adjusted,label="conf A",pos="-1.8,-1.3"]
+  Regime [adjusted,label="regime",pos="0.0,-2.0"]
+  Conf_B [adjusted,label="conf B",pos="1.8,-1.3"]
+  Treatment [exposure,label="treatment",pos="-1.3,0.3"]
+  Outcome [outcome,label="outcome",pos="1.4,1.0"]
+  Conf_A -> Treatment
+  Conf_B -> Treatment
+  Conf_A -> Outcome
+  Conf_B -> Outcome
+  Treatment -> Outcome
 }`
   },
   {
@@ -1675,6 +1848,7 @@ export const EXAMPLES: ExampleModel[] = [
   Practice_hours -> Elite_sample
 }`
   },
+  ...PENDING_REVIEW_EXAMPLES,
   {
     id: "galton-regression",
     title: "Galton regression to the mean",
@@ -3153,7 +3327,7 @@ function whatIfDenouement(id: string): ExampleDenouement | null {
   };
 }
 
-export function exampleDocument(id: string): GraphDocument | null {
+export function legacyExampleDocument(id: string): LegacyGraphDocument | null {
   const example = EXAMPLES.find((candidate) => candidate.id === id);
   if (!example) return null;
   const document = parseModel(example.code, example.title).document;
@@ -3162,19 +3336,22 @@ export function exampleDocument(id: string): GraphDocument | null {
     : example.domain !== "classic"
       ? configurePractitionerExample(document, id)
       : configureClassicExample(document, id);
-  if (usesManualExampleLayout(id)) return configured;
-  return layoutExampleDocument(configured);
+  const reviewed = example.reviewStatus === "pending_review"
+    ? configurePendingReviewExample(configured, example)
+    : configured;
+  if (usesManualExampleLayout(id)) return reviewed;
+  return layoutExampleDocument(reviewed);
 }
 
 function usesManualExampleLayout(id: string): boolean {
-  return id === "target-trial-followup" || id.startsWith("what-if-") || id.startsWith("wg-dgm-");
+  return id === "target-trial-followup" || id === "wip-support-rhc" || id.startsWith("what-if-") || id.startsWith("wg-dgm-");
 }
 
-export function initialDocument(): GraphDocument {
-  return exampleDocument(EXAMPLES[0]?.id ?? "") ?? parseModel(EXAMPLES[0]?.code ?? "dag {}", EXAMPLES[0]?.title ?? "Untitled DAG").document;
+export function initialDocument(): LegacyGraphDocument {
+  return legacyExampleDocument(EXAMPLES[0]?.id ?? "") ?? parseModel(EXAMPLES[0]?.code ?? "dag {}", EXAMPLES[0]?.title ?? "Untitled DAG").document;
 }
 
-function configureClassicExample(document: GraphDocument, id: string): GraphDocument {
+function configureClassicExample(document: LegacyGraphDocument, id: string): LegacyGraphDocument {
   const next = prepareDocument(document, exampleSeed(id));
   if (id === "simpson-severity") return configureSimpsonSeverity(next);
   if (id === "icu-mortality-triage") return configureIcuMortalityTriage(next);
@@ -3200,7 +3377,7 @@ function configureClassicExample(document: GraphDocument, id: string): GraphDocu
   return next;
 }
 
-function configurePractitionerExample(document: GraphDocument, id: string): GraphDocument {
+function configurePractitionerExample(document: LegacyGraphDocument, id: string): LegacyGraphDocument {
   const next = prepareDocument(document, exampleSeed(id));
   if (id === "effect-modification-crossover") return configureEffectModificationCrossover(next);
   if (id === "effect-modification-ordinal") return configureEffectModificationOrdinal(next);
@@ -3223,6 +3400,7 @@ function configurePractitionerExample(document: GraphDocument, id: string): Grap
   if (id === "lalonde-dgm-independent") return configureLalondeIndependent(next);
   if (id === "lalonde-dgm-generative") return configureLalondeGenerative(next);
   if (id === "lalonde-recover-rct") return configureLalondeReplay(next);
+  if (id === "wip-support-rhc") return configureSupportRhc(next);
   if (id === "lalonde-fit-recover") return configureLalondeFitRecover(next);
   if (id === "lalonde-fit-recover-2part") return configureLalondeFitRecoverTwoPart(next);
   if (id === "lalonde-heterogeneous") return configureLalondeHeterogeneous(next);
@@ -3242,7 +3420,12 @@ function configurePractitionerExample(document: GraphDocument, id: string): Grap
   // Dependence / copula + pitfalls + GLUT4 (moved out of the "classic" domain; same prep, so identical output).
   if (id === "confounder-joint-copula") return configureConfounderJointCopula(next);
   if (id === "confounder-triple-copula") return configureConfounderTripleCopula(next);
+  if (id === "copula-hidden-confounder") return configureCopulaHiddenConfounder(next);
+  if (id === "fit-joint-perturb") return configureFitJointPerturb(next);
+  if (id === "two-ladder-tail") return configureTwoLadderTail(next);
+  if (id === "tail-overlap-positivity") return configureTailOverlapPositivity(next);
   if (id === "tail-dependent-confounders") return configureTailDependentConfounders(next);
+  if (id === "regime-hidden-dependence") return configureRegimeHiddenDependence(next);
   if (id === "moderated-confounding") return configureModeratedConfounding(next);
   if (id === "discrete-margin-confession") return configureDiscreteMarginConfession(next);
   if (id === "receptor-synergy-copula") return configureReceptorSynergyCopula(next);

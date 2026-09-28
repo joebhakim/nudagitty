@@ -1,22 +1,32 @@
-import { parseModel } from "../parser";
-import { analyzeGraph } from "../analysis";
-import { datasetColumnIndex, datasetRows } from "../datasets";
-import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
-import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
+import { datasetColumnIndex, datasetRows } from "../data/registry";
+import {
+  defaultEdgeMechanism,
+  normalizeGraphDocumentMetadata,
+  normalizeNodeMechanism,
+  normalizeSelectionCondition,
+  normalizeVariableModel
+} from "../graph/index";
+import { setCopulaBlock } from "../model/sources/copulaCommands";
+import { setNode, ZERO_NOISE } from "../simulation/specEditing";
+import { gaussianVineFromCorrelation, oneFactorCorrelation } from "../stats/copula/gaussian";
+import type { EdgeMechanismKind, NodeDistribution, NodeInteraction, SimulationSelectionCondition } from "../simulation/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import type { GraphEdge, GraphModel, GraphNode, Point, VariableModel } from "../graph/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 
-type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "intervention" | "adjustment">> & {
+export { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
+
+type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "adjustment">> & {
   measurement?: Partial<VariableModel["measurement"]>;
   simulation?: Partial<VariableModel["simulation"]>;
-  intervention?: Partial<VariableModel["intervention"]>;
   adjustment?: Partial<VariableModel["adjustment"]>;
 };
 
-export const ZERO_NOISE: NodeDistribution = { kind: "constant", value: 0 };
 export const UNIT_NORMAL: NodeDistribution = { kind: "normal", mean: 0, sd: 1 };
 
 export const HIV_CD4_SEQUENCE_VISITS = 3;
 
-export function prepareDocument(document: GraphDocument, seed: number): GraphDocument {
+export function prepareDocument(document: LegacyGraphDocument, seed: number): LegacyGraphDocument {
   return {
     ...document,
     graph: {
@@ -53,14 +63,14 @@ const EXAMPLE_ROLE_ORDER: Record<keyof GraphNode["roles"], number> = {
   instrument: 5
 };
 
-export function layoutExampleDocument(document: GraphDocument): GraphDocument {
+export function layoutExampleDocument(document: LegacyGraphDocument): LegacyGraphDocument {
   return {
     ...document,
     graph: layoutExampleGraph(document.graph)
   };
 }
 
-function layoutExampleGraph(graph: GraphModel): GraphModel {
+export function layoutExampleGraph(graph: GraphModel): GraphModel {
   if (graph.nodes.length <= 1) return graph;
   const directedEdges = graph.edges.filter(isRankedEdge);
   const rankById = rankExampleNodes(graph, directedEdges);
@@ -304,7 +314,7 @@ type WhatIfMetadataConfig = {
   longitudinal: GraphDocumentMetadata["longitudinal"];
 };
 
-export function applyWhatIfMetadata(document: GraphDocument, config: WhatIfMetadataConfig) {
+export function applyWhatIfMetadata(document: LegacyGraphDocument, config: WhatIfMetadataConfig) {
   document.metadata = normalizeGraphDocumentMetadata({
     ...document.metadata,
     longitudinal: config.longitudinal,
@@ -396,12 +406,12 @@ export function survivalSpec(id: string, label: string, eventVariables: string[]
   };
 }
 
-export function markExposures(document: GraphDocument, ids: string[]) {
+export function markExposures(document: LegacyGraphDocument, ids: string[]) {
   const exposureIds = new Set(ids);
   document.graph.nodes = document.graph.nodes.map((node) => exposureIds.has(node.id) ? { ...node, roles: { ...node.roles, exposure: true } } : node);
 }
 
-export function setContinuousVariable(document: GraphDocument, id: string, description: string, unit: string, tags: string[] = [], measurement?: Partial<VariableModel["measurement"]>) {
+export function setContinuousVariable(document: LegacyGraphDocument, id: string, description: string, unit: string, tags: string[] = [], measurement?: Partial<VariableModel["measurement"]>) {
   setVariable(document, id, {
     description,
     valueType: "continuous",
@@ -411,7 +421,7 @@ export function setContinuousVariable(document: GraphDocument, id: string, descr
   });
 }
 
-export function setBinaryVariable(document: GraphDocument, id: string, description: string, unit: string) {
+export function setBinaryVariable(document: LegacyGraphDocument, id: string, description: string, unit: string) {
   setVariable(document, id, {
     description,
     valueType: "binary",
@@ -421,7 +431,7 @@ export function setBinaryVariable(document: GraphDocument, id: string, descripti
   });
 }
 
-export function setVariable(document: GraphDocument, id: string, patch: VariablePatch) {
+export function setVariable(document: LegacyGraphDocument, id: string, patch: VariablePatch) {
   document.graph.nodes = document.graph.nodes.map((node) => {
     if (node.id !== id) return node;
     const variable = normalizeVariableModel(node.variable);
@@ -432,14 +442,13 @@ export function setVariable(document: GraphDocument, id: string, patch: Variable
         ...patch,
         measurement: patch.measurement ? { ...variable.measurement, ...patch.measurement } : variable.measurement,
         simulation: patch.simulation ? { ...variable.simulation, ...patch.simulation } : variable.simulation,
-        intervention: patch.intervention ? { ...variable.intervention, ...patch.intervention } : variable.intervention,
         adjustment: patch.adjustment ? { ...variable.adjustment, ...patch.adjustment } : variable.adjustment
       })
     };
   });
 }
 
-export function setExampleSampleSize(document: GraphDocument, sampleSize: number) {
+export function setExampleSampleSize(document: LegacyGraphDocument, sampleSize: number) {
   document.graph.nodes = document.graph.nodes.map((node) => {
     const variable = normalizeVariableModel(node.variable);
     return {
@@ -455,11 +464,7 @@ export function setExampleSampleSize(document: GraphDocument, sampleSize: number
   });
 }
 
-export function setNode(document: GraphDocument, id: string, mechanism: Partial<NodeMechanism>) {
-  document.simulation.nodes[id] = normalizeNodeMechanism(mechanism);
-}
-
-export function setLogitNode(document: GraphDocument, id: string, intercept: number) {
+export function setLogitNode(document: LegacyGraphDocument, id: string, intercept: number) {
   setNode(document, id, { intercept, noise: ZERO_NOISE, combiner: "bernoulli_logit" });
 }
 
@@ -468,16 +473,10 @@ export function setLogitNode(document: GraphDocument, id: string, intercept: num
 // This is the "a node acts upon an edge" / moderator-effect-modifier primitive, and it is what the
 // canvas renders as an arrow from `gate` onto the `source → target` edge. Merges onto any existing
 // node mechanism so it can follow setLinearCoefficient/setLogitNode for the same target.
-export function setSmoothGate(document: GraphDocument, target: string, source: string, gate: string, coefficient: number, threshold = 0.5, steepness = 6) {
+export function setSmoothGate(document: LegacyGraphDocument, target: string, source: string, gate: string, coefficient: number, threshold = 0.5, steepness = 6) {
   const current = normalizeNodeMechanism(document.simulation.nodes[target] ?? {});
   const interaction: NodeInteraction = { id: `gate-${source}-${gate}-${target}`, kind: "smooth_gated", source, gate, coefficient, threshold, steepness };
   document.simulation.nodes[target] = { ...current, interactions: [...current.interactions.filter((existing) => existing.id !== interaction.id), interaction] };
-}
-
-export function setLinearCoefficient(document: GraphDocument, source: string, target: string, coefficient: number) {
-  const edge = document.graph.edges.find((candidate) => candidate.source === source && candidate.target === target);
-  if (!edge) return;
-  document.simulation.edges[edge.id] = { ...defaultEdgeMechanism("linear"), coefficient };
 }
 
 // Generate a block of CORRELATED covariates via a one-factor Gaussian copula (NORTA): a shared
@@ -486,23 +485,44 @@ export function setLinearCoefficient(document: GraphDocument, source: string, ta
 // covariate's exact marginal as F⁻¹(Φ(η)). Pairwise correlation ≈ loading_i · loading_j, so
 // same-sign loadings on the shared factor make the covariates co-vary while each marginal is hit
 // exactly. The `source` node and one edge source→covariate must exist in the DAG code.
+/**
+ * ONE-FACTOR COVARIATES — now a PRESET OF THE VINE, not a second engine.
+ *
+ * The signature is unchanged (`loading` per covariate), because the one-factor model is a perfectly good way
+ * to AUTHOR a joint: "these all load on one shared health factor" is how a person thinks. What changed is
+ * what it COMPILES TO. It used to be its own engine — combiner `copula_marginal`, λ on the edge, residual
+ * sd = √(1−λ²) on the node — and that engine:
+ *
+ *   • had a hidden invariant, λ² + sd² = 1, SPLIT ACROSS TWO OBJECTS. Edit the coefficient in the edge editor
+ *     and the marginal breaks: silently by 3% (invisible) or by 38% (a cliff), depending where you started.
+ *     The code said so out loud — "editing the edge coefficient alone would silently break the marginal" —
+ *     and nothing stopped you.
+ *   • could express only a Gaussian, rank-1 correlation. No tail dependence, no rotation, no mixture, no
+ *     moderation. A strict subset of the vine.
+ *   • had its own broken F⁻¹ (five distributions silently degenerated to a constant — see marginalQuantile).
+ *
+ * A one-factor model is a Gaussian copula with correlation R_ij = λ_i·λ_j, and A REGULAR VINE IS A COMPLETE
+ * PARAMETERISATION OF A CORRELATION MATRIX — so the translation is EXACT, not an approximation. Verified on
+ * both shipped blocks, including the 6-covariate one with unequal loadings and a negative one: all 15 pairs
+ * land on λ_i·λ_j (gaussianVine.test.ts).
+ *
+ * The `sourceId` node — already in the DAG, already latent — becomes the block's JOINT SOURCE. So the graph
+ * shape is untouched; only the mechanism under it changes. There is no λ any more, so there is no invariant
+ * to break.
+ */
 export function addCopulaCovariates(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   sourceId: string,
   covariates: Array<{ id: string; marginal: NodeDistribution; loading: number }>
 ) {
-  setNode(document, sourceId, { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
-  for (const { id, marginal, loading } of covariates) {
-    const lambda = Math.max(-0.985, Math.min(0.985, loading));
-    const residualSd = Math.sqrt(Math.max(0, 1 - lambda * lambda));
-    setNode(document, id, {
-      combiner: "copula_marginal",
-      distribution: marginal,
-      intercept: 0,
-      noise: { kind: "normal", mean: 0, sd: residualSd }
-    });
-    setLinearCoefficient(document, sourceId, id, lambda);
+  for (const { id, marginal } of covariates) {
+    setNode(document, id, { combiner: "additive", distribution: marginal, intercept: 0, noise: ZERO_NOISE });
   }
+  const ids = covariates.map((c) => c.id);
+  const R = oneFactorCorrelation(covariates.map((c) => c.loading));
+  const next = setCopulaBlock(document, gaussianVineFromCorrelation("cov", ids, R, sourceId));
+  document.graph = next.graph;
+  document.simulation = next.simulation;
 }
 
 // Plasmode: generate covariates by resampling whole rows from an embedded real dataset. A shared
@@ -510,7 +530,7 @@ export function addCopulaCovariates(
 // reads its column from that same row, so the real joint dependence (and mixed types) is
 // reproduced exactly. The `source` node and one edge source→covariate must exist in the DAG code.
 export function addPlasmodeCovariates(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   sourceId: string,
   dataset: string,
   covariates: Array<{ id: string; column: string }>
@@ -525,7 +545,7 @@ export function addPlasmodeCovariates(
 }
 
 export function setEdgeMechanism(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   source: string,
   target: string,
   kind: EdgeMechanismKind,
@@ -536,7 +556,7 @@ export function setEdgeMechanism(
   document.simulation.edges[edge.id] = { ...defaultEdgeMechanism(kind), ...patch };
 }
 
-export function setSelection(document: GraphDocument, id: string, condition: Partial<SimulationSelectionCondition>) {
+export function setSelection(document: LegacyGraphDocument, id: string, condition: Partial<SimulationSelectionCondition>) {
   document.simulation.selections[id] = normalizeSelectionCondition(condition);
 }
 

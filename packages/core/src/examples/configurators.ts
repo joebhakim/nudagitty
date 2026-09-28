@@ -1,14 +1,48 @@
-import { parseModel } from "../parser";
-import { analyzeGraph } from "../analysis";
-import { addPointMassIndicator, authorNumber, pinKeys, pinNodeEquation, reconcilePins } from "../fitDgp";
-import { datasetColumnIndex, datasetRows } from "../datasets";
-import { addEdge, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
-import { setCopulaBlock } from "../copula";
-import { simpleEdge } from "../copulaVine";
-import type { CopulaBlock, EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, MixtureEdge, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
-import { HIV_CD4_SEQUENCE_VISITS, UNIT_NORMAL, ZERO_NOISE, addCopulaCovariates, addPlasmodeCovariates, applyWhatIfMetadata, binaryStrategies, dynamicLowRiskStrategy, exampleSeed, layoutExampleDocument, markExposures, prepareDocument, riskEstimand, setBinaryVariable, setContinuousVariable, setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setLogitNode, setNode, setSelection, setSmoothGate, setVariable, staticStrategy, survivalSpec } from "./builders";
+import { addPointMassIndicator } from "../compatibility/derivedNodes";
+import { fitJointFromDataset } from "../compatibility/fitJoint";
+import { datasetColumnIndex, datasetRows } from "../data/registry";
+import { pinKeys } from "../fit/keys";
+import { reconcilePins } from "../fit/reconcile";
+import { authorNumber, pinNodeEquation } from "../fit/stateTransitions";
+import {
+  addEdge,
+  normalizeEdgeMechanism,
+  normalizeGraphDocumentMetadata,
+  normalizeNodeMechanism,
+  normalizeVariableModel
+} from "../graph/index";
+import { setCopulaBlock } from "../model/sources/copulaCommands";
+import { simpleEdge } from "../stats/copula/vine";
+import type { CopulaBlock, MixtureEdge } from "../stats/copula/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import {
+  addCopulaCovariates,
+  addPlasmodeCovariates,
+  applyWhatIfMetadata,
+  binaryStrategies,
+  dynamicLowRiskStrategy,
+  HIV_CD4_SEQUENCE_VISITS,
+  markExposures,
+  prepareDocument,
+  riskEstimand,
+  setBinaryVariable,
+  setContinuousVariable,
+  setEdgeMechanism,
+  setExampleSampleSize,
+  setLinearCoefficient,
+  setLogitNode,
+  setNode,
+  setSelection,
+  setSmoothGate,
+  setVariable,
+  staticStrategy,
+  survivalSpec,
+  UNIT_NORMAL,
+  ZERO_NOISE
+} from "./builders";
 
-export function configureFlexibleAdjustment(document: GraphDocument): GraphDocument {
+export function configureFlexibleAdjustment(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Risk_score", "Continuous baseline risk. It drives both treatment and outcome through its SQUARE — people at either extreme are treated more and fare worse — so the confounding is orthogonal to a straight line in risk.", "risk z-score");
   setBinaryVariable(document, "Treatment", "Binary treatment, more common at risk extremes.", "treated");
@@ -27,7 +61,7 @@ export function configureFlexibleAdjustment(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureSimpsonSeverity(document: GraphDocument): GraphDocument {
+export function configureSimpsonSeverity(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Severity", "Baseline severity. Sicker patients are more likely to receive treatment and less likely to recover.", "severity z-score");
   setVariable(document, "Severity", { adjustment: { method: "stabilized_ipw", cutpoints: [] } });
   setBinaryVariable(document, "Treatment", "Observed treatment assignment. Treatment is more common among severe cases.", "treated");
@@ -49,7 +83,7 @@ export function configureSimpsonSeverity(document: GraphDocument): GraphDocument
 // structural edge of its own — only MODULATES Treatment's effect on Outcome. The baseline edge gives
 // +1 when Regime=0; the smooth gate subtracts 2 when Regime=1, so the effect crosses to -1. The
 // canvas shows this as Regime's dashed arrow landing on the Treatment→Outcome edge.
-export function configureEffectModificationCrossover(document: GraphDocument): GraphDocument {
+export function configureEffectModificationCrossover(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setBinaryVariable(document, "Regime", "The moderator: a context that flips the sign of the treatment effect. Treatment helps when Regime=0 and hurts when Regime=1.", "regime");
   setBinaryVariable(document, "Treatment", "Randomized treatment — no confounding here, so any subgroup difference is genuine effect modification.", "treated");
@@ -65,7 +99,7 @@ export function configureEffectModificationCrossover(document: GraphDocument): G
 // Ordinal counterpart: same structure as the crossover, but the gate only DAMPENS the effect (−0.6)
 // rather than overpowering it (−2.0), so Regime=1's effect is +0.4 — still positive. Same sign, smaller
 // size: moderation without a crossover, where the marginal effect is not misleading about direction.
-export function configureEffectModificationOrdinal(document: GraphDocument): GraphDocument {
+export function configureEffectModificationOrdinal(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setBinaryVariable(document, "Regime", "The moderator: it changes how much treatment helps, but not the sign. Treatment helps in both regimes (more when Regime=0).", "regime");
   setBinaryVariable(document, "Treatment", "Randomized treatment — no confounding, so the subgroup differences are genuine effect modification.", "treated");
@@ -81,7 +115,7 @@ export function configureEffectModificationOrdinal(document: GraphDocument): Gra
 // Second-stage moderated mediation: Treatment moves a single binary Behavior (the mediator), and the
 // Regime gates the Behavior→Outcome edge — so the INDIRECT effect crosses sign by regime while the
 // mediator path itself is fixed. The moderator acts on the mediator's edge, not treatment's.
-export function configureModeratedMediation(document: GraphDocument): GraphDocument {
+export function configureModeratedMediation(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setBinaryVariable(document, "Regime", "The moderator: it decides whether more of the behavior helps or hurts — it gates the behavior→outcome edge.", "regime");
   setBinaryVariable(document, "Treatment", "Randomized treatment that pushes the behavior.", "treated");
@@ -101,7 +135,7 @@ export function configureModeratedMediation(document: GraphDocument): GraphDocum
 // it instruments Contamination (A) for Cholera (Y). Sanitation/poverty (U, latent) confounds A↔Y — it
 // raises both contaminated-water exposure and cholera risk by other routes — so the naive Contamination→
 // Cholera contrast is biased UP, while the company-instrument recovers the effect of the water itself.
-export function configureJohnSnowCholera(document: GraphDocument): GraphDocument {
+export function configureJohnSnowCholera(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 8000);
   setBinaryVariable(document, "Company", "Water company supplying the house. As-if random: the two companies' pipes were intermingled street by street, decided years earlier by landlords. Lambeth (0) drew clean water upstream; Southwark & Vauxhall (1) drew sewage-tainted water downstream.", "S&V supplier");
   setContinuousVariable(document, "Sanitation", "Unmeasured neighbourhood sanitation / poverty. Worse sanitation means BOTH more contaminated water AND higher cholera risk by other routes — the confounding the instrument defeats.", "sanitation z-score", ["latent"]);
@@ -122,7 +156,7 @@ export function configureJohnSnowCholera(document: GraphDocument): GraphDocument
 // ee blocks all pigment (yellow) regardless of B, so B's effect on colour is MASKED unless E is
 // functional. Modelled as E gating B's effect on the trait — a gene–gene interaction. B has no effect on
 // its own (the B→trait edge is 0); the smooth gate switches it on only when E is functional.
-export function configureEpistasisCoatColor(document: GraphDocument): GraphDocument {
+export function configureEpistasisCoatColor(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setBinaryVariable(document, "E_locus", "MC1R, the extension locus — the receptor that switches pigment cells to dark (eumelanin). ee (0) = non-functional → only yellow pigment, masking the B locus; E_ (1) = functional → dark pigment allowed. The epistatic (masking) gene.", "MC1R functional");
   setBinaryVariable(document, "B_locus", "TYRP1, the B locus — black (B=1) vs brown/chocolate (B=0) eumelanin. Only visible when MC1R is functional. The hypostatic (masked) gene.", "B (black) allele");
@@ -138,7 +172,7 @@ export function configureEpistasisCoatColor(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureIcuMortalityTriage(document: GraphDocument): GraphDocument {
+export function configureIcuMortalityTriage(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Severity", "Baseline illness severity measured before the ICU decision.", "severity z-score");
   setBinaryVariable(document, "ICU_admission", "Treatment-like ICU admission decision. Sicker patients are much more likely to be admitted.", "admitted");
   setBinaryVariable(document, "Death", "In-hospital mortality after the admission decision.", "death");
@@ -155,7 +189,7 @@ export function configureIcuMortalityTriage(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureCollegeEarnings(document: GraphDocument): GraphDocument {
+export function configureCollegeEarnings(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Family_log_income", "Standardized pre-college log family income. Higher-income families make college attendance more likely and also raise expected adult earnings through non-college pathways.", "log income z");
   setBinaryVariable(document, "College", "College attendance or completion indicator.", "college");
   setContinuousVariable(document, "Earnings", "Adult earnings measured after the college decision.", "earnings index");
@@ -168,7 +202,7 @@ export function configureCollegeEarnings(document: GraphDocument): GraphDocument
   return document;
 }
 
-export function configureTutoringScores(document: GraphDocument): GraphDocument {
+export function configureTutoringScores(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Academic_need", "Pre-tutoring academic need. Students needing help are more likely to receive tutoring and score lower without it.", "needs help");
   setBinaryVariable(document, "Tutoring", "Tutoring participation before the test.", "tutored");
   setContinuousVariable(document, "Test_score", "Post-tutoring test score.", "points");
@@ -181,7 +215,7 @@ export function configureTutoringScores(document: GraphDocument): GraphDocument 
   return document;
 }
 
-export function configureFrontDoorSmoking(document: GraphDocument): GraphDocument {
+export function configureFrontDoorSmoking(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Genetic_risk", "Latent predisposition that affects smoking and cancer risk.", "risk z-score", ["latent"]);
   setBinaryVariable(document, "Smoking", "Smoking behavior, confounded by latent genetic risk.", "smokes");
   setContinuousVariable(document, "Tar", "Measured tar exposure mediating the smoking effect.", "tar index");
@@ -197,7 +231,7 @@ export function configureFrontDoorSmoking(document: GraphDocument): GraphDocumen
   return document;
 }
 
-export function configureBerksonHospital(document: GraphDocument): GraphDocument {
+export function configureBerksonHospital(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Disease_A", "First independent disease process.", "case");
   setBinaryVariable(document, "Disease_B", "Second independent disease process.", "case");
   setBinaryVariable(document, "Hospitalized", "Collider selection variable. Either disease can make hospitalization likely.", "selected");
@@ -209,7 +243,7 @@ export function configureBerksonHospital(document: GraphDocument): GraphDocument
   return document;
 }
 
-export function configureRestaurantCollider(document: GraphDocument): GraphDocument {
+export function configureRestaurantCollider(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 5000);
   setContinuousVariable(document, "Food_quality", "How good the food is. Independent of service across the full population of restaurants.", "food (z)");
   setContinuousVariable(document, "Service_quality", "How good the service is. Independent of food across the full population of restaurants.", "service (z)");
@@ -232,7 +266,7 @@ export function configureRestaurantCollider(document: GraphDocument): GraphDocum
 // Gaussian copula) that both strongly drive treatment. Adjusting still identifies the +1 effect, but
 // the correlation pushes propensities toward 0/1 → overlap collapses and IPW/matching wobble. The
 // copula correlation is tunable from the source→confounder loadings (corr ≈ loading²).
-export function configurePositivityCorrelatedConfounders(document: GraphDocument): GraphDocument {
+export function configurePositivityCorrelatedConfounders(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 4000);
   setContinuousVariable(document, "Shared", "Latent standard-normal driver that the two confounders share — its loading sets their correlation.", "z", ["latent"]);
   setContinuousVariable(document, "Confounder_A", "Confounder A — drives both treatment and outcome.", "z");
@@ -260,7 +294,7 @@ export function configurePositivityCorrelatedConfounders(document: GraphDocument
 // patients get more dose AND recover worse, so the crude dose→recovery slope is negative even though
 // do(dose) helps (+0.8 per mg). Intervening on / adjusting for severity flips it positive — the
 // continuous analogue of Simpson's. (The engine supports do() on continuous nodes via overrides.)
-export function configureContinuousDoseResponse(document: GraphDocument): GraphDocument {
+export function configureContinuousDoseResponse(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 4000);
   setContinuousVariable(document, "Severity", "Baseline illness severity. Sicker patients are given more drug and also recover worse — the confounding.", "severity z-score");
   setContinuousVariable(document, "Dose", "Continuous drug dose actually administered.", "mg");
@@ -274,7 +308,7 @@ export function configureContinuousDoseResponse(document: GraphDocument): GraphD
   return document;
 }
 
-export function configureErVisitsCount(document: GraphDocument): GraphDocument {
+export function configureErVisitsCount(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 4000);
   setContinuousVariable(document, "Illness", "Baseline illness burden. Sicker patients enroll in the program more AND visit the ER more — the confounding.", "illness z-score");
   setBinaryVariable(document, "Program", "Enrolled in the care-management program.", "enrolled");
@@ -288,7 +322,7 @@ export function configureErVisitsCount(document: GraphDocument): GraphDocument {
   return document;
 }
 
-export function configureConfounderJointCopula(document: GraphDocument): GraphDocument {
+export function configureConfounderJointCopula(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 4000);
   setContinuousVariable(document, "Severity_A", "First baseline confounder — sicker on axis A gets more dose AND recovers worse.", "z-score");
   setContinuousVariable(document, "Severity_B", "Second baseline confounder — same story on a different axis.", "z-score");
@@ -307,7 +341,7 @@ export function configureConfounderJointCopula(document: GraphDocument): GraphDo
   return setCopulaBlock(document, covariateBlock(["Severity_A", "Severity_B"], [[simpleEdge("gaussian", 0.5)]]));
 }
 
-export function configureConfounderTripleCopula(document: GraphDocument): GraphDocument {
+export function configureConfounderTripleCopula(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 4000);
   setContinuousVariable(document, "Age", "First baseline confounder — older patients get more dose AND recover worse.", "z-score");
   setContinuousVariable(document, "Severity", "Second baseline confounder — sicker gets more dose AND recovers worse.", "z-score");
@@ -336,7 +370,7 @@ function covariateBlock(nodeIds: string[], trees: MixtureEdge[][], depth = 1): C
   return { id: "cov", nodes: nodeIds, order: nodeIds.map((_, i) => i), depth, edges: trees };
 }
 
-export function configureTailDependentConfounders(document: GraphDocument): GraphDocument {
+export function configureTailDependentConfounders(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 4000);
   setContinuousVariable(document, "Severity_A", "Baseline severity, axis A — Clayton-coupled to B, so when both are extreme-LOW they move together (lower-tail dependence).", "z-score");
   setContinuousVariable(document, "Severity_B", "Baseline severity, axis B — the lower-tail partner of A.", "z-score");
@@ -354,7 +388,224 @@ export function configureTailDependentConfounders(document: GraphDocument): Grap
   return setCopulaBlock(document, covariateBlock(["Severity_A", "Severity_B"], [[simpleEdge("clayton", 0.5, 0)]]));
 }
 
-export function configureModeratedConfounding(document: GraphDocument): GraphDocument {
+/**
+ * THE INVISIBLE CONFOUNDER — the copula that creates confounding the DAG could not see.
+ *
+ * `Provider` predicts who gets TREATED (some providers treat more). `Frailty` predicts the OUTCOME. Neither
+ * is individually a confounder: Provider has no arrow to the outcome, Frailty has no arrow to treatment. A
+ * careful analyst looks at the DAG and says "adjust for nothing" — and is right, for the graph as drawn.
+ *
+ * But Provider and Frailty are COUPLED (a shared neighbourhood / socioeconomic cause). A copula coupling is a
+ * latent common cause U, so the true graph is Treatment ← Provider ← U → Frailty → Outcome — a wide-open
+ * backdoor. Before the joint source became a real node, the app painted the cloud but the identification
+ * layer never saw it: it reported no confounding and every estimator returned the biased association.
+ *
+ * Now the coupling IS a latent node, so the backdoor is a path the DAG can see. Adjust for Provider or
+ * Frailty and the truth comes back. This is the teaching version of the +3.35-vs-+1.00 measurement in
+ * copulaIdentification.test.ts.
+ */
+export function configureCopulaHiddenConfounder(document: LegacyGraphDocument): LegacyGraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Provider", "Which provider a patient sees (z-scored tendency). Predicts TREATMENT — some providers treat far more often — but has no direct path to the outcome. Coupled to Frailty through a shared neighbourhood cause.", "z-score");
+  setContinuousVariable(document, "Frailty", "Baseline frailty (z). Predicts the OUTCOME, but does not affect who gets treated. Its coupling with Provider is what opens the backdoor.", "z-score");
+  setBinaryVariable(document, "Treatment", "Binary treatment, assigned far more often by high-treating providers.", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome. The true treatment effect is +1.0.", "score");
+  setNode(document, "Provider", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Frailty", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Provider", "Treatment", 2.0);   // provider drives treatment, nothing else
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
+  setLinearCoefficient(document, "Frailty", "Outcome", 2.0);      // frailty drives the outcome, nothing else
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);    // THE TRUTH: +1.0
+  // The coupling: a strong Gaussian copula (τ = 0.8 ⇒ ρ ≈ 0.95). This is the latent common cause.
+  return setCopulaBlock(document, covariateBlock(["Provider", "Frailty"], [[simpleEdge("gaussian", 0.8)]]));
+}
+
+/**
+ * TAIL DEPENDENCE & OVERLAP — why τ, one number, is not enough, and why rung 3 of the ladder exists.
+ *
+ * Two binary-treatment risk factors, Clayton-coupled (lower-tail: they co-crash). A matched Gaussian copula
+ * — flip the family in the Joint Lab — has the SAME Kendall τ (0.70) and essentially the same Spearman
+ * (~0.88). By every one-number summary of "how correlated are they", the two are identical.
+ *
+ * But the SHAPE of the joint differs, and it differs exactly where causal inference is most fragile. Measured:
+ * the Clayton copula loads ~24% more patients into the joint-LOW corner (775 vs 626 of 6,000) — the corner
+ * where both risks are low, treatment is least likely (~2% treated there vs ~49% overall), and overlap /
+ * positivity is worst. Same τ, more mass in the danger zone. A single number cannot see it because tail
+ * dependence is a property of the tail, not the average.
+ */
+/**
+ * FIT THE JOINT FROM DATA, THEN PERTURB IT — the usage a DGM sandbox exists for.
+ *
+ * The confounders' joint is LEARNED from the real LaLonde columns (`fitJointFromDataset`), not guessed: the
+ * DGP inspector shows a teal "fitted — learned from lalonde-obs" chip, and the ladder sits on rung 1. In the
+ * real data age and education are weakly, NEGATIVELY coupled (Spearman ≈ −0.13; the fit recovers τ̂ ≈ −0.07).
+ *
+ * Then you PERTURB. Drag ρ in the DGP panel and the crude confounding tracks the coupling: at the fitted
+ * value the naive estimate is ≈ −1.3, and pushing the couplers to ρ = +0.9 swings it to ≈ −4.4 — a 3× change
+ * in the bias from ONE knob — while a correct adjustment (AIPW) holds near the truth throughout. This is what
+ * neither replay (all-or-nothing) nor a guess (not the data's joint) can do: start from the real dependence,
+ * then ask "what if it were stronger?".
+ */
+export function configureFitJointPerturb(document: LegacyGraphDocument): LegacyGraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Age", "Age (years). A confounder. Its JOINT with Education is LEARNED from the real LaLonde data (see the 'fitted' chip), not authored.", "years");
+  setContinuousVariable(document, "Education", "Years of schooling. A confounder, weakly and negatively coupled to Age in the real data — the fit recovers that.", "years");
+  setBinaryVariable(document, "Treatment", "Binary treatment; the less-schooled are enrolled more (selection).", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome. True treatment effect +1.0.", "score");
+  setNode(document, "Age", { distribution: { kind: "normal", mean: 34, sd: 10 }, noise: ZERO_NOISE });
+  setNode(document, "Education", { distribution: { kind: "normal", mean: 12, sd: 2.7 }, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Age", "Treatment", -0.04);
+  setLinearCoefficient(document, "Education", "Treatment", -0.18);
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 1 } });
+  setLinearCoefficient(document, "Age", "Outcome", 0.1);
+  setLinearCoefficient(document, "Education", "Outcome", 0.6);
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);   // the true effect
+  // LEARN the confounder joint from the real columns. Marginals stay authored (normal approximations); the
+  // DEPENDENCE is fitted — the standard NORTA split, and provenance says so.
+  const fitted = fitJointFromDataset(document, "lalonde-obs", [
+    { nodeId: "Age", column: "age" },
+    { nodeId: "Education", column: "education" }
+  ]);
+  return fitted?.document ?? document;
+}
+
+/**
+ * A POSITIVITY PIT dug by tail dependence — design-based methods fall in, model-based ones extrapolate out.
+ *
+ * Two strongly Clayton-coupled risk factors (lower-tail: they co-crash) drive a STEEP binary treatment, so
+ * the joint-low corner is a hard hole. Measured: ~1,100 of 6,000 units (≈19%) sit in the bottom-fifth corner
+ * of BOTH risks with EXACTLY ZERO treated among them. There is no data there to compare treated vs untreated.
+ *
+ * The ledger, truth +1.0:
+ *   observed +5.7   confounded, as expected
+ *   IPW      +4.1   DETONATES — a treated unit that strays into the near-zero-propensity region gets an
+ *                   astronomical weight and hijacks the estimate
+ *   matching +1.9   degrades — a treated unit's nearest control is nowhere near it
+ *   g-formula +1.0  survives — but ONLY by extrapolating the (correctly specified, linear) outcome model
+ *   AIPW     +1.0   into the hole. That is a modelling PROMISE, unfalsifiable in a region with no data.
+ *
+ * The tail is why the pit is a concentrated PIT and not a diffuse thinning: Clayton piles the dead mass into
+ * one corner. Flip the copula to Gaussian in the Joint Lab — τ and Spearman do not move (0.85 / 0.96) — and
+ * the dead zone redistributes and shrinks (~1,050 vs ~1,120). It does not RESCUE the design-based methods
+ * (at this coupling strength any tail shape kills overlap), but it shows the honest point: τ tells you the
+ * risks are correlated, not that the correlation dumps them exactly where treatment never goes.
+ */
+export function configureTailOverlapPositivity(document: LegacyGraphDocument): LegacyGraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Risk_A", "A baseline risk factor (z). Clayton-coupled to Risk_B — LOWER-tail, so when both are low they crash together into the corner where treatment never goes.", "z-score");
+  setContinuousVariable(document, "Risk_B", "The lower-tail partner of Risk_A. Same Kendall τ as a Gaussian copula would give — but the tail, and the positivity pit it digs, are different.", "z-score");
+  setBinaryVariable(document, "Treatment", "Binary treatment, assigned STEEPLY by the risks — so the joint-low corner (≈19% of the sample) has exactly zero treated units.", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome. True treatment effect +1.0 — which no design-based method can recover in the hole.", "score");
+  setNode(document, "Risk_A", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Risk_B", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Risk_A", "Treatment", 4.5);   // STEEP — digs the pit
+  setLinearCoefficient(document, "Risk_B", "Treatment", 4.5);
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
+  setLinearCoefficient(document, "Risk_A", "Outcome", 1.5);
+  setLinearCoefficient(document, "Risk_B", "Outcome", 1.5);
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);   // the true effect
+  return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("clayton", 0.85, 0)]]));
+}
+
+/**
+ * TWO LADDERS — the copula's tail bites only a model too small to see it, and climbing the outcome ladder
+ * immunizes you. The "second act" of the positivity pit.
+ *
+ * Same pit as tail-overlap-positivity (Clayton-coupled risks, a treated-free joint-low corner) — but now the
+ * true outcome is NONLINEAR in the confounders (a +2.5·(Risk_A² + Risk_B²) term). The default estimator is
+ * LINEAR in the covariates, so it must extrapolate a straight surface into the corner where the truth curves
+ * up, and there is no data to catch it. Measured on the shipped seed, truth +1.0 (the linear-basis numbers
+ * are high-variance — they extrapolate into an empty corner — but the example is seeded, so they are exact):
+ *
+ *                          outcome regression     AIPW
+ *   Clayton, linear basis        +1.90            +1.68     ← badly high
+ *   Gaussian, linear basis       +0.42            +0.66     ← less than half the truth, from the SAME τ
+ *   either family, QUADRATIC     +1.02            +1.02     ← immunized: the model can now see the curve
+ *
+ * So the copula's tail is a CAUSAL quantity — it changes the answer from +1.90 to +0.42 at matched Kendall τ
+ * (0.85), matched Spearman (0.96), identical marginals — but ONLY while the outcome model is too small to
+ * represent the confounder surface. Two ladders, and they interact: a misspecified model makes you vulnerable
+ * to the joint's tail; climbing the model ladder (linear → quadratic basis, the outcome-panel selector)
+ * removes the vulnerability.
+ *
+ * And the honest limit: climbing the model ladder rescues the MODEL-based estimators (g-formula, AIPW), but
+ * NOT the design-based ones — IPW ≈ 3.8 and matching ≈ 2.3 stay broken at every basis, because their problem
+ * is positivity (no data in the corner), which no amount of model flexibility can conjure away.
+ */
+export function configureTwoLadderTail(document: LegacyGraphDocument): LegacyGraphDocument {
+  setExampleSampleSize(document, 6000);
+  setContinuousVariable(document, "Risk_A", "A baseline risk factor (z). Clayton-coupled to Risk_B (lower-tail), and its effect on the outcome is NONLINEAR (a curve), which the default straight-line model cannot see.", "z-score");
+  setContinuousVariable(document, "Risk_B", "The lower-tail partner of Risk_A — same story.", "z-score");
+  setBinaryVariable(document, "Treatment", "Binary treatment, assigned STEEPLY by the risks — so the joint-low corner has zero treated units and the outcome model must extrapolate a curve it can't see.", "treated");
+  setContinuousVariable(document, "Outcome", "Continuous outcome, NONLINEAR in the risks (a +2.5·(A²+B²) term). True treatment effect +1.0 — recovered only once the model is flexible enough.", "score");
+  setNode(document, "Risk_A", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Risk_B", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setLogitNode(document, "Treatment", 0);
+  setLinearCoefficient(document, "Risk_A", "Treatment", 3.5);   // steep — the pit that forces extrapolation
+  setLinearCoefficient(document, "Risk_B", "Treatment", 3.5);
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 0.5 } });
+  setLinearCoefficient(document, "Risk_A", "Outcome", 1.5);
+  setLinearCoefficient(document, "Risk_B", "Outcome", 1.5);
+  setLinearCoefficient(document, "Treatment", "Outcome", 1.0);   // the true effect
+  // The nonlinearity: a quadratic confounder surface the LINEAR estimator cannot represent. Risk_A² + Risk_B²
+  // via self-products. This is what makes the copula's tail matter — the corner is where the curve lives.
+  const outcome = normalizeNodeMechanism(document.simulation.nodes["Outcome"]);
+  setNode(document, "Outcome", { ...outcome, interactions: [
+    { id: "quad-a", kind: "product", left: "Risk_A", right: "Risk_A", coefficient: 2.5 },
+    { id: "quad-b", kind: "product", left: "Risk_B", right: "Risk_B", coefficient: 2.5 }
+  ] });
+  return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("clayton", 0.85, 0)]]));
+}
+
+/**
+ * HIDDEN DEPENDENCE — a Simpson's paradox of the JOINT, and the sharpest case for rung 4 of the ladder.
+ *
+ * Two confounders, coupled by a copula whose sign FLIPS by a regime: τ = +0.8 when Regime = 1, τ = −0.8 when
+ * Regime = 0, 50/50. The flip is SYMMETRIC, so the two halves cancel and the POOLED correlation is ≈ 0. A
+ * naive "are these two correlated?" — a single Kendall τ, a rung-≤2 fit, a scatter of the raw data — says NO,
+ * they look independent. They are not: WITHIN every regime they are ±0.8 coupled. The dependence is real,
+ * strong, and completely invisible in the margin.
+ *
+ * This is why the ladder has rung 4 (moderated τ): dependence can live entirely in the interaction with
+ * another variable, where no single number can reach it — exactly as a treatment effect can live entirely in
+ * effect modification. Model these confounders as independent because the pooled correlation is zero and you
+ * have mis-specified the joint while every correlation check told you it was fine.
+ */
+export function configureRegimeHiddenDependence(document: LegacyGraphDocument): LegacyGraphDocument {
+  setExampleSampleSize(document, 6000);
+  setBinaryVariable(document, "Regime", "A binary regime (0/1, 50/50). It MODERATES how the two confounders co-vary — the copula's τ flips sign with it — but has no structural edge of its own. It is the reason a pooled correlation lies.", "regime");
+  setContinuousVariable(document, "Conf_A", "A confounder (z). Coupled to Conf_B — POSITIVELY in one regime, NEGATIVELY in the other, so pooled they look independent.", "z-score");
+  setContinuousVariable(document, "Conf_B", "The regime-flipped partner of Conf_A. Marginal correlation ≈ 0; within-regime correlation ≈ ±0.8.", "z-score");
+  setContinuousVariable(document, "Treatment", "Continuous treatment intensity.", "dose");
+  setContinuousVariable(document, "Outcome", "Outcome score. True treatment effect +0.8.", "score");
+  setNode(document, "Regime", { distribution: { kind: "bernoulli", p: 0.5 }, noise: ZERO_NOISE });
+  setNode(document, "Conf_A", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Conf_B", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
+  setNode(document, "Treatment", { intercept: 5, noise: { kind: "normal", mean: 0, sd: 0.9 } });
+  setNode(document, "Outcome", { intercept: 0, noise: { kind: "normal", mean: 0, sd: 1 } });
+  setLinearCoefficient(document, "Conf_A", "Treatment", 1.0);
+  setLinearCoefficient(document, "Conf_B", "Treatment", 1.0);
+  setLinearCoefficient(document, "Conf_A", "Outcome", -1.5);
+  setLinearCoefficient(document, "Conf_B", "Outcome", -1.5);
+  setLinearCoefficient(document, "Treatment", "Outcome", 0.8);   // the true effect
+  // Vine order [Conf_A, Regime, Conf_B]: the Conf_A–Conf_B | Regime Tree-2 edge is moderated by Regime
+  // (position 1). SYMMETRIC threshold: z = −1.23 at Regime=0 ⇒ τ = 0.95·tanh(−1.23) ≈ −0.80; z = +1.23 at
+  // Regime=1 ⇒ τ ≈ +0.80. The two cancel ⇒ pooled τ ≈ 0.
+  const moderated: MixtureEdge = {
+    components: [{ family: "gaussian", rotation: 0, tau: { by: 1, constant: 0, mechanism: normalizeEdgeMechanism({ kind: "threshold", threshold: 0.5, low: -1.23, high: 1.23 }) } }],
+    weights: [{ by: null, constant: 0 }]
+  };
+  const block: CopulaBlock = {
+    id: "cov", nodes: ["Conf_A", "Regime", "Conf_B"], order: [0, 1, 2], depth: 2,
+    edges: [[simpleEdge("independence", 0), simpleEdge("independence", 0)], [moderated]]
+  };
+  return setCopulaBlock(document, block);
+}
+
+export function configureModeratedConfounding(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 5000);
   setBinaryVariable(document, "Sex", "Biological sex (0/1). It MODERATES how Age and Smoking co-vary — the conditional copula's τ flips sign by Sex (a non-simplified vine).", "male");
   setContinuousVariable(document, "Age", "Baseline age (z). Confounds the treatment; its dependence with Smoking depends on Sex.", "z-score");
@@ -386,7 +637,7 @@ export function configureModeratedConfounding(document: GraphDocument): GraphDoc
   return setCopulaBlock(document, block);
 }
 
-export function configureDiscreteMarginConfession(document: GraphDocument): GraphDocument {
+export function configureDiscreteMarginConfession(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 5000);
   setBinaryVariable(document, "Risk_A", "A binary risk factor (prevalence 30%). Its authored copula τ with Risk_B is a LATENT knob the point masses compress — the UNEQUAL prevalences cap the achievable association well below it (Fréchet–Hoeffding).", "present");
   setBinaryVariable(document, "Risk_B", "A second binary risk factor (prevalence 70%) — the mismatched marginals are what bite: a 30% and a 70% binary can be at most ~0.43 correlated, no matter the authored τ.", "present");
@@ -404,7 +655,7 @@ export function configureDiscreteMarginConfession(document: GraphDocument): Grap
   return setCopulaBlock(document, covariateBlock(["Risk_A", "Risk_B"], [[simpleEdge("gaussian", 0.8)]]));
 }
 
-export function configureBiasAmplificationZ(document: GraphDocument): GraphDocument {
+export function configureBiasAmplificationZ(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Z", "A near-instrument: a strong predictor of the exposure with no direct effect on the outcome. Tempting to 'adjust for everything' — but it AMPLIFIES the unmeasured bias.", "z-score");
   setContinuousVariable(document, "U", "Unmeasured confounder of exposure and outcome (latent — cannot be adjusted).", "z-score", ["latent"]);
@@ -421,7 +672,7 @@ export function configureBiasAmplificationZ(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureTable2Fallacy(document: GraphDocument): GraphDocument {
+export function configureTable2Fallacy(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Confounder", "A baseline confounder of the primary exposure (adjust for this).", "z-score");
   setContinuousVariable(document, "Drug", "The PRIMARY exposure whose effect you want.", "dose");
@@ -439,7 +690,7 @@ export function configureTable2Fallacy(document: GraphDocument): GraphDocument {
   return document;
 }
 
-export function configureSuppressorConfounding(document: GraphDocument): GraphDocument {
+export function configureSuppressorConfounding(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Severity", "A SUPPRESSOR confounder: sicker patients get MORE of the drug but recover WORSE, so crudely the drug looks useless — its true benefit is masked.", "z-score");
   setContinuousVariable(document, "Dose", "Continuous drug dose.", "mg");
@@ -453,7 +704,7 @@ export function configureSuppressorConfounding(document: GraphDocument): GraphDo
   return document;
 }
 
-export function configureImmortalTimeBias(document: GraphDocument): GraphDocument {
+export function configureImmortalTimeBias(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 8000);
   setBinaryVariable(document, "Survived_window", "Did the patient survive the initial window — long enough to receive treatment? Early deaths never get treated, so 'treated' quietly means 'survived long enough'.", "survived");
   setBinaryVariable(document, "Treatment", "Whether treatment was started. Only patients still alive at the treatment time can be classified treated — the immortal time.", "treated");
@@ -467,7 +718,7 @@ export function configureImmortalTimeBias(document: GraphDocument): GraphDocumen
   return document;
 }
 
-export function configureGlut4DoseResponse(document: GraphDocument): GraphDocument {
+export function configureGlut4DoseResponse(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setBinaryVariable(document, "GLUT4_high", "GLUT4 receptor density: high (insulin-sensitive) vs low (insulin-resistant). It gates whether the therapy does anything — the dose-response depends on it. (A single gate here; the FULL curve control — EC50/Emax/slope by GLUT4 — is a deeper tooling step.)", "high density");
   setBinaryVariable(document, "Insulin_therapy", "Randomized insulin therapy — no confounding, so any subgroup difference is genuine effect modification.", "treated");
@@ -480,7 +731,7 @@ export function configureGlut4DoseResponse(document: GraphDocument): GraphDocume
   return document;
 }
 
-export function configureReceptorSynergyCopula(document: GraphDocument): GraphDocument {
+export function configureReceptorSynergyCopula(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 7000);
   setContinuousVariable(document, "Receptor_A", "Expression of receptor subunit A — coupled to B, but HOW depends on genotype (a non-simplified vine).", "z-score");
   setBinaryVariable(document, "Genotype", "Genotype: it co-regulates the two subunits (τ>0) or anti-regulates them (τ<0) — it MODERATES the A–B copula.", "variant");
@@ -513,7 +764,7 @@ export function configureReceptorSynergyCopula(document: GraphDocument): GraphDo
   return setCopulaBlock(document, block);
 }
 
-export function configureCategoricalRegimen(document: GraphDocument): GraphDocument {
+export function configureCategoricalRegimen(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 5000);
   setContinuousVariable(document, "Severity", "Baseline illness severity. Sicker patients are steered to the later regimens AND recover worse — the confounding.", "severity z-score");
   setVariable(document, "Regimen", { valueType: "categorical", categories: ["regimen A", "regimen B", "regimen C"], description: "Which of three UNORDERED drug regimens the patient received — a categorical treatment, not a dose.", unit: "" });
@@ -526,7 +777,7 @@ export function configureCategoricalRegimen(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureBirthweightParadox(document: GraphDocument): GraphDocument {
+export function configureBirthweightParadox(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Smoking", "Maternal smoking exposure.", "smokes");
   setContinuousVariable(document, "Frailty", "Latent infant frailty that lowers birthweight and raises mortality.", "frailty z-score", ["latent"]);
   setContinuousVariable(document, "Birthweight", "Observed birthweight. Smoking and frailty both lower it.", "grams");
@@ -535,9 +786,9 @@ export function configureBirthweightParadox(document: GraphDocument): GraphDocum
   setNode(document, "Frailty", { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
   setNode(document, "Birthweight", { intercept: 3300, noise: { kind: "normal", mean: 0, sd: 150 } });
   setLogitNode(document, "Infant_mortality", -0.2);
-  setLinearCoefficient(document, "Smoking", "Birthweight", -260);
+  setLinearCoefficient(document, "Smoking", "Birthweight", -350);
   setLinearCoefficient(document, "Frailty", "Birthweight", -420);
-  setLinearCoefficient(document, "Smoking", "Infant_mortality", 0.45);
+  setLinearCoefficient(document, "Smoking", "Infant_mortality", 0.1);
   setLinearCoefficient(document, "Frailty", "Infant_mortality", 1.55);
   setLinearCoefficient(document, "Birthweight", "Infant_mortality", -0.0011);
   setSelection(document, "Birthweight", {
@@ -548,7 +799,7 @@ export function configureBirthweightParadox(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureObesityParadox(document: GraphDocument): GraphDocument {
+export function configureObesityParadox(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Obesity", "Obesity indicator. In the population it increases chronic-disease risk and modestly increases mortality.", "obese");
   setContinuousVariable(document, "Frailty", "Latent disease severity and background mortality risk.", "frailty z-score", ["latent"]);
   setBinaryVariable(document, "Chronic_disease", "Selected disease cohort. Obesity and latent frailty are alternative routes into the diseased sample.", "diseased");
@@ -571,7 +822,7 @@ export function configureObesityParadox(document: GraphDocument): GraphDocument 
   return document;
 }
 
-export function configureCatsHighriseSyndrome(document: GraphDocument): GraphDocument {
+export function configureCatsHighriseSyndrome(document: LegacyGraphDocument): LegacyGraphDocument {
   // Calibrated to Whitney & Mehlhaff (1987), JAVMA: 115 cats with known falls of
   // 2-32 stories (mean ~5.5), ~90% survival among cats brought in for treatment,
   // and the reported curvilinear pattern where injuries stop rising past ~7 stories.
@@ -636,7 +887,7 @@ export function configureCatsHighriseSyndrome(document: GraphDocument): GraphDoc
   return document;
 }
 
-export function configureInstrumentalEncouragement(document: GraphDocument): GraphDocument {
+export function configureInstrumentalEncouragement(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Encouragement", "Randomized encouragement or assignment offer.", "encouraged");
   setBinaryVariable(document, "Treatment", "Treatment uptake affected by encouragement and latent health.", "treated");
   setContinuousVariable(document, "Outcome", "Outcome affected by treatment and unobserved baseline health.", "outcome score");
@@ -652,7 +903,7 @@ export function configureInstrumentalEncouragement(document: GraphDocument): Gra
   return document;
 }
 
-export function configureMediationDirectTotal(document: GraphDocument): GraphDocument {
+export function configureMediationDirectTotal(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Treatment", "Treatment assignment.", "treated");
   setContinuousVariable(document, "Biomarker", "Mediator changed by treatment and predictive of outcome.", "biomarker z-score");
   setContinuousVariable(document, "Outcome", "Outcome with a direct treatment effect and an indirect biomarker path.", "outcome score");
@@ -665,7 +916,7 @@ export function configureMediationDirectTotal(document: GraphDocument): GraphDoc
   return document;
 }
 
-export function configureMeasurementErrorLatent(document: GraphDocument): GraphDocument {
+export function configureMeasurementErrorLatent(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Family_background", "Family background affecting education, ability, and earnings.", "background z-score");
   setContinuousVariable(document, "True_ability", "Latent ability construct.", "ability z-score", ["latent"]);
   setContinuousVariable(document, "Education", "Years of education.", "years");
@@ -685,7 +936,7 @@ export function configureMeasurementErrorLatent(document: GraphDocument): GraphD
   return document;
 }
 
-export function configureCaseControlSelection(document: GraphDocument): GraphDocument {
+export function configureCaseControlSelection(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Risk_factor", "Background risk factor affecting both exposure and disease.", "risk z-score");
   setBinaryVariable(document, "Exposure", "Exposure affected by baseline risk.", "exposed");
   setBinaryVariable(document, "Disease", "Disease indicator.", "case");
@@ -701,7 +952,7 @@ export function configureCaseControlSelection(document: GraphDocument): GraphDoc
   return document;
 }
 
-export function configurePolicingEncounters(document: GraphDocument): GraphDocument {
+export function configurePolicingEncounters(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Group_A", "Synthetic group indicator used to demonstrate selected encounter data. Treat this as a structural disparity example, not a literal intervention recommendation.", "group A");
   setContinuousVariable(document, "Incident_risk", "Latent incident risk / situational severity that affects both police contact and force.", "risk z-score", ["latent"]);
   setBinaryVariable(document, "Police_contact", "Observed police encounter. This is selected data, not a neutral denominator.", "contact");
@@ -724,7 +975,7 @@ export function configurePolicingEncounters(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureMBiasAdjustment(document: GraphDocument): GraphDocument {
+export function configureMBiasAdjustment(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 5000);
   setContinuousVariable(document, "Cause_of_exposure", "Latent cause of the exposure and the collider score.", "u1", ["latent"]);
   setContinuousVariable(document, "Cause_of_outcome", "Latent cause of the outcome and the collider score.", "u2", ["latent"]);
@@ -743,7 +994,7 @@ export function configureMBiasAdjustment(document: GraphDocument): GraphDocument
   return document;
 }
 
-export function configureLordsParadox(document: GraphDocument): GraphDocument {
+export function configureLordsParadox(document: LegacyGraphDocument): LegacyGraphDocument {
   // Lord's paradox as a pretest/posttest study of a teaching method. The new-method class
   // is not randomized: stronger students cluster in it, so it starts ahead at pretest. The
   // within-class pretest->posttest slope is < 1 (regression to the mean), which is what makes
@@ -761,7 +1012,7 @@ export function configureLordsParadox(document: GraphDocument): GraphDocument {
   return document;
 }
 
-export function configureTargetTrialFollowup(document: GraphDocument): GraphDocument {
+export function configureTargetTrialFollowup(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Eligibility", "Eligibility criteria define the emulated trial population at time zero.", "eligible");
   setContinuousVariable(document, "Baseline_severity", "Pre-treatment prognosis that affects treatment, censoring, and outcomes.", "severity z-score");
   setBinaryVariable(document, "Treatment_start", "Treatment strategy assigned or initiated at time zero.", "treated");
@@ -787,7 +1038,7 @@ export function configureTargetTrialFollowup(document: GraphDocument): GraphDocu
   return document;
 }
 
-export function configureWhatIfTreatmentFeedback(document: GraphDocument): GraphDocument {
+export function configureWhatIfTreatmentFeedback(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 5000);
   setContinuousVariable(document, "Baseline_risk", "Pre-baseline prognosis measured before treatment starts.", "risk z-score");
   setBinaryVariable(document, "A0", "Treatment decision at baseline.", "treated");
@@ -886,10 +1137,21 @@ export function configureWhatIfTreatmentFeedback(document: GraphDocument): Graph
       }
     ]
   });
+  // Keep the paper's primary 30-day endpoint as the initial matrix cell; parsing otherwise orders these IDs
+  // alphabetically and opens the restricted-survival-time view first.
+  const outcomeOrder = new Map([["Death_30d", 0], ["Days_alive_30d", 1], ["Death_180d", 2]]);
+  document.graph.nodes = [...document.graph.nodes].sort((left, right) => {
+    const a = outcomeOrder.get(left.id);
+    const b = outcomeOrder.get(right.id);
+    if (a === undefined && b === undefined) return 0;
+    if (a === undefined) return -1;
+    if (b === undefined) return 1;
+    return a - b;
+  });
   return document;
 }
 
-export function configureWhatIfIpwPseudopopulation(document: GraphDocument): GraphDocument {
+export function configureWhatIfIpwPseudopopulation(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 5000);
   setContinuousVariable(document, "Baseline_C", "Baseline covariate that affects both treatment and the outcome.", "covariate z-score");
   setBinaryVariable(document, "Treatment_A", "Treatment assigned with probability depending on the baseline covariate.", "treated");
@@ -923,7 +1185,7 @@ export function configureWhatIfIpwPseudopopulation(document: GraphDocument): Gra
   return document;
 }
 
-export function configureWhatIfHazardSelection(document: GraphDocument): GraphDocument {
+export function configureWhatIfHazardSelection(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Frailty", "Baseline frailty that affects treatment and each interval's mortality risk.", "frailty z-score");
   setBinaryVariable(document, "Treatment_A", "Treatment at baseline.", "treated");
@@ -972,7 +1234,7 @@ export function configureWhatIfHazardSelection(document: GraphDocument): GraphDo
   return document;
 }
 
-export function configureWhatIfNhefsWeightGain(document: GraphDocument): GraphDocument {
+export function configureWhatIfNhefsWeightGain(document: LegacyGraphDocument): LegacyGraphDocument {
   // SYNTHETIC example calibrated to reproduce the headline result of Hernan & Robins
   // "What If" Part II (Ch 12-14): the average causal effect of smoking cessation on weight
   // gain. NOT the book's real-data analysis -- it is a hand-built linear/logit DGP whose
@@ -1027,7 +1289,7 @@ export function configureWhatIfNhefsWeightGain(document: GraphDocument): GraphDo
   return document;
 }
 
-export function configureWhatIfNhefsWeightGainCopula(document: GraphDocument): GraphDocument {
+export function configureWhatIfNhefsWeightGainCopula(document: LegacyGraphDocument): LegacyGraphDocument {
   // Gaussian-copula variant of the weight-gain example. SAME treatment/outcome models, marginals,
   // and true effect (+3.5 kg) as the independent variant — but the six confounders are now
   // CORRELATED through a shared latent factor ("aging/burden": older → smoked longer, weigh more,
@@ -1077,7 +1339,7 @@ export function configureWhatIfNhefsWeightGainCopula(document: GraphDocument): G
   return document;
 }
 
-export function configureWhatIfNhefsWeightGainConfounderDag(document: GraphDocument): GraphDocument {
+export function configureWhatIfNhefsWeightGainConfounderDag(document: LegacyGraphDocument): LegacyGraphDocument {
   // Confounder-DAG variant: dependence is encoded by explicit edges AMONG the confounders
   // (a sequential factorization) rather than a latent factor or real data. Years-smoking is
   // caused by Age (older smoked longer); Baseline-weight by Sex (women lighter) but NOT Age
@@ -1126,7 +1388,7 @@ export function configureWhatIfNhefsWeightGainConfounderDag(document: GraphDocum
   return document;
 }
 
-export function configureWhatIfNhefsWeightGainPositivity(document: GraphDocument): GraphDocument {
+export function configureWhatIfNhefsWeightGainPositivity(document: LegacyGraphDocument): LegacyGraphDocument {
   // Standalone showcase: strong copula correlation + strong confounder->treatment effects push
   // the propensity toward 0/1 (poor overlap). The weighting/propensity methods (IPW, matching)
   // get unstable while the re-simulated g-formula holds — the positivity lesson that the
@@ -1173,7 +1435,7 @@ export function configureWhatIfNhefsWeightGainPositivity(document: GraphDocument
   return document;
 }
 
-export function configureWhatIfNhefsWeightGainPlasmode(document: GraphDocument): GraphDocument {
+export function configureWhatIfNhefsWeightGainPlasmode(document: LegacyGraphDocument): LegacyGraphDocument {
   return configurePlasmodeWeightGain(document, "nhefs");
 }
 
@@ -1192,7 +1454,7 @@ const LALONDE_DGM_COVS: Array<{ id: string; column: string }> = [
 // Independent ("shuffle") covariate generation: each covariate gets its OWN row-index source and
 // reads a column from an independently-drawn row, so the marginals are exactly real but the JOINT
 // is broken (covariates decorrelated). Contrast with the shared-source plasmode (real joint).
-function addShuffledCovariates(document: GraphDocument, dataset: string, covariates: Array<{ id: string; column: string; sourceId: string }>) {
+function addShuffledCovariates(document: LegacyGraphDocument, dataset: string, covariates: Array<{ id: string; column: string; sourceId: string }>) {
   const rows = datasetRows(dataset);
   const n = Math.max(1, rows.length);
   for (const { id, column, sourceId } of covariates) {
@@ -1206,7 +1468,7 @@ function addShuffledCovariates(document: GraphDocument, dataset: string, covaria
 // Shared LaLonde DGM setup: variable types + the imposed treatment and outcome models (true
 // +$1,800 effect; the program serves the disadvantaged). The confounder JOINT is wired separately
 // by each variant (independent / plasmode / generative) so only the joint differs.
-function configureLalondeBase(document: GraphDocument): GraphDocument {
+function configureLalondeBase(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 4000);
   setContinuousVariable(document, "Age", "Age at program entry.", "years");
   setContinuousVariable(document, "Education", "Years of schooling.", "years");
@@ -1240,21 +1502,21 @@ function configureLalondeBase(document: GraphDocument): GraphDocument {
   return document;
 }
 
-export function configureLalondePlasmode(document: GraphDocument): GraphDocument {
+export function configureLalondePlasmode(document: LegacyGraphDocument): LegacyGraphDocument {
   configureLalondeBase(document);
   setContinuousVariable(document, "Row_source", "Uniform draw over the embedded LaLonde rows (shared resampling index, unobserved).", "row");
   addPlasmodeCovariates(document, "Row_source", "lalonde-obs", LALONDE_DGM_COVS);
   return document;
 }
 
-export function configureLalondeGenerative(document: GraphDocument): GraphDocument {
+export function configureLalondeGenerative(document: LegacyGraphDocument): LegacyGraphDocument {
   configureLalondeBase(document);
   setContinuousVariable(document, "Row_source", "Uniform draw over the synthetic LaLonde rows (shared resampling index, unobserved).", "row");
   addPlasmodeCovariates(document, "Row_source", "lalonde-synthetic", LALONDE_DGM_COVS);
   return document;
 }
 
-export function configureLalondeIndependent(document: GraphDocument): GraphDocument {
+export function configureLalondeIndependent(document: LegacyGraphDocument): LegacyGraphDocument {
   configureLalondeBase(document);
   addShuffledCovariates(document, "lalonde-obs", LALONDE_DGM_COVS.map((c) => ({ ...c, sourceId: `Src_${c.id}` })));
   return document;
@@ -1265,7 +1527,7 @@ export function configureLalondeIndependent(document: GraphDocument): GraphDocum
 // is simulated, so the do-oracle is degenerate (the truth is the EXTERNAL RCT benchmark of +$1,794
 // carried on lalonde-obs.trueAte). The covariate→treatment/outcome structural edges are kept for
 // the DAG/identification but disabled in simulation (the real joint already encodes them).
-export function configureLalondeReplay(document: GraphDocument): GraphDocument {
+export function configureLalondeReplay(document: LegacyGraphDocument): LegacyGraphDocument {
   configureLalondeBase(document);
   setContinuousVariable(document, "Row_source", "Uniform draw over the embedded observational LaLonde rows (shared replay index, unobserved).", "row");
   addPlasmodeCovariates(document, "Row_source", "lalonde-obs", LALONDE_DGM_COVS);
@@ -1283,13 +1545,111 @@ export function configureLalondeReplay(document: GraphDocument): GraphDocument {
   return document;
 }
 
+const SUPPORT_RHC_REPLAY_COLUMNS = [
+  { id: "Age", column: "age" },
+  { id: "Sex", column: "sex" },
+  { id: "Primary_disease", column: "cat1" },
+  { id: "Predicted_survival", column: "surv2md1" },
+  { id: "Functional_status", column: "das2d3pc" },
+  { id: "APACHE_score", column: "aps1" },
+  { id: "Coma_score", column: "scoma1" },
+  { id: "DNR_day1", column: "dnr1" },
+  { id: "RHC_24h", column: "swang1" },
+  { id: "Death_30d", column: "dth30" },
+  { id: "Days_alive_30d", column: "t3d30" },
+  { id: "Death_180d", column: "death" }
+] as const;
+
+/**
+ * SUPPORT paper replay. Values come from the public 5,735-row analysis table; no effect is imposed and no
+ * causal oracle exists. The canvas intentionally maps a legible subset of the 53 baseline columns while the
+ * embedded dataset retains all 62 columns for import and later paper-faithful propensity-model work.
+ */
+export function configureSupportRhc(document: LegacyGraphDocument): LegacyGraphDocument {
+  // The dedicated output computes exact descriptive totals from all 5,735 source rows. The workbench
+  // uses a smaller joint-row resample for responsive plots and question switching; it is not the paper cohort.
+  setExampleSampleSize(document, 1600);
+  setContinuousVariable(document, "Row_source", "Shared row index into the public SUPPORT RHC analysis table. This is replay plumbing, not a clinical variable.", "row");
+  addPlasmodeCovariates(document, "Row_source", "support-rhc", [...SUPPORT_RHC_REPLAY_COLUMNS]);
+
+  setContinuousVariable(document, "Age", "Age at study entry.", "years");
+  setVariable(document, "Sex", { valueType: "binary", categories: ["Female", "Male"], description: "Recorded sex in the released analysis table.", unit: "" });
+  setVariable(document, "Primary_disease", {
+    valueType: "categorical",
+    categories: ["ARF", "COPD", "CHF", "Cirrhosis", "Coma", "Colon cancer", "Lung cancer", "MOSF with malignancy", "MOSF with sepsis", "Missing"],
+    description: "Primary SUPPORT disease category used for exact matching in the published procedure.",
+    unit: ""
+  });
+  setContinuousVariable(document, "Predicted_survival", "SUPPORT model estimate of two-month survival at day 1. This is a derived prognostic score, not an independent raw measurement.", "probability");
+  setContinuousVariable(document, "Functional_status", "Completed/calibrated Duke Activity Status Index measure used in the released analysis file.", "DASI");
+  setContinuousVariable(document, "APACHE_score", "APACHE III acute physiology score on day 1, excluding coma.", "score");
+  setContinuousVariable(document, "Coma_score", "SUPPORT coma score based on Glasgow Coma Score on day 1.", "score");
+  setVariable(document, "DNR_day1", { valueType: "binary", categories: ["No", "Yes"], description: "DNR status recorded on day 1; its order relative to a same-day RHC requires care.", unit: "" });
+  setVariable(document, "RHC_24h", { valueType: "binary", categories: ["No RHC", "RHC"], description: "Right-heart catheterization within the first qualifying study day.", unit: "" });
+  setVariable(document, "Death_30d", { valueType: "binary", categories: ["Alive", "Died"], description: "Death within 30 days of study admission.", unit: "" });
+  setContinuousVariable(document, "Days_alive_30d", "Observed time to death capped at 30 days; interpreted as restricted survival time through day 30.", "days");
+  setVariable(document, "Death_180d", { valueType: "binary", categories: ["Alive", "Died"], description: "Death during follow-up through 180 days.", unit: "" });
+  setContinuousVariable(document, "Unrecorded_judgment", "Clinical information and bedside judgment that may affect both catheterization and prognosis but are not recorded in the released table.", "latent risk");
+
+  // The observed row supplies every displayed measurement. Keep the causal arrows for the assumptions map,
+  // but disable their numerical mechanisms so nothing is simulated on top of the patient records.
+  for (const edge of document.graph.edges) {
+    if (edge.source !== "Row_source") disableEdge(document, edge.source, edge.target);
+  }
+  document.metadata = normalizeGraphDocumentMetadata({
+    ...document.metadata,
+    sources: [
+      {
+        id: "connors-1996-support-rhc",
+        label: "SUPPORT RHC paper",
+        authors: "Alfred F. Connors Jr. et al.",
+        title: "The Effectiveness of Right Heart Catheterization in the Initial Care of Critically Ill Patients",
+        year: "1996",
+        url: "https://pubmed.ncbi.nlm.nih.gov/8782638/",
+        chapter: "Methods and Results",
+        section: "Propensity-score matched observational analysis",
+        reference: "JAMA 276(11):889–897",
+        note: "Published estimates are reference results, not causal truth. The original random matching seed was not reported."
+      },
+      {
+        id: "hbiostat-support-rhc-data",
+        label: "SUPPORT RHC data dictionary",
+        authors: "Vanderbilt University Department of Biostatistics",
+        title: "Right Heart Catheterization Dataset",
+        year: "2000",
+        url: "https://hbiostat.org/data/repo/rhc.html",
+        chapter: "Dataset documentation",
+        section: "62-variable RHC analysis table",
+        reference: "5,735 observations",
+        note: "Embedded from the MIT-licensed RBestMatch 0.1.1 CRAN archive; categorical labels and source missingness are retained."
+      }
+    ],
+    causal: {
+      status: "partial",
+      completeFor: [],
+      edgeAssertions: Object.fromEntries(document.graph.edges
+        .filter((edge) => edge.source !== "Row_source")
+        .map((edge) => [edge.id, {
+          origin: "analyst_authored" as const,
+          support: "interpretive" as const,
+          certainty: edge.source === "DNR_day1" || edge.target === "DNR_day1" ? "timing_uncertain" as const : "asserted" as const,
+          sourceIds: ["connors-1996-support-rhc"],
+          note: edge.source === "DNR_day1" || edge.target === "DNR_day1"
+            ? "DNR and RHC may both occur during the first study day; their within-day order is not resolved by the released table."
+            : "NuDagitty working assumption informed by the study narrative; the paper did not publish this arrow-by-arrow DAG."
+        }]))
+    }
+  });
+  return document;
+}
+
 // Track C "fitted DGP, recover the imposed effect": the confounding is LEARNED from the real LaLonde rows
 // (treat's logistic on the covariates, and the covariate→earnings surface), while the treat→earnings effect
 // is AUTHORED at the RCT benchmark +$1,794 — deliberately NOT a fit degree of freedom, so the truth is
 // known and clean. do(treat) = +$1,794 exactly; adjustment should recover it while the crude gap is biased.
 // (Positive control: identification holds by construction. The outcome is linear+Gaussian so the ATE is a
 // clean additive number — at the cost of a not-quite-real earnings marginal, which the residual check flags.)
-export function configureLalondeFitRecover(document: GraphDocument): GraphDocument {
+export function configureLalondeFitRecover(document: LegacyGraphDocument): LegacyGraphDocument {
   configureLalondeBase(document);
   setContinuousVariable(document, "Row_source", "Uniform draw over the embedded observational LaLonde rows (shared row index, unobserved).", "row");
   addPlasmodeCovariates(document, "Row_source", "lalonde-obs", LALONDE_DGM_COVS);
@@ -1333,11 +1693,11 @@ export function configureLalondeFitRecover(document: GraphDocument): GraphDocume
  */
 type LalondeModifier = { gate: string; coefficient: number; threshold: number; steepness: number };
 
-export function configureLalondeFitRecoverTwoPart(document: GraphDocument): GraphDocument {
+export function configureLalondeFitRecoverTwoPart(document: LegacyGraphDocument): LegacyGraphDocument {
   return configureLalondeTwoPart(document, null);
 }
 
-function configureLalondeTwoPart(document: GraphDocument, modifier: LalondeModifier | null): GraphDocument {
+function configureLalondeTwoPart(document: LegacyGraphDocument, modifier: LalondeModifier | null): LegacyGraphDocument {
   configureLalondeBase(document);
   setContinuousVariable(document, "Row_source", "Uniform draw over the embedded observational LaLonde rows (shared row index, unobserved).", "row");
   addPlasmodeCovariates(document, "Row_source", "lalonde-obs", LALONDE_DGM_COVS);
@@ -1413,11 +1773,11 @@ function configureLalondeTwoPart(document: GraphDocument, modifier: LalondeModif
  * class of every additive one. That is the whole point: it is the DGP the ladder's second axis exists for,
  * and the ATE is unchanged, so the ledger isolates the cost of getting the effect's SHAPE wrong.
  */
-export function configureLalondeHeterogeneous(document: GraphDocument): GraphDocument {
+export function configureLalondeHeterogeneous(document: LegacyGraphDocument): LegacyGraphDocument {
   return configureLalondeTwoPart(document, { gate: "No_degree", coefficient: 3000, threshold: 0.5, steepness: 20 });
 }
 
-function disableEdge(document: GraphDocument, source: string, target: string) {
+function disableEdge(document: LegacyGraphDocument, source: string, target: string) {
   const edge = document.graph.edges.find((candidate) => candidate.source === source && candidate.target === target);
   if (!edge) return;
   const mechanism = document.simulation.edges[edge.id];
@@ -1426,11 +1786,11 @@ function disableEdge(document: GraphDocument, source: string, target: string) {
   }
 }
 
-export function configureWhatIfNhefsWeightGainGenerative(document: GraphDocument): GraphDocument {
+export function configureWhatIfNhefsWeightGainGenerative(document: LegacyGraphDocument): LegacyGraphDocument {
   return configurePlasmodeWeightGain(document, "nhefs-synthetic");
 }
 
-function configurePlasmodeWeightGain(document: GraphDocument, dataset: string): GraphDocument {
+function configurePlasmodeWeightGain(document: LegacyGraphDocument, dataset: string): LegacyGraphDocument {
   // PLASMODE variant: the six confounders are RESAMPLED from the real NHEFS rows (true joint
   // dependence + real mixed types: binary sex, 3-category exercise, continuous age/cigs/years/
   // weight). Treatment A|L and outcome Y|A,L are simulated on top with a known true effect
@@ -1479,7 +1839,7 @@ function configurePlasmodeWeightGain(document: GraphDocument, dataset: string): 
   return document;
 }
 
-export function configureWhatIfNhefsMortalitySurvival(document: GraphDocument): GraphDocument {
+export function configureWhatIfNhefsMortalitySurvival(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 7000);
   setContinuousVariable(document, "Age", "Baseline age at the start of follow-up.", "years");
   setContinuousVariable(document, "Baseline_risk", "Baseline mortality risk: underlying illness and smoking-history burden. Higher means worse prognosis.", "risk z-score");
@@ -1577,7 +1937,7 @@ export function configureWhatIfNhefsMortalitySurvival(document: GraphDocument): 
   return document;
 }
 
-export function configureWhatIfWeightGainGEstimation(document: GraphDocument): GraphDocument {
+export function configureWhatIfWeightGainGEstimation(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Smoking_intensity", "Baseline cigarettes per day, centered and scaled.", "z-score");
   setContinuousVariable(document, "Socioeconomic", "Baseline social and behavioral context.", "z-score");
@@ -1630,7 +1990,7 @@ export function configureWhatIfWeightGainGEstimation(document: GraphDocument): G
   return document;
 }
 
-export function configureWhatIfHivCd4Variants(document: GraphDocument): GraphDocument {
+export function configureWhatIfHivCd4Variants(document: LegacyGraphDocument): LegacyGraphDocument {
   // HIV/ART time-varying-confounding structure, authored from node arrays so the visit count
   // is one knob (HIV_CD4_SEQUENCE_VISITS). Kept SHORT (3 visits) on purpose: a static
   // always/never contrast loses positivity geometrically in the number of visits (0.5^K), so
@@ -1703,7 +2063,7 @@ export function configureWhatIfHivCd4Variants(document: GraphDocument): GraphDoc
   return document;
 }
 
-export function configureWhatIfCensoringIpcw(document: GraphDocument): GraphDocument {
+export function configureWhatIfCensoringIpcw(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 7000);
   markExposures(document, ["A0", "A1"]);
   setContinuousVariable(document, "Baseline_risk", "Baseline prognosis before treatment and follow-up.", "risk z-score");
@@ -1771,7 +2131,7 @@ export function configureWhatIfCensoringIpcw(document: GraphDocument): GraphDocu
   return document;
 }
 
-export function configureWhatIfDynamicGFormula(document: GraphDocument): GraphDocument {
+export function configureWhatIfDynamicGFormula(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 7000);
   markExposures(document, ["A0", "A1", "A2"]);
   setBinaryVariable(document, "Risk_0", "Baseline high-risk indicator.", "high risk");
@@ -1836,7 +2196,7 @@ export function configureWhatIfDynamicGFormula(document: GraphDocument): GraphDo
   return document;
 }
 
-export function configureWhatIfSnaftSurvival(document: GraphDocument): GraphDocument {
+export function configureWhatIfSnaftSurvival(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 6000);
   setContinuousVariable(document, "Baseline_risk", "Baseline prognosis before treatment and visit scheduling.", "risk z-score");
   setBinaryVariable(document, "Treatment_start", "Treatment initiation at baseline.", "treated");
@@ -1893,7 +2253,7 @@ export function configureWhatIfSnaftSurvival(document: GraphDocument): GraphDocu
   return document;
 }
 
-export function configurePolicyEventStudy(document: GraphDocument): GraphDocument {
+export function configurePolicyEventStudy(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Region_baseline", "Stable region-level baseline differences before policy adoption.", "baseline index");
   setContinuousVariable(document, "Pre_trend", "Pre-period outcome trend used for parallel-trends and placebo checks.", "trend");
   setContinuousVariable(document, "Political_pressure", "Pressure that can influence both adoption timing and outcomes.", "pressure");
@@ -1921,7 +2281,7 @@ export function configurePolicyEventStudy(document: GraphDocument): GraphDocumen
   return document;
 }
 
-export function configureIncrementalityUplift(document: GraphDocument): GraphDocument {
+export function configureIncrementalityUplift(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Random_holdout", "Random holdout or encouragement that creates clean variation in exposure.", "held out");
   setContinuousVariable(document, "User_intent", "Baseline purchase intent that confounds exposure and conversion.", "intent");
   setContinuousVariable(document, "Geo_market", "Market-level demand and media environment used in geolift designs.", "market index");
@@ -1955,7 +2315,7 @@ export function configureIncrementalityUplift(document: GraphDocument): GraphDoc
   return document;
 }
 
-export function configureCausalMlRefutation(document: GraphDocument): GraphDocument {
+export function configureCausalMlRefutation(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Observed_context", "Measured context variables used for adjustment or nuisance models.", "context");
   setContinuousVariable(document, "Effect_modifier", "Feature set where heterogeneous treatment effects may vary.", "modifier");
   setContinuousVariable(document, "Latent_need", "Unmeasured need or severity that leaves residual confounding.", "need", ["latent"]);
@@ -1984,7 +2344,7 @@ export function configureCausalMlRefutation(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureOtaGeneProgramTraits(document: GraphDocument): GraphDocument {
+export function configureOtaGeneProgramTraits(document: LegacyGraphDocument): LegacyGraphDocument {
   setExampleSampleSize(document, 3000);
   setContinuousVariable(document, "K562_context", "Cell-state and cell-type context that makes K562 a plausible erythroid model while also limiting external generalization.", "context z");
   setBinaryVariable(document, "CRISPRi_knockdown", "Experimental Perturb-seq knockdown used to perturb one regulator gene at a time.", "knockdown");
@@ -2101,7 +2461,7 @@ export function configureOtaGeneProgramTraits(document: GraphDocument): GraphDoc
   return document;
 }
 
-export function configureOpsRootCause(document: GraphDocument): GraphDocument {
+export function configureOpsRootCause(document: LegacyGraphDocument): LegacyGraphDocument {
   setBinaryVariable(document, "Deployment", "Release or configuration change suspected of shifting a mechanism.", "deployed");
   setContinuousVariable(document, "Traffic_mix", "Incoming workload mix that affects queues and latency.", "traffic index");
   setContinuousVariable(document, "Upstream_latency", "Latency inherited from an upstream dependency.", "ms");
@@ -2128,7 +2488,7 @@ export function configureOpsRootCause(document: GraphDocument): GraphDocument {
   return document;
 }
 
-export function configureEducationMediation(document: GraphDocument): GraphDocument {
+export function configureEducationMediation(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Family_background", "Family and socioeconomic background affecting program take-up and outcomes.", "background");
   setContinuousVariable(document, "Latent_ability", "Latent student ability or preparation measured imperfectly by surveys and tests.", "ability", ["latent"]);
   setContinuousVariable(document, "Classroom_context", "Teacher, classroom, or school-level context.", "context");
@@ -2162,7 +2522,7 @@ export function configureEducationMediation(document: GraphDocument): GraphDocum
   return document;
 }
 
-export function configureChessIntelligencePractice(document: GraphDocument): GraphDocument {
+export function configureChessIntelligencePractice(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Age", "Child age at testing. Bilalic et al. (2007) sample mean 10.7 years (SD 1.2).", "years");
   setBinaryVariable(document, "Gender", "Gender indicator (1=boy). Sample was 77% boys; boys practiced more and rated higher.", "boy");
   setContinuousVariable(document, "Experience_years", "Years of tournament chess experience. Sample mean 4.3 (SD 1.8).", "years");
@@ -2212,7 +2572,7 @@ export function configureChessIntelligencePractice(document: GraphDocument): Gra
   return document;
 }
 
-export function configureChessIntelligenceSimpleFlip(document: GraphDocument): GraphDocument {
+export function configureChessIntelligenceSimpleFlip(document: LegacyGraphDocument): LegacyGraphDocument {
   setContinuousVariable(document, "Intelligence", "WISC-III-like composite IQ. In the full player population it helps rating directly and also predicts somewhat more practice.", "IQ");
   setContinuousVariable(document, "Practice_hours", "Cumulative chess practice on the paper's log10-hours scale. Practice is the dominant driver of rating.", "log10 hours");
   setContinuousVariable(document, "Chess_Elo", "Elo-like chess rating / skill. Practice dominates; intelligence has a smaller positive contribution.", "Elo");
@@ -2239,7 +2599,7 @@ export function configureChessIntelligenceSimpleFlip(document: GraphDocument): G
   return document;
 }
 
-export function configureGaltonExample(document: GraphDocument): GraphDocument {
+export function configureGaltonExample(document: LegacyGraphDocument): LegacyGraphDocument {
   const next = prepareDocument(document, 7);
   next.graph.nodes = next.graph.nodes.map((node) => {
     const variable = normalizeVariableModel(node.variable);
