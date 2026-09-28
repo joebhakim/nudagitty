@@ -1,5 +1,5 @@
 import { simpleEdge } from "../../stats/copula/vine";
-import type { CopulaBlock, MixtureEdge } from "../../types";
+import type { CopulaBlock, MixtureEdge } from "../../stats/copula/types";
 
 // Editing copula couplings from the DAG canvas. A coupling is a Tree-1 (direct) pair-copula between
 // two root covariates. A D-vine's Tree 1 is a PATH over the variables, so the set of drawn couplings

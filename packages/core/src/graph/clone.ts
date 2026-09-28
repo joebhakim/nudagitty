@@ -1,4 +1,6 @@
-import type { GraphEdge, GraphModel, GraphNode, LegacyGraphDocument, SimulationSpec } from "../types";
+import type { GraphEdge, GraphModel, GraphNode } from "./types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { SimulationSpec } from "../simulation/types";
 import {
   normalizeEdgeMechanism,
   normalizeGraphDocumentMetadata,

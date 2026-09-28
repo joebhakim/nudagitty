@@ -17,7 +17,7 @@ import {
   withGraph
 } from "../graph/index";
 import { ZERO_NOISE } from "../simulation/specEditing";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "./types";
 import { legacyObservedData } from "./observedData";
 
 // ================= the point-mass indicator: the one derived column we build =================

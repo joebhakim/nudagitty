@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { simpleEdge } from "../../stats/copula/vine";
-import type { CopulaBlock } from "../../types";
+import type { CopulaBlock } from "../../stats/copula/types";
 import { blockCouplings, couplingOrder, withCoupling, withoutCoupling } from "./copulaEditing";
 
 const g = simpleEdge("gaussian", 0.4);

@@ -1,4 +1,5 @@
-import type { EdgeMechanism, NodeDistribution, VariableModel } from "../types";
+import type { EdgeMechanism, NodeDistribution } from "./types";
+import type { VariableModel } from "../graph/types";
 import {
   clamp01,
   coerceVariableValue,

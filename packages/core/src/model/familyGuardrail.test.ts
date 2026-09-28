@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { legacyExampleDocument } from "../examples/index";
 import { familyWarnings, lookupDataset, reconcilePins, registerRuntimeDataset, runSimulation, setNode, setVariable } from "../index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 
 const draws = (doc: LegacyGraphDocument, id: string) =>
   runSimulation(doc.graph, doc.simulation).nodeStates[id]!.empirical.samples ?? [];

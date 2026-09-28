@@ -1,5 +1,6 @@
 import { plasmodeSources } from "../compatibility/dataQueries";
-import type { CopulaBlock, LegacyGraphDocument } from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 
 /**
  * THE DEPENDENCE LADDER — the same philosophy as the outcome-model ladder, applied to the joint.

@@ -6,7 +6,7 @@ import { EXAMPLES, legacyExampleDocument } from "../examples/index";
 import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import { parameterRefKey } from "../model/types";
 import { resolveDgp } from "../resolution/resolveDgp";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "./types";
 import { addCategoryDummies, addPointMassIndicator } from "./derivedNodes";
 import { migrateGraphDocumentV2 } from "./migrateV2";
 

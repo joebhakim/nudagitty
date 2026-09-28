@@ -1,7 +1,7 @@
 import { legacyObservedData } from "../compatibility/observedData";
 import { cloneDocument, normalizeEdgeMechanism, normalizeVariableModel } from "../graph/index";
 import { imposedEffectEdge } from "../imposedEffect/query";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { drawnDataParents, nodeColumn } from "./dataBinding";
 import { edgeKey, interceptKey, noiseKey, pinKeyElement } from "./keys";
 

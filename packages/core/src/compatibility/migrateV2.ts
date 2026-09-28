@@ -30,7 +30,8 @@ import type {
 } from "../model/types";
 import { parameterRefKey } from "../model/types";
 import { constraintDependencySignature, fitDependencySignature } from "../resolution/dependencies";
-import type { EdgeMechanism, LegacyGraphDocument, NodeDistribution, NodeMechanism, NodeResponseLaw } from "../types";
+import type { EdgeMechanism, NodeDistribution, NodeMechanism, NodeResponseLaw } from "../simulation/types";
+import type { LegacyGraphDocument } from "./types";
 import { projectLegacyData, type LegacyLookupBinding } from "./dataProjection";
 
 export type V2MigrationWarningCode =
@@ -185,7 +186,7 @@ function persistedDatasetAccess(document: LegacyGraphDocument): DatasetAccess {
 
 interface LegacyCopulaArtifact {
   fitId: string;
-  block: import("../types").CopulaBlock;
+  block: import("../stats/copula/types").CopulaBlock;
 }
 
 function reconstructCopulaIntents(

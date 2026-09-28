@@ -4,7 +4,7 @@ import { migrateGraphDocumentV4ToV5, STATISTICAL_MODEL_MIGRATION_NOTICE } from "
 import { documentDatasetAssets } from "../data/assets";
 import type { ResolutionResult } from "../resolution/resolvedDgp";
 import { resolveDgp } from "../resolution/resolveDgp";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles } from "./analysisPlan";
 import type { ModelDocument } from "./types";
 

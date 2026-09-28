@@ -14,7 +14,7 @@ import type {
 } from "../model/types";
 import { parameterRefKey } from "../model/types";
 import { materializeEquations } from "../resolution/parameterSlots";
-import type { GraphEdge, GraphModel, VariableValueType } from "../types";
+import type { GraphEdge, GraphModel, VariableValueType } from "../graph/types";
 import { distributionExpressions } from "./distributions";
 import { expressionParameterIds, expressionVariableIds } from "./expression";
 import { fingerprint } from "./math";

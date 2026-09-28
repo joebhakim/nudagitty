@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fitJointFromDataset } from "../compatibility/fitJoint";
 import { setCopulaCorrelation } from "../model/sources/copulaCommands";
 import { simpleEdge } from "../stats/copula/vine";
-import type { CopulaBlock } from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
 import { copulaBlockRung, dependenceState } from "./dependence";
 import { legacyExampleDocument } from "./index";
 

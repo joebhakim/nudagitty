@@ -1,5 +1,6 @@
 import { normalizeVariableModel } from "../graph/index";
-import type { GraphModel, SimulationResult, VariableValueType } from "../types";
+import type { GraphModel, VariableValueType } from "../graph/types";
+import type { SimulationResult } from "../simulation/types";
 import type { CovariateDataset } from "./dataset";
 
 // A typed, column-oriented data frame — the shared substrate for the data-table work: the same shape

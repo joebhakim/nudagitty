@@ -4,19 +4,46 @@ import ts from "typescript";
 
 // One structural check for production imports; behavioral tests own numerical contracts.
 const root = resolve("packages/core/src");
+const webRoot = resolve("apps/web/src");
 function sourceFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name);
-    return entry.isDirectory() ? sourceFiles(path) : entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [path] : [];
+    return entry.isDirectory() ? sourceFiles(path) : /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
   });
 }
 function resolveImport(file, specifier) {
   if (!specifier.startsWith(".")) return null;
   const path = resolve(dirname(file), specifier);
-  return [path, `${path}.ts`, join(path, "index.ts")].find(candidate => existsSync(candidate) && statSync(candidate).isFile());
+  return [path, `${path}.ts`, `${path}.tsx`, join(path, "index.ts"), join(path, "index.tsx")].find(candidate => existsSync(candidate) && statSync(candidate).isFile());
 }
 const graph = new Map(sourceFiles(root).filter(file => !file.includes("/__golden__/")).map(file => [file, []]));
 const errors = [];
+for (const [directory, entrypoint] of [[root, "index.ts"], [webRoot, "main.tsx"]]) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name !== entrypoint) errors.push(`${relative(process.cwd(), directory)}/${entry.name} needs a domain owner`);
+    if (directory === webRoot && entry.isDirectory() && !["app", "workbench", "pages", "shared"].includes(entry.name)) {
+      errors.push(`Web directory ${entry.name} needs an owner in app, workbench, pages or shared`);
+    }
+  }
+}
+const sharedFiles = sourceFiles(join(webRoot, "shared"));
+for (const file of sharedFiles) {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  function inspect(node) {
+    // Include type-only and dynamic imports: reusable UI must not know app state or features.
+    const specifier = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) ? node.moduleSpecifier
+      : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) ? node.argument.literal
+      : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : null;
+    if (specifier && ts.isStringLiteral(specifier)) {
+      const target = resolveImport(file, specifier.text);
+      if (target && /^(app|workbench|pages)\//.test(relative(webRoot, target))) {
+        errors.push(`${relative(webRoot, file)} depends on ${relative(webRoot, target)}`);
+      }
+    }
+    ts.forEachChild(node, inspect);
+  }
+  inspect(source);
+}
 for (const [file, imports] of graph) {
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   for (const node of source.statements) {
@@ -66,4 +93,4 @@ for (const file of graph.keys()) if (!ids.has(file)) visit(file);
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exitCode = 1;
-} else console.log(`Core boundaries pass: ${graph.size} production modules, no runtime import cycles.`);
+} else console.log(`Boundaries pass: ${graph.size} core production modules, no runtime import cycles; source roots and ${sharedFiles.length} shared web modules respect ownership.`);

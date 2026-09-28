@@ -6,11 +6,11 @@ import { defineConfig } from "vitest/config";
 const scientific = [
   "**/__golden__/*.test.ts", "**/outcomeLearners.test.ts", "**/outcomeLearnerCorrectness.test.ts",
   "**/replicate*.test.ts", "**/analysis/literature.test.ts", "**/dependenceExamples.test.ts",
-  "**/imposedEffectHeterogeneous.test.ts", "**/outputs/literature.test.tsx", "**/outputs/support-rhc.test.ts"
+  "**/imposedEffectHeterogeneous.test.ts", "**/results/literature.test.tsx", "**/results/support-rhc.test.ts"
 ];
 const compatibility = [
   "**/exampleFixedPoint.test.ts", "**/compatibility/migrate*.test.ts", "**/resolution/lowerResolvedDgp.test.ts",
-  "**/shared/shortLink.check.test.ts"
+  "**/persistence/shortLink.check.test.ts"
 ];
 const suite = process.env.NUDAGITTY_TEST_SUITE ?? "fast";
 if (!["fast", "scientific", "compatibility", "all"].includes(suite)) throw new Error(`Unknown test suite: ${suite}`);

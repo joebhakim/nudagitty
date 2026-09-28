@@ -5,7 +5,7 @@ to verify a layout change actually renders, not just that a label string updated
 
 ## The layout primitive: `chartFrame`
 
-`apps/web/src/charts/chartFrame.ts` is a margin-convention layout helper. Instead
+`apps/web/src/shared/charts/chartFrame.ts` is a margin-convention layout helper. Instead
 of hand-computing pixel offsets (`plot.left = 54`, `height = axisY + 34`), a chart
 **declares** what each edge needs and gets back the inner plot rect, anchor
 positions for ticks/titles, and linear scales:

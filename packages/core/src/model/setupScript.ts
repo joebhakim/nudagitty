@@ -4,7 +4,8 @@ import { nodeDataMode } from "../fit/provenance";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
 import { imposedEffectEdge } from "../imposedEffect/query";
 import { imposedEffectEdgeV3 } from "../imposedEffect/v3";
-import type { GraphModel, GraphNode, LegacyGraphDocument } from "../types";
+import type { GraphModel, GraphNode } from "../graph/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { parameterAuthorityForRef } from "./provenance";
 import type { ModelDocument, ParameterRef } from "./types";
 

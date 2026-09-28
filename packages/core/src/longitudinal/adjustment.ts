@@ -1,7 +1,8 @@
 import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph/index";
 import type { AnalysisPlan } from "../model/analysisPlan";
 import { analysisViewCovariateIds, reconcileAnalysisOutcomeModel } from "../model/analysisPlan";
-import type { LegacyGraphDocument, TreatmentStrategy } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { TreatmentStrategy } from "./metadata";
 import { compareLongitudinalGMethods } from "./estimation";
 import { simulateLongitudinalCohort } from "./extract";
 import { binaryProbabilityTable, effectiveSampleSize, matchesStrategy, probabilityFromTable } from "./internal";

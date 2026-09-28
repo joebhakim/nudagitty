@@ -1,5 +1,7 @@
 import { normalizeEdgeMechanism, normalizeGraphDocumentMetadata } from "../graph/index";
-import type { LegacyGraphDocument, NodeMechanism, VariableValueType } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { NodeMechanism } from "../simulation/types";
+import type { VariableValueType } from "../graph/types";
 import { addPlasmodeCovariates, setExampleSampleSize, setNode, setVariable, ZERO_NOISE } from "./builders";
 import type { ExampleModel, ExampleReviewDraft } from "./catalog";
 

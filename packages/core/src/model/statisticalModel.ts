@@ -1,5 +1,5 @@
 import type { DistributionSpec, Expression, ParameterSpec } from "../probabilistic/types";
-import type { GraphModel } from "../types";
+import type { GraphModel } from "../graph/types";
 import type {
   LinearResponseFactorIntent,
   NormalMixtureFactorIntent,

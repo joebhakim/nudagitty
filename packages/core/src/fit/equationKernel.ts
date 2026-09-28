@@ -1,7 +1,7 @@
 import type { EquationFitFamily, ParameterRef } from "../model/types";
 import { parameterRefKey } from "../model/types";
 import { edgeBaseline, edgeBasis, edgeContribution, interactionContribution } from "../simulation/interpreter";
-import type { EdgeMechanism, NodeMechanism } from "../types";
+import type { EdgeMechanism, NodeMechanism } from "../simulation/types";
 import { applyLink, type FitLink } from "./links";
 import { fitLinearModel } from "./regression";
 

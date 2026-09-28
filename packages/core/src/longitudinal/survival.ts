@@ -1,5 +1,6 @@
 import { runIntervenedEmpiricalSimulation } from "../simulation/index";
-import type { LegacyGraphDocument, SurvivalOutputSpec, TreatmentStrategy } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { SurvivalOutputSpec, TreatmentStrategy } from "./metadata";
 import {
   asBinary,
   assignedTreatmentValue,

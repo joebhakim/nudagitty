@@ -2,7 +2,7 @@ import { documentDatasetAccess } from "../compatibility/datasetAccess";
 import { type DatasetAccess } from "../data/identity";
 import { reconcileSimulationSpec } from "../graph/index";
 import { applyEffectPatch, solveImposedPatch } from "../imposedEffect/patch";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { applyFitPatches, fitPinnedNode, type FitPatch, type FitSolution, type GateFitSolution } from "./pinnedNode";
 
 const fitCache = new Map<string, FitSolution>();

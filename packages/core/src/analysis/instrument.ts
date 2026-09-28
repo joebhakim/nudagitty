@@ -1,5 +1,5 @@
 import { weightedMean } from "../stats/moments";
-import type { GraphModel } from "../types";
+import type { GraphModel } from "../graph/types";
 
 // Instrumental-variable estimation (Wald / 2SLS) and structural candidate-IV detection.
 //

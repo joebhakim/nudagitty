@@ -1,4 +1,5 @@
-import type { GraphModel, NodeInteraction, SimulationSpec, VariableModel } from "../types";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { NodeInteraction, SimulationSpec } from "./types";
 import type { CapabilityResult } from "./capabilities";
 import { capabilityFailure, capabilitySuccess } from "./capabilities";
 import type { PreparedEmpiricalBlock } from "./empiricalSources";

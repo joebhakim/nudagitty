@@ -5,7 +5,7 @@ import { quantileSorted } from "../stats/index";
 import { dot, solveNormalEquations } from "../stats/linalg";
 import { sigmoid } from "../stats/links";
 import { weightedMean } from "../stats/moments";
-import type { GraphModel, VariableValueType } from "../types";
+import type { GraphModel, VariableValueType } from "../graph/types";
 
 export type ModelVariableRef = { kind: "node"; id: string } | { kind: "group"; id: string };
 

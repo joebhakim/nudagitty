@@ -1,7 +1,7 @@
 import { type DatasetAccess } from "../data/identity";
 import { ObservedColumnBinding, ObservedDataAccess } from "../data/observedData";
 import type { ColumnAttachment } from "../model/types";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "./types";
 import { projectLegacyData, type LegacyDataProjection } from "./dataProjection";
 import { documentDatasetAccess } from "./datasetAccess";
 

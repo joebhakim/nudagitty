@@ -1,4 +1,4 @@
-import type { NodeCombinerKind } from "../types";
+import type { NodeCombinerKind } from "../simulation/types";
 
 // Generation does Y = g⁻¹(η + ε) (additive→identity, gamma_log/poisson_log→exp,
 // bounded_logistic→sigmoid), so a continuous fit operates on g(Y). The intensive margin of a

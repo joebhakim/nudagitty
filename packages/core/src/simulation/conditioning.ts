@@ -1,11 +1,6 @@
 import { normalizeSelectionCondition } from "../graph/index";
-import type {
-  GraphModel,
-  SimulationConditioningSummary,
-  SimulationInferenceMode,
-  SimulationSelectionCondition,
-  SimulationSpec
-} from "../types";
+import type { GraphModel } from "../graph/types";
+import type { SimulationConditioningSummary, SimulationInferenceMode, SimulationSelectionCondition, SimulationSpec } from "./types";
 import type { LinearGaussianConditioning } from "./analytic";
 
 export function activeSelectionConditions(spec: SimulationSpec, graph: GraphModel): Array<[string, SimulationSelectionCondition]> {

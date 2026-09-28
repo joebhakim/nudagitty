@@ -3,7 +3,8 @@ import { legacyObservedData } from "../compatibility/observedData";
 import { type DatasetAccess } from "../data/identity";
 import { drawnDataParents } from "../fit/dataBinding";
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
-import type { ImposedEffect, LegacyGraphDocument } from "../types";
+import type { ImposedEffect } from "./types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { buildImposedEffectContext, type ImposedEffectContext } from "./kernel";
 
 export { sigmoid01 } from "./kernel";

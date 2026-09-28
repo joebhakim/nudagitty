@@ -1,7 +1,7 @@
 import { gaussianVineFromCorrelation } from "../stats/copula/gaussian";
 import { nearestCorrelation } from "../stats/correlationMatrix";
 import { kendallTauB, strideSample } from "../stats/rank";
-import type { CopulaBlock } from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
 
 /**
  * FIT THE JOINT FROM DATA — the usage the sandbox exists for and did not have.

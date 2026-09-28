@@ -9,7 +9,7 @@ import {
   spearmanCorrelation,
   withGraph
 } from "../../index";
-import type { LegacyGraphDocument } from "../../types";
+import type { LegacyGraphDocument } from "../../compatibility/types";
 
 /**
  * A COPULA BLOCK THAT IS AUTHORED, DRAWN, AND DOING NOTHING.

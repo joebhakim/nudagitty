@@ -1,5 +1,5 @@
 import { normalizeEdgeMechanism } from "../graph/index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "./types";
 import { legacyObservedData, type DocumentObservedData } from "./observedData";
 
 /**

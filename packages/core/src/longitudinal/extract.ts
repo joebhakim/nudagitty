@@ -1,6 +1,7 @@
 import { normalizeGraphDocumentMetadata } from "../graph/index";
 import { runSimulation } from "../simulation/index";
-import type { LegacyGraphDocument, SimulationResult } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { SimulationResult } from "../simulation/types";
 import type { ExtractedLongitudinalGraph, ExtractedLongitudinalNode, LongitudinalCohort } from "./types";
 
 export function extractLongitudinalGraph(document: LegacyGraphDocument): ExtractedLongitudinalGraph {

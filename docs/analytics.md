@@ -13,10 +13,10 @@ a session or carries user content.** That invariant is enforced in code, not by
 convention:
 
 - **Enum-only props.** Every event goes through a typed helper in
-  `apps/web/src/analytics.ts` whose params are literal unions. Passing a node label
+  `apps/web/src/app/telemetry/analytics.ts` whose params are literal unions. Passing a node label
   or free-form string is a *compile error*.
 - **`ANALYTICS_SCHEMA`** is the single source of truth (event → allowed prop keys +
-  enum values / `"slug"` / `"int"`). `apps/web/src/analytics.test.ts` asserts every
+  enum values / `"slug"` / `"int"`). `apps/web/src/app/telemetry/analytics.test.ts` asserts every
   helper conforms and that `sanitizeAnalyticsProps` strips free-form text.
 - **Runtime sanitizer.** `sanitizeAnalyticsProps` drops any key/value off the
   allowed patterns (strings must match `[a-zA-Z0-9_.:-]{1,80}` — i.e. no spaces /
@@ -33,7 +33,7 @@ input.
 
 Every event carries a global **`client`** prop so the dashboard can separate real
 usage from automation, bots, and our own test drives. It's computed once per event
-in `clientClass()` (`apps/web/src/analytics.ts`) from coarse, non-identifying signals
+in `clientClass()` (`apps/web/src/app/telemetry/analytics.ts`) from coarse, non-identifying signals
 (banner-safe — a boolean + a UA word-match + an opt-in flag, no cookie / id):
 
 | `client` | How it's decided |
@@ -73,7 +73,7 @@ Mark a scripted run as test by loading `https://nudag.joeha.kim/?nu_client=test`
 ## Event taxonomy
 
 Friction-first: the funnel (A) shows *where* users stall; the dead-end events (D)
-show *why*. Emission is centralized in `apps/web/src/analyticsTelemetry.ts`
+show *why*. Emission is centralized in `apps/web/src/app/telemetry/analyticsTelemetry.ts`
 (`useAnalyticsTelemetry`), an effect hook that fires on state transitions and dedups
 per `(example, …)`; a few interaction events are wired at their handlers.
 

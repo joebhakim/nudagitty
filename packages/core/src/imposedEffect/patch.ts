@@ -1,7 +1,7 @@
 import type { DatasetAccess } from "../data/identity";
 import { edgeKey } from "../fit/keys";
 import { cloneDocument, defaultEdgeMechanism, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { imposedEffectContextWithDatasets } from "./solver";
 
 export interface EffectPatch {

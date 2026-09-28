@@ -16,7 +16,7 @@ import type {
   ResolutionUnitMaterialization
 } from "../model/types";
 import { artifactRefKey, parameterRefKey } from "../model/types";
-import type { CopulaBlock } from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
 import { constraintDependencySignature, fitDependencySignature, unitInputParameterRefs } from "./dependencies";
 import { enumerateOwnableParameterRefs, materializeEquations, readTemplateParameter } from "./parameterSlots";
 import type { ResolutionResult, ResolvedDgp, ResolvedEdgeRealization, ResolveDgpOptions } from "./resolvedDgp";

@@ -1,4 +1,6 @@
-import type { GraphNode, LongitudinalTimePoint, LongitudinalVariableMetadata, SimulationResult, TreatmentStrategy } from "../types";
+import type { GraphNode } from "../graph/types";
+import type { LongitudinalTimePoint, LongitudinalVariableMetadata, TreatmentStrategy } from "./metadata";
+import type { SimulationResult } from "../simulation/types";
 
 export interface ExtractedLongitudinalNode {
   node: GraphNode;

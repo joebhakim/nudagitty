@@ -1,5 +1,5 @@
 import { lookupDataset } from "../data/registry";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "./types";
 import { legacyObservedData } from "./observedData";
 
 // Attachment-backed data queries. Schema-v2 lookup edges are interpreted only by the legacy projection;

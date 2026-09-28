@@ -1,4 +1,4 @@
-import type { TreatmentStrategy } from "../../../types";
+import type { TreatmentStrategy } from "../../metadata";
 import type { GMethodEstimate, GMethodsComparisonConfig, LongitudinalCohort } from "../../types";
 import { asBinary, assignedTreatmentValue, binaryProbabilityTable, probabilityFromTable, treatmentHistory } from "../../internal";
 import { armSummary, emptyArms, roundForDiagnostic, weightedOutcomeMean } from "../shared";

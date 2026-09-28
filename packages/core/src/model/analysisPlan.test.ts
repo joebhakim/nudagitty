@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createNode } from "../graph/index";
-import type { GraphModel } from "../types";
+import type { GraphModel } from "../graph/types";
 import {
   analysisIntentFromLegacyGraph,
   analysisPlanForQuestion,

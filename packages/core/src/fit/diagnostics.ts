@@ -4,7 +4,7 @@ import { documentObservedData, selectedColumnSignature } from "../data/observedD
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
 import type { ModelDocument } from "../model/types";
 import { edgeBasis, edgeContribution } from "../simulation/interpreter";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { drawnDataParents } from "./dataBinding";
 import type { FitLink } from "./links";
 import { applyLink, linkForValueType } from "./links";

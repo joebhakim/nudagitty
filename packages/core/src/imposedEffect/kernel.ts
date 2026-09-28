@@ -1,4 +1,4 @@
-import type { EdgeMechanism, NodeMechanism } from "../types";
+import type { EdgeMechanism, NodeMechanism } from "../simulation/types";
 import type { ImposedEffectFamily } from "./query";
 import { edgeBasis, edgeContribution, interactionContribution, softplusMean } from "../simulation/interpreter";
 

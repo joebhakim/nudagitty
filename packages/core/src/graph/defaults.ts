@@ -1,16 +1,6 @@
-import type {
-  EdgeKind,
-  EdgeMechanism,
-  EdgeMechanismKind,
-  GraphDocumentMetadata,
-  GraphNode,
-  NodeDistribution,
-  NodeMechanism,
-  NodeResponseLaw,
-  NodeRoleFlags,
-  Point,
-  VariableModel
-} from "../types";
+import type { EdgeKind, GraphNode, NodeRoleFlags, Point, VariableModel } from "./types";
+import type { EdgeMechanism, EdgeMechanismKind, NodeDistribution, NodeMechanism, NodeResponseLaw } from "../simulation/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
 import { DEFAULT_ROLES } from "./constants";
 
 export function roles(overrides: Partial<NodeRoleFlags> = {}): NodeRoleFlags {

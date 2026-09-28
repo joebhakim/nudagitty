@@ -2,7 +2,8 @@ import { categoryIndicatorCandidate, pointMassCandidate } from "../compatibility
 import { legacyObservedData } from "../compatibility/observedData";
 import { nodeGeneratesFromObserved } from "../fit/provenance";
 import { normalizeVariableModel } from "../graph/index";
-import type { LegacyGraphDocument, VariableValueType } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { VariableValueType } from "../graph/types";
 
 /**
  * Guardrails: does the declared response FAMILY match the variable it claims to model?

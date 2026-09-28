@@ -2,7 +2,8 @@ import { datasetRows } from "../data/registry";
 import { sampleDistribution } from "../stats/distributions";
 import { sigmoid } from "../stats/links";
 import { clamp01, coerceBinary } from "../stats/util";
-import type { EdgeMechanism, NodeDistribution, NodeInteraction, NodeMechanism, VariableModel } from "../types";
+import type { EdgeMechanism, NodeDistribution, NodeInteraction, NodeMechanism } from "./types";
+import type { VariableModel } from "../graph/types";
 import type { StructuralContribution } from "./response";
 import {
   coerceVariableValue,

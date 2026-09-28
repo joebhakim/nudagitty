@@ -1,4 +1,5 @@
-import type { GraphModel, SimulationSpec, VariableModel } from "../types";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { SimulationSpec } from "./types";
 import { evaluatePreparedNode } from "./evaluator";
 import type { DynamicIntervention, RootValueProvider } from "./evaluator";
 import { composeRootProviders, createEmpiricalValueProvider } from "./empiricalSources";

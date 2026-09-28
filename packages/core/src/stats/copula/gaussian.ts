@@ -1,4 +1,4 @@
-import type { CopulaBlock, MixtureEdge } from "../../types";
+import type { CopulaBlock, MixtureEdge } from "./types";
 import { simpleEdge } from "./vine";
 
 /**

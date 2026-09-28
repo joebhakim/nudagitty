@@ -2,7 +2,7 @@ import { legacyObservedData } from "../compatibility/observedData";
 import { drawnDataParents } from "../fit/dataBinding";
 import { edgeKey } from "../fit/keys";
 import { normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 
 export type ImposedEffectFamily = "additive" | "log" | "two_part";
 

@@ -1,4 +1,4 @@
-import type { SimulationSelectionCondition } from "../types";
+import type { SimulationSelectionCondition } from "./types";
 
 export function translateBinaryCondition(condition: SimulationSelectionCondition): "high" | "low" | "trivial" | "impossible" {
   const include0 = matchesBinaryValue(0, condition);

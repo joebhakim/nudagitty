@@ -11,7 +11,7 @@ import {
 import { parseModel } from "../graph/parser";
 import { copulaBlockStatuses } from "../model/sources/copulaPolicy";
 import { createSeededRandomSource } from "../stats/distributions";
-import type { GraphEdge } from "../types";
+import type { GraphEdge } from "../graph/types";
 import { buildLinearGaussianJoint } from "./analytic";
 import { compileModel, runCompiledForward } from "./compiled";
 import { activeSelectionConditions } from "./conditioning";

@@ -1,11 +1,5 @@
-import type {
-  GraphModel,
-  NodeDistribution,
-  SimulatedAnalyticDistribution,
-  SimulationSelectionCondition,
-  SimulationSpec,
-  VariableModel
-} from "../types";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { NodeDistribution, SimulatedAnalyticDistribution, SimulationSelectionCondition, SimulationSpec } from "./types";
 import { translateBinaryCondition } from "./binarySelection";
 import type { CapabilityResult } from "./capabilities";
 import { capabilityFailure, capabilityReason, capabilitySuccess } from "./capabilities";

@@ -3,7 +3,7 @@ import { topologicalOrder } from "../analysis/graph";
 import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
 import { parseModel } from "../graph/parser";
 import { createSeededRandomSource } from "../stats/distributions";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { compileModel, runCompiledForward } from "./compiled";
 import { runIntervenedEmpiricalSimulation, runSimulation } from "./core";
 import { runInterpretedForward } from "./forward";

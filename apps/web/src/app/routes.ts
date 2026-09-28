@@ -1,5 +1,5 @@
 import { EXAMPLES } from "@nudagitty/core";
-import { validExampleId } from "../examples/identity";
+import { validExampleId } from "../workbench/examples/identity";
 
 export const SHARE_DOCUMENT_HASH_KEY = "doc";
 

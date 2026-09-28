@@ -8,7 +8,7 @@ import {
 import { normalizeVariableModel } from "../graph/index";
 import type { OutcomeLearnerId } from "../longitudinal/estimation/learners";
 import type { CovariateBasis } from "../longitudinal/types";
-import type { GraphModel } from "../types";
+import type { GraphModel } from "../graph/types";
 
 export interface AnalysisQuestion {
   treatments: string[];

@@ -2,15 +2,8 @@ import type { PreparedCopulaBlock } from "../stats/copula/vine";
 import { drawCopulaBlockSample } from "../stats/copula/vine";
 import { createSeededRandomSource } from "../stats/distributions";
 import { choleskyDecomposition } from "../stats/linalg";
-import type {
-  GraphModel,
-  NodeDistribution,
-  SimulatedEmpiricalDistribution,
-  SimulationConditioningSummary,
-  SimulationSelectionCondition,
-  SimulationSpec,
-  VariableModel
-} from "../types";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { NodeDistribution, SimulatedEmpiricalDistribution, SimulationConditioningSummary, SimulationSelectionCondition, SimulationSpec } from "./types";
 import type { LinearGaussianJoint } from "./analytic";
 import { buildPreparedLinearGaussianJointResult } from "./analytic";
 import type { CapabilityResult } from "./capabilities";

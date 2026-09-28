@@ -48,20 +48,28 @@ Keep broader factor/inference expansion parked while the bounded
 Completed: obsolete wrappers/docs/probes removed; test suites separated; data/document ownership and
 import cycles fixed; numerical kernels consolidated with explicit policies; source activation and
 execution organized; web commands/persistence/workers extracted; repeated output computation removed;
-current references and browser acceptance consolidated. Old serialized formats remain supported.
+current references and browser acceptance consolidated. A subsequent ownership pass moved core tests
+beside their implementations and organized web code into `app`, `workbench`, `pages` and `shared`.
+Mixed type/constant collections were split among their owners; feature calculations, hooks, components
+and styles now live together. Old serialized formats remain supported.
 The full pre-cleanup plan/history is preserved at the checkpoint and preparation commit `db46ca8`.
 
 | Measure | Before | After |
 | --- | ---: | ---: |
 | Unit/reference test cases | 765 | 564 |
-| Full-suite runtime, two workers | 133.34s | 98.81s |
-| Unit-test source lines | 10,870 | 10,779 |
+| Full-suite runtime, two workers | 133.34s | 108.46s |
+| Unit-test source lines | 10,870 | 10,784 |
 | Unit-test files | 104 | 105 |
 | Golden fixtures / lines | 110 / 6,925 | 15 / 789 |
 | Browser specs / lines | 14 / 2,706 | 13 / 1,656 |
-| Docs files / lines | 30 / 5,659 | 18 / 2,530 |
-| Core root production modules | 34 | 2 |
-| App.tsx lines | 2,378 | 1,424 |
+| Docs files / lines | 30 / 5,659 | 18 / 2,543 |
+| Core root production modules | 34 | 1 |
+| App.tsx lines | 2,378 | 1,421 |
+
+The ownership pass reduced core source-root files from 30 to 1 (the public API), web source-root files
+from 10 to 1 (the browser entry), and web source-root directories from 27 to 4. All 852 public core
+exports are preserved. Stylesheet contents and aggregate import order are unchanged. The latest
+full-suite timing above includes a concurrent production build; it is not a performance benchmark.
 
 The reduction is in repeated cases and expensive computation, not an artificial test-file target.
 All retained golden entries are byte-identical; numerical tolerances were not widened. The historical
@@ -71,10 +79,13 @@ All retained golden entries are byte-identical; numerical tolerances were not wi
 Validation:
 
 - **564 tests pass**, no failures or skips. Typecheck and production build pass.
-- `check:boundaries` passes: **168 core production modules, zero runtime import cycles**.
+- `check:boundaries` passes: **175 core production modules, zero runtime import cycles**. It also
+  enforces the source-root entrypoints and prevents shared web modules from importing features or app state.
 - **43 browser checks pass in 1.6m** against the built preview, including three authoring and four
   simulation oracles. They check actual numbers, ownership/undo/redo, source activation/replacement/
   restoration, imported SEMs, advanced inference, worker fallback, project/share formats and routing.
+- All seven standalone HTML pages load their headings and styles with no browser errors or failed local
+  requests. Test membership remains 90 routine, 11 scientific and 4 compatibility files, without overlap.
 - Mobile touch/overflow checks pass. The responsive tool runs at phone, laptop, 1080p and 4K sizes
   with no browser errors. Visual review found the toolbar issue listed above; this is not a claim
   that all layouts are finished.
@@ -84,4 +95,5 @@ Validation:
   and restored both root means to zero; the explicit sample filter remains recorded.
 - Current local Markdown links resolve. Local preview service is active and returns HTTP 200.
 
-Logs and reports: `/home/joe/.local/state/nudagitty/cleanup/2026-09-27/`.
+Logs and reports: `/home/joe/.local/state/nudagitty/cleanup/2026-09-27/`;
+the source-ownership pass is in its `structure/` subdirectory.

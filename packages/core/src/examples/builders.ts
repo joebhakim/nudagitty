@@ -9,19 +9,10 @@ import {
 import { setCopulaBlock } from "../model/sources/copulaCommands";
 import { setNode, ZERO_NOISE } from "../simulation/specEditing";
 import { gaussianVineFromCorrelation, oneFactorCorrelation } from "../stats/copula/gaussian";
-import type {
-  EdgeMechanismKind,
-  GraphDocumentMetadata,
-  GraphEdge,
-  GraphModel,
-  GraphNode,
-  LegacyGraphDocument,
-  NodeDistribution,
-  NodeInteraction,
-  Point,
-  SimulationSelectionCondition,
-  VariableModel
-} from "../types";
+import type { EdgeMechanismKind, NodeDistribution, NodeInteraction, SimulationSelectionCondition } from "../simulation/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import type { GraphEdge, GraphModel, GraphNode, Point, VariableModel } from "../graph/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 
 export { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
 

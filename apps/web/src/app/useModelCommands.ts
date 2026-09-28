@@ -1,7 +1,7 @@
 import type { CopulaBlock, DgpAuthoringCommand } from "@nudagitty/core";
 import { applyDgpCommand } from "@nudagitty/core";
 import { useCallback } from "react";
-import { useWorkbenchStore } from "../store/workbenchStore";
+import { useWorkbenchStore } from "./state/workbenchStore";
 
 export function useModelCommands() {
   const authoringDocument = useWorkbenchStore(state => state.document);

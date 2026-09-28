@@ -1,13 +1,13 @@
 import { exampleModelDocument, EXAMPLES } from "@nudagitty/core";
 import { useCallback, useEffect } from "react";
-import { trackAnalyticsEvent } from "../analytics";
+import { trackAnalyticsEvent } from "./telemetry/analytics";
 import {
   createWorkbenchAutosave,
   emptyStateDocument,
   loadPersistedWorkbenchState,
   WORKSPACE_STORAGE_KEY
-} from "../persistence/workspace";
-import { useWorkbenchStore } from "../store/workbenchStore";
+} from "./persistence/workspace";
+import { useWorkbenchStore } from "./state/workbenchStore";
 import { exampleIdFromPath, exampleRoutePath, hasDocumentShareHash, SHARE_EXAMPLE_HASH_KEY, WORKBENCH_ROUTE_PATH } from "./routes";
 export function useWorkspaceNavigation(onNavigate: () => void) {
   const authoringDocument = useWorkbenchStore(state => state.document);

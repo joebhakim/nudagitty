@@ -7,17 +7,9 @@ import type { ScenarioSpec } from "../model/types";
 import type { ResolvedDgp, ResolvedEdgeRealization } from "../resolution/resolvedDgp";
 import type { PreparedCopulaBlock } from "../stats/copula/vine";
 import { prepareCopulaBlock } from "../stats/copula/vine";
-import type {
-  CopulaBlock,
-  EdgeMechanism,
-  GraphEdge,
-  GraphModel,
-  GraphNode,
-  NodeMechanism,
-  SimulationSelectionCondition,
-  SimulationSpec,
-  VariableModel
-} from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
+import type { EdgeMechanism, NodeMechanism, SimulationSelectionCondition, SimulationSpec } from "./types";
+import type { GraphEdge, GraphModel, GraphNode, VariableModel } from "../graph/types";
 import type { PreparedDgpCapabilities } from "./capabilities";
 import { derivePreparedDgpCapabilities } from "./capabilities";
 import { activeSelectionConditions } from "./conditioning";

@@ -16,7 +16,7 @@ import {
   setNodeRole,
   withGraph
 } from "../index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "./types";
 
 /**
  * THE STATE RIGHT AFTER AN IMPORT: nothing is generated, and the app used to print a causal effect anyway.

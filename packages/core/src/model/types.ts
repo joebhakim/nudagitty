@@ -1,16 +1,10 @@
 import type { CovariateDataset } from "../data/dataset";
 import type { DistributionSpec, ParameterSpec } from "../probabilistic/types";
-import type {
-  CausalModelMetadata,
-  CopulaBlock,
-  EdgeMechanism,
-  GraphModel,
-  LongitudinalMetadata,
-  NodeMechanism,
-  SimulationSelectionCondition,
-  SourceCitation,
-  VariableSimulationView
-} from "../types";
+import type { CausalModelMetadata, SourceCitation } from "./metadata";
+import type { CopulaBlock } from "../stats/copula/types";
+import type { EdgeMechanism, NodeMechanism, SimulationSelectionCondition } from "../simulation/types";
+import type { GraphModel, VariableSimulationView } from "../graph/types";
+import type { LongitudinalMetadata } from "../longitudinal/metadata";
 import type { AnalysisIntent } from "./analysisPlan";
 
 /**

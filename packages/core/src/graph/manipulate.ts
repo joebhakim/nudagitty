@@ -1,13 +1,6 @@
-import type {
-  EdgeKind,
-  GraphEdge,
-  GraphKind,
-  GraphModel,
-  GraphNode,
-  LegacyGraphDocument,
-  NodeRoleFlags,
-  SimulationSpec
-} from "../types";
+import type { EdgeKind, GraphEdge, GraphKind, GraphModel, GraphNode, NodeRoleFlags } from "./types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { SimulationSpec } from "../simulation/types";
 import { cloneEdge, cloneGraph, cloneNode, cloneSimulationSpec } from "./clone";
 import { DEFAULT_ROLES } from "./constants";
 import { defaultEdgeMechanism, defaultNodeMechanism, edgeId, nowIso } from "./defaults";

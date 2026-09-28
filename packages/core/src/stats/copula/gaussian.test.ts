@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NodeDistribution } from "../../types";
+import type { NodeDistribution } from "../../simulation/types";
 import { createSeededRandomSource } from "../distributions";
 import { pearsonCorrelation } from "../index";
 import { gaussianVineFromCorrelation, oneFactorCorrelation, partialCorrelation, tauOfGaussianRho } from "./gaussian";

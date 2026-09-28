@@ -3,7 +3,8 @@ import { createDefaultOutcomeModelSpec, fitOutcomeModelSpec } from "../fit/outco
 import { normalizeVariableModel } from "../graph/index";
 import { runSimulation } from "../simulation/index";
 import { weightedMean } from "../stats/moments";
-import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
+import type { GraphModel } from "../graph/types";
+import type { SimulationResult, SimulationSpec } from "../simulation/types";
 
 // ---------------------------------------------------------------------------
 // Multi-arm causal-effect comparison for a CATEGORICAL (unordered) exposure.

@@ -2,7 +2,7 @@ import { emptyStatisticalModel } from "./types";
 import { cloneGraph, defaultEdgeMechanism, defaultResponseNodeMechanism, nowIso } from "../graph/index";
 import { enumerateOwnableParameterRefs, readTemplateParameter } from "../resolution/parameterSlots";
 import { resolveDgp } from "../resolution/resolveDgp";
-import type { GraphModel } from "../types";
+import type { GraphModel } from "../graph/types";
 import { analysisIntentFromLegacyGraph, stripLegacyAnalysisRoles } from "./analysisPlan";
 import type { ModelDocument } from "./types";
 

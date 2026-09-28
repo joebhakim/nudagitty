@@ -7,7 +7,9 @@ import { parameterRefKey } from "../model/types";
 import { lowerResolvedDgp } from "../resolution/lowerResolvedDgp";
 import { materializeEquations, readTemplateParameter } from "../resolution/parameterSlots";
 import { resolveDgp } from "../resolution/resolveDgp";
-import type { GraphDocumentMetadata, LegacyGraphDocument, SimulationSpec } from "../types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import type { LegacyGraphDocument } from "./types";
+import type { SimulationSpec } from "../simulation/types";
 
 /**
  * Narrow compatibility view for estimator/output modules whose public types still name LegacyGraphDocument.

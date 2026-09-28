@@ -1,5 +1,5 @@
 import { normalizeNodeMechanism, normalizeVariableModel } from "../../graph/index";
-import type { LegacyGraphDocument } from "../../types";
+import type { LegacyGraphDocument } from "../../compatibility/types";
 import type { CovariateBasis, LongitudinalCohort } from "../types";
 import {
   fitGammaLogOutcomeModel,

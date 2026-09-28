@@ -1,4 +1,5 @@
-import type { SimulationResult, TreatmentStrategy } from "../../types";
+import type { SimulationResult } from "../../simulation/types";
+import type { TreatmentStrategy } from "../metadata";
 import type { ArmPoint, GMethodArmSummary, GMethodEstimate, LongitudinalCohort } from "../types";
 import { effectiveSampleSize } from "../internal";
 import { weightedAverageOfEstimates, weightedMean } from "../../stats/moments";

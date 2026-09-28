@@ -1,5 +1,6 @@
 import { REPLAY_ORACLE_REFUSAL, replayState } from "../../../compatibility/replay";
-import type { LegacyGraphDocument, TreatmentStrategy } from "../../../types";
+import type { LegacyGraphDocument } from "../../../compatibility/types";
+import type { TreatmentStrategy } from "../../metadata";
 import type { GMethodEstimate, StrategyEvaluation } from "../../types";
 import { armSummary, difference, outcomeSamplePoints } from "../shared";
 

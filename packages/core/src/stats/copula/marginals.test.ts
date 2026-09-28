@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NodeDistribution } from "../../types";
+import type { NodeDistribution } from "../../simulation/types";
 import { probit } from "../index";
 import { marginalQuantile } from "./marginals";
 

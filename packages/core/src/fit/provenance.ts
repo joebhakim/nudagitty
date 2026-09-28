@@ -1,6 +1,6 @@
 import { legacyObservedData, type DocumentObservedData } from "../compatibility/observedData";
 import { normalizeEdgeMechanism } from "../graph/index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { edgeKey, pinKeyElement } from "./keys";
 
 export type Provenance = "data" | "not-learned" | "fitted" | "authored";

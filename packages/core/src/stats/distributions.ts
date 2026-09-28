@@ -8,7 +8,7 @@ import {
   randomPoisson,
   randomUniform
 } from "d3-random";
-import type { NodeDistribution } from "../types";
+import type { NodeDistribution } from "../simulation/types";
 import { quantileSorted } from "./index";
 
 export type RandomSource = () => number;

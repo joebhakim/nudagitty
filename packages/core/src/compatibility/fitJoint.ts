@@ -1,7 +1,8 @@
 import { datasetColumnIndex, datasetRows, lookupDataset } from "../data/registry";
 import { fitGaussianJoint, JointFit } from "../fit/copula";
 import { setCopulaBlock } from "../model/sources/copulaCommands";
-import type { CopulaBlock, LegacyGraphDocument } from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
+import type { LegacyGraphDocument } from "./types";
 
 /**
  * Fit the joint of a set of nodes from a hosted/imported dataset column-by-column, and install it as the

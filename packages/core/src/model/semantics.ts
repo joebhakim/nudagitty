@@ -1,4 +1,4 @@
-import type { GraphModel } from "../types";
+import type { GraphModel } from "../graph/types";
 import type { ModelDocument } from "./types";
 
 /**

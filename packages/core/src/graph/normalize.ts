@@ -1,20 +1,8 @@
-import type {
-  EdgeMechanism,
-  EdgeMechanismKind,
-  GraphDocumentMetadata,
-  ImposedEffect,
-  NodeDistribution,
-  NodeGate,
-  NodeInteraction,
-  NodeMechanism,
-  NodeResponseLaw,
-  ResponseFamily,
-  SimulationSelectionCondition,
-  TreatmentStrategyKind,
-  TreatmentStrategyRuleOperator,
-  VariableModel,
-  VariableValueType
-} from "../types";
+import type { EdgeMechanism, EdgeMechanismKind, NodeDistribution, NodeGate, NodeInteraction, NodeMechanism, NodeResponseLaw, SimulationSelectionCondition } from "../simulation/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import type { ImposedEffect } from "../imposedEffect/types";
+import type { ResponseFamily, VariableModel, VariableValueType } from "./types";
+import type { TreatmentStrategyKind, TreatmentStrategyRuleOperator } from "../longitudinal/metadata";
 import { clamp01 } from "../stats/util";
 import {
   ADJUSTMENT_METHOD_KINDS,

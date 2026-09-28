@@ -1,12 +1,5 @@
-import type {
-  AdjustmentMethodKind,
-  LongitudinalEstimandType,
-  LongitudinalVariableRole,
-  MeasurementModelKind,
-  NodeRoleFlags,
-  SimulationDisplayMode,
-  VariableValueType
-} from "../types";
+import type { AdjustmentMethodKind, MeasurementModelKind, NodeRoleFlags, SimulationDisplayMode, VariableValueType } from "./types";
+import type { LongitudinalEstimandType, LongitudinalVariableRole } from "../longitudinal/metadata";
 
 export const GRAPH_DOCUMENT_SCHEMA_VERSION = 2 as const;
 

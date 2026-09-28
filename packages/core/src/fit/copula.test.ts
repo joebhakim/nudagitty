@@ -7,7 +7,7 @@ import { LALONDE_OBS_DATASET } from "../data/lalonde-obs";
 import { drawCopulaBlockSample, prepareCopulaBlock } from "../stats/copula/vine";
 import { createSeededRandomSource } from "../stats/distributions";
 import { spearmanCorrelation } from "../stats/rank";
-import type { NodeDistribution } from "../types";
+import type { NodeDistribution } from "../simulation/types";
 
 /**
  * FIT THE JOINT FROM DATA, THEN REGENERATE IT — the round trip that makes the sandbox worth having.

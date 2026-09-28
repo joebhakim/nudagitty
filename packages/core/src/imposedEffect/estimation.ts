@@ -4,7 +4,7 @@ import { type ObservedColumnBinding } from "../data/observedData";
 import { drawnDataParents } from "../fit/dataBinding";
 import { fitLinearModel } from "../fit/regression";
 import { normalizeVariableModel } from "../graph/index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { imposedEffectContext, sigmoid01 } from "./solver";
 
 /** What the DATA says about the effect — the outcome-regression estimate, on BOTH margins. Never a truth. */

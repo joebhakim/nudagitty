@@ -1,5 +1,6 @@
 import { defaultEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
-import type { LegacyGraphDocument, NodeDistribution, NodeMechanism } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { NodeDistribution, NodeMechanism } from "./types";
 
 /** Canonical zero-noise distribution for authored deterministic mechanisms. */
 export const ZERO_NOISE: NodeDistribution = { kind: "constant", value: 0 };

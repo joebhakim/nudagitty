@@ -1,6 +1,8 @@
 import { addEdge, addNode, createNode, defaultEdgeMechanism, reconcileSimulationSpec, updateNode } from "../../graph/index";
 import { gaussianVineFromCorrelation } from "../../stats/copula/gaussian";
-import type { CopulaBlock, GraphModel, LegacyGraphDocument, Point } from "../../types";
+import type { CopulaBlock } from "../../stats/copula/types";
+import type { GraphModel, Point } from "../../graph/types";
+import type { LegacyGraphDocument } from "../../compatibility/types";
 
 /**
  * Set (or clear, with null) the document's copula blocks — the general moderated-vine dependence layer.

@@ -19,15 +19,28 @@ supply values to existing SEM equations without creating a second editable model
 | `analysis/`, `longitudinal/` | Identification, estimators and literature-specific analyses |
 | `probabilistic/` | Factor compilation, likelihood/posterior inference, run compatibility and binding |
 | `examples/` | Catalogue, fixture loading, built-in picker metadata and demonstrations |
-| `apps/web/src/store/` | Current document, history, selection and UI settings |
-| `app/`, `canvas/`, `editors/` | Workspace composition and cohesive command/interaction workflows |
-| `persistence/` | Snapshot/share formats, decoding, project actions and workspace initialization |
-| `hooks/workerTask.ts` | Worker completion, cancellation, timeout and synchronous fallback lifecycle |
-| `outputs/`, `charts/`, `sources/` | Result selection, interpretation and rendering |
+| `apps/web/src/app/` | App composition, routes, document state, persistence, telemetry and worker lifecycle |
+| `workbench/canvas/`, `workbench/editing/` | Graph rendering, interaction, mechanism and scenario editing |
+| `workbench/data/`, `workbench/sources/`, `workbench/inference/` | Observations, joint sources and advanced inference |
+| `workbench/results/` | Results, with adjustment, comparison, question and diagnostic code grouped by responsibility |
+| `workbench/examples/`, `workbench/tutorial/` | Example navigation, explanations, glossary and guided workflows |
+| `pages/` | Standalone galleries, explainers, modeling and paper views |
+| `shared/` | Reusable controls, charts, labels and simulation summaries; no app or feature imports |
+
+Only the package API (`core/src/index.ts`) and browser entry (`web/src/main.tsx`) live directly
+under their source roots. Types, constants and unit tests sit beside their owning implementation.
+Graph types belong to `graph/`, simulation contracts to `simulation/`, and serialized legacy
+documents to `compatibility/`; the public core exports remain available through the package API.
+Golden simulation fixtures live under `simulation/__golden__/`.
+
+Web features own their components, hooks, computations and styles. `app/styles/index.css` preserves
+the shared cascade order while importing feature styles from their owners. `app/workers/workerTask.ts`
+owns worker completion, cancellation, timeout and synchronous fallback; worker scripts sit alongside it.
 
 The root core barrel is the web app's package API. Internal core code imports owners directly.
 `npm run check:boundaries` rejects core-to-web imports, internal use of the public barrel,
 runtime import cycles, and upward dependencies from data registry/identity or generic construction.
+It also checks the source-root entrypoints and the independence of shared web modules.
 The constructor does not load the example catalogue. Compatibility code is retained where a real
 old-format or estimator caller needs it; it is not a second authoring lifecycle.
 

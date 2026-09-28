@@ -1,8 +1,9 @@
 import { edgeContribution } from "../../simulation/interpreter";
 import { inverseStandardNormalCdf as Ninv, standardNormalCdf as Phi } from "../../simulation/math";
-import type { CopulaBlock, CopulaFamily, CopulaRotation, MixtureEdge, Moderation, NodeDistribution, PairCopula } from "../../types";
+import type { CopulaBlock, CopulaFamily, CopulaRotation, MixtureEdge, Moderation, PairCopula } from "./types";
+import type { NodeDistribution } from "../../simulation/types";
 import { marginalQuantile } from "./marginals";
-export type { CopulaBlock, CopulaComponent, CopulaFamily, CopulaRotation, MixtureEdge, Moderation, PairCopula } from "../../types";
+export type { CopulaBlock, CopulaComponent, CopulaFamily, CopulaRotation, MixtureEdge, Moderation, PairCopula } from "./types";
 
 // ---------------------------------------------------------------------------
 // Copula families + regular-vine (D-vine) sampling — the reusable dependence

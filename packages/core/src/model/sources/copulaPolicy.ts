@@ -1,5 +1,7 @@
 import { directedParents } from "../../graph/index";
-import type { CopulaBlock, GraphModel, SimulationSpec } from "../../types";
+import type { CopulaBlock } from "../../stats/copula/types";
+import type { GraphModel } from "../../graph/types";
+import type { SimulationSpec } from "../../simulation/types";
 
 /**
  * IS THIS COPULA BLOCK ACTUALLY RUNNING?

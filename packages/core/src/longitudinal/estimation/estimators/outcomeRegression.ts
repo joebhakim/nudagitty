@@ -1,5 +1,5 @@
 import { fitOutcomeModelSpec, legacyOutcomeModelSpec } from "../../../fit/outcomeModel";
-import type { TreatmentStrategy } from "../../../types";
+import type { TreatmentStrategy } from "../../metadata";
 import type { ArmPoint, GMethodEstimate, GMethodsComparisonConfig, LongitudinalCohort } from "../../types";
 import { strategyAssignmentMap } from "../fit";
 import { armSummary, difference, emptyEstimate } from "../shared";

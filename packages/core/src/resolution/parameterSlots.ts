@@ -1,7 +1,7 @@
 import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import type { DgpIntent, NodeResponseParameter, ParameterRef } from "../model/types";
 import { parameterRefKey } from "../model/types";
-import type { EdgeMechanism, NodeMechanism, NodeResponseLaw } from "../types";
+import type { EdgeMechanism, NodeMechanism, NodeResponseLaw } from "../simulation/types";
 
 const COEFFICIENT_FORMS = new Set<EdgeMechanism["kind"]>(["linear", "log_linear", "power_law"]);
 

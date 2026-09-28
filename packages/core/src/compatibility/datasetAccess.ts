@@ -1,6 +1,6 @@
 import { DatasetAccess, datasetFingerprint, ResolvedDataset } from "../data/identity";
 import { lookupDataset } from "../data/registry";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "./types";
 
 /**
  * Resolve datasets for one document. Carried datasets always win; the process registry is only a legacy

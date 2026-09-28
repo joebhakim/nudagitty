@@ -3,7 +3,8 @@ import { edgeKey } from "../fit/keys";
 import { reconcilePins } from "../fit/reconcile";
 import { authorNumber, pinNodeEquation } from "../fit/stateTransitions";
 import { cloneDocument } from "../graph/index";
-import type { ImposedEffect, LegacyGraphDocument } from "../types";
+import type { ImposedEffect } from "./types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { suggestImposedShare } from "./estimation";
 
 /**

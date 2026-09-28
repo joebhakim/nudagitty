@@ -4,7 +4,8 @@ import { datasetFingerprint, type DatasetAccess } from "../data/identity";
 import { lookupDataset } from "../data/registry";
 import type { EmpiricalSourceBlock } from "../model/types";
 import type { ResolvedDgp } from "../resolution/resolvedDgp";
-import type { GraphModel, SimulationSpec } from "../types";
+import type { GraphModel } from "../graph/types";
+import type { SimulationSpec } from "./types";
 import type { RootValueProvider } from "./evaluator";
 
 export interface PreparedEmpiricalMember {

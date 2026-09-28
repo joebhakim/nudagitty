@@ -1,4 +1,4 @@
-import type { NodeDistribution } from "../../types";
+import type { NodeDistribution } from "../../simulation/types";
 import { buildDistributionQuantile } from "../distributions";
 import { probit } from "../index";
 

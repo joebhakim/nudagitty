@@ -1,6 +1,12 @@
 import { createLegacyGraphDocument } from "../compatibility/documentV2";
-import type { EdgeKind, GraphKind, GraphModel, GraphNode, LegacyGraphDocument, NodeRoleFlags, ParsedModel } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { createNode, edgeId, ensureUniqueNodeId, normalizeId } from "./index";
+import type { EdgeKind, GraphKind, GraphModel, GraphNode, NodeRoleFlags } from "./types";
+
+export interface ParsedModel {
+  document: LegacyGraphDocument;
+  warnings: string[];
+}
 
 const EDGE_OPERATORS = ["@->", "<-@", "<->", "--@", "@--", "@-@", "->", "<-", "--"] as const;
 

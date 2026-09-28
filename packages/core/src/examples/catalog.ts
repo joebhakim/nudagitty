@@ -1,6 +1,7 @@
 import { analyzeGraph } from "../analysis/graph";
 import { parseModel } from "../graph/parser";
-import type { GraphModel, LegacyGraphDocument, VariableModel } from "../types";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { exampleSeed, HIV_CD4_SEQUENCE_VISITS, layoutExampleDocument, prepareDocument } from "./builders";
 import {
   configureBerksonHospital,

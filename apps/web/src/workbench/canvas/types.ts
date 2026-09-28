@@ -1,0 +1,153 @@
+import type {
+  AnalysisReport,
+  CausalEdgeAssertion,
+  EdgeMechanism,
+  GraphEdge,
+  GraphModel,
+  GraphNode,
+  Point,
+  Provenance,
+  SimulatedNodeState,
+  SimulationResult
+} from "@nudagitty/core";
+import type { NodeDistributionSummary, SimulationDerivedCache } from "../../shared/simulation/types";
+import type { ResultPendingState } from "../../app/workers/useDerivedGraphs";
+import type { WorkbenchMode } from "../../app/workbenchMode";
+import type { StatisticalEdgeDisplay } from "./statisticalEdgeDisplay";
+
+/** A pairwise copula coupling to draw on the canvas (a bidirected dependence link). */
+export interface CopulaCoupling { id: string; aId: string; bId: string; short: string; label: string }
+
+/** A "joint source" cloud: the shared hidden origin of a set of covariates' dependence, rendered
+ *  identically whether the mechanism is a copula block (parametric — the latent projection of the
+ *  coupling) or a plasmode row-source (empirical — resample real rows). Faded arrows to each coupled
+ *  node; a moderator (if any) feeds INTO the cloud. A VIEW, not a model node — for plasmode, `sourceId`
+ *  names the real latent node this cloud stands in for (hidden from the canvas with its table_lookup edges). */
+export interface JointSourceCloud {
+  id: string;
+  kind: "copula" | "plasmode" | "distribution";
+  nodeIds: string[];
+  moderatorIds: string[];
+  label: string;
+  /** Short mechanism tag shown under the label (e.g. "copula" vs "real rows"). */
+  sublabel?: string;
+  /** Plasmode only: the real latent source node this cloud replaces on the canvas. */
+  sourceId?: string;
+}
+
+// Prop shape for the canvas surface. Extracted verbatim from the (now-deleted) legacy
+// GraphCanvas so FlowGraphCanvas/FlowGraphCanvasInner keep their exact prop type.
+export interface GraphCanvasProps {
+  mode: WorkbenchMode;
+  graph: GraphModel;
+  sourceGraph: GraphModel;
+  selection: Selection;
+  tool: ToolMode;
+  edgeSource: string | null;
+  analysis: AnalysisReport;
+  simulation: SimulationResult;
+  derived: SimulationDerivedCache;
+  edgeMechanisms: Record<string, EdgeMechanism>;
+  fittedMarginals?: Record<string, import("../sources/fittedMarginals").FittedMarginal>;
+  statisticalEdgeDisplays?: Record<string, StatisticalEdgeDisplay>;
+  modulations: ModulationLink[];
+  copulaCouplings: CopulaCoupling[];
+  jointSources: JointSourceCloud[];
+  hiddenSourceNodeIds?: string[];
+  showProvenance: boolean;
+  nodeProvenanceById: Map<string, Provenance>;
+  edgeProvenanceById: Map<string, Provenance>;
+  causalAssertionsByEdgeId: Map<string, CausalEdgeAssertion>;
+  relationSemanticsByEdgeId: Map<string, { statistical: boolean; causal: boolean }>;
+  causalGraphStatus: "partial" | "working_complete";
+  onCausalGraphStatusChange?: (status: "partial" | "working_complete") => void;
+  residualVerdicts: Map<string, "ok" | "weak" | "violated">;
+  onNoiseClick: (id: string) => void;
+  disabledEdgeIds: Set<string>;
+  /** Edges that are drawn but contribute NOTHING to generation, because their target replays its data
+   *  column. Not the same as disabled — the user never switched these off; the engine just ignores them. */
+  inertEdgeIds?: Set<string>;
+  highlightedEdges: Map<string, "causal" | "biasing">;
+  ancestorIds: Set<string>;
+  showNoiseNodes: boolean;
+  pending: ResultPendingState;
+  onSelect: (selection: Selection) => void;
+  /** Mirrors the canvas' shift/marquee selection for graph-scoped operations such as inference. */
+  onMultiSelectionChange?: (ids: string[]) => void;
+  onAddNode: (point: Point) => void;
+  onMoveNode: (id: string, position: Point) => void;
+  onNodeClick: (id: string) => void;
+  onEdgeClick: (id: string) => void;
+  onEdgeControl: (edge: GraphEdge) => void;
+  onResample: () => void;
+  /** Open the Joint / DGM editor for the confounder joint. Passing a joint source routes to its
+   *  mechanism tab; called with no arg (e.g. double-clicking a coupling arc) opens the default tab. */
+  onOpenJointLab?: (source?: { id: string; kind: "copula" | "plasmode" | "distribution" }) => void;
+  /** Select a coupling arc (single click) so it can be deleted / highlighted. */
+  onSelectCoupling?: (id: string) => void;
+  /** Multi-select group actions (Shift+drag / Shift-click selects ≥2 nodes → the action bar). */
+  onWireMany?: (sourceIds: string[], targetId: string) => void;
+  onAdjustMany?: (ids: string[]) => void;
+  onCoupleMany?: (ids: string[]) => void;
+  onDeleteMany?: (ids: string[]) => void;
+}
+
+export type CanvasViewport = { cx: number; cy: number; zoom: number };
+
+export type DragState =
+  | { kind: "node"; id: string; offset: Point }
+  | { kind: "edge-control"; id: string }
+  | { kind: "pan"; pointerId: number; lastPoint: Point; moved: boolean }
+  | null;
+
+export type PointerScreenPoint = { clientX: number; clientY: number };
+
+export type EdgeGeometry = { path: string; control: Point; label: Point; start: Point; end: Point; curved: boolean };
+
+export type FlowGraphNodeData = Record<string, unknown> & {
+  fittedMarginal?: import("../sources/fittedMarginals").FittedMarginal;
+  node: GraphNode;
+  selected: boolean;
+  edgeSource: boolean;
+  ancestor: boolean;
+  changed: boolean;
+  value?: number;
+  state?: SimulatedNodeState;
+  summary?: NodeDistributionSummary;
+  candidateInstrument: boolean;
+  showNoise: boolean;
+  showProvenance?: boolean;
+  provenance?: "data" | "not-learned" | "fitted" | "authored";
+  noiseVerdict?: "ok" | "weak" | "violated";
+  onNodeClick: (id: string, event: import("react").MouseEvent) => void;
+  onNoiseClick?: (id: string) => void;
+};
+
+export type FlowGraphEdgeData = Record<string, unknown> & {
+  statisticalDisplay?: import("./statisticalEdgeDisplay").StatisticalEdgeDisplay;
+  edge: GraphEdge;
+  source: GraphNode;
+  target: GraphNode;
+  mechanism: EdgeMechanism;
+  geometry: EdgeGeometry;
+  semantic?: "causal" | "biasing";
+  enabled: boolean;
+  denseEdges: boolean;
+  pinned?: boolean;
+  showProvenance?: boolean;
+  causalBasis?: import("@nudagitty/core").CausalEdgeAssertion;
+  relationSemantics?: { statistical: boolean; causal: boolean };
+  /** INERT: drawn, but contributing nothing to generation because its target is replaying its data column.
+   *  Distinct from `enabled: false` (which the user switched off deliberately) — this one the user never
+   *  chose, and the canvas used to render it as a live `linear coef +1.00`. See core's replay.ts. */
+  inert?: boolean;
+  onSelect: (id: string) => void;
+};
+
+export type ModulationLink = { id: string; gateId: string; sourceId: string; targetId: string; sign: number; coefficient: number };
+
+export type ArrowHeadGeometry = { path: string; base: Point };
+
+export type ToolMode = "select" | "node" | "edge" | "couple";
+
+export type Selection = { kind: "node"; id: string } | { kind: "edge"; id: string } | { kind: "coupling"; id: string } | null;

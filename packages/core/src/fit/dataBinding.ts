@@ -1,7 +1,8 @@
 import { legacyObservedData, type DocumentObservedData } from "../compatibility/observedData";
 import { type ObservedColumnBinding } from "../data/observedData";
 import { normalizeEdgeMechanism } from "../graph/index";
-import type { GraphEdge, LegacyGraphDocument } from "../types";
+import type { GraphEdge } from "../graph/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 
 /** Legacy command compatibility. Data consumers use ObservedColumnBinding instead. */
 export interface NodeColumnBinding extends ObservedColumnBinding {

@@ -5,16 +5,8 @@ import type { ResolutionExecution } from "../resolution/resolvedDgp";
 import { resolveDgp } from "../resolution/resolveDgp";
 import { drawCopulaBlockSample } from "../stats/copula/vine";
 import { createSeededRandomSource } from "../stats/distributions";
-import type {
-  GraphModel,
-  NodeDistribution,
-  SimulatedAnalyticDistribution,
-  SimulatedNodeState,
-  SimulationConditioningSummary,
-  SimulationResult,
-  SimulationSpec,
-  VariableModel
-} from "../types";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { NodeDistribution, SimulatedAnalyticDistribution, SimulatedNodeState, SimulationConditioningSummary, SimulationResult, SimulationSpec } from "./types";
 import { buildPreparedLinearGaussianJointResult, conditionPreparedLinearGaussianJointResult } from "./analytic";
 import { firstCapabilityReason } from "./capabilities";
 import { compilePreparedModelResult, runCompiledForward } from "./compiled";

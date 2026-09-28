@@ -5,7 +5,8 @@ import { datasetFingerprint } from "../data/identity";
 import { DATASETS } from "../data/registry";
 import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import type { ColumnAttachment, ColumnDerivation, DataIntent, DatasetDescriptor, EmpiricalSourceBlock } from "../model/types";
-import type { EdgeMechanism, GraphEdge, GraphModel, NodeMechanism, SimulationSpec } from "../types";
+import type { EdgeMechanism, NodeMechanism, SimulationSpec } from "../simulation/types";
+import type { GraphEdge, GraphModel } from "../graph/types";
 
 export type LegacyDataWarningCode =
   | "ambiguous_lookup_bindings"

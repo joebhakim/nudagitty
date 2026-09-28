@@ -1,6 +1,8 @@
 import type { CovariateDataset } from "../data/dataset";
 import type { EmpiricalSourceBlock, ModelDocument, ResolutionDiagnostic, ResolutionMaterialization } from "../model/types";
-import type { CopulaBlock, EdgeMechanism, GraphModel, NodeMechanism } from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
+import type { EdgeMechanism, NodeMechanism } from "../simulation/types";
+import type { GraphModel } from "../graph/types";
 
 export type ResolvedEdgeRealization =
   | { kind: "equation"; edgeId: string; mechanism: EdgeMechanism }

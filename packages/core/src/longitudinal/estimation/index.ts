@@ -1,6 +1,7 @@
 import { normalizeGraphDocumentMetadata } from "../../graph/index";
 import { predictLinear } from "../../stats/linalg";
-import type { LegacyGraphDocument, TreatmentStrategy } from "../../types";
+import type { LegacyGraphDocument } from "../../compatibility/types";
+import type { TreatmentStrategy } from "../metadata";
 import { simulateLongitudinalCohort, validateLongitudinalMetadata } from "../extract";
 import { assignedTreatmentValue, effectiveSampleSize, isUncensored } from "../internal";
 import { evaluateTreatmentStrategy, summarizeStrategySupport } from "../survival";

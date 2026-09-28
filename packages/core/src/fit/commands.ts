@@ -1,5 +1,5 @@
 import { cloneDocument, normalizeEdgeMechanism } from "../graph/index";
-import type { LegacyGraphDocument } from "../types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import { drawnDataParents, nodeColumn } from "./dataBinding";
 import { pinKeyElement } from "./keys";
 import type { NodeDataMode } from "./provenance";

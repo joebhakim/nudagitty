@@ -12,20 +12,8 @@ import {
 } from "../graph/index";
 import type { AnalysisIntent, AnalysisQuestionCandidates } from "../model/analysisPlan";
 import { projectAnalysisIntentToGraph } from "../model/analysisPlan";
-import type {
-  AdjustmentReport,
-  AnalysisOperation,
-  AnalysisQuery,
-  AnalysisReport,
-  AtomicAnalysisQuestionSpace,
-  ConditionalIndependence,
-  ConditionedClassification,
-  ConditioningRole,
-  EdgeKind,
-  GraphEdge,
-  GraphModel,
-  InstrumentReport
-} from "../types";
+import type { AdjustmentReport, AnalysisOperation, AnalysisQuery, AnalysisReport, AtomicAnalysisQuestionSpace, ConditionalIndependence, ConditionedClassification, ConditioningRole, InstrumentReport } from "./types";
+import type { EdgeKind, GraphEdge, GraphModel } from "../graph/types";
 
 export function analyzeGraph(graph: GraphModel, query?: AnalysisQuery): AnalysisReport {
   const cycle = findDirectedCycle(graph);

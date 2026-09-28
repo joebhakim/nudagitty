@@ -2,7 +2,7 @@ import { defaultResponseNodeMechanism, normalizeEdgeMechanism } from "../graph/i
 import type { ModelDocument, ParameterIntent } from "../model/types";
 import { parameterRefKey } from "../model/types";
 import { enumerateOwnableParameterRefs, readTemplateParameter } from "../resolution/parameterSlots";
-import type { EdgeMechanism } from "../types";
+import type { EdgeMechanism } from "../simulation/types";
 
 export const RESPONSE_LAW_MIGRATION_NOTICE =
   "This workspace used the former root-distribution / conditional-noise model. Node equations and node fits were reset to the new response-law defaults; graph, data, sources, analysis, and concrete edge functions were retained.";

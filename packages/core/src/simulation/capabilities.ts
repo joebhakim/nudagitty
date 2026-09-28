@@ -1,4 +1,4 @@
-import type { SimulationSelectionCondition } from "../types";
+import type { SimulationSelectionCondition } from "./types";
 import { translateBinaryCondition } from "./binarySelection";
 import type { PreparedNode } from "./prepare";
 

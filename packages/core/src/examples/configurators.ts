@@ -13,7 +13,9 @@ import {
 } from "../graph/index";
 import { setCopulaBlock } from "../model/sources/copulaCommands";
 import { simpleEdge } from "../stats/copula/vine";
-import type { CopulaBlock, GraphDocumentMetadata, LegacyGraphDocument, MixtureEdge } from "../types";
+import type { CopulaBlock, MixtureEdge } from "../stats/copula/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import type { LegacyGraphDocument } from "../compatibility/types";
 import {
   addCopulaCovariates,
   addPlasmodeCovariates,

@@ -5,7 +5,8 @@ import { runSimulation } from "../simulation/index";
 import { quantileSorted } from "../stats/index";
 import { solveNormalEquations } from "../stats/linalg";
 import { weightedMean } from "../stats/moments";
-import type { GraphModel, SimulationResult, SimulationSpec } from "../types";
+import type { GraphModel } from "../graph/types";
+import type { SimulationResult, SimulationSpec } from "../simulation/types";
 
 // ---------------------------------------------------------------------------
 // Family-general causal-effect comparison for a CONTINUOUS (ordered numeric)

@@ -18,7 +18,9 @@ import { enumerateOwnableParameterRefs, readTemplateParameter } from "../resolut
 import type { ResolutionResult } from "../resolution/resolvedDgp";
 import { resolveDgp } from "../resolution/resolveDgp";
 import { responseLawFromDistribution } from "../simulation/response";
-import type { CopulaBlock, EdgeMechanism, GraphModel, NodeDistribution, NodeMechanism } from "../types";
+import type { CopulaBlock } from "../stats/copula/types";
+import type { EdgeMechanism, NodeDistribution, NodeMechanism } from "../simulation/types";
+import type { GraphModel } from "../graph/types";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles, validateAnalysisIntent } from "./analysisPlan";
 import type { DistributionSource } from "./sources/distribution";
 import { activateDistributionSource, deactivateDistributionSource } from "./sources/distribution";
