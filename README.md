@@ -8,7 +8,7 @@ Clean-room TypeScript causal graph workbench inspired by DAGitty's public behavi
 - Graph identification, adjustment and longitudinal estimators, with example and literature-specific diagnostics.
 - CSV and built-in data import, separate observed attachments, empirical replay and copula sources.
 - Normal, multivariate Gaussian and two-component Gaussian-mixture fitting, candidate previews, explicit source activation and downstream SEM generation.
-- Observed histograms with dashed fitted marginal densities on source nodes; separate observed/generated result plots.
+- Observed/Model plots on every node, with fixed observed histograms and model distributions at reference inputs or in the current scenario.
 - Advanced factor-based MLE, MAP and reference posterior inference, immutable runs and explicit activation.
 - Local workspace recovery, canonical example routes, saved projects with data/artifacts, old share-link decoding and graph exports.
 
@@ -40,14 +40,15 @@ See [CLAUDE.md](CLAUDE.md) for service recreation and verification commands.
 
 The integration worktree was merged into `main` and retired on 2026-09-28. This is
 now the only checkout; it owns the Git repository and installed dependencies.
-Production remains configured for port 8502, but at consolidation neither public
-Nudagitty service was installed or listening. Only the local 4173 preview was running.
-The obsolete public canary definition was retired.
+Production runs at `https://nudag.joeha.kim/workbench` through the persistent user service
+`joesite-nudagitty.service` on port 8502. User lingering starts it at boot. Canary remains retired.
 
 Deployment configuration and the runbook live in
 `/home/joe/skunks/joeha.kim/ops/joesite-status/`. Check live service state before building
-for a public deployment: a preview service reads its build output live. Local merging
-and previewing do not publish changes.
+for a public deployment: **production reads `apps/web/dist` live, so `npm run build` publishes
+changes while that service is running**. Use a separate output directory for unpublished previews.
+To deploy the committed local checkout, run
+`/home/joe/skunks/joeha.kim/ops/joesite-status/joesitectl.py deploy nudagitty --skip-pull` as `joe`.
 
 ## Current work
 

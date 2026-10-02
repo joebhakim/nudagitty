@@ -69,3 +69,4 @@ export * from "./fit/propensity";
 
 export { createScenarioValueProvider } from "./simulation/scenarioSources";
 export type { ScenarioProviderResult } from "./simulation/scenarioSources";
+export * from "./simulation/nodeDistributions";

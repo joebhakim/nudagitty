@@ -30,8 +30,17 @@ arrows into downstream SEM variables remain supported.
 
 ## Plots
 
-- Canvas source nodes: empirical observed **density** bars and a dashed fitted **unconditional marginal
-  density** on the same vertical scale. Scenario filters and interventions do not alter this comparison.
+- Every canvas node and its editor share an **Observed / Model** plot. Gray bars are finite values
+  from the attached column, regardless of the active generation source. Dashed teal is model density
+  or binned model draws. Continuous plots share a density scale; discrete plots share probability mass.
+- The canvas layer selector shows Both, Observed, or Model. **Reference inputs** shows a fitted source's
+  unconditional marginal, a root's law, or a response law averaged over aligned recorded parent rows.
+  These reference distributions ignore scenario interventions and filters. Where recorded parents are
+  unavailable, or a factor/copula source needs joint execution, the plot explicitly uses scenario draws.
+- **Current scenario** shows the executed model draws after interventions and filtering, while the
+  observed bars remain fixed. Predictions and random draws are two uses of the same Model representation.
+- Replayed columns have Observed values but no active model law. Unattached variables have no Observed
+  bars; latent variables can still show Model output. Missing/unresolved model output is left empty.
 - Fit preview: observed rows versus a fresh draw from the candidate, with fitted component contours for
   a two-dimensional view. Higher dimensions use a selected pair.
 - Active results: observed rows versus the current generated simulation, including scenario changes.
@@ -40,7 +49,8 @@ arrows into downstream SEM variables remain supported.
 
 Core owners are `fit/distributions.ts`, `stats/multivariate.ts`, `model/sources/distribution.ts` and
 `simulation/distributionSources.ts`. Web owners are `sources/DistributionSourcePanel.tsx` and its
-plot/result components. Old Faithful is checked against an independent reference fixture, including
+plot/result components. The shared node view is projected by `simulation/nodeDistributions.ts` and
+rendered by `workbench/distributions/`. Old Faithful is checked against an independent reference fixture, including
 likelihood, weights, means, covariance, scale changes, generated dependence and downstream equations.
 
 General factor inference remains under [Advanced](probabilistic-modeling-inference.md). Causal

@@ -7,10 +7,8 @@ import type {
   GraphNode,
   Point,
   Provenance,
-  SimulatedNodeState,
   SimulationResult
 } from "@nudagitty/core";
-import type { NodeDistributionSummary, SimulationDerivedCache } from "../../shared/simulation/types";
 import type { ResultPendingState } from "../../app/workers/useDerivedGraphs";
 import type { WorkbenchMode } from "../../app/workbenchMode";
 import type { StatisticalEdgeDisplay } from "./statisticalEdgeDisplay";
@@ -46,9 +44,12 @@ export interface GraphCanvasProps {
   edgeSource: string | null;
   analysis: AnalysisReport;
   simulation: SimulationResult;
-  derived: SimulationDerivedCache;
   edgeMechanisms: Record<string, EdgeMechanism>;
-  fittedMarginals?: Record<string, import("../sources/fittedMarginals").FittedMarginal>;
+  distributions: Record<string, import("@nudagitty/core").NodeDistributionView>;
+  distributionLayers: import("../distributions/nodeDistributionPlot").DistributionLayers;
+  onDistributionLayers: (layers: import("../distributions/nodeDistributionPlot").DistributionLayers) => void;
+  distributionContext: import("@nudagitty/core").DistributionModelContext;
+  onDistributionContext: (context: import("@nudagitty/core").DistributionModelContext) => void;
   statisticalEdgeDisplays?: Record<string, StatisticalEdgeDisplay>;
   modulations: ModulationLink[];
   copulaCouplings: CopulaCoupling[];
@@ -105,15 +106,13 @@ export type PointerScreenPoint = { clientX: number; clientY: number };
 export type EdgeGeometry = { path: string; control: Point; label: Point; start: Point; end: Point; curved: boolean };
 
 export type FlowGraphNodeData = Record<string, unknown> & {
-  fittedMarginal?: import("../sources/fittedMarginals").FittedMarginal;
+  distribution?: import("@nudagitty/core").NodeDistributionView;
+  distributionLayers: import("../distributions/nodeDistributionPlot").DistributionLayers;
   node: GraphNode;
   selected: boolean;
   edgeSource: boolean;
   ancestor: boolean;
   changed: boolean;
-  value?: number;
-  state?: SimulatedNodeState;
-  summary?: NodeDistributionSummary;
   candidateInstrument: boolean;
   showNoise: boolean;
   showProvenance?: boolean;

@@ -81,15 +81,29 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(dialog.getByText("marginal factor")).toBeVisible();
   await expect(dialog.getByText("given waiting")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Run MLE" })).toBeEnabled();
-  const waitingMean = async () => (await waiting.innerText()).match(/mean\s+(-?[\d.]+)/)?.[1];
-  const observedWaitingMean = await waitingMean();
-  expect(observedWaitingMean).toBeDefined();
+  const waitingPlot = waiting.locator(".node-distribution-graphic");
+  await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
+  const initialMean = await waitingPlot.getAttribute("data-model-mean");
+  await expect(waitingPlot.locator("title")).toContainText("272 finite values");
   await dialog.getByRole("button", { name: "Run MLE" }).click();
   await dialog.getByRole("button", { name: "Use for simulation" }).click({ timeout: 60_000 });
   await expect(dialog.getByRole("button", { name: "In use for simulation" })).toBeDisabled();
   await expect(dialog.getByRole("status")).toContainText("now generate from this fitted run");
-  // The canvas's numerical marginal must change, not just the source label.
-  await expect.poll(waitingMean).not.toBe(observedWaitingMean);
+  // Fitting changes the authored model's draws while preserving the attached observations.
+  await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
+  await expect.poll(async () => {
+    const mean = await waitingPlot.getAttribute("data-model-mean");
+    return mean !== null && mean !== initialMean;
+  }).toBe(true);
+  const estimate = async (name: string) => Number(await dialog.locator(".inference-result-table tr")
+    .filter({ has: page.getByRole("cell", { name, exact: true }) }).locator("td").nth(1).innerText());
+  const weight = await estimate("factor:waiting:mixture-weight");
+  const fittedMean = weight * await estimate("factor:waiting:component-means[1]")
+    + (1 - weight) * await estimate("factor:waiting:component-means[2]");
+  // Compare draws to the fitted law, which need not reproduce the observed mean exactly.
+  const samplingTolerance = 5 * Number(await waitingPlot.getAttribute("data-model-sd")) / Math.sqrt(272);
+  expect(Math.abs(Number(await waitingPlot.getAttribute("data-model-mean")) - fittedMean)).toBeLessThan(samplingTolerance);
+  await expect(waitingPlot.locator("title")).toContainText("272 finite values");
   await dialog.getByRole("button", { name: "Run MLE" }).click();
   await dialog.getByRole("button", { name: "Use for simulation", exact: true }).click({ timeout: 60_000 });
   await expect(dialog.getByRole("button", { name: "In use for simulation" })).toBeDisabled();

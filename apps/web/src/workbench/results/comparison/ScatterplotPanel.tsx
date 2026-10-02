@@ -147,7 +147,7 @@ export function ScatterplotPanel(props: {
     });
   }, [props.plan, props.simulation]);
 
-  if (nodes.length < 2) return <p className="muted">Add at least two variables to compare simulated observations.</p>;
+  if (nodes.length < 2) return <p className="muted">Add at least two variables to compare model draws.</p>;
   const demoVariant = props.variant === "demo";
 
   // No causal question yet (no exposure AND outcome marked): show an empty prompt rather than plotting
@@ -164,7 +164,7 @@ export function ScatterplotPanel(props: {
   return (
     <div className={demoVariant ? "scatterplot-panel demo-scatterplot" : "scatterplot-panel"} aria-busy={resultPendingActive(props.pending)}>
       {!demoVariant && <div className="pairwise-relation-header pairwise-plot-tools">
-        <span className="muted">Observed data</span>
+        <span className="muted">Current scenario · simulated draws</span>
         {points.length > 0 && (
           <label className="scatter-alpha-control" title="Point opacity">
             <span aria-hidden="true">α</span>

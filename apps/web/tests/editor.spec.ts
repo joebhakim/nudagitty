@@ -308,6 +308,7 @@ test("pro presentation mode hides editing and export chrome", async ({ page }) =
 test("worker fallback clears pending output if a worker never replies", async ({ page }) => {
   await page.route(/(?:analysis|sim)\.worker/, route => route.fulfill({ contentType: "text/javascript", body: "self.onmessage = () => {};" }));
   await page.goto("/examples/simpson-severity");
+  await page.getByLabel("Model distribution context").selectOption("scenario");
   await page.getByRole("button", { name: "Fit View", exact: true }).click();
   await page.locator('.react-flow__node[data-id="Severity"]').click();
   const editor = page.getByLabel("Variable Severity");
@@ -316,7 +317,8 @@ test("worker fallback clears pending output if a worker never replies", async ({
   await expect(page.locator(".canvas-computation-status")).toHaveCount(0, { timeout: 8000 });
   const plot = page.locator('.react-flow__node[data-id="Severity"] .node-distribution-plot');
   await expect(plot).toBeVisible();
-  await expect(plot.locator("title")).toContainText("sample mean");
+  await expect(plot.locator("title")).toContainText("Current scenario");
+  expect(Number(await plot.locator(".node-distribution-graphic").getAttribute("data-model-sd"))).toBeGreaterThan(1);
 });
 
 test("example menu stays open while moving from trigger into choices", async ({ page }) => {

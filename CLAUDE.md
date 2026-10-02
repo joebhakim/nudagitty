@@ -99,12 +99,14 @@ The integration, canary and Aladynoulli worktrees were retired. Their commits,
 recovery refs and verified bundles remain available as recorded in `ROLLING_TODOS.md`.
 The primary checkout owns the Git repository and installed dependencies.
 
-Production is configured for `main` on port 8502. At consolidation the public
-Nudagitty service units were not installed and neither 8502 nor 8506 had a listener.
-The old canary deployment definition was retired with its checkout. Merging locally
-and running the local preview do not publish or start a public service.
+Production was restored on 2026-10-02 at `https://nudag.joeha.kim/workbench`, on port 8502,
+through the persistent **user** service `joesite-nudagitty.service`. User lingering is enabled.
+Canary remains retired. Production serves this checkout's `apps/web/dist`: **`npm run build`
+updates the live site while production is running**. For work not authorized for publication,
+build to a separate output directory and preview that directory instead.
 
 Check live state before deployment: Vite preview reads `dist` live, so building a
 checkout served by a public service changes its published content. Deployment
 configuration and the runbook are under `/home/joe/skunks/joeha.kim/ops/joesite-status/`.
-Pushing branches and public deployment remain separate actions.
+The deploy CLI can run as `joe` without sudo: `joesitectl.py deploy nudagitty --skip-pull`
+deploys the committed local checkout. Pushing branches and public deployment remain separate actions.

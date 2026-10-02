@@ -37,7 +37,7 @@ export function computeObservedRelationSummary(graph: GraphModel, simulation: Si
     return {
       relationLabel: `${xLabel} -> ${yLabel}`,
       observed: {
-        label: "Observed risk diff",
+        label: "Simulated risk diff",
         value: formatPercentagePoints(contrast.diff),
         detail: `${yLabel} at ${xLabel}=1 ${contrast.yAtX1 === null ? "n/a" : formatPercent(contrast.yAtX1)} vs ${contrast.yAtX0 === null ? "n/a" : formatPercent(contrast.yAtX0)}`,
         numericValue: contrast.diff,
@@ -60,7 +60,7 @@ export function computeObservedRelationSummary(graph: GraphModel, simulation: Si
     return {
       relationLabel: `${xLabel} -> ${yLabel}`,
       observed: {
-        label: "Observed mean difference",
+        label: "Simulated mean difference",
         value: formatSignedValue(gap),
         detail: `${xLabel}=1 mean ${formatValue(groupOneMean)} vs ${xLabel}=0 mean ${formatValue(groupZeroMean)}`,
         numericValue: gap,
@@ -76,7 +76,7 @@ export function computeObservedRelationSummary(graph: GraphModel, simulation: Si
   return {
     relationLabel: `${xLabel} -> ${yLabel}`,
     observed: {
-      label: "Observed correlation",
+      label: "Simulated correlation",
       value: formatSignedValue(stats.correlation),
       detail: `slope ${formatSignedValue(stats.slope)} across ${points.length} samples`,
       numericValue: stats.correlation
@@ -169,7 +169,7 @@ export function computeAdjustmentRelationSummary(
         : null;
     if (!adjusted) return null;
     const rawMetric: BasicOutputPunchlineMetric = {
-      label: "Observed association",
+      label: "Simulated association",
       value: formatPercentagePoints(rawDiff),
       detail: `${yLabel} at ${xLabel}=1 ${rawTreated === null ? "n/a" : formatPercent(rawTreated)} vs ${rawUntreated === null ? "n/a" : formatPercent(rawUntreated)}`,
       numericValue: rawDiff,
@@ -206,7 +206,7 @@ export function computeAdjustmentRelationSummary(
     const pair = defaultScatterPair(context.document.graph);
     const rawInterval = weightedMeanDifferenceInterval(pairDerivedSummary(derived, pair.x, pair.y).points);
     const rawMetric: BasicOutputPunchlineMetric = {
-      label: "Observed score difference",
+      label: "Simulated score difference",
       value: formatSignedValue(output.crudeGap),
       detail: `tutored ${formatValue(output.crudeTutoredScore)} vs untutored ${formatValue(output.crudeUntutoredScore)}`,
       numericValue: output.crudeGap,
@@ -394,7 +394,7 @@ export function fallbackLedgerRows(summary: BasicRelationSummary): BasicComparis
   return [
     {
       id: "observed",
-      label: "Observed",
+      label: "Simulated",
       sample: "current sample",
       adjustment: "as displayed",
       method: "raw contrast",
@@ -418,7 +418,7 @@ export function ledgerRowsFromPunchline(
   punchline: BasicOutputPunchline
 ): BasicComparisonLedgerRow[] {
   return [
-    rawLedgerRow(context, punchline.observed, "Observed sample"),
+    rawLedgerRow(context, punchline.observed, "Simulated sample"),
     {
       id: "module-comparison",
       label: punchline.comparison.label.toLowerCase().includes("do") ? "DGP do difference" : "Comparison",

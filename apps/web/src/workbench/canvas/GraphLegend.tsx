@@ -29,6 +29,13 @@ export function GraphLegend(props: {
     >
       <div className="flow-graph-legend-title">Legend</div>
 
+      <section className="flow-graph-legend-section" aria-labelledby="graph-legend-distributions">
+        <div className="flow-graph-legend-section-title" id="graph-legend-distributions">Variable distributions</div>
+        <div><strong>Gray bars:</strong> attached observations, unchanged by model edits.</div>
+        <div><strong>Dashed teal:</strong> model density or binned draws, on the same scale.</div>
+        <div>Reference inputs use recorded parent rows where available. Current scenario includes interventions and filters. Each plot states its context.</div>
+      </section>
+
       <section className="flow-graph-legend-section" aria-labelledby="graph-legend-roles">
         <div className="flow-graph-legend-section-title" id="graph-legend-roles">Roles and operations</div>
         <div className="flow-graph-legend-row">

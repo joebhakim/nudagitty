@@ -665,6 +665,9 @@ function parameterRequiredForExecution(document: ModelDocument, ref: ParameterRe
       Boolean(edge && document.dgp.nodeSources[edge.target]?.kind === "equation");
   }
   if (document.dgp.nodeSources[ref.nodeId]?.kind !== "equation") return false;
+  // Explicit response laws use their location/scale even without incoming arrows. Only legacy roots
+  // read the separate distribution template. An unset root-law parameter must not fall back to a number.
+  if (document.dgp.nodeEquations[ref.nodeId]?.template.response) return true;
   return document.graph.edges.some((edge) => edge.kind === "directed" && edge.target === ref.nodeId &&
     (document.dgp.edgeRealizations[edge.id]?.kind === "equation" || document.dgp.edgeRealizations[edge.id]?.kind === "legacy_observed_term"));
 }

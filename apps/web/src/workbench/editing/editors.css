@@ -627,14 +627,6 @@
   gap: 8px;
 }
 
-.model-facts {
-  display: grid;
-  gap: 3px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-}
-
 .mini-button {
   min-height: 26px;
   padding: 0 7px;
@@ -1200,12 +1192,6 @@ button.prov-chip { cursor: pointer; }
 .imposed-readout b { font-variant-numeric: tabular-nums; }
 .imposed-foot { font-size: 10.5px !important; opacity: 0.9; margin-top: 5px !important; line-height: 1.45; }
 
-.marginal-plot { display: block; margin: 4px 0; border: 1px solid var(--border, #ececf2); border-radius: 5px; background: var(--surface-0, #fff); }
-.node-distribution-section .marginal-plot { margin: 0; }
-/* Distribution body in the primary chart teal; the point-mass-at-0 spike in the secondary ochre — a
-   distinct sub-population, NOT an error (so deliberately not the fail-red used by the residual verdict). */
-.marg-bar { fill: var(--chart-series-1, #23716f); opacity: 0.5; }
-.marg-spike { fill: var(--chart-series-2, #cf7a22); opacity: 0.9; }
 .residual-bars { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
 .residual-bar-row { display: flex; align-items: center; gap: 7px; font-size: 11px; }
 .rb-label { flex: 0 0 80px; color: var(--text-muted, #667); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

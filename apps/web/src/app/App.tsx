@@ -147,7 +147,9 @@ import { reconcileScatterPair } from "../workbench/results/question/pairs";
 import { DistributionResults } from "../workbench/sources/DistributionResults";
 import { DistributionSourcePanel } from "../workbench/sources/DistributionSourcePanel";
 import { DistributionSummary } from "../workbench/sources/DistributionSummary";
-import { fittedMarginals } from "../workbench/sources/fittedMarginals";
+import { nodeDistributionViews } from "@nudagitty/core";
+import type { DistributionModelContext } from "@nudagitty/core";
+import type { DistributionLayers } from "../workbench/distributions/nodeDistributionPlot";
 import { useWorkbenchStore } from "./state/workbenchStore";
 import { LALONDE_CONFOUNDERS, LALONDE_OUTCOME, LALONDE_TREATMENT, LALONDE_TUTORIAL } from "../workbench/tutorial/lalondeTutorial";
 import { TutorialController } from "../workbench/tutorial/TutorialController";
@@ -329,6 +331,9 @@ export function App() {
     simulation,
     outcomeModelSpec
   }), [focusedAnalysis, computationDocument, simulation, outcomeModelSpec]);
+  const [distributionLayers, setDistributionLayers] = useState<DistributionLayers>("both");
+  const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
+  const distributions = useMemo(() => nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext), [simulationAuthoringDocument, simulation, simulationPending, distributionContext]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);
   const selectedNode = selection?.kind === "node" ? findNode(document.graph, selection.id) : undefined;
   const selectedEdge = selection?.kind === "edge" ? findEdge(document.graph, selection.id) : undefined;
@@ -717,6 +722,9 @@ export function App() {
             derived={simulationDerived}
             document={document}
             intent={authoringDocument}
+            distribution={selectedNode ? distributions[selectedNode.id] : undefined}
+            distributionLayers={distributionLayers}
+            onDistributionLayers={setDistributionLayers}
             outputPair={isBasicMode ? defaultOutputPair : activeOutputPair}
             onToggleRole={toggleRole}
             onRename={renameNodeById}
@@ -788,7 +796,6 @@ export function App() {
     [document]
   );
 
-  const canvasFittedMarginals = useMemo(() => fittedMarginals(authoringDocument), [authoringDocument.data, authoringDocument.scenario.distributionSources, authoringDocument.scenario.valueSources, authoringDocument.graph.nodes]);
   const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(authoringDocument, inferenceArtifacts), [authoringDocument, inferenceArtifacts]);
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
@@ -801,9 +808,12 @@ export function App() {
         edgeSource={edgeSource}
         analysis={focusedAnalysis}
         simulation={simulation}
-        derived={simulationDerived}
         edgeMechanisms={document.simulation.edges}
-        fittedMarginals={canvasFittedMarginals}
+        distributions={distributions}
+        distributionLayers={distributionLayers}
+        onDistributionLayers={setDistributionLayers}
+        distributionContext={distributionContext}
+        onDistributionContext={setDistributionContext}
         statisticalEdgeDisplays={statisticalCanvasEdges}
         modulations={modulations}
         copulaCouplings={copulaCouplings}

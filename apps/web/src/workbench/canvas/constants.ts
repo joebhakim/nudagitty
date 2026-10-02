@@ -34,25 +34,25 @@ export const EDGE_ENDPOINT_PORT_MAX_OFFSET = 26;
 
 export const EDGE_ENDPOINT_PORT_DISTANCE = 64;
 
-export const FLOW_NODE_WIDTH = 142;
+export const FLOW_NODE_WIDTH = 174;
 
-export const FLOW_NODE_HEIGHT = 150;
+export const FLOW_NODE_HEIGHT = 184;
 
-export const FLOW_NODE_CENTER_X = 71;
+export const FLOW_NODE_CENTER_X = 87;
 
-export const FLOW_NODE_CENTER_Y = (42 / 152) * FLOW_NODE_HEIGHT;
+export const FLOW_NODE_CENTER_Y = 42;
 
 export const PENTAGON_POINTS = "0,-25 23.8,-7.7 14.7,20.2 -14.7,20.2 -23.8,-7.7";
 
-export const NODE_DISTRIBUTION_PLOT_X = -48;
+export const NODE_DISTRIBUTION_PLOT_X = -64;
 
 export const NODE_DISTRIBUTION_PLOT_Y = 40;
 
-export const NODE_DISTRIBUTION_PLOT_WIDTH = 96;
+export const NODE_DISTRIBUTION_PLOT_WIDTH = 128;
 
-export const NODE_DISTRIBUTION_PLOT_HEIGHT = 32;
+export const NODE_DISTRIBUTION_PLOT_HEIGHT = 66;
 
-export const NODE_DISTRIBUTION_ANNOTATION_Y = 86;
+export const NODE_DISTRIBUTION_ANNOTATION_Y = 120;
 
 export const NODE_DISTRIBUTION_BOUNDS = {
   left: NODE_DISTRIBUTION_PLOT_X - 5,

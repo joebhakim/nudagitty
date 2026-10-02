@@ -28,27 +28,23 @@ test("normal root: authored parameters and resampling", async ({ page }) => {
   await selectNode(page, "baseline illness");
   const editor = page.getByLabel("Variable Illness");
   await setNumber(editor.locator(".eq-num").first(), editor, "10");
-  await waitForTitle(page, "baseline illness", (title) => title.includes("analytic Normal(10.0, 1.00)"));
+  await waitForTitle(page, "baseline illness", (title) => Math.abs(sampleMean(title) - 10) < .12 && Math.abs(sampleSd(title) - 1) < .1);
   await setNumber(editor.locator(".eq-parameter").filter({ hasText: "standard deviation" }).locator(".eq-num"), editor, "2");
 
-  const firstTitle = await waitForTitle(page, "baseline illness", (title) => title.includes("analytic Normal(10.0, 2.00)"));
+  const firstTitle = await waitForTitle(page, "baseline illness", (title) => Math.abs(sampleMean(title) - 10) < .12 && Math.abs(sampleSd(title) - 2) < .1);
   const firstMean = sampleMean(firstTitle);
   expect(Math.abs(firstMean - 10)).toBeLessThan(0.12);
   await openMarginal(editor);
-  await editor.locator("details.marginal-dist").screenshot({ path: shot("normal-root.png"), animations: "disabled" });
+  await editor.locator(".node-distribution-details").screenshot({ path: shot("normal-root.png"), animations: "disabled" });
 
   const advanced = page.locator("details").filter({ has: page.getByText("Advanced diagnostics and artifacts", { exact: true }) });
   await advanced.locator("summary").click();
   const resample = advanced.getByRole("button", { name: "resample draws" });
   await resample.click();
-  let secondTitle = await plotTitle(page, "baseline illness");
-  if (secondTitle === firstTitle) {
-    await resample.click();
-    secondTitle = await waitForTitle(page, "baseline illness", (title) => title !== firstTitle);
-  }
-  expect(secondTitle).toContain("analytic Normal(10.0, 2.00)");
+  const secondTitle = await waitForTitle(page, "baseline illness", (title) => title !== firstTitle && Number.isFinite(sampleSd(title)));
+  expect(Math.abs(sampleSd(secondTitle) - 2)).toBeLessThan(.1);
   expect(secondTitle).not.toBe(firstTitle);
-  await editor.locator("details.marginal-dist").screenshot({ path: shot("normal-root-resampled.png"), animations: "disabled" });
+  await editor.locator(".node-distribution-details").screenshot({ path: shot("normal-root-resampled.png"), animations: "disabled" });
 
   observations.push({
     case: "normal root",
@@ -71,7 +67,7 @@ test("Poisson response and hard do intervention", async ({ page }) => {
   await openMarginal(visitsEditor);
   const freeVisitsMean = sampleMean(await plotTitle(page, "ER visits (count)"));
   expect(freeVisitsMean).toBeGreaterThan(3);
-  await visitsEditor.locator("details.marginal-dist").screenshot({ path: shot("poisson-count.png"), animations: "disabled" });
+  await visitsEditor.locator(".node-distribution-details").screenshot({ path: shot("poisson-count.png"), animations: "disabled" });
 
   await selectNode(page, "care program");
   const programEditor = page.getByLabel("Variable Program");
@@ -84,9 +80,10 @@ test("Poisson response and hard do intervention", async ({ page }) => {
   const do1Mean = await waitForMean(page, "ER visits (count)", (value) => Math.abs(value - do0Mean) > 0.2);
 
   expect(do1Mean).toBeLessThan(do0Mean * 0.7);
-  expect(await plotTitle(page, "care program")).toContain("binary P(1)=100%");
+  expect(sampleMean(await plotTitle(page, "care program"))).toBe(1);
+  expect(sampleSd(await plotTitle(page, "care program"))).toBe(0);
   const illnessAfter = await plotTitle(page, "baseline illness");
-  expect(illnessAfter).toContain("analytic Normal(0.00, 1.00)");
+  expect(Math.abs(sampleSd(illnessAfter) - 1)).toBeLessThan(.1);
   expect(Math.abs(sampleMean(illnessAfter) - sampleMean(illnessBefore))).toBeLessThan(0.1);
   await page.screenshot({ path: shot("hard-do.png"), fullPage: true, animations: "disabled" });
 
@@ -97,7 +94,7 @@ test("Poisson response and hard do intervention", async ({ page }) => {
     freeVisitsMean,
     doProgram0Mean: do0Mean,
     doProgram1Mean: do1Mean,
-    ancestorAnalyticDistributionUnchanged: true,
+    ancestorDistributionUnchanged: true,
     ancestorSampleMeanBefore: sampleMean(illnessBefore),
     ancestorSampleMeanAfter: sampleMean(illnessAfter),
     manualCheck: "poisson-count.png should show non-negative integer mass and right skew; hard-do.png should show Program as a point mass"
@@ -158,7 +155,8 @@ test("collider selection is visibly distinct from intervention", async ({ page }
   await expect(page.getByLabel("Analysis sample")).toContainText("samples 5000 / 5000");
   expect(Math.abs(sampleMean(await plotTitle(page, "food quality")))).toBeLessThan(0.07);
   expect(Math.abs(sampleMean(await plotTitle(page, "service quality")))).toBeLessThan(0.07);
-  await expect.poll(async () => plotTitle(page, "worth visiting")).toContain("binary P(1)=100%");
+  await expect.poll(async () => sampleMean(await plotTitle(page, "worth visiting"))).toBe(1);
+  expect(sampleSd(await plotTitle(page, "worth visiting"))).toBe(0);
   await page.screenshot({ path: shot("collider-intervened.png"), fullPage: true, animations: "disabled" });
 
   observations.push({
@@ -195,6 +193,8 @@ async function loadExample(page: Page, title: string): Promise<void> {
   await expect(page.getByLabel("Examples")).toContainText(title);
   await expect(page.getByLabel("Editable causal graph")).toBeVisible();
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
+  await page.getByLabel("Model distribution context").selectOption("scenario");
+  await expect(page.locator(".node-distribution-graphic[data-model-mean]").first()).toBeAttached();
 }
 
 async function selectNode(page: Page, label: string): Promise<void> {
@@ -222,17 +222,17 @@ async function waitForTitle(page: Page, label: string, predicate: (title: string
 }
 
 function sampleMean(title: string): number {
-  const match = /sample mean ([+-]?[0-9.]+)/.exec(title);
-  if (!match) throw new Error(`missing sample mean in ${title}`);
-  return Number(match[1]);
+  const match = /Mean ([+-]?[0-9.eE]+)/.exec(title);
+  return match ? Number(match[1]) : Number.NaN;
+}
+
+function sampleSd(title: string): number {
+  const match = /SD ([+-]?[0-9.eE]+)/.exec(title);
+  return match ? Number(match[1]!.replace(/\.$/, "")) : Number.NaN;
 }
 
 async function openMarginal(editor: Locator): Promise<void> {
-  const details = editor.locator("details.marginal-dist");
-  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
-    await details.locator("summary").click();
-  }
-  await expect(details.locator(".marginal-plot")).toBeVisible();
+  await expect(editor.locator(".node-distribution-details svg")).toBeVisible();
 }
 
 async function waitForMean(page: Page, label: string, predicate: (value: number) => boolean): Promise<number> {

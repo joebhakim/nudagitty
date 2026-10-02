@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { GraphNode } from "@nudagitty/core";
+import type { GraphNode, SimulatedNodeState, VariableModel } from "@nudagitty/core";
 import {
   CategoryOutcomePlot,
   RiskCurvePlot,
@@ -15,7 +15,7 @@ import type { ScatterPoint } from "../../shared/charts/CategoryOutcomePlot";
 import { HuhShiftPlot, WhatIfStrategySurvivalCurve } from "../../workbench/results/modules/components";
 import { whatIfSurvival } from "./fixtures";
 import { BasicComparisonLedgerPlot } from "../../workbench/results/DemoResultPanel";
-import { NodeDistributionMiniPlot, BinaryNodeDistributionMiniPlot } from "../../workbench/canvas/FlowGraphCanvas";
+import { NodeDistributionGraphic } from "../../workbench/distributions/NodeDistribution";
 import { OverlapHistogram } from "../../workbench/results/diagnostics/OverlapInspector";
 import { overlapDiagnostic } from "./fixtures";
 import { OutputBoxesPrototype } from "./prototype/OutputBoxes";
@@ -94,12 +94,15 @@ function ledgerFixture(name: string, rows: Array<[string, number, "raw" | "adjus
   return { name, render: () => <BasicComparisonLedgerPlot rows={data} /> };
 }
 
-// The mini-plots draw a translated <g> meant to sit inside a node SVG; frame it in its own viewBox
-// (the plot spans roughly x −53..53, y 35..77 in the node's coordinate space) so it stands alone.
-function nodeMiniFixture(name: string, node: () => ReactNode): Fixture {
-  return { name, render: () => (
-    <svg viewBox="-56 33 112 48" style={{ width: "100%", height: "100%" }} role="img" aria-label={name}>{node()}</svg>
-  ) };
+function nodeMiniFixture(name: string, state: SimulatedNodeState, variable: VariableModel = CONTINUOUS_VARIABLE): Fixture {
+  const distribution = state.analytic?.distribution;
+  const components = distribution?.kind === "normal" ? [{weight: 1, mean: distribution.mean, variance: distribution.sd ** 2}] : [];
+  return { name, render: () => <svg viewBox="-6 -4 140 80" style={{width: "100%", height: "100%"}} role="img" aria-label={name}>
+    <NodeDistributionGraphic compact width={128} height={66} variable={variable} view={{
+      observed: state.empirical.samples, observation: "Gallery fixture", modelUnavailable: "",
+      model: {components, samples: components.length ? [] : state.empirical.samples, context: "Fixture model", method: components.length ? "density" : "draws"}
+    }} />
+  </svg> };
 }
 
 const SECTIONS: Array<{ title: string; fixtures: Fixture[] }> = [
@@ -163,10 +166,10 @@ const SECTIONS: Array<{ title: string; fixtures: Fixture[] }> = [
   {
     title: "Node distribution mini-plots",
     fixtures: [
-      nodeMiniFixture("continuous normal", () => <NodeDistributionMiniPlot state={continuousNodeState("normal")} variable={CONTINUOUS_VARIABLE} />),
-      nodeMiniFixture("continuous skewed", () => <NodeDistributionMiniPlot state={continuousNodeState("skewed")} variable={CONTINUOUS_VARIABLE} />),
-      nodeMiniFixture("near-degenerate", () => <NodeDistributionMiniPlot state={continuousNodeState("degenerate")} variable={CONTINUOUS_VARIABLE} />),
-      nodeMiniFixture("binary 10/90", () => <BinaryNodeDistributionMiniPlot state={binaryNodeState(0.9)} />)
+      nodeMiniFixture("continuous normal", continuousNodeState("normal")),
+      nodeMiniFixture("continuous skewed", continuousNodeState("skewed")),
+      nodeMiniFixture("near-degenerate", continuousNodeState("degenerate")),
+      nodeMiniFixture("binary 10/90", binaryNodeState(0.9), {...CONTINUOUS_VARIABLE, valueType: "binary"})
     ]
   },
   {

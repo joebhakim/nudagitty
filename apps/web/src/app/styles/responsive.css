@@ -312,7 +312,8 @@
   }
 
   .canvas-legend-toggle {
-    top: 48px;
+    top: auto;
+    bottom: 8px;
     right: 8px;
     min-height: 28px;
     padding: 0 8px;

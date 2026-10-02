@@ -35,6 +35,13 @@ export function hydrateModelDocument(raw: unknown): HydratedModelDocument | null
     migrated = true;
     notices.push(RESPONSE_LAW_MIGRATION_NOTICE, STATISTICAL_MODEL_MIGRATION_NOTICE);
   } else return null;
+  // JSON represents NaN dataset cells as null. Restore missingness before validating fingerprints;
+  // treating null as a numeric zero would both change the observations and invalidate carried data.
+  for (const descriptor of Object.values(document.data.datasets)) {
+    if (descriptor.data?.rows.some(row => row.some(value => value === null))) {
+      descriptor.data.rows = descriptor.data.rows.map(row => row.map(value => value === null ? Number.NaN : value));
+    }
+  }
   document.analysis = normalizeAnalysisIntent(document.analysis, document.graph);
   document.graph = stripLegacyAnalysisRoles(document.graph);
   const resolution = resolveDgp(document, documentDatasetAssets(document), document.materialization, { mode: "validate" });

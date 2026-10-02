@@ -13,7 +13,7 @@ completed plans and the old diary remain recoverable in Git.
 2. Design causal-estimator integration for arbitrary fitted sources. The current source results honestly
    report generated samples, without presenting equation-only causal estimators as supported.
 3. Fix overlapping compact toolbar controls under mobile device emulation. Width-only overflow checks
-   miss this. Also review replay status covering lower canvas nodes in short desktop viewports.
+   miss this. Distribution controls and replay status now reserve space outside the graph.
 4. Investigate bundle splitting separately: the existing 13.2 MB main bundle warning remains.
 
 Keep broader factor/inference expansion parked while the bounded
@@ -46,9 +46,11 @@ Keep broader factor/inference expansion parked while the bounded
 - Parked documentation-only project: `aladynoulli-stretch` → `8fe7df0`.
 - Verified full-history bundle/instructions: `/home/joe/.local/state/nudagitty/recovery/2026-09-27-worktrees/`.
   The retired checkout's 262 non-build ignored assets were verified against the primary checkout before removal.
+- Production restored on 2026-10-02: `https://nudag.joeha.kim/workbench`, port 8502, persistent user
+  service `joesite-nudagitty.service`; lingering enabled. It serves `apps/web/dist` directly, so builds
+  to that directory publish immediately. Use a separate output directory for unpublished work.
 - Public deployment definitions: `/home/joe/skunks/joeha.kim/ops/joesite-status/`.
-  The old canary definition was retired. No public service was started and nothing was published;
-  deployment remains a separate action.
+  The old canary definition remains retired. Deployment remains a separate action from pushing Git.
 
 ## Cleanup record
 

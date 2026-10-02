@@ -1,0 +1,21 @@
+.node-distribution-surface { fill: var(--panel); stroke: var(--line, #d4dfe1); stroke-width: .6; }
+.node-distribution-graphic .distribution-observed { fill: var(--chart-muted); opacity: .65; }
+.distribution-model { fill: none; stroke: var(--accent, #137f80); stroke-width: 1.7; stroke-linejoin: round; }
+.distribution-model-bin { stroke-width: 1.2; }
+.distribution-grid { stroke: var(--line, #d4dfe1); stroke-width: .5; }
+.distribution-key, .distribution-tick, .distribution-empty { font: 9px system-ui, sans-serif; fill: var(--muted, #526870); }
+.distribution-key.model { fill: var(--accent, #137f80); }
+.distribution-key.unavailable { fill: var(--muted, #526870); opacity: .7; }
+.node-distribution-graphic { pointer-events: all; }
+.node-distribution-details { padding: 10px; border: 1px solid var(--line); border-radius: 7px; display: grid; gap: 8px; }
+.node-distribution-details > svg { width: 100%; display: block; }
+.node-distribution-heading { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.distribution-layer-control { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); }
+.distribution-layer-control button { min-width: 0; min-height: 24px; padding: 3px 6px; border: 0; border-radius: 3px; font-size: 10px; background: transparent; }
+.distribution-layer-control button[aria-pressed="true"] { color: #fff; background: var(--accent); }
+.node-observation-summary, .node-model-summary { display: grid; gap: 2px; font-size: 11px; overflow-wrap: anywhere; }
+.node-observation-summary span, .node-model-summary span { color: var(--muted); }
+.canvas-distribution-controls { position: relative; z-index: 5; flex-shrink: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 10px; }
+.canvas-distribution-controls label { display: flex; align-items: center; gap: 4px; padding: 3px 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+.canvas-distribution-controls select { width: auto; max-width: 125px; font-size: 10px; padding: 2px; min-height: 24px; border: 0; }
+@media (pointer: coarse) { .distribution-layer-control button, .canvas-distribution-controls select { min-height: 36px; } }

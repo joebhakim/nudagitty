@@ -121,7 +121,8 @@ export function parseCsvToDataFrame(text: string): DataFrame {
 
 /** Adapt a DataFrame to the embedded-dataset shape so `table_lookup` / plasmode can read it. */
 export function dataFrameToDataset(df: DataFrame, name: string): CovariateDataset {
-  const rows: number[][] = Array.from({ length: df.nRows }, (_, i) => df.columns.map((column) => column.values[i] ?? 0));
+  const rows: number[][] = Array.from({ length: df.nRows }, (_, i) => df.columns.map((column) =>
+    column.missing?.[i] ? Number.NaN : column.values[i] ?? Number.NaN));
   const names = df.columns.map((column) => column.name);
   return { name, source: "user import", columns: names, rows, covariates: names };
 }

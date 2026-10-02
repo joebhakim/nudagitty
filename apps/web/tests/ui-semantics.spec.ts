@@ -92,10 +92,10 @@ test("a hand-built arrow is immediate, editable, and reversible", async ({ page 
   await nodes.nth(1).click({ force: true });
   const editor = page.locator(".editor-column");
   await expect(editor.getByLabel("Response law")).toBeVisible();
-  const distribution = editor.locator("details.node-distribution-section");
-  await expect(distribution.getByText("Distribution", { exact: true })).toBeVisible();
-  await expect(distribution).toContainText("simulated marginal");
-  await expect(distribution).not.toHaveAttribute("open", "");
+  const distribution = editor.getByRole("region", { name: "Observed and model", exact: true });
+  await expect(distribution).toBeVisible();
+  await expect(distribution.locator(".node-observation-summary")).toContainText("No observed column attached");
+  await expect(distribution.locator(".node-distribution-graphic")).toHaveAttribute("data-model-mean", /\d/);
 });
 
 test("generation controls use one response-law equation for every outcome family", async ({ page }) => {

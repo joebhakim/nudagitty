@@ -8,13 +8,15 @@
 
 .flow-canvas-shell {
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .flow-canvas-frame {
   position: relative;
   width: 100%;
-  height: 100%;
-  min-height: inherit;
+  flex: 1;
+  min-height: 0;
 }
 
 .graph-canvas {
@@ -29,6 +31,13 @@
   background: #fafafa;
 }
 
+/* React Flow's percentage height needs a definite box when the canvas is a flex child. */
+.flow-canvas-frame > .flow-graph-canvas {
+  position: absolute !important;
+  inset: 0;
+  height: auto !important;
+}
+
 .flow-graph-canvas .react-flow__pane {
   cursor: grab;
 }
@@ -38,8 +47,8 @@
 }
 
 .flow-graph-canvas .react-flow__node {
-  width: 142px;
-  height: 150px;
+  width: 174px;
+  height: 184px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -230,7 +239,7 @@
 
 .canvas-legend-toggle {
   position: absolute;
-  top: 58px;
+  bottom: 12px;
   right: 12px;
   z-index: 2;
   min-height: 30px;
@@ -288,11 +297,6 @@
 .prov-swatch.prov-causal-basis {
   border: 1px solid #bd9b5f;
   background: #fff4d8;
-}
-
-.mode-basic .canvas-legend-toggle {
-  top: 12px;
-  right: 12px;
 }
 
 .edge-hit {
@@ -550,14 +554,14 @@
 }
 
 .flow-graph-node {
-  width: 142px;
-  height: 150px;
+  width: 174px;
+  height: 184px;
 }
 
 .flow-graph-node .flow-node-svg {
   display: block;
-  width: 142px;
-  height: 150px;
+  width: 174px;
+  height: 184px;
   overflow: visible;
 }
 
@@ -858,67 +862,7 @@
   pointer-events: none;
 }
 
-.node-distribution-label {
-  paint-order: stroke;
-  stroke: rgba(255, 255, 255, 0.98);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  text-anchor: middle;
-  font-size: 9px;
-  fill: #4f5b65;
-  pointer-events: none;
-}
-
-.node-distribution-annotation {
-  pointer-events: none;
-}
-
-.node-distribution-plot {
-  pointer-events: none;
-}
-
-.distribution-backdrop {
-  fill: #fff;
-  opacity: 0.96;
-}
-
-.distribution-frame {
-  fill: #fff;
-  stroke: #8fa0ad;
-  stroke-width: 1.2px;
-}
-
-.distribution-empirical {
-  fill: rgba(86, 102, 116, 0.58);
-}
-
-.distribution-analytic {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.4px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.distribution-binary-axis {
-  stroke: #8fa0ad;
-  stroke-width: 1px;
-}
-
-.distribution-binary-bar {
-  fill: rgba(178, 69, 103, 0.42);
-}
-
-.distribution-binary-bar.positive {
-  fill: rgba(35, 113, 111, 0.62);
-}
-
-.distribution-binary-label {
-  text-anchor: middle;
-  font-size: 7px;
-  font-weight: 700;
-  fill: #4f5b65;
-}
+.node-distribution-plot { pointer-events: none; }
 
 .cm-editor {
   border: 1px solid var(--line);
@@ -956,14 +900,15 @@
 .copula-coupling-layer.editable .copula-coupling:hover .copula-coupling-line { opacity: 1; stroke-width: 2.4px; }
 .copula-coupling.selected .copula-coupling-line { opacity: 1; stroke-width: 3px; stroke-dasharray: none; }
 .copula-coupling.selected .copula-coupling-label { fill: #7b4fc0; font-weight: 800; }
-.canvas-panel { position: relative; }
+.canvas-panel { position: relative; display: flex; flex-direction: column; }
+.canvas-panel > .canvas-shell { flex: 1; }
 .couple-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 460px; z-index: 6;
   font-size: 12px; padding: 7px 14px; border-radius: 999px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
   text-align: center; pointer-events: none; background: rgba(123, 79, 192, 0.94); color: #fff; }
 .couple-hint.error { background: rgba(180, 35, 31, 0.95); }
 
 /* Wire-time prompt: wiring into a data variable offers to fit the new dependence (else it stays not-learned). */
-.wire-prompt { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 8; max-width: 92%;
+.wire-prompt { position: relative; z-index: 8; flex-shrink: 0; margin: 6px 10px; max-width: 100%;
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
   padding: 8px 14px; border-radius: 12px; background: var(--surface-0, #fff); border: 1px solid var(--border, #dcdce6);
   box-shadow: 0 6px 20px rgba(15, 18, 30, 0.16); font-size: 12.5px; }
@@ -989,5 +934,4 @@
   fill: #9b6dd6; font-size: 10px; font-weight: 700; paint-order: stroke; stroke: var(--panel, #fff); stroke-width: 3px;
 }
 
-.distribution-observed { fill: #64748b; opacity: 0.65; }
-.fitted-marginal-legend { font-size: 9px; fill: #475569; font-weight: 500; }
+.distribution-context { font: 9px system-ui, sans-serif; fill: var(--muted); pointer-events: none; }

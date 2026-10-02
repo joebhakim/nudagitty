@@ -1,6 +1,6 @@
-import { FittedMarginalMiniPlot } from "../sources/FittedMarginalMiniPlot";
+import { DistributionLayersControl, NodeDistributionGraphic } from "../distributions/NodeDistribution";
 import type React from "react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -22,11 +22,10 @@ import type {
   NodeProps as FlowNodeProps
 } from "@xyflow/react";
 import { candidateInstruments, createNode, normalizeEdgeMechanism, normalizeVariableModel } from "@nudagitty/core";
-import type { EdgeMechanism, EdgeMechanismKind, GraphEdge, GraphNode, SimulatedNodeState, VariableModel } from "@nudagitty/core";
-import { clamp, formatPercent, formatSignedValue, formatValue } from "../../shared/formatting";
-import { FLOW_NODE_CENTER_X, FLOW_NODE_CENTER_Y, FLOW_NODE_HEIGHT, FLOW_NODE_WIDTH, NODE_DISTRIBUTION_ANNOTATION_Y, NODE_DISTRIBUTION_PLOT_HEIGHT, NODE_DISTRIBUTION_PLOT_WIDTH, NODE_DISTRIBUTION_PLOT_X, NODE_DISTRIBUTION_PLOT_Y, PENTAGON_POINTS } from "./constants";
+import type { EdgeMechanism, EdgeMechanismKind, GraphEdge, GraphNode } from "@nudagitty/core";
+import { clamp, formatSignedValue, formatValue } from "../../shared/formatting";
+import { FLOW_NODE_CENTER_X, FLOW_NODE_CENTER_Y, FLOW_NODE_HEIGHT, FLOW_NODE_WIDTH, NODE_DISTRIBUTION_PLOT_HEIGHT, NODE_DISTRIBUTION_PLOT_WIDTH, NODE_DISTRIBUTION_PLOT_X, NODE_DISTRIBUTION_PLOT_Y, PENTAGON_POINTS } from "./constants";
 import type { FlowGraphEdgeData, FlowGraphNodeData, ModulationLink } from "./types";
-import type { NodeDistributionSummary } from "../../shared/simulation/types";
 import {
   arrowHeadGeometry,
   edgeGeometry,
@@ -40,16 +39,6 @@ import {
 } from "./edgeGeometry";
 import { graphViewportSignature } from "../../app/workers/graphSignatures";
 import { functionGlyphPath, mechanismLabel } from "../editing/mechanisms";
-import {
-  analyticDistributionLabel,
-  analyticDistributionPath,
-  binaryProbabilityFromState,
-  distributionPlotDomain,
-  isBinaryDistributionState,
-  nodeDistributionAnnotationLines,
-  nodeDistributionFullSummary
-} from "../../shared/simulation/distributionPlot";
-import { histogram } from "@nudagitty/core";
 import { resultPendingActive, resultPendingShortLabel } from "../results/comparison/relationSummary";
 import { PendingChip } from "../../shared/controls/index";
 import { useMediaQuery } from "../../shared/useMediaQuery";
@@ -159,10 +148,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         edgeSource: props.edgeSource === node.id,
         ancestor: props.ancestorIds.has(node.id),
         changed: props.simulation.changedNodes.includes(node.id),
-        value: props.simulation.values[node.id],
-        state: props.simulation.nodeStates[node.id],
-        summary: props.derived.nodes.get(node.id),
-        fittedMarginal: props.fittedMarginals?.[node.id],
+        distribution: props.distributions[node.id],
+        distributionLayers: props.distributionLayers,
         candidateInstrument: candidateInstrumentIds.has(node.id),
         showNoise: props.showNoiseNodes,
         showProvenance: props.showProvenance,
@@ -176,7 +163,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [props.fittedMarginals, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.derived.nodes, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.simulation.nodeStates, props.simulation.values, props.showNoiseNodes]);
+  }), [props.distributions, props.distributionLayers, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -384,6 +371,12 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 
   return (
     <section className="canvas-shell flow-canvas-shell" aria-label="Graph editor">
+      <div className="canvas-distribution-controls">
+        <DistributionLayersControl value={props.distributionLayers} onChange={props.onDistributionLayers} />
+        {props.distributionLayers !== "observed" && <label>Model<select aria-label="Model distribution context" value={props.distributionContext} onChange={e => props.onDistributionContext(e.target.value as GraphCanvasProps["distributionContext"])}>
+          <option value="reference">Reference inputs</option><option value="scenario">Current scenario</option>
+        </select></label>}
+      </div>
       <div ref={frameRef} className="flow-canvas-frame" role="application" aria-label="Editable causal graph" onDoubleClick={onCanvasDoubleClick} onPointerDownCapture={onFramePointerDown}>
         {marqueeBox && <div className="canvas-marquee" style={{ left: marqueeBox.left, top: marqueeBox.top, width: marqueeBox.width, height: marqueeBox.height }} />}
         <ReactFlow<AnyFlowNode, FlowGraphEdge>
@@ -471,7 +464,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 // square outcomes and circular covariates by SHAPE rather than colour.
 
 function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
-  const { node, selected, edgeSource, ancestor, changed, value, state, summary, fittedMarginal, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
+  const { node, selected, edgeSource, ancestor, changed, distribution, distributionLayers, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
   const showInstrumentHint = candidateInstrument && !node.roles.instrument;
   const variable = normalizeVariableModel(node.variable);
   const labelLines = nodeLabelLines(node.label);
@@ -499,7 +492,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
     >
       <Handle type="target" position={Position.Left} className="flow-node-handle" />
       <Handle type="source" position={Position.Right} className="flow-node-handle" />
-      <svg viewBox="-76 -42 152 152" className="flow-node-svg" aria-hidden="true" onClick={handleSelect}>
+      <svg viewBox="-87 -42 174 184" className="flow-node-svg" onClick={handleSelect}>
         {showNoise && (
           <g
             className={`noise-satellite${noiseVerdict ? ` resid-${noiseVerdict} clickable` : ""}`}
@@ -566,7 +559,12 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
             </tspan>
           ))}
         </text>
-        <>{fittedMarginal ? <FittedMarginalMiniPlot marginal={fittedMarginal}/> : <><NodeDistributionMiniPlot state={state} variable={variable} summary={summary} /><NodeDistributionAnnotation state={state} value={value} variable={variable} /></>}</>
+        {distribution && <g className="node-distribution-plot" transform={`translate(${NODE_DISTRIBUTION_PLOT_X} ${NODE_DISTRIBUTION_PLOT_Y})`}>
+          <NodeDistributionGraphic view={distribution} variable={variable} layers={distributionLayers} width={NODE_DISTRIBUTION_PLOT_WIDTH} height={NODE_DISTRIBUTION_PLOT_HEIGHT} compact />
+          <text className="distribution-context" x={NODE_DISTRIBUTION_PLOT_WIDTH / 2} y={NODE_DISTRIBUTION_PLOT_HEIGHT + 17} textAnchor="middle">
+            {distributionLayers === "observed" ? `${distribution.observed.length} recorded` : distribution.model ? (distribution.model.context.startsWith("Over ") ? "recorded inputs" : distribution.model.context.startsWith("Fitted") || distribution.model.context.startsWith("Marginal") ? "model marginal" : "scenario draws") : "model unavailable"}
+          </text>
+        </g>}
       </svg>
     </div>
   );
@@ -854,99 +852,4 @@ function edgeStrokeWidth(edgeStrength: number, denseEdges: boolean): number {
   return denseEdges
     ? Math.min(5.6, 1.55 + strength * 0.72)
     : Math.min(7.2, 1.8 + strength * 1.05);
-}
-
-
-export function NodeDistributionMiniPlot({ state, variable, summary }: { state?: SimulatedNodeState; variable: VariableModel; summary?: NodeDistributionSummary }) {
-  const samples = state?.empirical.samples ?? [];
-  if (!state || samples.length < 2) return null;
-  if (isBinaryDistributionState(state, variable)) return <BinaryNodeDistributionMiniPlot state={state} />;
-  const domain = summary?.domain ?? distributionPlotDomain(state);
-  if (!domain) return null;
-  const width = NODE_DISTRIBUTION_PLOT_WIDTH;
-  const height = NODE_DISTRIBUTION_PLOT_HEIGHT;
-  const bins = summary?.histogram20 ?? histogram(samples, domain, 20, state.empirical.weights);
-  const maxBin = Math.max(...bins, 1);
-  const analyticPath = state.analytic ? analyticDistributionPath(state.analytic, domain, width, height) : null;
-  const title = [
-    state.analytic ? `analytic ${analyticDistributionLabel(state.analytic)} (${state.analytic.note})` : "analytic unavailable",
-    `empirical n=${samples.length}`,
-    state.empirical.mean !== null ? `sample mean ${formatValue(state.empirical.mean)}` : ""
-  ].filter(Boolean).join("; ");
-  return (
-    <g className="node-distribution-plot" transform={`translate(${NODE_DISTRIBUTION_PLOT_X} ${NODE_DISTRIBUTION_PLOT_Y})`} aria-hidden="true">
-      <title>{title}</title>
-      <rect className="distribution-backdrop" x="-5" y="-5" width={width + 10} height={height + 10} rx="7" />
-      <rect className="distribution-frame" x="0" y="0" width={width} height={height} rx="4" />
-      {bins.map((count, index) => {
-        const barWidth = width / bins.length;
-        const barHeight = Math.max(1, (count / maxBin) * (height - 5));
-        return (
-          <rect
-            className="distribution-empirical"
-            key={index}
-            x={index * barWidth + 0.8}
-            y={height - 2 - barHeight}
-            width={Math.max(1, barWidth - 1.4)}
-            height={barHeight}
-          />
-        );
-      })}
-      {analyticPath && <path className="distribution-analytic" d={analyticPath} />}
-    </g>
-  );
-}
-
-export function BinaryNodeDistributionMiniPlot({ state }: { state: SimulatedNodeState }) {
-  const probability = binaryProbabilityFromState(state);
-  if (probability === null) return null;
-  const width = NODE_DISTRIBUTION_PLOT_WIDTH;
-  const height = NODE_DISTRIBUTION_PLOT_HEIGHT;
-  const baseline = height - 7;
-  const maxBarHeight = height - 11;
-  const probabilities = [1 - probability, probability];
-  const title = [
-    `binary P(1)=${formatPercent(probability)}`,
-    `empirical n=${state.empirical.samples.length}`,
-    state.analytic ? `analytic ${analyticDistributionLabel(state.analytic)} (${state.analytic.note})` : ""
-  ].filter(Boolean).join("; ");
-  return (
-    <g className="node-distribution-plot binary-node-distribution-plot" transform={`translate(${NODE_DISTRIBUTION_PLOT_X} ${NODE_DISTRIBUTION_PLOT_Y})`} aria-hidden="true">
-      <title>{title}</title>
-      <rect className="distribution-backdrop" x="-5" y="-5" width={width + 10} height={height + 10} rx="7" />
-      <rect className="distribution-frame" x="0" y="0" width={width} height={height} rx="4" />
-      <line className="distribution-binary-axis" x1="13" y1={baseline} x2={width - 13} y2={baseline} />
-      {probabilities.map((p, index) => {
-        const barHeight = Math.max(1, p * maxBarHeight);
-        const x = index === 0 ? 25 : 59;
-        return (
-          <Fragment key={index}>
-            <rect
-              className={index === 1 ? "distribution-binary-bar positive" : "distribution-binary-bar"}
-              x={x}
-              y={baseline - barHeight}
-              width="16"
-              height={barHeight}
-              rx="2"
-            />
-            <text className="distribution-binary-label" x={x + 8} y={height - 1}>{index}</text>
-          </Fragment>
-        );
-      })}
-    </g>
-  );
-}
-
-function NodeDistributionAnnotation({ state, variable }: { state?: SimulatedNodeState; value?: number; variable: VariableModel }) {
-  const lines = nodeDistributionAnnotationLines(state, variable);
-  if (lines.length === 0) return null;
-  const title = nodeDistributionFullSummary(state, variable);
-  return (
-    <g className="node-distribution-annotation" aria-hidden="true">
-      <title>{title}</title>
-      {lines.map((line, index) => (
-        <text key={line} className={index === 0 ? "node-value" : "node-distribution-label"} y={NODE_DISTRIBUTION_ANNOTATION_Y + (index * 13)}>{line}</text>
-      ))}
-    </g>
-  );
 }

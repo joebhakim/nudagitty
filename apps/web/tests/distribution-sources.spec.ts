@@ -16,9 +16,9 @@ test('fits joint sources, separates candidates, and carries active parameters to
   await dialog.getByRole('button', { name: 'Use for simulation', exact: true }).click();
   await expect(dialog.getByRole('status')).toContainText('generate jointly');
   await expect(page.locator('.distribution-results')).toContainText('Current simulation summaries');
-  await expect(page.locator('.fitted-marginal-plot')).toHaveCount(2);
-  await expect(page.locator('.distribution-fitted-marginal').first()).toHaveAttribute('stroke-dasharray', '4 2');
-  await expect(page.locator('.fitted-marginal-plot title').first()).toContainText('272 finite values');
+  await expect(page.locator('.react-flow__node[data-id=eruptions] .distribution-model, .react-flow__node[data-id=waiting] .distribution-model')).toHaveCount(2);
+  await expect(page.locator('.node-distribution-plot .distribution-model').first()).toHaveAttribute('stroke-dasharray', '4 2');
+  await expect(page.locator('.react-flow__node[data-id=eruptions] .node-distribution-graphic title, .react-flow__node[data-id=waiting] .node-distribution-graphic title').first()).toContainText('272 finite values');
   await dialog.getByLabel('Source distribution').selectOption('gaussian');
   await dialog.getByRole('button', { name: 'Fit distribution', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Use for simulation', exact: true })).toBeVisible();
@@ -39,6 +39,23 @@ test('fits joint sources, separates candidates, and carries active parameters to
   }
   await page.setViewportSize({width:1440,height:900});
   await dialog.getByRole('button', { name: 'Close distribution sources' }).click();
+  const layers = page.locator('.canvas-distribution-controls');
+  const eruptionsPlot = page.locator('.react-flow__node[data-id=eruptions] .node-distribution-graphic');
+  const observedBars = await eruptionsPlot.locator('.distribution-observed').evaluateAll(bars => bars.map(bar => bar.getAttribute('data-density')));
+  const fittedMean = Number(await eruptionsPlot.getAttribute('data-model-mean'));
+  expect(fittedMean).toBeGreaterThan(3.4);
+  expect(fittedMean).toBeLessThan(3.6);
+  await layers.getByRole('button', {name:'Model',exact:true}).click();
+  await expect(eruptionsPlot.locator('.distribution-observed')).toHaveCount(0);
+  await expect(eruptionsPlot.locator('.distribution-model')).toHaveCount(1);
+  await layers.getByRole('button', {name:'Observed',exact:true}).click();
+  await expect(eruptionsPlot.locator('.distribution-model')).toHaveCount(0);
+  expect(await eruptionsPlot.locator('.distribution-observed').evaluateAll(bars => bars.map(bar => bar.getAttribute('data-density')))).toEqual(observedBars);
+  await layers.getByRole('button', {name:'Both',exact:true}).click();
+  await page.getByLabel('Model distribution context').selectOption('scenario');
+  await expect(eruptionsPlot.locator('title')).toContainText('Current scenario');
+  expect(Math.abs(Number(await eruptionsPlot.getAttribute('data-model-mean')) - fittedMean)).toBeLessThan(.15);
+  await page.getByLabel('Model distribution context').selectOption('reference');
   await page.screenshot({path:'screenshots/fitted-marginal-nodes.png'});
   await page.getByRole('button', {name:'Variable',exact:true}).click();
   await page.locator('.react-flow__pane').click({position:{x:35,y:60}});

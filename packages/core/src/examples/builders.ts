@@ -45,13 +45,14 @@ export function prepareDocument(document: LegacyGraphDocument, seed: number): Le
   };
 }
 
-const EXAMPLE_LAYER_GAP = 132;
-const EXAMPLE_DEEP_LAYER_GAP = 104;
+// Leave room for the node, its distribution plot and context caption in each row.
+const EXAMPLE_LAYER_GAP = 184;
+const EXAMPLE_DEEP_LAYER_GAP = 176;
 const EXAMPLE_NODE_GAP = 48;
-const EXAMPLE_NODE_MIN_WIDTH = 124;
+const EXAMPLE_NODE_MIN_WIDTH = 144;
 const EXAMPLE_NODE_MAX_WIDTH = 196;
 const EXAMPLE_LABEL_CHAR_WIDTH = 7.4;
-const EXAMPLE_FIGURELET_WIDTH = 116;
+const EXAMPLE_FIGURELET_WIDTH = 138;
 const EXAMPLE_COLLINEAR_THRESHOLD = 58;
 const EXAMPLE_SINGLETON_NUDGE = 116;
 const EXAMPLE_ROLE_ORDER: Record<keyof GraphNode["roles"], number> = {
