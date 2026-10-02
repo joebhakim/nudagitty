@@ -36,6 +36,13 @@ export function GraphLegend(props: {
         <div>Reference inputs use recorded parent rows where available. Current scenario includes interventions and filters. Each plot states its context.</div>
       </section>
 
+      <section className="flow-graph-legend-section" aria-labelledby="graph-legend-parameters">
+        <div className="flow-graph-legend-section-title" id="graph-legend-parameters">Edge coefficients</div>
+        <div><strong>Dotted arrow · ?:</strong> coefficient not estimated or specified.</div>
+        <div>Select an arrow to specify its coefficient or open its target’s probability law for fitting.</div>
+        <div><strong>Faded dashed arrow:</strong> the target is using recorded rows for generation.</div>
+      </section>
+
       <section className="flow-graph-legend-section" aria-labelledby="graph-legend-roles">
         <div className="flow-graph-legend-section-title" id="graph-legend-roles">Roles and operations</div>
         <div className="flow-graph-legend-row">

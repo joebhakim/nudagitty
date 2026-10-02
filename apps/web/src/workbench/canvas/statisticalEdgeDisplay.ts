@@ -8,34 +8,55 @@ export interface StatisticalEdgeDisplay {
   value: string;
   title: string;
   hasCoefficients: boolean;
+  unestimated?: boolean;
 }
 
-/** A view of the active generator; never write fitted values into authored SEM coefficients. */
+function unknownCoefficient(context = "β", title = "Coefficient not estimated. Define and fit the target’s probability law, or specify a coefficient."): StatisticalEdgeDisplay {
+  return {
+    // Neutral display geometry only; this zero is never written into the model.
+    mechanism: normalizeEdgeMechanism({ kind: "linear", coefficient: 0 }),
+    context, value: "?", title, hasCoefficients: false, unestimated: true
+  };
+}
+
+/** Display parameter authority and the selected law without promoting starting values to estimates. */
 export function statisticalEdgeDisplays(
   document: ModelDocument,
   artifacts: Record<string, InferenceRunArtifact>
 ): Record<string, StatisticalEdgeDisplay> {
   const model = document.dgp.statisticalModel;
   const result: Record<string, StatisticalEdgeDisplay> = {};
+  for (const parameter of document.dgp.parameters) {
+    if (parameter.ref.kind === "edge_coefficient" && parameter.authority.kind === "unset") {
+      result[parameter.ref.edgeId] = unknownCoefficient();
+    }
+  }
   for (const factor of Object.values(model?.factors ?? {})) {
     const source = document.scenario.valueSources?.[factor.nodeId];
-    if (source?.kind !== "fitted_model" && source?.kind !== "statistical_model") continue;
-    if (source.factorId !== factor.id) continue;
-    const fitted = source.kind === "fitted_model";
+    const active = (source?.kind === "fitted_model" || source?.kind === "statistical_model") && source.factorId === factor.id;
+    // An explicitly selected equation takes precedence over a dormant probability factor.
+    if (source?.kind === "equation") continue;
+    const fitted = active && source.kind === "fitted_model";
     const binding = document.scenario.runBindings?.find((candidate) => candidate.factorIds.includes(factor.id));
     const artifact = binding ? artifacts[binding.artifactHash] ?? artifacts[binding.runId] : undefined;
     const compatible = binding && binding.compatibilitySignature === statisticalCompatibilitySignature(document, binding.factorIds, binding.parameterIds);
     const point = fitted ? (compatible ? binding.point ?? artifact?.run.point : undefined) : undefined;
-    const prefix = fitted ? (artifact?.run.method === "metropolis" ? "posterior mean" : "fitted") : "working";
+    const prefix = fitted ? (artifact?.run.method === "metropolis" ? "posterior mean" : "fitted") : active ? "working" : "fixed";
     for (const edgeId of factor.relationIds) {
       const relation = model!.relations?.[edgeId];
       const coefficients = relation?.coefficientParameterIds.map((id) => {
         if (fitted) return point?.[id]?.[0];
         const parameter = model!.parameters.find((candidate) => candidate.id === id);
-        const value = parameter?.fixed ?? parameter?.initial;
+        const value = parameter?.fixed ?? (active ? parameter?.initial : undefined);
         return Array.isArray(value) ? value[0] : value;
       });
       const available = Boolean(relation && coefficients?.length && coefficients.every((value) => value !== undefined && Number.isFinite(value)));
+      if (relation && !available) {
+        result[edgeId] = unknownCoefficient(relation.basis.kind === "linear" ? "β" : "β₁, β₂",
+          fitted ? "The fitted coefficient is unavailable or out of date. Refit the target’s probability law."
+            : "Coefficient not estimated. Starting values are used by the optimizer; fit the target’s probability law to estimate its parent coefficients together.");
+        continue;
+      }
       const mechanism = normalizeEdgeMechanism({
         kind: available && relation?.basis.kind === "quadratic" ? "quadratic" : "linear",
         coefficient: available ? coefficients![0]! : 0,

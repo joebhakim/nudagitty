@@ -659,12 +659,17 @@ function buildMaterialization(
 }
 
 function parameterRequiredForExecution(document: ModelDocument, ref: ParameterRef): boolean {
+  const nodeId = ref.kind === "edge_coefficient"
+    ? document.graph.edges.find((edge) => edge.id === ref.edgeId)?.target
+    : ref.nodeId;
+  if (!nodeId) return false;
+  const source = document.scenario.valueSources?.[nodeId];
+  // Scenario providers own generation instead of the equation. An unfinished equation must not
+  // prevent recorded rows (or an explicitly selected probability law) from supplying the node.
+  if (source ? source.kind !== "equation" : document.dgp.nodeSources[nodeId]?.kind !== "equation") return false;
   if (ref.kind === "edge_coefficient") {
-    const edge = document.graph.edges.find((candidate) => candidate.id === ref.edgeId);
-    return document.dgp.edgeRealizations[ref.edgeId]?.kind === "equation" &&
-      Boolean(edge && document.dgp.nodeSources[edge.target]?.kind === "equation");
+    return document.dgp.edgeRealizations[ref.edgeId]?.kind === "equation";
   }
-  if (document.dgp.nodeSources[ref.nodeId]?.kind !== "equation") return false;
   // Explicit response laws use their location/scale even without incoming arrows. Only legacy roots
   // read the separate distribution template. An unset root-law parameter must not fall back to a number.
   if (document.dgp.nodeEquations[ref.nodeId]?.template.response) return true;

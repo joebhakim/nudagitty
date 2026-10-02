@@ -47,7 +47,10 @@ export function useMechanismEditing(authoringDocument: ModelDocument, document: 
       if (!factor) throw new Error(`Could not create a probability factor for ${nodeId}.`);
       commitCommands([
         { kind: "set_statistical_model", model },
-        { kind: "set_scenario_value_source", nodeId, source: { kind: "statistical_model", factorId: factor.id } }
+        // Imported rows stay active while the law is only a specification with optimizer starts.
+        ...(authoringDocument.data.attachments.some((attachment) => attachment.nodeId === nodeId) ? [] : [
+          { kind: "set_scenario_value_source" as const, nodeId, source: { kind: "statistical_model" as const, factorId: factor.id } }
+        ])
       ]);
     } catch (caught) {
       window.alert(caught instanceof Error ? caught.message : String(caught));

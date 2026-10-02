@@ -8,8 +8,9 @@ completed plans and the old diary remain recoverable in Git.
 ## Next product work
 
 Use [Synthetic cars — model workshop](docs/synthetic-cars-workshop.md) as the fixed
-dogfooding fixture for model-state transitions. It adds data and an example only;
-workflow fixes and clearer operation/state displays come after walking the baseline.
+dogfooding fixture for model-state transitions. Unestimated arrows now show dotted
+lines with `?`, and creating/editing observed probability laws preserves recorded
+rows until a generator is explicitly chosen. Continue walking the remaining states.
 
 1. Enforce the agreed joint-source arrow rule: reject new generative arrows into active source members,
    including between members; continue allowing outgoing arrows into downstream SEM variables.
@@ -17,7 +18,7 @@ workflow fixes and clearer operation/state displays come after walking the basel
 2. Design causal-estimator integration for arbitrary fitted sources. The current source results honestly
    report generated samples, without presenting equation-only causal estimators as supported.
 3. Fix overlapping compact toolbar controls under mobile device emulation. Width-only overflow checks
-   miss this. Distribution controls and replay status now reserve space outside the graph.
+   miss this. Distribution controls reserve space outside the graph; replay is shown on edges.
 4. Investigate bundle splitting separately: the existing 13.2 MB main bundle warning remains.
 
 Keep broader factor/inference expansion parked while the bounded

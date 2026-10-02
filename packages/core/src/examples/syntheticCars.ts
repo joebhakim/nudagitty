@@ -40,7 +40,7 @@ export const SYNTHETIC_CARS_DENOUEMENT: ExampleDenouement = {
       items: [
         "240 aligned rows: weight (1,000 lb), horsepower (100 hp), mpg, test A and test B. Engine condition has no observed column.",
         "Observed variables replay their recorded values. The latent node has the app's ordinary working Normal law; its draws are not inferred engine conditions.",
-        "No advanced probability factors, fitted parameters, copula, or fitted joint cloud. The arrows are present, but do not override observed replay.",
+        "No advanced probability factors, fitted parameters, copula, or fitted joint cloud. Dotted arrows with ? have unestimated coefficients; they do not override the recorded rows.",
         "Reopen this example to reset to exactly the same observations. The generator seed is 20261002."
       ]
     },
@@ -75,6 +75,9 @@ export function syntheticCarsDocument() {
   document.updatedAt = "1970-01-01T00:00:00.000Z";
   document.scenario.seed = SYNTHETIC_CARS_SEED;
   document.scenario.generatedRows = SYNTHETIC_CARS_ROWS;
+  for (const parameter of document.dgp.parameters) {
+    if (parameter.ref.kind === "edge_coefficient") parameter.authority = { kind: "unset" };
+  }
   const descriptions: Record<string, [string, string]> = {
     weight: ["1,000 lb", "Recorded vehicle weight. Jointly distributed with horsepower; no joint model is fitted yet."],
     horsepower: ["100 hp", "Recorded engine power. Jointly distributed with weight; no joint model is fitted yet."],

@@ -620,6 +620,8 @@ function installStatisticalModel(
     .flatMap(([nodeId, source]) => {
       if ((source.kind === "statistical_model" || source.kind === "fitted_model") && !available.has(source.factorId)) return [];
       if (source.kind === "fitted_model" && !(document.scenario.runBindings ?? []).some((binding) => binding.factorIds.includes(source.factorId))) {
+        const attachment = document.data.attachments.find((candidate) => candidate.nodeId === nodeId);
+        if (attachment) return [[nodeId, { kind: "preserve_rows" as const, attachmentId: attachment.id }]];
         return [[nodeId, { kind: "statistical_model" as const, factorId: source.factorId }]];
       }
       return [[nodeId, source]];

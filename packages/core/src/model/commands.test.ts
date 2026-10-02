@@ -166,6 +166,11 @@ describe("schema-v3 authoring commands", () => {
     expect(result.resolution.execution.ok).toBe(true);
     expect(authority(result.document, { kind: "edge_coefficient", edgeId: edge.id }))
       .toEqual({ kind: "unset" });
+    const equation = applyDgpCommand(result.document, {
+      kind: "set_scenario_value_source", nodeId: "x", source: { kind: "equation" }
+    });
+    expect(equation.ok).toBe(true);
+    if (equation.ok) expect(equation.resolution.execution.ok).toBe(false);
   });
 
   it("authors only one edited fitted slot and preserves sibling ownership and mechanism form", () => {

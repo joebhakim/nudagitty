@@ -617,9 +617,7 @@ function FlowGraphArrowLayer({ edges }: { edges: FlowGraphEdge[] }) {
           const startArrow = showStartArrow ? arrowHeadGeometry(data.geometry.start, data.geometry.control, width) : null;
           const endArrow = showEndArrow ? arrowHeadGeometry(data.geometry.end, data.geometry.control, width) : null;
           const label = data.geometry.label;
-          // An INERT edge must never print a coefficient. `+1.00` on an arrow the engine ignores is the
-          // canvas promising a model that is not running — so it says what it is instead.
-          const edgeLabel = data.statisticalDisplay ?? (data.inert ? INERT_EDGE_LABEL : edgeMechanismCanvasLabel(data.mechanism));
+          const edgeLabel = data.statisticalDisplay ?? edgeMechanismCanvasLabel(data.mechanism);
           const showEdgeLabel = data.enabled && (data.statisticalDisplay || data.inert || data.mechanism.kind !== "linear" || Math.abs(edgeStrength) > 0.001);
           if (!startArrow && !endArrow && !showEdgeLabel) return null;
           return (
@@ -825,9 +823,6 @@ function edgeMechanismTitle(edge: GraphEdge, source: GraphNode, target: GraphNod
   const label = edgeMechanismCanvasLabel(mechanism);
   return `${source.label} ${connector} ${target.label}: ${mechanismLabel(mechanism.kind)} mechanism, ${label.value}. Select the edge to inspect or edit it.`;
 }
-
-/** What a drawn-but-ignored edge says instead of a coefficient. It has no number, because it has no effect. */
-const INERT_EDGE_LABEL = { context: "not learned", value: "—" };
 
 function edgeMechanismCanvasLabel(mechanism: EdgeMechanism): { context: string; value: string } {
   if (mechanism.kind === "linear") return { context: "linear coef", value: formatSignedValue(mechanism.coefficient) };

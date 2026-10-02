@@ -23,6 +23,8 @@ describe("example catalog", () => {
     expect(reference).toHaveLength(240);
     expect(dataset.columns).toEqual(["weight", "horsepower", "mpg", "test_A", "test_B"]);
     expect(document.data.attachments.some(a => a.nodeId === "engine")).toBe(false);
+    expect(document.dgp.parameters.filter(parameter => parameter.ref.kind === "edge_coefficient")
+      .map(parameter => parameter.authority)).toEqual(Array(5).fill({ kind: "unset" }));
     expect(syntheticCarsHoldout().observed.rows).toHaveLength(80);
     expect(syntheticCarsHoldout().observed.rows[0]).not.toEqual(dataset.rows[0]);
     const simulation = runGraphDocumentSimulation(document);

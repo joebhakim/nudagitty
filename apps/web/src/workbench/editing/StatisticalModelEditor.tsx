@@ -133,6 +133,7 @@ function ParameterEditor(props: {
           <option value="fixed">fixed</option>
         </select>
       </div>
+      {!fixed && <span className="muted">Starting value{values.length > 1 ? "s" : ""} for fitting</span>}
       <div className="stat-parameter-values">
         {values.map((value, index) => <input
           key={index}

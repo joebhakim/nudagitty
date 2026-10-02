@@ -31,7 +31,6 @@ import {
   orphanDataColumns,
   parseModel,
   plasmodeSources,
-  replayState,
   relationSemantics,
   residualDiagnostics,
   runGraphDocumentSimulation,
@@ -235,7 +234,6 @@ export function App() {
   const redo = useWorkbenchStore((state) => state.redo);
   const replaceGraph = useWorkbenchStore((state) => state.replaceGraph);
   const setSelection = useWorkbenchStore((state) => state.setSelection);
-  const editProbabilityLaw = useWorkbenchStore((state) => state.editProbabilityLaw);
   const setTool = useWorkbenchStore((state) => state.setTool);
   const setEdgeSource = useWorkbenchStore((state) => state.setEdgeSource);
   const setViewMode = useWorkbenchStore((state) => state.setViewMode);
@@ -650,15 +648,6 @@ export function App() {
     fitDgpIntent
   } = useFitActions(authoringDocument, document, commitCommands);
 
-  const modelReplayTargets = useCallback((ids: string[]) => {
-    // Model the named responses. Recorded predictors can remain inputs without their own laws.
-    const selected = ids.filter((id) => authoringDocument.data.attachments.some((attachment) => attachment.nodeId === id));
-    setInferenceSelectionIds(selected);
-    const modeled = new Set(Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).map((factor) => factor.nodeId));
-    const next = selected.find((id) => !modeled.has(id)) ?? selected[0];
-    if (next) editProbabilityLaw(next);
-  }, [authoringDocument.data.attachments, authoringDocument.dgp.statisticalModel?.factors, editProbabilityLaw]);
-
   const createNewDocument = useCallback(() => {
     trackAnalyticsEvent("graph_action", { action: "new_graph" });
     closePaperNetwork();
@@ -759,32 +748,12 @@ export function App() {
   // silent (empty columns, a broken fit); now we say it and offer exact reattachment.
   const missingData = useMemo(() => missingDatasets(authoringDocument), [authoringDocument]);
 
-  // REPLAY: which nodes are reading their data column, and therefore which drawn arrows are dead. The
-  // targets are the nodes with dead arrows pointing INTO them — those, and only those, are what the banner
-  // offers to fit. A plain covariate replaying its column is CORRECT (that is the whole point of a plasmode);
-  // it only becomes a problem once you draw a structural edge into it and expect that edge to do something.
-  const replay = useMemo(() => {
-    const state = replayState(document);
-    const factorGenerated = new Set(Object.entries(authoringDocument.scenario.valueSources ?? {}).flatMap(([nodeId, source]) =>
-      source.kind === "statistical_model" || source.kind === "fitted_model" || source.kind === "distribution_source" ? [nodeId] : []));
-    const replayNodes = state.replayNodes.filter((nodeId) => !factorGenerated.has(nodeId));
-    const replaying = new Set(replayNodes);
-    const inertEdges = state.inertEdges.filter((id) => {
-      const target = document.graph.edges.find((edge) => edge.id === id)?.target;
-      return target !== undefined && replaying.has(target);
-    });
-    const outcome = document.graph.nodes.find((node) => node.roles?.outcome)?.id;
-    const outcomeReplays = outcome !== undefined && replaying.has(outcome);
-    const targets = [...new Set(inertEdges
-      .map((id) => document.graph.edges.find((e) => e.id === id)?.target)
-      .filter((t): t is string => t !== undefined))];
-    if (outcomeReplays && outcome && !targets.includes(outcome)) targets.push(outcome);
-    return { ...state, replayNodes, inertEdges, outcomeReplays, targets, any: targets.length > 0 || outcomeReplays };
-  }, [activeExampleId, authoringDocument, inferenceArtifacts]);
-  const labelOf = useCallback(
-    (id: string) => document.graph.nodes.find((n) => n.id === id)?.label ?? id,
-    [document]
-  );
+  const inertEdgeIds = useMemo(() => new Set(authoringDocument.graph.edges.filter((edge) => {
+    const source = authoringDocument.scenario.valueSources?.[edge.target];
+    const readsRows = source ? source.kind === "preserve_rows" || source.kind === "resample_rows"
+      : authoringDocument.dgp.nodeSources[edge.target]?.kind === "empirical";
+    return edge.kind === "directed" && readsRows;
+  }).map((edge) => edge.id)), [authoringDocument]);
 
   const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(authoringDocument, inferenceArtifacts), [authoringDocument, inferenceArtifacts]);
   const renderCanvasPane = (order: number) => (
@@ -816,7 +785,7 @@ export function App() {
         onCausalGraphStatusChange={updateCausalGraphStatus}
         residualVerdicts={residualVerdicts}
         disabledEdgeIds={new Set(Object.entries(document.simulation.edges).filter(([, mechanism]) => !mechanism.enabled).map(([id]) => id))}
-        inertEdgeIds={new Set(replay.inertEdges)}
+        inertEdgeIds={inertEdgeIds}
         highlightedEdges={highlightedEdges}
         ancestorIds={ancestorIds}
         showNoiseNodes={showNoiseNodes}
@@ -838,48 +807,6 @@ export function App() {
         onDeleteMany={deleteMany}
       />
       {couplingHint && <div className="couple-hint error" role="status">{couplingHint}</div>}
-      {/* REPLAY — the loudest thing on the canvas, because it is the quietest failure in the app.
-          Every imported node replays its data column, which DISCARDS its incoming structural edges. So a
-          freshly drawn DAG generates nothing, and if the OUTCOME is replaying then do() is exactly 0 — a
-          precise, confident, structurally-guaranteed-wrong causal effect. Not dismissible: the state is not
-          a notification, it is what the model currently IS. It clears when an equation or probability
-          factor explicitly becomes the scenario source. */}
-      {replay.any && (
-        <div className="wire-prompt replay" role="status">
-          <span>
-            {replay.outcomeReplays ? (
-              <>
-                <b>Nothing is being generated.</b> <b>{replay.targets.length}</b>{" "}
-                {replay.targets.length === 1 ? "variable is" : "variables are"} replaying{" "}
-                {replay.targets.length === 1 ? "its" : "their"} real data column, so your{" "}
-                <b>
-                  {replay.inertEdges.length}{" "}
-                  {replay.inertEdges.length === 1 ? "arrow has" : "arrows have"} no effect
-                </b>{" "}
-                — and because the outcome is one of them, <b>do() cannot move it</b>: the re-simulated oracle
-                has nothing to report. This is an <b>adjustment</b> graph, not a data-generating model yet.
-              </>
-            ) : (
-              <>
-                <b>
-                  {replay.inertEdges.length}{" "}
-                  {replay.inertEdges.length === 1 ? "arrow isn’t running." : "arrows aren’t running."}
-                </b>{" "}
-                {replay.inertEdges.length === 1 ? "It points" : "They point"} into{" "}
-                <b>{replay.targets.map((t) => labelOf(t)).join(", ")}</b>, which{" "}
-                {replay.targets.length === 1 ? "replays its" : "replay their"} real data column — so{" "}
-                {replay.inertEdges.length === 1 ? "its coefficient has" : "those coefficients have"}{" "}
-                <b>no effect on the simulation</b>. They still define the adjustment set.
-              </>
-            )}
-          </span>
-          <div className="wire-prompt-actions">
-            <button type="button" className="wp-fit" onClick={() => modelReplayTargets(replay.targets)}>
-              Define probability law for {replay.targets.map((t) => labelOf(t)).join(" + ")} →
-            </button>
-          </div>
-        </div>
-      )}
       {missingData.length > 0 && (
         <div className="wire-prompt data-missing" role="status">
           <span>

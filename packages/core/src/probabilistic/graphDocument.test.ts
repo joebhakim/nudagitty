@@ -3,6 +3,7 @@ import { describeDatasetAsset } from "../data/assets";
 import { OLD_FAITHFUL_DATASET } from "../data/old-faithful";
 import { createNode, edgeId } from "../graph/index";
 import { createModelDocument } from "../model/document";
+import { applyDgpCommand } from "../model/commands";
 import { causalGraphProjection } from "../model/semantics";
 import { updateStatisticalRelation } from "../model/statisticalModel";
 import { runGraphDocumentSimulation } from "../simulation/index";
@@ -137,6 +138,20 @@ describe("graph-native probability factors", () => {
     const repeated = bindInferenceRun(replaced.document, rerun, compilation.selection, compilation.compatibilitySignature, "refitted-inline");
     expect(repeated.ok).toBe(true);
     expect(repeated.document.scenario.runBindings).toHaveLength(1);
+
+    // Editing a fitted observed law must not silently generate from optimizer starting values.
+    const edited = structuredClone(replaced.document.dgp.statisticalModel!);
+    edited.parameters[0]!.initial = 0.9;
+    const invalidated = applyDgpCommand(replaced.document, { kind: "set_statistical_model", model: edited });
+    expect(invalidated.ok).toBe(true);
+    if (!invalidated.ok) return;
+    expect(invalidated.document.scenario.runBindings).toHaveLength(0);
+    expect(invalidated.document.scenario.valueSources?.heads).toEqual({
+      kind: "preserve_rows", attachmentId: document.data.attachments[0]!.id
+    });
+    expect(invalidated.document.data).toEqual(document.data);
+    expect(runGraphDocumentSimulation(invalidated.document).nodeStates.heads?.empirical.samples.slice(0, 8))
+      .toEqual([1, 1, 1, 0, 1, 1, 1, 0]);
   });
 
   it("uses one posterior parameter vector across the whole row", () => {

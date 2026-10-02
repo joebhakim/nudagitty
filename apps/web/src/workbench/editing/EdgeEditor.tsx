@@ -27,6 +27,7 @@ import { FamilyGuardrail } from "./FamilyGuardrail";
 import type { ImposeSpec } from "./ImposedEffectPad";
 import { EffectEdgeFitWarning, ImposedEffectPad, ImposeEffectCard } from "./ImposedEffectPad";
 import { StatisticalRelationEditor } from "./StatisticalModelEditor";
+import { useWorkbenchStore } from "../../app/state/workbenchStore";
 
 export function EdgeEditor(props: {
   edge: GraphEdge;
@@ -44,18 +45,23 @@ export function EdgeEditor(props: {
   onStatisticalModel: (model: StatisticalModelIntent) => void;
   onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
 }) {
+  const editProbabilityLaw = useWorkbenchStore((state) => state.editProbabilityLaw);
+  const unestimated = props.intent.dgp.parameters.some((parameter) =>
+    parameter.ref.kind === "edge_coefficient" && parameter.ref.edgeId === props.edge.id && parameter.authority.kind === "unset");
   const committed = useMemo(() => normalizeEdgeMechanism(props.document.simulation.edges[props.edge.id]), [props.document.simulation.edges, props.edge.id]);
   // The edge is edited as a local draft so dragging/typing only repaints the transfer
   // preview; the simulation is only rebuilt when the user commits.
   const [draft, setDraft] = useState<EdgeMechanism>(committed);
+  const [coefficientInput, setCoefficientInput] = useState("");
+  const suppliedCoefficient = unestimated && coefficientInput.trim() !== "" && Number.isFinite(Number(coefficientInput));
   const committedKey = JSON.stringify(committed);
   // Follow commits and undo without discarding a draft on an unrelated document update.
-  useEffect(() => { setDraft(committed); }, [props.edge.id, committedKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(committed), [draft, committed]);
+  useEffect(() => { setDraft(committed); setCoefficientInput(""); }, [props.edge.id, committedKey, unestimated]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = suppliedCoefficient || JSON.stringify(draft) !== JSON.stringify(committed);
   const commitPatch = useMemo(() => Object.fromEntries(
     Object.entries(draft).filter(([key, value]) =>
-      JSON.stringify(value) !== JSON.stringify((committed as unknown as Record<string, unknown>)[key]))
-  ) as Partial<EdgeMechanism>, [committed, draft]);
+      (key === "coefficient" && suppliedCoefficient) || JSON.stringify(value) !== JSON.stringify((committed as unknown as Record<string, unknown>)[key]))
+  ) as Partial<EdgeMechanism>, [committed, draft, suppliedCoefficient]);
   const contribution = props.simulation.contributions[props.edge.id] ?? 0;
   const sourceState = props.simulation.nodeStates[props.edge.source];
   const sourceNode = props.document.graph.nodes.find((node) => node.id === props.edge.source);
@@ -77,24 +83,28 @@ export function EdgeEditor(props: {
   const expressionRelation = !statisticalRelation && Object.values(props.intent.dgp.statisticalModel?.factors ?? {})
     .some((factor) => factor.relationIds.includes(props.edge.id));
   const equationEditor = <>
-    <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft} />
+    <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft}
+      coefficientInput={unestimated ? coefficientInput : undefined} onCoefficientInput={(raw) => {
+        setCoefficientInput(raw);
+        setDraft({ ...draft, coefficient: raw.trim() === "" ? committed.coefficient : Number(raw) });
+      }} />
     <div className="edge-commit-row">
       <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, commitPatch)}>
         {dirty ? "Commit & simulate" : "Up to date"}
       </button>
-      <button type="button" disabled={!dirty} onClick={() => setDraft(committed)}>Reset</button>
+      <button type="button" disabled={!dirty} onClick={() => { setDraft(committed); setCoefficientInput(""); }}>Reset</button>
     </div>
-    <EdgeTransferPlot
+    {(!unestimated || suppliedCoefficient) && <EdgeTransferPlot
       mechanism={draft}
       state={sourceState}
       sourceLabel={sourceLabel}
       targetLabel={targetLabel}
       onPoints={editablePoints ? (points) => setDraft({ ...draft, points }) : undefined}
-    />
-    <div className="value-card">
+    />}
+    {!unestimated && <div className="value-card">
       <strong>current contribution</strong>
       <span className={contribution >= 0 ? "positive" : "negative"}>{formatSignedValue(contribution)}</span>
-    </div>
+    </div>}
   </>;
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
@@ -106,6 +116,7 @@ export function EdgeEditor(props: {
       </div>
       <div className="selection-editor-body">
         {semantics.statistical ? <>
+          <button type="button" onClick={() => editProbabilityLaw(props.edge.target)}>Probability law for {targetLabel} →</button>
           {/* Probability terms have their own coefficients. Ordinary SEM arrows need no probability-law setup. */}
           {hasTargetFactor && <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} />}
           <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
@@ -180,6 +191,8 @@ export function EdgePanel(props: {
   edge: GraphEdge;
   mechanism: EdgeMechanism;
   onDraft: (mechanism: EdgeMechanism) => void;
+  coefficientInput?: string;
+  onCoefficientInput?: (value: string) => void;
 }) {
   const mechanism = props.mechanism;
   return (
@@ -200,7 +213,13 @@ export function EdgePanel(props: {
         />
       </div>
       <EdgeMechanismFields edge={props.edge} mechanism={mechanism} onMechanism={(_edge, patch) => props.onDraft({ ...mechanism, ...patch })} />
-      {mechanism.kind === "linear" && (
+      {mechanism.kind === "linear" && (props.coefficientInput !== undefined ? (
+        <label className="field">
+          <span>coefficient</span>
+          <input type="number" step="any" placeholder="?" value={props.coefficientInput}
+            onChange={(event) => props.onCoefficientInput?.(event.target.value)} />
+        </label>
+      ) : (
         <TactileNumberField
           label="coefficient"
           value={mechanism.coefficient}
@@ -208,7 +227,7 @@ export function EdgePanel(props: {
           nudge={1}
           onChange={(coefficient) => props.onDraft({ ...mechanism, coefficient })}
         />
-      )}
+      ))}
     </div>
   );
 }

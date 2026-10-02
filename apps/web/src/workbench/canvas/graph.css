@@ -392,11 +392,7 @@
   opacity: 0.32;
 }
 
-/* INERT — drawn, but the engine ignores it: its target is replaying its data column, so this arrow
-   contributes NOTHING to generation. Not `disabled` (a switch the user flipped) — the user drew this one
-   and expected it to work. It used to render as a confident `linear coef +1.00`.
-   Dashed + faded + no number, so the canvas stops promising a model that isn't running. It still reads as
-   an arrow, because it IS still doing real work: it defines the adjustment set. */
+/* Recorded targets retain their proposed arrows, but do not use them for generation. */
 .edge.inert .edge-line {
   stroke-dasharray: 5 4;
   opacity: 0.45;
@@ -408,8 +404,7 @@
   opacity: 0.75;
 }
 .edge.inert .edge-value-context {
-  font-style: italic;
-  fill: var(--danger, #a33b34);
+  fill: var(--muted, #65717d);
 }
 .edge.inert .edge-value-number {
   fill: var(--muted, #65717d);
@@ -461,6 +456,25 @@
 
 .edge.coefficient-zero .edge-arrow-head {
   fill: #9aa7b1;
+}
+
+/* An unknown coefficient has no sign or strength yet. */
+.flow-graph-canvas .react-flow__edge .edge.unestimated .edge-line {
+  stroke-dasharray: 1 5 !important;
+  stroke-linecap: round;
+  opacity: 1;
+}
+.edge.unestimated .edge-arrow-head,
+.edge.unestimated .edge-value {
+  opacity: 1;
+}
+.edge.unestimated .edge-value-context {
+  font-style: normal;
+  fill: #4f5b65;
+}
+.edge.unestimated .edge-value-number {
+  fill: #4f5b65;
+  font-size: 14px;
 }
 
 .edge-control {
@@ -907,7 +921,7 @@
   text-align: center; pointer-events: none; background: rgba(123, 79, 192, 0.94); color: #fff; }
 .couple-hint.error { background: rgba(180, 35, 31, 0.95); }
 
-/* Wire-time prompt: wiring into a data variable offers to fit the new dependence (else it stays not-learned). */
+/* Missing-data notice for compact links whose recorded rows need reattachment. */
 .wire-prompt { position: relative; z-index: 8; flex-shrink: 0; margin: 6px 10px; max-width: 100%;
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
   padding: 8px 14px; border-radius: 12px; background: var(--surface-0, #fff); border: 1px solid var(--border, #dcdce6);
@@ -915,21 +929,12 @@
 .wire-prompt-actions { display: inline-flex; gap: 8px; }
 .wire-prompt .wp-fit { appearance: none; border: none; background: #6b40b0; color: #fff; font-weight: 700; font-size: 12px; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 .wire-prompt .wp-fit:hover { background: #5a2fa0; }
-.wire-prompt .wp-leave { appearance: none; border: 1px solid var(--border, #d8d8e2); background: none; color: var(--text-muted, #667); font-size: 12px; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
 /* A shared model whose imported data could not travel in the link — the columns are empty, so warn (amber),
    don't let it look like a working model. Uses the house --warn tone, not the fail red. */
 .wire-prompt.data-missing { border-color: #e0c48f; background: #fdf7ec; }
 .wire-prompt.data-missing .wp-fit { background: var(--warn, #8a5f00); }
 .wire-prompt.data-missing .wp-fit:hover { background: #6f4d00; }
 
-/* REPLAY — "your DAG isn't running". Deliberately the loudest prompt on the canvas, because it is the app's
-   quietest failure: the arrows are drawn, the coefficients are printed, the oracle used to print a causal
-   effect, and NONE of it was generated. Uses the --danger tone (not --warn): this is not a caveat about a
-   result, it is the absence of one. Not dismissible — it is the model's current state, not a notification,
-   and it clears itself the moment you fit. */
-.wire-prompt.replay { border-color: #d99a94; background: #fdf1f0; box-shadow: 0 6px 22px rgba(163, 59, 52, 0.18); }
-.wire-prompt.replay .wp-fit { background: var(--danger, #a33b34); }
-.wire-prompt.replay .wp-fit:hover { background: #8a2f29; }
 .copula-coupling-label {
   fill: #9b6dd6; font-size: 10px; font-weight: 700; paint-order: stroke; stroke: var(--panel, #fff); stroke-width: 3px;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bindInferenceRun, compileGraphInference, createInferenceRunArtifact, probabilisticModelToGraphDocument, PROBABILISTIC_EXAMPLES, runInference, updateStatisticalRelation } from "@nudagitty/core";
+import { applyDgpCommand, bindInferenceRun, compileGraphInference, createInferenceRunArtifact, exampleModelDocument, probabilisticModelToGraphDocument, PROBABILISTIC_EXAMPLES, runInference, updateStatisticalRelation } from "@nudagitty/core";
 import { statisticalEdgeDisplays } from "./statisticalEdgeDisplay";
 
 function fixture() {
@@ -15,6 +15,17 @@ function fixture() {
 }
 
 describe("statistical edge display", () => {
+  it("distinguishes an unset coefficient from an explicitly authored one, including one and zero", () => {
+    const document = exampleModelDocument("synthetic-cars")!;
+    const edge = document.graph.edges[0]!;
+    expect(Object.values(statisticalEdgeDisplays(document, {})).map(display => display.value)).toEqual(Array(5).fill("?"));
+    for (const value of [1, 0]) {
+      const result = applyDgpCommand(document, { kind: "set_parameter", ref: { kind: "edge_coefficient", edgeId: edge.id }, value });
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(statisticalEdgeDisplays(result.document, {})[edge.id]).toBeUndefined();
+    }
+  });
+
   it("shows the active fitted predictor coefficient without changing authored values", () => {
     const { document, compilation, response, edgeId } = fixture();
     const before = structuredClone(document);
@@ -45,6 +56,14 @@ describe("statistical edge display", () => {
     expect(display.mechanism.kind).toBe("quadratic");
     expect(display.mechanism.beta2).toBe(-0.2);
     expect(display.value).toBe("+0.06, -0.2");
+    document.scenario.valueSources!.eruptions = { kind: "preserve_rows", attachmentId: document.data.attachments.find(a => a.nodeId === "eruptions")!.id };
+    expect(statisticalEdgeDisplays(document, {})[edgeId]).toMatchObject({ value: "?", unestimated: true });
+    // An optimizer starting value is not an estimate. Explicit fixed coefficients are supplied values.
+    for (const id of ["beta", "quadratic"]) {
+      const parameter = document.dgp.statisticalModel!.parameters.find(p => p.id === id)!;
+      parameter.fixed = parameter.initial;
+    }
+    expect(statisticalEdgeDisplays(document, {})[edgeId]).toMatchObject({ context: "fixed β₁, β₂", value: "+0.06, -0.2" });
   });
 
   it("labels posterior summaries and never substitutes an old SEM number for an unavailable fit", () => {
@@ -52,12 +71,12 @@ describe("statistical edge display", () => {
     const run = { ...response.run, method: "metropolis" as const, draws: [{ chain: 0, iteration: 0, values: response.run.point }] };
     const artifact = createInferenceRunArtifact(run);
     const bound = bindInferenceRun(document, run, compilation.selection, compilation.compatibilitySignature, artifact.hash);
-    expect(statisticalEdgeDisplays(bound.document, {})[edgeId]?.value).toBe("unavailable");
+    expect(statisticalEdgeDisplays(bound.document, {})[edgeId]?.value).toBe("?");
     const artifacts = { [artifact.hash]: artifact };
     expect(statisticalEdgeDisplays(bound.document, artifacts)[edgeId]?.context).toBe("posterior mean β");
     bound.document.dgp.statisticalModel!.parameters.find((parameter) => parameter.id === "beta")!.initial = 5;
     const incompatible = statisticalEdgeDisplays(bound.document, artifacts)[edgeId]!;
-    expect(incompatible.value).toBe("unavailable");
+    expect(incompatible.value).toBe("?");
     expect(incompatible.hasCoefficients).toBe(false);
     expect(incompatible.mechanism.coefficient).toBe(0);
   });

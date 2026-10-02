@@ -52,13 +52,19 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(page.getByLabel("function waiting to eruptions")).toBeVisible();
   await expect(page.getByRole("button", { name: /Fit eruptions from data/ })).toHaveCount(0);
 
-  const defineLaw = page.getByRole("button", { name: "Define probability law for eruptions →", exact: true });
-  await defineLaw.click();
+  await expect(page.locator(".wire-prompt.replay")).toHaveCount(0);
+  await expect(page.locator(".edge-value-number")).toHaveText("?");
+  await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "1px, 5px");
+  const defineLaw = async () => {
+    await page.locator(".react-flow__edge .edge-hit").click({ force: true });
+    await page.getByRole("button", { name: "Probability law for eruptions →", exact: true }).click();
+  };
+  await defineLaw();
   await expect(page.getByLabel("Variable eruptions", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
   // Re-clicking the same target must reopen a manually collapsed editor too.
   await page.getByText("Advanced probability law", { exact: true }).click();
-  await defineLaw.click();
+  await defineLaw();
   await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
   await expect(page.getByText("double-click canvas to add variable")).toBeVisible();
   await waiting.click();
@@ -67,7 +73,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await page.getByLabel("waiting probability family").selectOption("normal_mixture");
   await expect(page.getByText("waiting ~ mixture of two Normal components")).toBeVisible();
 
-  await defineLaw.click();
+  await defineLaw();
   await page.getByRole("button", { name: "Add probability law" }).click();
   await expect(page.getByText("eruptions | waiting ~ Normal · identity")).toBeVisible();
 
@@ -88,8 +94,8 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(dialog.getByText("given waiting")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Run MLE" })).toBeEnabled();
   const waitingPlot = waiting.locator(".node-distribution-graphic");
-  await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
-  const initialMean = await waitingPlot.getAttribute("data-model-mean");
+  await expect(waitingPlot).not.toHaveAttribute("data-model-mean", /\d/);
+  await expect(page.locator(".edge-value-number")).toHaveText("?");
   await expect(waitingPlot.locator("title")).toContainText("272 finite values");
   await dialog.getByRole("button", { name: "Run MLE" }).click();
   await dialog.getByRole("button", { name: "Use for simulation" }).click({ timeout: 60_000 });
@@ -97,10 +103,6 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(dialog.getByRole("status")).toContainText("now generate from this fitted run");
   // Fitting changes the authored model's draws while preserving the attached observations.
   await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
-  await expect.poll(async () => {
-    const mean = await waitingPlot.getAttribute("data-model-mean");
-    return mean !== null && mean !== initialMean;
-  }).toBe(true);
   const estimate = async (name: string) => Number(await dialog.locator(".inference-result-table tr")
     .filter({ has: page.getByRole("cell", { name, exact: true }) }).locator("td").nth(1).innerText());
   const weight = await estimate("factor:waiting:mixture-weight");
@@ -116,6 +118,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(dialog.locator(".run-error")).toHaveCount(0);
   const fittedSlope = Number(await dialog.locator(".inference-result-table tr").filter({ hasText: "sem:directed:waiting->eruptions:coefficient" }).locator("td").nth(1).innerText());
   await page.getByRole("button", { name: "Close inference" }).click();
+  await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "none");
   await expect(page.locator(".edge-value-context")).toHaveText("fitted β");
   expect(Number(await page.locator(".edge-value-number").textContent())).toBeCloseTo(fittedSlope, 4);
   await expect(page.locator(".react-flow__edge title")).toContainText("active inference run");
@@ -123,6 +126,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await waiting.click();
   await expect(page.getByText("Fitted probability factor", { exact: true })).toBeVisible();
   await page.reload();
+  await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "none");
   await expect(page.locator(".edge-value-context")).toHaveText("fitted β");
   expect(Number(await page.locator(".edge-value-number").textContent())).toBeCloseTo(fittedSlope, 4);
   await waiting.click();

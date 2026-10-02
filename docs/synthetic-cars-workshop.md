@@ -5,8 +5,8 @@ Open **Examples → ML / data science → Synthetic cars — model workshop**, o
 state, short walk, and a collapsed synthetic-reference section.
 
 This is a fixture and a manual exploration protocol, not a new fitting workflow.
-Do not fix engine/UI behavior while establishing the baseline. Record what actually
-happens, including surprising source changes and unsupported operations.
+Record what actually happens, including surprising source changes and unsupported
+operations. The baseline below tracks behavior as the workflow improves.
 
 ## Fixed world, editable model
 
@@ -31,8 +31,9 @@ introduced in this first fixture. `engine` is latent with no attached column.
 
 The example opens with recorded-row sources for the five observed nodes, the
 ordinary working Normal law for the latent node, and no advanced factors or fits.
-Existing equation defaults are working values, not recovered truth. Arrows into
-replayed variables initially do not generate their recorded values.
+All five edge coefficients are unset: dotted arrows display `?`. Arrows into
+replayed variables initially do not generate their recorded values. Selecting an
+edge opens its controls and a shortcut to the target’s probability law.
 
 The observations are generated once per deterministic fixture construction, not
 regenerated from the user's edited model. Reopening the example resets the
@@ -107,15 +108,17 @@ this branch.
 
 ## Baseline behavior to keep visible
 
-These are existing behaviors, not fixes delivered by the fixture:
+Current behavior to inspect during the walk:
 
 - The initial residual-diagnostics panel can report failures before a probability
   law has been fitted, using the current working mechanisms. Its status is not
   an assessment of a fitted model of these cars.
-- Adding an advanced factor immediately selects its working values for generation.
-- Editing factor definitions can remove a fit binding and fall back to working
-  values. The parameter editor can show initial values while an activated run
-  supplies different fitted values.
+- Adding a probability law to an observed node preserves its recorded-row source.
+  Free coefficients stay `?` until a fit is activated or working values are explicitly
+  chosen for generation. The parameter editor labels optimizer starting values.
+- Editing an active fitted law invalidates the binding and returns observed nodes
+  to their recorded rows. Its free coefficients return to `?`; undo restores the fit.
+  Nodes without an observed attachment still fall back to their working law.
 - Advanced-factor plots can use scenario draws in the reference-input view.
 - Cloud members currently accept incoming generating edges but label them inactive.
 - Root joint fits, copulas, SEM equations and advanced factors still have different
