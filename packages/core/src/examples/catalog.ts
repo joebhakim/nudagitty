@@ -82,6 +82,7 @@ import {
   configureWhatIfWeightGainGEstimation
 } from "./configurators";
 import { configurePendingReviewExample, PENDING_REVIEW_EXAMPLES } from "./pendingReviewCatalog";
+import { legacySyntheticCarsDocument, SYNTHETIC_CARS_DENOUEMENT, SYNTHETIC_CARS_EXAMPLE } from "./syntheticCars";
 
 export const EXAMPLE_DOMAINS = [
   { id: "classic", label: "Classic DAG patterns", description: "Compact examples for teaching and fast bias checks." },
@@ -271,6 +272,7 @@ export const EXAMPLES: ExampleModel[] = [
   Tutoring -> Test_score
 }`
   },
+  SYNTHETIC_CARS_EXAMPLE,
   {
     id: "flexible-adjustment",
     title: "How flexible should your adjustment be?",
@@ -3197,6 +3199,7 @@ const EXAMPLE_DENOUEMENTS: Record<string, ExampleDenouement> = {
 };
 
 export function exampleDenouement(id: string): ExampleDenouement | null {
+  if (id === SYNTHETIC_CARS_EXAMPLE.id) return SYNTHETIC_CARS_DENOUEMENT;
   return EXAMPLE_DENOUEMENTS[id] ?? whatIfDenouement(id) ?? generatedDenouementForExample(id);
 }
 
@@ -3328,6 +3331,7 @@ function whatIfDenouement(id: string): ExampleDenouement | null {
 }
 
 export function legacyExampleDocument(id: string): LegacyGraphDocument | null {
+  if (id === SYNTHETIC_CARS_EXAMPLE.id) return legacySyntheticCarsDocument();
   const example = EXAMPLES.find((candidate) => candidate.id === id);
   if (!example) return null;
   const document = parseModel(example.code, example.title).document;

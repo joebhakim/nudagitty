@@ -7,6 +7,10 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+Use [Synthetic cars — model workshop](docs/synthetic-cars-workshop.md) as the fixed
+dogfooding fixture for model-state transitions. It adds data and an example only;
+workflow fixes and clearer operation/state displays come after walking the baseline.
+
 1. Enforce the agreed joint-source arrow rule: reject new generative arrows into active source members,
    including between members; continue allowing outgoing arrows into downstream SEM variables.
    Current code labels incoming edges inactive. Implement this as an explicit behavior change.

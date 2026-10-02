@@ -7,8 +7,10 @@ import { enumerateOwnableParameterRefs, readTemplateParameter } from "../resolut
 import { resolveDgp } from "../resolution/resolveDgp";
 import { prepareResponseOperator } from "../simulation/response";
 import generatedExamples from "./generated-v3.json" with { type: "json" };
+import { syntheticCarsDocument, SYNTHETIC_CARS_EXAMPLE } from "./syntheticCars";
 
 export function exampleModelDocument(id: string): ModelDocument | null {
+  if (id === SYNTHETIC_CARS_EXAMPLE.id) return syntheticCarsDocument();
   const fixture = (generatedExamples as unknown as Record<string, ModelDocument>)[id];
   if (!fixture) return null;
   const document = migrateGraphDocumentV4ToV5(fixture);

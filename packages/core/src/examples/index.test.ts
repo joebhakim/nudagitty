@@ -3,12 +3,39 @@ import { analyzeQuestionSpace } from "../analysis/graph";
 import { runGraphDocumentSimulation, runSimulation } from "../simulation/index";
 import { exampleModelDocument } from "./documents";
 import { exampleDenouement, EXAMPLES, legacyExampleDocument } from "./index";
+import { generateSyntheticCars, syntheticCarsHoldout } from "../data/synthetic-cars";
+import { nodeDistributionViews } from "../simulation/nodeDistributions";
 
 describe("example catalog", () => {
   it("has unique IDs and retains the Galton starter", () => {
     const ids = EXAMPLES.map(example => example.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toContain("galton-regression");
+  });
+
+  it("replays the synthetic cars without attaching latent truth or holdout answers", () => {
+    const document = exampleModelDocument("synthetic-cars")!;
+    const { observed, reference } = generateSyntheticCars();
+    const dataset = Object.values(document.data.datasets)[0]!.data!;
+    expect(dataset).toEqual(observed);
+    expect(dataset.rows).toHaveLength(240);
+    expect(dataset.rows[0]).toEqual([2.460953299314339, 1.0524093568358668, 31.458130761780446, 0.19527897248018367, 0.9094736622629488]);
+    expect(reference).toHaveLength(240);
+    expect(dataset.columns).toEqual(["weight", "horsepower", "mpg", "test_A", "test_B"]);
+    expect(document.data.attachments.some(a => a.nodeId === "engine")).toBe(false);
+    expect(syntheticCarsHoldout().observed.rows).toHaveLength(80);
+    expect(syntheticCarsHoldout().observed.rows[0]).not.toEqual(dataset.rows[0]);
+    const simulation = runGraphDocumentSimulation(document);
+    for (const [index, column] of dataset.columns.entries()) {
+      expect(simulation.nodeStates[column]!.empirical.samples).toEqual(dataset.rows.map(row => row[index]));
+    }
+    const views = nodeDistributionViews(document, simulation, "reference");
+    expect(views.engine!.observed).toHaveLength(0);
+    expect(views.mpg!.model).toBeNull();
+    expect(document.dgp.statisticalModel!.factors).toEqual({});
+    // Editing one opened example must not mutate the canonical rows used on reset.
+    dataset.rows[0]![2] = -999;
+    expect(Object.values(exampleModelDocument("synthetic-cars")!.data.datasets)[0]!.data).toEqual(observed);
   });
 
   it("keeps every expansion example review-gated and categorized", () => {

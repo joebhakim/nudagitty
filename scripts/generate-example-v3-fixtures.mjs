@@ -14,6 +14,8 @@ try {
   ]);
   const fixtures = {};
   for (const example of EXAMPLES) {
+    // This example is authored natively in examples/syntheticCars.ts, not migrated from v2.
+    if (example.id === "synthetic-cars") continue;
     const legacy = legacyExampleDocument(example.id);
     if (!legacy) throw new Error(`Example ${example.id} did not build.`);
     const document = migrateGraphDocumentV2(legacy).document;
