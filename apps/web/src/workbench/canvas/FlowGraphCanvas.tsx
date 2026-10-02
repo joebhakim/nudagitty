@@ -1,4 +1,4 @@
-import { DistributionLayersControl, NodeDistributionGraphic } from "../distributions/NodeDistribution";
+import { NodeDistributionGraphic } from "../distributions/NodeDistribution";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -149,7 +149,6 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         ancestor: props.ancestorIds.has(node.id),
         changed: props.simulation.changedNodes.includes(node.id),
         distribution: props.distributions[node.id],
-        distributionLayers: props.distributionLayers,
         candidateInstrument: candidateInstrumentIds.has(node.id),
         showNoise: props.showNoiseNodes,
         showProvenance: props.showProvenance,
@@ -163,7 +162,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [props.distributions, props.distributionLayers, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
+  }), [props.distributions, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -372,10 +371,9 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   return (
     <section className="canvas-shell flow-canvas-shell" aria-label="Graph editor">
       <div className="canvas-distribution-controls">
-        <DistributionLayersControl value={props.distributionLayers} onChange={props.onDistributionLayers} />
-        {props.distributionLayers !== "observed" && <label>Model<select aria-label="Model distribution context" value={props.distributionContext} onChange={e => props.onDistributionContext(e.target.value as GraphCanvasProps["distributionContext"])}>
+        <label>Model<select aria-label="Model distribution context" value={props.distributionContext} onChange={e => props.onDistributionContext(e.target.value as GraphCanvasProps["distributionContext"])}>
           <option value="reference">Reference inputs</option><option value="scenario">Current scenario</option>
-        </select></label>}
+        </select></label>
       </div>
       <div ref={frameRef} className="flow-canvas-frame" role="application" aria-label="Editable causal graph" onDoubleClick={onCanvasDoubleClick} onPointerDownCapture={onFramePointerDown}>
         {marqueeBox && <div className="canvas-marquee" style={{ left: marqueeBox.left, top: marqueeBox.top, width: marqueeBox.width, height: marqueeBox.height }} />}
@@ -464,7 +462,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 // square outcomes and circular covariates by SHAPE rather than colour.
 
 function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
-  const { node, selected, edgeSource, ancestor, changed, distribution, distributionLayers, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
+  const { node, selected, edgeSource, ancestor, changed, distribution, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
   const showInstrumentHint = candidateInstrument && !node.roles.instrument;
   const variable = normalizeVariableModel(node.variable);
   const labelLines = nodeLabelLines(node.label);
@@ -560,9 +558,9 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
           ))}
         </text>
         {distribution && <g className="node-distribution-plot" transform={`translate(${NODE_DISTRIBUTION_PLOT_X} ${NODE_DISTRIBUTION_PLOT_Y})`}>
-          <NodeDistributionGraphic view={distribution} variable={variable} layers={distributionLayers} width={NODE_DISTRIBUTION_PLOT_WIDTH} height={NODE_DISTRIBUTION_PLOT_HEIGHT} compact />
+          <NodeDistributionGraphic view={distribution} variable={variable} width={NODE_DISTRIBUTION_PLOT_WIDTH} height={NODE_DISTRIBUTION_PLOT_HEIGHT} compact />
           <text className="distribution-context" x={NODE_DISTRIBUTION_PLOT_WIDTH / 2} y={NODE_DISTRIBUTION_PLOT_HEIGHT + 17} textAnchor="middle">
-            {distributionLayers === "observed" ? `${distribution.observed.length} recorded` : distribution.model ? (distribution.model.context.startsWith("Over ") ? "recorded inputs" : distribution.model.context.startsWith("Fitted") || distribution.model.context.startsWith("Marginal") ? "model marginal" : "scenario draws") : "model unavailable"}
+            {distribution.model ? (distribution.model.context.startsWith("Over ") ? "recorded inputs" : distribution.model.context.startsWith("Fitted") || distribution.model.context.startsWith("Marginal") ? "model marginal" : "scenario draws") : "model unavailable"}
           </text>
         </g>}
       </svg>

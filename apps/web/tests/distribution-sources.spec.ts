@@ -39,23 +39,19 @@ test('fits joint sources, separates candidates, and carries active parameters to
   }
   await page.setViewportSize({width:1440,height:900});
   await dialog.getByRole('button', { name: 'Close distribution sources' }).click();
-  const layers = page.locator('.canvas-distribution-controls');
   const eruptionsPlot = page.locator('.react-flow__node[data-id=eruptions] .node-distribution-graphic');
   const observedBars = await eruptionsPlot.locator('.distribution-observed').evaluateAll(bars => bars.map(bar => bar.getAttribute('data-density')));
   const fittedMean = Number(await eruptionsPlot.getAttribute('data-model-mean'));
   expect(fittedMean).toBeGreaterThan(3.4);
   expect(fittedMean).toBeLessThan(3.6);
-  await layers.getByRole('button', {name:'Model',exact:true}).click();
-  await expect(eruptionsPlot.locator('.distribution-observed')).toHaveCount(0);
+  await expect(page.getByRole('group', {name:'Distribution layers'})).toHaveCount(0);
   await expect(eruptionsPlot.locator('.distribution-model')).toHaveCount(1);
-  await layers.getByRole('button', {name:'Observed',exact:true}).click();
-  await expect(eruptionsPlot.locator('.distribution-model')).toHaveCount(0);
-  expect(await eruptionsPlot.locator('.distribution-observed').evaluateAll(bars => bars.map(bar => bar.getAttribute('data-density')))).toEqual(observedBars);
-  await layers.getByRole('button', {name:'Both',exact:true}).click();
   await page.getByLabel('Model distribution context').selectOption('scenario');
   await expect(eruptionsPlot.locator('title')).toContainText('Current scenario');
   expect(Math.abs(Number(await eruptionsPlot.getAttribute('data-model-mean')) - fittedMean)).toBeLessThan(.15);
   await page.getByLabel('Model distribution context').selectOption('reference');
+  await expect(eruptionsPlot.locator('title')).toContainText('Fitted');
+  expect(await eruptionsPlot.locator('.distribution-observed').evaluateAll(bars => bars.map(bar => bar.getAttribute('data-density')))).toEqual(observedBars);
   await page.screenshot({path:'screenshots/fitted-marginal-nodes.png'});
   await page.getByRole('button', {name:'Variable',exact:true}).click();
   await page.locator('.react-flow__pane').click({position:{x:35,y:60}});
@@ -93,4 +89,45 @@ test('fits joint sources, separates candidates, and carries active parameters to
   await imported.getByRole('button', {name:'Redo',exact:true}).click();
   await expect(imported.locator('.distribution-results')).toHaveCount(0);
   await fresh.close();
+});
+
+test('opens Auto MPG from the dataset dropdown and preserves observations through fitting and reload', async ({ page }) => {
+  await page.goto('/workbench');
+  await page.getByLabel('Examples', {exact:true}).click();
+  const menu = page.locator('.example-menu-popover');
+  await menu.getByRole('button', {name:'Datasets', exact:true}).click();
+  await expect(menu.getByRole('menuitem').filter({hasText:'Auto MPG'})).toBeVisible();
+  await menu.getByLabel('Search examples').fill('auto mpg');
+  await menu.getByRole('menuitem').filter({hasText:'Auto MPG'}).click();
+  const mpg = page.locator('.react-flow__node[data-id="mpg"]');
+  const mpgPlot = mpg.locator('.node-distribution-graphic');
+  const horsepowerPlot = page.locator('.react-flow__node[data-id="horsepower"] .node-distribution-graphic');
+  await expect(mpgPlot.locator('title')).toContainText('398 finite values');
+  await expect(horsepowerPlot.locator('title')).toContainText('392 finite values');
+  await expect(mpgPlot.locator('.distribution-model')).toHaveCount(0);
+  await expect(page.getByRole('group', {name:'Distribution layers'})).toHaveCount(0);
+  await mpg.click();
+  const details = page.getByRole('region', {name:'Observed and model', exact:true});
+  await expect(details.locator('.distribution-observed')).not.toHaveCount(0);
+  await expect(details).toContainText('398 values');
+  await page.getByRole('button', {name:'Distribution sources', exact:true}).click();
+  const dialog = page.getByRole('dialog', {name:'Distribution sources', exact:true});
+  for (const column of ['mpg', 'weight', 'horsepower', 'model_year']) {
+    await dialog.getByRole('checkbox', {name:column, exact:true}).check();
+  }
+  await dialog.getByLabel('Source distribution').selectOption('gaussian');
+  await expect(dialog).toContainText('392 complete rows available');
+  await dialog.getByRole('button', {name:'Fit distribution', exact:true}).click();
+  await dialog.getByRole('button', {name:'Use for simulation', exact:true}).click();
+  await dialog.getByRole('button', {name:'Close distribution sources'}).click();
+  await expect(mpgPlot.locator('.distribution-model')).toHaveCount(1);
+  await expect(mpgPlot.locator('title')).toContainText('398 finite values');
+  await expect(details.locator('.distribution-model')).toHaveCount(1);
+  await expect(details.locator('.distribution-observed')).not.toHaveCount(0);
+  await page.screenshot({path:'screenshots/auto-mpg-observed-model.png'});
+  await page.reload();
+  await expect(mpgPlot.locator('title')).toContainText('398 finite values');
+  await expect(horsepowerPlot.locator('title')).toContainText('392 finite values');
+  await expect(mpgPlot.locator('.distribution-model')).toHaveCount(1);
+  await expect(mpgPlot.locator('.distribution-observed')).not.toHaveCount(0);
 });

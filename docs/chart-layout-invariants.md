@@ -118,9 +118,9 @@ axis (slate marginal + violet ramp). Stratified small-multiples carry no series 
 `1/n` produces probability mass per bin; `1/(n × binWidth)` produces density. Callers
 choose the units explicitly. Do not overlay a density curve on unscaled count bars.
 
-Source-node mini-plots compare observed density bars with fitted **unconditional marginal**
-densities. These retain the observed rows and active fitted parameters when the simulation is
-intervened on or filtered. The source results panel instead compares observations with current
-generated rows. Advanced predictive checks compare observations with complete replicated data.
-Ordinary SEM mini-plots describe generated samples and any available analytic distribution.
-These are different questions; shared binning does not make their inputs interchangeable.
+Node mini-plots and their inspector always show both available layers: fixed observed bars and
+dashed model distributions. The model context selects reference inputs or current scenario.
+At reference inputs, fitted sources show **unconditional marginals** and ordinary SEM response
+laws average over aligned recorded parent rows where available. Scenario plots use generated
+draws after interventions and filtering. Observations stay attached in either context. See
+[distribution sources](distribution-sources.md#plots) for unavailable-model and fallback behavior.

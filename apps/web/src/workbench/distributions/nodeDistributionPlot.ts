@@ -1,7 +1,6 @@
 import { histogram, weightedMean, weightedVariance } from "@nudagitty/core";
 import type { NodeDistributionView, NodeModelDistribution, VariableModel } from "@nudagitty/core";
 
-export type DistributionLayers = "both" | "observed" | "model";
 
 export function modelMoments(model: NodeModelDistribution | null) {
   if (!model) return null;

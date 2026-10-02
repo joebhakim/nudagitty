@@ -92,6 +92,7 @@ import { Checkbox, IconButton, ModuleFrame, RadioGroup, Section } from "../share
 import { CopulaBlockEditor } from "../workbench/sources/copula/CopulaBlockEditor";
 import { DataTablePanel } from "../workbench/data/DataTablePanel";
 import { ImportDataModal } from "../workbench/data/ImportDataModal";
+import { builtInDatasetDocument } from "../workbench/data/builtInDataset";
 import { PlasmodeSourcePanel } from "../workbench/data/PlasmodeSourcePanel";
 import { fittableDgpIntent, useFitActions } from "../workbench/editing/useFitActions";
 import { useMechanismEditing } from "../workbench/editing/useMechanismEditing";
@@ -149,7 +150,6 @@ import { DistributionSourcePanel } from "../workbench/sources/DistributionSource
 import { DistributionSummary } from "../workbench/sources/DistributionSummary";
 import { nodeDistributionViews } from "@nudagitty/core";
 import type { DistributionModelContext } from "@nudagitty/core";
-import type { DistributionLayers } from "../workbench/distributions/nodeDistributionPlot";
 import { useWorkbenchStore } from "./state/workbenchStore";
 import { LALONDE_CONFOUNDERS, LALONDE_OUTCOME, LALONDE_TREATMENT, LALONDE_TUTORIAL } from "../workbench/tutorial/lalondeTutorial";
 import { TutorialController } from "../workbench/tutorial/TutorialController";
@@ -331,7 +331,6 @@ export function App() {
     simulation,
     outcomeModelSpec
   }), [focusedAnalysis, computationDocument, simulation, outcomeModelSpec]);
-  const [distributionLayers, setDistributionLayers] = useState<DistributionLayers>("both");
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
   const distributions = useMemo(() => nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext), [simulationAuthoringDocument, simulation, simulationPending, distributionContext]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);
@@ -723,8 +722,6 @@ export function App() {
             document={document}
             intent={authoringDocument}
             distribution={selectedNode ? distributions[selectedNode.id] : undefined}
-            distributionLayers={distributionLayers}
-            onDistributionLayers={setDistributionLayers}
             outputPair={isBasicMode ? defaultOutputPair : activeOutputPair}
             onToggleRole={toggleRole}
             onRename={renameNodeById}
@@ -810,8 +807,6 @@ export function App() {
         simulation={simulation}
         edgeMechanisms={document.simulation.edges}
         distributions={distributions}
-        distributionLayers={distributionLayers}
-        onDistributionLayers={setDistributionLayers}
         distributionContext={distributionContext}
         onDistributionContext={setDistributionContext}
         statisticalEdgeDisplays={statisticalCanvasEdges}
@@ -1084,14 +1079,14 @@ export function App() {
         {!paperNetworkOpen && <div className="toolbar" aria-label="Model actions">
           {isBasicMode ? <>
             <BasicExampleTabs activeExampleId={activeExampleId} onSelect={loadExample} />
-            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
+            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
           </> : <>
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Distribution sources" pressed={showDistributionSources} onClick={() => setShowDistributionSources(true)}><FlaskConical size={18} /></IconButton>}
             {!presentationActive && <details className="advanced-modeling"><summary>Advanced modeling</summary><button onClick={openGraphInference}>Fit / infer selected model</button><p>Legacy probability factors and inference.</p></details>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
-            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onOpenGlossary={() => setShowGlossary(true)} />
+            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
             {activeInsight && <IconButton label="What's surprising here" pressed={showInsight} onClick={() => setShowInsight((open) => !open)}><Lightbulb size={18} /></IconButton>}
             <IconButton label="Data-generating process" pressed={showDgp} onClick={() => setShowDgp((open) => !open)}><Sigma size={18} /></IconButton>

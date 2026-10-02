@@ -6,9 +6,9 @@ Clean-room TypeScript causal graph workbench inspired by DAGitty's public behavi
 
 - React Flow graph editing and the existing SEM controls: distributions, response families, edge mechanisms, interventions, sample selection and undo/redo.
 - Graph identification, adjustment and longitudinal estimators, with example and literature-specific diagnostics.
-- CSV and built-in data import, separate observed attachments, empirical replay and copula sources.
+- CSV and built-in data import, separate observed attachments, empirical replay and copula sources. Built-ins are also available under **Examples → Datasets**, including Auto MPG and Old Faithful.
 - Normal, multivariate Gaussian and two-component Gaussian-mixture fitting, candidate previews, explicit source activation and downstream SEM generation.
-- Observed/Model plots on every node, with fixed observed histograms and model distributions at reference inputs or in the current scenario.
+- Observed/Model plots on every node always show both available layers, with fixed observed histograms and model distributions at reference inputs or in the current scenario.
 - Advanced factor-based MLE, MAP and reference posterior inference, immutable runs and explicit activation.
 - Local workspace recovery, canonical example routes, saved projects with data/artifacts, old share-link decoding and graph exports.
 

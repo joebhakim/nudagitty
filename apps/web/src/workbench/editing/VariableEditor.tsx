@@ -40,7 +40,6 @@ import type { ScatterPair } from "../results/question/pairs";
 import type { WorkbenchMode } from "../../app/workbenchMode";
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
 import { NodeDistributionDetails } from "../distributions/NodeDistribution";
-import type { DistributionLayers } from "../distributions/nodeDistributionPlot";
 import { DistributionEditor } from "./DistributionEditor";
 import { EdgeEditor, EdgePanel } from "./EdgeEditor";
 import { depStateOf, EquationBlock } from "./EquationBlock";
@@ -276,8 +275,6 @@ export function SelectionEditor(props: {
   document: LegacyGraphDocument;
   intent: ModelDocument;
   distribution?: NodeDistributionView;
-  distributionLayers: DistributionLayers;
-  onDistributionLayers: (layers: DistributionLayers) => void;
   outputPair: ScatterPair;
   onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
   onRename: (id: string) => void;
@@ -314,8 +311,6 @@ export function SelectionEditor(props: {
     document={props.document}
     intent={props.intent}
     distribution={props.distribution}
-    distributionLayers={props.distributionLayers}
-    onDistributionLayers={props.onDistributionLayers}
     outputPair={props.outputPair}
     onToggleRole={props.onToggleRole}
     onRename={props.onRename}
@@ -558,8 +553,6 @@ export function VariableEditor(props: {
   document: LegacyGraphDocument;
   intent: ModelDocument;
   distribution?: NodeDistributionView;
-  distributionLayers: DistributionLayers;
-  onDistributionLayers: (layers: DistributionLayers) => void;
   outputPair: ScatterPair;
   onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
   onRename: (id: string) => void;
@@ -647,7 +640,7 @@ export function VariableEditor(props: {
       </div>
 
       <div className="selection-editor-body">
-        {props.distribution && <NodeDistributionDetails view={props.distribution} variable={variable} layers={props.distributionLayers} onLayers={props.onDistributionLayers} />}
+        {props.distribution && <NodeDistributionDetails view={props.distribution} variable={variable} />}
         <FamilyGuardrail
           document={props.document}
           nodeId={node.id}

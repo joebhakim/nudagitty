@@ -46,8 +46,6 @@ export interface GraphCanvasProps {
   simulation: SimulationResult;
   edgeMechanisms: Record<string, EdgeMechanism>;
   distributions: Record<string, import("@nudagitty/core").NodeDistributionView>;
-  distributionLayers: import("../distributions/nodeDistributionPlot").DistributionLayers;
-  onDistributionLayers: (layers: import("../distributions/nodeDistributionPlot").DistributionLayers) => void;
   distributionContext: import("@nudagitty/core").DistributionModelContext;
   onDistributionContext: (context: import("@nudagitty/core").DistributionModelContext) => void;
   statisticalEdgeDisplays?: Record<string, StatisticalEdgeDisplay>;
@@ -107,7 +105,6 @@ export type EdgeGeometry = { path: string; control: Point; label: Point; start: 
 
 export type FlowGraphNodeData = Record<string, unknown> & {
   distribution?: import("@nudagitty/core").NodeDistributionView;
-  distributionLayers: import("../distributions/nodeDistributionPlot").DistributionLayers;
   node: GraphNode;
   selected: boolean;
   edgeSource: boolean;

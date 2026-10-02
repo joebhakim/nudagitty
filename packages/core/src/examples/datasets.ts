@@ -20,6 +20,10 @@ export interface BuiltInDataset {
 
 
 const BUILT_IN_BLURBS: Record<string, { label: string; blurb: string }> = {
+  "auto-mpg": {
+    label: "Auto MPG — vehicle fuel economy",
+    blurb: "398 cars from UCI Auto MPG (Quinlan, 1993; CC BY 4.0). Model mpg from weight, horsepower and model_year; compare predictions with recorded fuel economy. Six horsepower values are missing. Opens with observations attached, ready to model."
+  },
   "lalonde-obs": {
     label: "LaLonde — NSW treated + PSID controls",
     blurb: "The canonical observational-methods benchmark. Job training vs earnings, with a comparison group so unlike the treated that no observational method reliably recovers the experimental answer. Carries u74/u75 (the zero-earnings indicators every paper in this literature uses)."

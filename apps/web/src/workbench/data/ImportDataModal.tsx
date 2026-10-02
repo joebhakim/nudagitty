@@ -1,6 +1,7 @@
 import type { ModelDocument } from "@nudagitty/core";
-import { builtInDatasets, csvFromDataset, documentFromDataFrameV3, parseCsvToDataFrame } from "@nudagitty/core";
+import { builtInDatasets, documentFromDataFrameV3, parseCsvToDataFrame } from "@nudagitty/core";
 import { useMemo, useRef, useState } from "react";
+import { builtInDatasetDocument } from "./builtInDataset";
 import "./import-data.css";
 
 // Phase 2: bring-your-own-data. Upload/paste a CSV → a node per column (typed), all fed by one resample
@@ -21,10 +22,10 @@ export function ImportDataModal(props: { onImport: (doc: ModelDocument) => void;
   // nothing but the affordance to START from one.
   const builtIns = useMemo(() => builtInDatasets(), []);
 
-  const doImport = (csv: string, title = "Imported data", datasetName?: string) => {
+  const doImport = (csv: string) => {
     const df = parseCsvToDataFrame(csv);
     if (df.columns.length === 0 || df.nRows === 0) { setError("Couldn't find any rows or columns in that CSV."); return; }
-    props.onImport(documentFromDataFrameV3(df, { title, ...(datasetName ? { datasetName } : {}) }));
+    props.onImport(documentFromDataFrameV3(df, { title: "Imported data" }));
   };
 
   // Deliberately the SAME text -> DataFrame -> document path an uploaded file takes. A shortcut here would
@@ -33,10 +34,9 @@ export function ImportDataModal(props: { onImport: (doc: ModelDocument) => void;
   // The import lands under `<id>-imported`, NOT `<id>`. Registering it under the embedded name would put a
   // runtime copy in front of the real dataset for the rest of the session — and the CSV round-trip rounds
   // to 4dp — so every shipped example that reads that table would quietly shift underneath the user.
-  const useBuiltIn = (id: string, label: string) => {
-    const csv = csvFromDataset(id);
-    if (!csv) { setError(`Couldn't load the built-in dataset "${id}".`); return; }
-    doImport(csv, label, `${id}-imported`);
+  const useBuiltIn = (id: string) => {
+    try { props.onImport(builtInDatasetDocument(id)); }
+    catch (error) { setError(error instanceof Error ? error.message : String(error)); }
   };
   const onFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -52,7 +52,7 @@ export function ImportDataModal(props: { onImport: (doc: ModelDocument) => void;
           <span>no upload — these ship with the app</span>
         </div>
         {builtIns.map((d) => (
-          <button type="button" className="import-builtin-row" key={d.id} onClick={() => useBuiltIn(d.id, d.label)}>
+          <button type="button" className="import-builtin-row" key={d.id} onClick={() => useBuiltIn(d.id)}>
             <span className="import-builtin-title">
               <b>{d.label}</b>
               <em>{d.rows.toLocaleString()} rows × {d.columns} cols</em>

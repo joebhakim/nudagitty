@@ -33,7 +33,7 @@ arrows into downstream SEM variables remain supported.
 - Every canvas node and its editor share an **Observed / Model** plot. Gray bars are finite values
   from the attached column, regardless of the active generation source. Dashed teal is model density
   or binned model draws. Continuous plots share a density scale; discrete plots share probability mass.
-- The canvas layer selector shows Both, Observed, or Model. **Reference inputs** shows a fitted source's
+- Both layers are always shown when available, with no visibility toggles. **Reference inputs** shows a fitted source's
   unconditional marginal, a root's law, or a response law averaged over aligned recorded parent rows.
   These reference distributions ignore scenario interventions and filters. Where recorded parents are
   unavailable, or a factor/copula source needs joint execution, the plot explicitly uses scenario draws.

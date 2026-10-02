@@ -12,6 +12,7 @@ Requires: pandas, numpy (and network access). Datasets:
   - twins    : US same-sex twins <2kg (Louizos 2017 / CEVAE).            both potential outcomes.
   - lalonde  : National Supported Work job-training trial (causaldata).  RCT + earnings outcome.
   - support-rhc: SUPPORT right-heart-catheterization cohort (RBestMatch). observed outcomes.
+  - auto-mpg: UCI city-cycle fuel economy; six missing horsepower values retained.
 """
 import hashlib, io, json, sys, tarfile, urllib.request, warnings, zipfile
 import numpy as np, pandas as pd
@@ -77,6 +78,26 @@ def emit(name: str, source: str, df: pd.DataFrame, covariates, treatment=None, o
     import os
     print(f"  wrote {name}.ts  {os.path.getsize(path)//1024} KB  {len(rows)}x{len(cols)}"
           + (f"  trueATE={true_ate:.2f}" if true_ate is not None else ""))
+
+
+def build_auto_mpg():
+    url = "https://archive.ics.uci.edu/static/public/9/auto+mpg.zip"
+    archive = fetch(url)
+    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+        raw = bundle.read("auto-mpg.data")
+    columns = ["mpg", "cylinders", "displacement", "horsepower", "weight",
+               "acceleration", "model_year", "origin", "car_name"]
+    frame = pd.read_csv(io.BytesIO(raw), sep=r"\s+", names=columns, na_values="?")
+    if frame.shape != (398, 9) or int(frame.horsepower.isna().sum()) != 6:
+        raise RuntimeError(f"Unexpected Auto MPG cohort: {frame.shape}")
+    codes, names = pd.factorize(frame.car_name, sort=False)
+    frame["car_name"] = codes
+    emit("auto-mpg", "Quinlan (1993), Auto MPG, UCI Machine Learning Repository (CC BY 4.0)",
+         frame, covariates=columns[1:-1], outcome="mpg", const="AUTO_MPG_DATASET",
+         levels={"car_name": names.tolist()}, missing_counts={"horsepower": 6},
+         asset={"sourceUrls": [url, "https://archive.ics.uci.edu/dataset/9/auto+mpg"],
+                "citation": "Quinlan, R. (1993). Auto MPG. https://doi.org/10.24432/C5859H. CC BY 4.0; car names encoded as categorical levels.",
+                "sha256": hashlib.sha256(raw).hexdigest(), "expectedRows": 398, "expectedColumns": 9})
 
 
 def build_nhefs():
@@ -311,7 +332,8 @@ if __name__ == "__main__":
     builders = {"nhefs": build_nhefs, "ihdp": build_ihdp, "twins": build_twins, "lalonde": build_lalonde,
                 "lalonde-obs": build_lalonde_obs, "nhefs-synthetic": build_synthetic, "lalonde-synthetic": build_lalonde_synthetic,
                 "support-rhc": build_support_rhc, "lalonde-original": build_lalonde_original,
-                "lalonde-psid1": build_lalonde_psid1, "card-krueger": build_card_krueger}
+                "lalonde-psid1": build_lalonde_psid1, "card-krueger": build_card_krueger,
+                "auto-mpg": build_auto_mpg}
     targets = sys.argv[1:] or list(builders)
     for t in targets:
         print(f"building {t} ...")

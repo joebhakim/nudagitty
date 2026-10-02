@@ -1,3 +1,4 @@
+import { AUTO_MPG_DATASET } from "./auto-mpg";
 import { CARD_KRUEGER_ANALYSIS_DATASET, CARD_KRUEGER_DATASET } from "./card-krueger";
 import type { CovariateDataset } from "./dataset";
 import { IHDP_DATASET } from "./ihdp";
@@ -39,7 +40,8 @@ export const DATASETS: Record<string, CovariateDataset> = {
   "lalonde-psid1": LALONDE_PSID1_DATASET,
   "card-krueger": CARD_KRUEGER_DATASET,
   "card-krueger-analysis": CARD_KRUEGER_ANALYSIS_DATASET,
-  "old-faithful": OLD_FAITHFUL_DATASET
+  "old-faithful": OLD_FAITHFUL_DATASET,
+  "auto-mpg": AUTO_MPG_DATASET
 };
 
 
