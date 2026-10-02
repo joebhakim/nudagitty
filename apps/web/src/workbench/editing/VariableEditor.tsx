@@ -584,6 +584,15 @@ export function VariableEditor(props: {
   const isRoot = parentIds.length === 0;
   // The instrument role is contextual: offerable only on a structural candidate (or to un-assign one).
   const residual = useMemo(() => residualDiagnostics(props.intent, node.id), [props.intent, node.id]);
+  const probabilityLawRef = useRef<HTMLDetailsElement | null>(null);
+  const focusProbabilityLaw = useWorkbenchStore((state) => state.focusProbabilityLaw);
+  useEffect(() => {
+    const editor = probabilityLawRef.current;
+    if (focusProbabilityLaw?.id !== node.id || !editor) return;
+    editor.open = true;
+    editor.scrollIntoView({ block: "start" });
+    editor.querySelector<HTMLElement>("select, button")?.focus({ preventScroll: true });
+  }, [focusProbabilityLaw?.id, focusProbabilityLaw?.nonce, node.id]);
   // Clicking a node's ε satellite requests a jump to its residual-test panel (nonce re-fires on re-click).
   const residualRef = useRef<HTMLDivElement | null>(null);
   const focusResidual = useWorkbenchStore((state) => state.focusResidual);
@@ -702,7 +711,7 @@ export function VariableEditor(props: {
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>Model law &amp; sampling</strong></div>
-              {!distributionSource && <details><summary>Advanced probability law</summary><GraphFactorEditor
+              {!distributionSource && <details ref={probabilityLawRef}><summary>Advanced probability law</summary><GraphFactorEditor
                 document={props.intent}
                 node={node}
                 defaultMean={state?.empirical.mean ?? undefined}

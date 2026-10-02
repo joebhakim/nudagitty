@@ -52,7 +52,14 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(page.getByLabel("function waiting to eruptions")).toBeVisible();
   await expect(page.getByRole("button", { name: /Fit eruptions from data/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const defineLaw = page.getByRole("button", { name: "Define probability law for eruptions →", exact: true });
+  await defineLaw.click();
+  await expect(page.getByLabel("Variable eruptions", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
+  // Re-clicking the same target must reopen a manually collapsed editor too.
+  await page.getByText("Advanced probability law", { exact: true }).click();
+  await defineLaw.click();
+  await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
   await expect(page.getByText("double-click canvas to add variable")).toBeVisible();
   await waiting.click();
   if (!await page.getByRole("button", { name: "Add probability law" }).isVisible()) await page.getByText("Advanced probability law", { exact: true }).click();
@@ -60,8 +67,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await page.getByLabel("waiting probability family").selectOption("normal_mixture");
   await expect(page.getByText("waiting ~ mixture of two Normal components")).toBeVisible();
 
-  await eruptions.click();
-  if (!await page.getByRole("button", { name: "Add probability law" }).isVisible()) await page.getByText("Advanced probability law", { exact: true }).click();
+  await defineLaw.click();
   await page.getByRole("button", { name: "Add probability law" }).click();
   await expect(page.getByText("eruptions | waiting ~ Normal · identity")).toBeVisible();
 

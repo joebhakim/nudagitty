@@ -39,6 +39,8 @@ type WorkbenchStore = {
   // A request to scroll the residual-test panel into view (nonce bumps so re-clicking the same ε re-fires).
   focusResidual: { id: string; nonce: number } | null;
   focusResidualPanel: (id: string) => void;
+  focusProbabilityLaw: { id: string; nonce: number } | null;
+  editProbabilityLaw: (id: string) => void;
   commit: (next: ModelDocument) => void;
   undo: () => void;
   redo: () => void;
@@ -135,6 +137,13 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   toggleProvenance: () => set((state) => ({ showProvenance: !state.showProvenance })),
   focusResidual: null,
   focusResidualPanel: (id: string) => set((state) => ({ focusResidual: { id, nonce: (state.focusResidual?.nonce ?? 0) + 1 } })),
+  focusProbabilityLaw: null,
+  editProbabilityLaw: (id) => set((state) => ({
+    selection: { kind: "node", id },
+    tool: "select",
+    edgeSource: null,
+    focusProbabilityLaw: { id, nonce: (state.focusProbabilityLaw?.nonce ?? 0) + 1 }
+  })),
   commit: (next) => set((state) => commitState(state, next)),
   undo: () => set((state) => {
     const previous = state.history.at(-1);
@@ -192,6 +201,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     history: [],
     future: [],
     selection: null,
+    focusProbabilityLaw: null,
     modelText: serializeModel(projectQuestionSpaceToGraph(document.graph, document.analysis)),
     modelDirty: false,
     scatterPair: defaultScatterPair(document.graph, document.analysis)

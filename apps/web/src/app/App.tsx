@@ -235,6 +235,7 @@ export function App() {
   const redo = useWorkbenchStore((state) => state.redo);
   const replaceGraph = useWorkbenchStore((state) => state.replaceGraph);
   const setSelection = useWorkbenchStore((state) => state.setSelection);
+  const editProbabilityLaw = useWorkbenchStore((state) => state.editProbabilityLaw);
   const setTool = useWorkbenchStore((state) => state.setTool);
   const setEdgeSource = useWorkbenchStore((state) => state.setEdgeSource);
   const setViewMode = useWorkbenchStore((state) => state.setViewMode);
@@ -650,22 +651,13 @@ export function App() {
   } = useFitActions(authoringDocument, document, commitCommands);
 
   const modelReplayTargets = useCallback((ids: string[]) => {
-    const requested = new Set(ids);
-    for (const edge of authoringDocument.graph.edges) {
-      if (edge.kind !== "directed" || !requested.has(edge.target)) continue;
-      if (authoringDocument.dgp.edgeRealizations[edge.id]?.kind !== "equation") continue;
-      if (authoringDocument.data.attachments.some((attachment) => attachment.nodeId === edge.source)) {
-        requested.add(edge.source);
-      }
-    }
-    const selected = authoringDocument.graph.nodes
-      .map((node) => node.id)
-      .filter((id) => requested.has(id) && authoringDocument.data.attachments.some((attachment) => attachment.nodeId === id));
+    // Model the named responses. Recorded predictors can remain inputs without their own laws.
+    const selected = ids.filter((id) => authoringDocument.data.attachments.some((attachment) => attachment.nodeId === id));
     setInferenceSelectionIds(selected);
     const modeled = new Set(Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).map((factor) => factor.nodeId));
     const next = selected.find((id) => !modeled.has(id)) ?? selected[0];
-    if (next) setSelection({ kind: "node", id: next });
-  }, [authoringDocument.data.attachments, authoringDocument.dgp.edgeRealizations, authoringDocument.dgp.statisticalModel?.factors, authoringDocument.graph.edges, authoringDocument.graph.nodes]);
+    if (next) editProbabilityLaw(next);
+  }, [authoringDocument.data.attachments, authoringDocument.dgp.statisticalModel?.factors, editProbabilityLaw]);
 
   const createNewDocument = useCallback(() => {
     trackAnalyticsEvent("graph_action", { action: "new_graph" });
@@ -786,6 +778,7 @@ export function App() {
     const targets = [...new Set(inertEdges
       .map((id) => document.graph.edges.find((e) => e.id === id)?.target)
       .filter((t): t is string => t !== undefined))];
+    if (outcomeReplays && outcome && !targets.includes(outcome)) targets.push(outcome);
     return { ...state, replayNodes, inertEdges, outcomeReplays, targets, any: targets.length > 0 || outcomeReplays };
   }, [activeExampleId, authoringDocument, inferenceArtifacts]);
   const labelOf = useCallback(
