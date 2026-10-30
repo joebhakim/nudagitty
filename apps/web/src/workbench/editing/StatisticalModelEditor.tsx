@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RESPONSE_LAW_OPTIONS } from "./generationSemantics";
+import { displayNodeName } from "../../shared/labels";
 import type {
   EditableStatisticalFamily,
   Expression,
@@ -106,6 +107,7 @@ function priorConstants(prior: NonNullable<ParameterSpec["prior"]>): Array<{ lab
 export function ParameterEditor(props: {
   parameter: ParameterSpec;
   showPrior?: boolean;
+  compact?: boolean;
   onChange: (model: StatisticalModelIntent) => void;
   model: StatisticalModelIntent;
 }) {
@@ -124,17 +126,7 @@ export function ParameterEditor(props: {
       ? { fixed: value, initial: undefined }
       : { initial: value, fixed: undefined }));
   };
-  return (
-    <div className="stat-parameter-row">
-      <div className="stat-parameter-heading">
-        <label>{props.parameter.label ?? props.parameter.id}</label>
-        <select aria-label={`${props.parameter.label ?? props.parameter.id} authority`} value={fixed ? "fixed" : "estimate"} onChange={(event) => changeMode(event.target.value === "fixed")}>
-          <option value="estimate">estimate</option>
-          <option value="fixed">fixed</option>
-        </select>
-      </div>
-      {!fixed && <span className="muted">Starting value{values.length > 1 ? "s" : ""} for fitting</span>}
-      <div className="stat-parameter-values">
+  const inputs = <div className="stat-parameter-values">
         {values.map((value, index) => <input
           key={index}
           aria-label={`${props.parameter.label ?? props.parameter.id}${values.length > 1 ? ` ${index + 1}` : ""}`}
@@ -147,9 +139,21 @@ export function ParameterEditor(props: {
             updateValues(next);
           }}
         />)}
+      </div>;
+  return (
+    <div className={`stat-parameter-row${props.compact ? " compact-parameter" : ""}`}>
+      <div className="stat-parameter-heading">
+        <label>{props.compact ? "Value" : props.parameter.label ?? props.parameter.id}</label>
+        <select aria-label={`${props.parameter.label ?? props.parameter.id} authority`} value={fixed ? "fixed" : "estimate"} onChange={(event) => changeMode(event.target.value === "fixed")}>
+          <option value="estimate">{props.compact ? "Estimate from data" : "estimate"}</option>
+          <option value="fixed">{props.compact ? "Fix a value" : "fixed"}</option>
+        </select>
       </div>
+      {props.compact && !fixed ? <details className="stat-starting-value"><summary>Starting value</summary>{inputs}</details> : <>
+        {!fixed && <span className="muted">Starting value{values.length > 1 ? "s" : ""} for fitting</span>}{inputs}
+      </>}
       {props.showPrior !== false && <details className="stat-prior-editor">
-        <summary>{props.parameter.prior ? `prior · ${props.parameter.prior.distribution.family}` : fixed ? "held fixed during fitting" : "no prior · MLE-ready"}</summary>
+        <summary>{props.parameter.prior ? `Prior · ${props.parameter.prior.distribution.family}` : fixed ? "Held fixed during fitting" : "Prior · None"}</summary>
         {!fixed && <>
           <label className="field">
             <span>prior family</span>
@@ -317,7 +321,9 @@ export function StatisticalRelationEditor(props: {
   document: ModelDocument;
   edge: GraphEdge;
   onChange: (model: StatisticalModelIntent) => void;
+  onFit?: () => void;
 }) {
+  const [contextParameter, setContextParameter] = useState<string | null>(null);
   const model = props.document.dgp.statisticalModel;
   const realization = props.document.dgp.edgeRealizations[props.edge.id];
   const factor = Object.values(model?.factors ?? {}).find((candidate) => candidate.nodeId === props.edge.target);
@@ -342,30 +348,58 @@ export function StatisticalRelationEditor(props: {
     const parameter = model.parameters.find((candidate) => candidate.id === id);
     return parameter ? [parameter] : [];
   });
+  const label = (id: string) => displayNodeName(props.document.graph.nodes.find(node => node.id === id)?.label || id);
+  const point = Object.assign({}, ...(props.document.scenario.runBindings ?? []).map(binding => binding.point ?? {})) as Record<string, number[]>;
+  const parameterRow = (parameter: ParameterSpec, symbol: string) => {
+    const fixed = parameter.fixed !== undefined;
+    const fitted = !fixed && Boolean(point[parameter.id]);
+    const displayed = fitted ? { ...parameter, initial: parameter.size ? point[parameter.id] : point[parameter.id]![0] } : parameter;
+    const value = fixed || fitted ? workingValues(displayed).map(v => Number(v.toPrecision(5))).join(", ") : "?";
+    return <details className="sem-row sem-parameter" key={parameter.id}>
+      <summary><span>{symbol}</span><span>{value} <small>· {fixed ? "fixed" : fitted ? "fitted" : "estimate"}</small></span></summary>
+      <ParameterEditor compact parameter={displayed} model={model} onChange={props.onChange} />
+    </details>;
+  };
+  const form = factor.form;
+  const relations = Object.values(model.relations ?? {}).filter(r => r.factorId === factor.id);
+  const aliases: Record<string, string> = { poisson_log: "poisson", gamma_log_mean: "gamma", exponential_log_mean: "exponential", beta_logit_mean: "beta" };
+  const law = form?.kind === "linear_response" ? RESPONSE_LAW_OPTIONS.find(option => option.id === (aliases[form.family] ?? form.family)) : undefined;
+  const context = contextParameter ? model.parameters.find(parameter => parameter.id === contextParameter) : undefined;
+  const term = (r: StatisticalRelationIntent) => {
+    const x = r.basis.center ? `(${label(r.sourceNodeId)} − ${r.basis.center})` : label(r.sourceNodeId);
+    return r.basis.kind === "quadratic" ? `β₁ ${x} + β₂ ${x}²` : `β ${x}`;
+  };
   return (
-    <div className="selection-editor-block statistical-relation-editor">
-      <div className="selection-editor-block-title"><strong>Statistical relation</strong><span>term in {props.edge.target}&rsquo;s predictor</span></div>
-      <code className="stat-equation">{relation.basis.kind === "quadratic"
-        ? `β₁(${props.edge.source} − ${relation.basis.center}) + β₂(${props.edge.source} − ${relation.basis.center})²`
-        : `β(${props.edge.source} − ${relation.basis.center})`}</code>
-      <label className="field">
-        <span>basis</span>
+    <div className="sem-relation-editor">
+      <div className="stat-equation sem-equation" aria-label={`${props.edge.target} model equation`}>
+        <div>{law?.equation.replace(/^Y/, label(props.edge.target)) ?? factorEquation(factor, relations)}</div>
+        <div>η = {form?.kind === "linear_response" ? <button type="button" aria-label="Edit intercept" onClick={() => setContextParameter(contextParameter === form.interceptParameterId ? null : form.interceptParameterId)}>α</button> : "α"}
+          {relations.map(r => <span key={r.edgeId}> + {r.edgeId === relation.edgeId ? <mark>{term(r)}</mark> : `f(${label(r.sourceNodeId)})`}</span>)}
+        </div>
+      </div>
+      {context && <div className="sem-row"><div className="sem-row-content">
+        <ParameterEditor compact parameter={point[context.id] && context.fixed === undefined ? { ...context, initial: point[context.id]![0] } : context} model={model} onChange={props.onChange} />
+        <button type="button" onClick={() => setContextParameter(null)}>Done</button>
+      </div></div>}
+      <details className="sem-row sem-form">
+        <summary><span>Form</span><span>{relation.basis.kind === "linear" ? "Linear" : "Quadratic"}</span></summary>
+        <div className="sem-row-content">
         <select aria-label={`${props.edge.id} statistical basis`} value={relation.basis.kind} onChange={(event) => props.onChange(replaceStatisticalRelationBasis(model, props.edge.id, event.target.value as "linear" | "quadratic"))}>
-          <option value="linear">linear</option>
-          <option value="quadratic">linear + quadratic</option>
+          <option value="linear">Linear · βA</option>
+          <option value="quadratic">Quadratic · β₁A + β₂A²</option>
+          <option value="saturating" disabled>Saturating · not implemented for this law</option>
+          <option value="threshold" disabled>Threshold · not implemented for this law</option>
         </select>
-      </label>
-      <label className="field">
-        <span>center source at</span>
+        <label className="field"><span>Center {label(props.edge.source)}</span>
         <input aria-label={`${props.edge.id} center`} type="number" step="any" value={relation.basis.center} onChange={(event) => props.onChange(updateStatisticalRelation(model, {
           ...relation,
           basis: { ...relation.basis, center: Number(event.target.value) }
         }))} />
-      </label>
-      <div className="stat-parameter-list">
-        {coefficients.map((parameter) => <ParameterEditor key={parameter.id} parameter={parameter} model={model} onChange={props.onChange} />)}
-      </div>
-      <p className="muted">This numerical term is statistical. Whether the arrow is also a causal claim is recorded separately below.</p>
+        </label>
+        </div>
+      </details>
+      {coefficients.map((parameter, index) => parameterRow(parameter, coefficients.length === 1 ? "β" : index === 0 ? "β₁" : "β₂"))}
+      {props.onFit && <button type="button" className="generation-fit" onClick={props.onFit}>Fit {label(props.edge.target)}’s model</button>}
     </div>
   );
 }

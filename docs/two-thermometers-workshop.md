@@ -52,6 +52,14 @@ Conditional and latent fitting still use the existing **Fit model** workflow bel
 A variable with model parents, shared parameters, or a joint fit cannot be silently
 replaced with an independent marginal through this sidebar.
 
+Selecting a modeled arrow shows the target equation with that arrow's term highlighted.
+**Form** and each coefficient are compact expandable rows; coefficients show `?`,
+fixed values, or active fitted values. **Fit [target]'s model** opens the target's
+conditional likelihood (or the paired measurement fit when a shared latent requires it).
+Linear and quadratic terms are editable; saturating and threshold terms are explicitly
+unavailable for probability-law factors. Older equation models retain their manual
+controls without appearing as a second fallback editor beside the probability law.
+
 ## Walk the states
 
 1. **Fit model** opens the joint workflow, even if only one node or arrow was

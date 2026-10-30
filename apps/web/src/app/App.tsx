@@ -584,6 +584,10 @@ export function App() {
     const observed = new Set(authoringDocument.data.attachments.map((attachment) => attachment.nodeId));
     const selectable = (id: string) => observed.has(id) && (available.size === 0 || available.has(id));
     let chosen = inferenceSelectionIds.filter(selectable);
+    if (selection?.kind === "edge") {
+      const target = authoringDocument.graph.edges.find(edge => edge.id === selection.id)?.target;
+      if (target && selectable(target)) chosen = [target];
+    }
     if (chosen.length === 0 && selection?.kind === "node" && selectable(selection.id)) chosen = [selection.id];
     if (chosen.length === 0 && available.size > 0) {
       chosen = factors.filter((factor) => observed.has(factor.nodeId)).map((factor) => factor.nodeId);

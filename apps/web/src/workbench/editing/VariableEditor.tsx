@@ -352,6 +352,7 @@ export function SelectionEditor(props: {
     onAuthorNumber={props.onAuthorNumber}
     onStatisticalModel={props.onStatisticalModel}
     onRelationSemantics={props.onRelationSemantics}
+    onFitModel={props.onFitModel}
   />;
   return (
     <div className="selection-empty-state">

@@ -20,7 +20,6 @@ import { computeEdgeTransfer } from "../../shared/charts/edgeTransfer";
 import { functionGlyphPath } from "./mechanisms";
 import { nodeOutputLabel } from "../../shared/labels";
 import { EditableNumberField as TactileNumberField } from "../../shared/controls/index";
-import { NodeName } from "../results/EstimandFormula";
 import { formatSignedValue, formatValue } from "../../shared/formatting";
 import { SvgAxisName } from "../../shared/NodeNames";
 import { FamilyGuardrail } from "./FamilyGuardrail";
@@ -43,6 +42,7 @@ export function EdgeEditor(props: {
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAuthorNumber: (ref: ParameterRef) => void;
   onStatisticalModel: (model: StatisticalModelIntent) => void;
+  onFitModel?: () => void;
   onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
 }) {
   const editProbabilityLaw = useWorkbenchStore((state) => state.editProbabilityLaw);
@@ -74,103 +74,93 @@ export function EdgeEditor(props: {
   const statisticalRelation = props.intent.dgp.statisticalModel?.relations?.[props.edge.id];
   const semantics = relationSemantics(props.intent, props.edge.id);
   const meaning = semantics.statistical ? semantics.causal ? "both" : "generation" : "diagram";
-  const meaningLabel = semantics.statistical ? semantics.causal ? "Generation + causal" : "Generation only" : "Causal diagram only";
   const realization = props.intent.dgp.edgeRealizations[props.edge.id];
   const editableMeaning = props.edge.kind === "directed" && (!realization ||
     ["equation", "structural_only", "legacy_noop"].includes(realization.kind));
   const hasTargetFactor = Object.values(props.intent.dgp.statisticalModel?.factors ?? {})
     .some((factor) => factor.nodeId === props.edge.target);
+  const targetSource = props.intent.scenario.valueSources?.[props.edge.target];
+  const usesEquation = targetSource?.kind === "equation" || !targetSource && props.intent.dgp.nodeSources[props.edge.target]?.kind === "equation";
+  const showFactor = hasTargetFactor && !usesEquation;
   const expressionRelation = !statisticalRelation && Object.values(props.intent.dgp.statisticalModel?.factors ?? {})
     .some((factor) => factor.relationIds.includes(props.edge.id));
   const equationEditor = <>
-    <EdgePanel edge={props.edge} mechanism={draft} onDraft={setDraft}
+    <EdgePanel compact edge={props.edge} mechanism={draft} onDraft={setDraft}
       coefficientInput={unestimated ? coefficientInput : undefined} onCoefficientInput={(raw) => {
         setCoefficientInput(raw);
         setDraft({ ...draft, coefficient: raw.trim() === "" ? committed.coefficient : Number(raw) });
       }} />
-    <div className="edge-commit-row">
-      <button type="button" className="primary" disabled={!dirty} onClick={() => props.onMechanism(props.edge, commitPatch)}>
-        {dirty ? "Commit & simulate" : "Up to date"}
+    {dirty && <div className="edge-commit-row">
+      <button type="button" className="primary" onClick={() => props.onMechanism(props.edge, commitPatch)}>
+        Apply parameters
       </button>
       <button type="button" disabled={!dirty} onClick={() => { setDraft(committed); setCoefficientInput(""); }}>Reset</button>
-    </div>
-    {(!unestimated || suppliedCoefficient) && <EdgeTransferPlot
+    </div>}
+    {(!unestimated || suppliedCoefficient) && <details className="sem-row"><summary><span>Preview</span><span>Contribution of {sourceLabel}</span></summary><EdgeTransferPlot
       mechanism={draft}
       state={sourceState}
       sourceLabel={sourceLabel}
       targetLabel={targetLabel}
       onPoints={editablePoints ? (points) => setDraft({ ...draft, points }) : undefined}
-    />}
+    />
     {!unestimated && <div className="value-card">
       <strong>current contribution</strong>
       <span className={contribution >= 0 ? "positive" : "negative"}>{formatSignedValue(contribution)}</span>
-    </div>}
+    </div>}</details>}
   </>;
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
-      <div className="selection-editor-header">
-        <div>
-          <span>Connection</span>
-          <strong className="connection-title"><NodeName>{sourceLabel}</NodeName><span className="node-op"> → </span><NodeName>{targetLabel}</NodeName></strong>
-        </div>
-      </div>
       <div className="selection-editor-body">
         {semantics.statistical ? <>
-          <button type="button" onClick={() => editProbabilityLaw(props.edge.target)}>Probability law for {targetLabel} →</button>
-          {/* Probability terms have their own coefficients. Ordinary SEM arrows need no probability-law setup. */}
-          {hasTargetFactor && <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} />}
-          <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
-          {imposed ? <>
-            <ImposedEffectPad document={props.intent} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
-            <details className="edge-derived-mech">
-              <summary>the derived mechanism (read-only — the pad above is the control)</summary>
+          {showFactor ? <StatisticalRelationEditor key={props.edge.id} document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} onFit={props.onFitModel} />
+          : imposed ? <>
+            <details className="sem-row">
+              <summary><span>Effect constraint</span><span>Derived parameters</span></summary>
+              <ImposedEffectPad document={props.intent} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
               <EdgeTransferPlot mechanism={committed} state={sourceState} sourceLabel={sourceLabel} targetLabel={targetLabel} />
               <p className="muted">
                 δ = <b>{committed.kind === "linear" ? formatValue(committed.coefficient) : "—"}</b> — derived from the imposed estimand.
               </p>
             </details>
-          </> : statisticalRelation ? <details className="edge-derived-mech">
-            <summary>Equation-simulation fallback</summary>
-            <p className="muted">Used when the target generates from its equation instead of its probability law.</p>
-            {equationEditor}
-          </details> : equationEditor}
-          {(imposableEffectV3(props.intent, props.edge.id) || imposed) && <FamilyGuardrail
-            document={props.document}
-            nodeId={props.edge.target}
-            samples={props.simulation.nodeStates[props.edge.target]?.empirical.samples}
-            onChangeFamily={props.onChangeFamily}
-          />}
-          <ImposeEffectCard document={props.intent} edgeId={props.edge.id} onImpose={props.onImposeEffect} />
+          </> : equationEditor}
+          {!hasTargetFactor && !usesEquation && <button type="button" onClick={() => editProbabilityLaw(props.edge.target)}>Choose {targetLabel}’s law</button>}
         </> : <p className="muted">This arrow belongs to the causal diagram only. It contributes no values to the simulation.</p>}
-        <details className="edge-causal-ledger">
-          <summary><strong>Advanced</strong><span>{meaningLabel}</span></summary>
+        <details className="sem-row edge-causal-ledger">
+          <summary><span>Causal interpretation</span><span>{semantics.causal ? "Assumed" : "Not assumed"}</span></summary>
           {editableMeaning ? <>
             <label className="field">
               <span>Arrow meaning</span>
               <select aria-label="Arrow meaning" value={meaning} onChange={(event) => props.onRelationSemantics(
                 props.edge.id, event.target.value !== "diagram", event.target.value !== "generation"
               )}>
-                <option value="both">Generation + causal</option>
-                <option value="generation">Generation only</option>
+                <option value="both">Model + causal</option>
+                <option value="generation">Model only</option>
                 <option value="diagram" disabled={imposed || expressionRelation}>Causal diagram only</option>
               </select>
             </label>
-            <p className="muted">Generation uses the arrow in the target’s model. Causal arrows also enter causal analysis.</p>
             <p className="muted">{imposed
               ? "Clear the imposed effect before making this arrow diagram-only."
               : expressionRelation ? "Remove this relation from its probability expression before making it diagram-only."
               : "Diagram only removes the numerical term. Undo restores it; enabling generation again starts a default term."}</p>
           </> : <p className="muted">This relation is managed by its data source.</p>}
           <details>
-            <summary>Causal assertion · {causalBasis ? causalOriginLabel(causalBasis.origin) : "not asserted"}</summary>
+            <summary>Sources and notes</summary>
             <div className="edge-causal-ledger-grid">
               <p><b>Arrow</b><span>{!causalBasis ? "not asserted causally" : causalBasis.support === "explicit" ? "explicitly supported by a cited source" : causalBasis.support === "interpretive" ? "an interpretation informed by the cited source" : "an authored causal assumption"}</span></p>
               <p><b>Certainty</b><span>{!causalBasis ? "statistical relation only" : causalBasis.certainty === "timing_uncertain" ? "within-period timing is uncertain" : "asserted for this working graph"}</span></p>
               <p><b>Sources</b><span>{causalBasis?.sourceIds.length ? causalBasis.sourceIds.map((id) => props.intent.metadata.sources.find((source) => source.id === id)?.label ?? id).join(", ") : "none attached"}</span></p>
             </div>
             {causalBasis?.note && <p className="muted">{causalBasis.note}</p>}
-            <p className="muted">Fitting a coefficient does not establish a causal claim.</p>
           </details>
+          {!showFactor && <details className="sem-row"><summary><span>Simulation benchmark</span></summary>
+            <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
+            {(imposableEffectV3(props.intent, props.edge.id) || imposed) && <FamilyGuardrail document={props.document} nodeId={props.edge.target}
+              samples={props.simulation.nodeStates[props.edge.target]?.empirical.samples} onChangeFamily={props.onChangeFamily} />}
+            <ImposeEffectCard document={props.intent} edgeId={props.edge.id} onImpose={props.onImposeEffect} />
+          </details>}
+          {showFactor && imposed && <details className="sem-row"><summary><span>Equation model constraint</span><span>Inactive</span></summary>
+            <ImposedEffectPad document={props.intent} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
+          </details>}
         </details>
         <div className="button-row">
           <button type="button" onClick={() => props.onDelete(props.edge.id)}>delete</button>
@@ -180,21 +170,44 @@ export function EdgeEditor(props: {
   );
 }
 
-function causalOriginLabel(origin: NonNullable<ModelDocument["metadata"]["causal"]["edgeAssertions"][string]>["origin"]): string {
-  if (origin === "source_supported") return "source supported";
-  if (origin === "analyst_authored") return "analyst assumption";
-  if (origin === "user_authored") return "your assumption";
-  return "legacy / unspecified";
-}
-
 export function EdgePanel(props: {
   edge: GraphEdge;
   mechanism: EdgeMechanism;
   onDraft: (mechanism: EdgeMechanism) => void;
   coefficientInput?: string;
   onCoefficientInput?: (value: string) => void;
+  compact?: boolean;
 }) {
   const mechanism = props.mechanism;
+  if (props.compact) {
+    const selected = EDGE_MECHANISMS.find(item => item.kind === mechanism.kind);
+    const fields: Array<[keyof EdgeMechanism, string]> = mechanism.kind === "linear" ? [["coefficient", "β"]]
+      : mechanism.kind === "quadratic" ? [["beta1", "β₁"], ["beta2", "β₂"]]
+      : mechanism.kind === "saturating" ? [["scale", "a"], ["steepness", "k"], ["midpoint", "Center"]]
+      : mechanism.kind === "threshold" ? [["threshold", "c"], ["low", "low"], ["high", "high"]] : [];
+    return <div className="sem-relation-editor">
+      <code className="stat-equation sem-equation">{selected?.equation ?? mechanism.kind}</code>
+      <details className="sem-row sem-form"><summary><span>Form</span><span>{selected?.label ?? mechanism.kind}</span></summary>
+        <div className="sem-row-content"><select aria-label={`function ${props.edge.source} to ${props.edge.target}`} value={mechanism.kind}
+          onChange={event => props.onDraft({ ...defaultEdgeMechanism(event.target.value as EdgeMechanismKind), coefficient: mechanism.coefficient })}>
+          {EDGE_MECHANISMS.filter(item => ["linear", "quadratic", "saturating", "threshold", mechanism.kind].includes(item.kind)).map(item =>
+            <option key={item.kind} value={item.kind}>{item.label} · {item.equation}</option>)}
+        </select></div>
+      </details>
+      {fields.map(([key, symbol]) => {
+        const value = key === "coefficient" && props.coefficientInput !== undefined ? props.coefficientInput : Number(mechanism[key]);
+        return <details className="sem-row sem-parameter" key={key}><summary><span>{symbol}</span><span>{value === "" ? "?" : value}</span></summary>
+          <div className="sem-row-content"><input aria-label={`${props.edge.id} ${symbol}`} type="number" step="any" value={value} placeholder="?" onChange={event => {
+            if (key === "coefficient" && props.coefficientInput !== undefined) props.onCoefficientInput?.(event.target.value);
+            else props.onDraft({ ...mechanism, [key]: Number(event.target.value), ...(key === "beta1" ? { coefficient: Number(event.target.value) } : {}) });
+          }} /></div>
+        </details>;
+      })}
+      {fields.length === 0 && <details className="sem-row"><summary><span>Parameters</span></summary><div className="sem-row-content">
+        <EdgeMechanismFields edge={props.edge} mechanism={mechanism} onMechanism={(_edge, patch) => props.onDraft({ ...mechanism, ...patch })} />
+      </div></details>}
+    </div>;
+  }
   return (
     <div className="edge-panel">
       <div className="field">

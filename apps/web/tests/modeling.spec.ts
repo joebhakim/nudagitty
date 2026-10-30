@@ -49,7 +49,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(page.getByRole("dialog", { name: "Choose relation meaning" })).toHaveCount(0);
   await page.locator(".connection-editor .edge-causal-ledger > summary").click();
   await page.getByLabel("Arrow meaning").selectOption("generation");
-  await expect(page.getByLabel("function waiting to eruptions")).toBeVisible();
+  await expect(page.locator(".connection-editor .sem-form > summary")).toBeVisible();
   await expect(page.getByRole("button", { name: /Fit eruptions from data/ })).toHaveCount(0);
 
   await expect(page.locator(".wire-prompt.replay")).toHaveCount(0);
@@ -57,13 +57,13 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "1px, 5px");
   const defineLaw = async () => {
     await page.locator(".react-flow__edge .edge-hit").click({ force: true });
-    await page.getByRole("button", { name: "Probability law for eruptions →", exact: true }).click();
+    await page.getByRole("button", { name: "Choose eruptions’s law", exact: true }).click();
   };
   await defineLaw();
   await expect(page.getByLabel("Variable eruptions", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
   // Re-clicking the same target must reopen a manually collapsed editor too.
-  await page.getByText("Probability law", { exact: true }).click();
+  await page.getByText("Model law", { exact: true }).click();
   await defineLaw();
   await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
   await expect(page.getByText("double-click canvas to add variable")).toBeVisible();
@@ -77,7 +77,8 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(page.getByText("eruptions | waiting ~ Normal · identity")).toBeVisible();
 
   await page.locator(".react-flow__edge").first().click({ force: true });
-  await expect(page.getByText("term in eruptions’s predictor")).toBeVisible();
+  await expect(page.locator(".connection-editor mark")).toContainText("waiting");
+  await page.locator(".connection-editor .sem-form > summary").click();
   await expect(page.getByLabel(/statistical basis/)).toHaveValue("linear");
 
   await waiting.click();

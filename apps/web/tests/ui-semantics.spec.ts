@@ -44,8 +44,8 @@ test("a hand-built arrow is immediate, editable, and reversible", async ({ page 
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: "Choose relation meaning" })).toHaveCount(0);
   const connection = page.locator(".connection-editor");
-  await expect(connection.getByLabel("function V to V1")).toBeVisible();
-  await expect(connection.getByRole("button", { name: "coefficient: 1; edit", exact: true })).toBeVisible();
+  await expect(connection.locator(".sem-form > summary")).toBeVisible();
+  await expect(connection.locator(".sem-parameter > summary")).toHaveText("β1");
   await expect(connection.getByLabel("Arrow meaning")).toBeHidden();
 
   // Drawing and installing the default mechanism are one undo operation.
@@ -55,10 +55,9 @@ test("a hand-built arrow is immediate, editable, and reversible", async ({ page 
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.locator(".react-flow__edge .edge-hit").dispatchEvent("pointerdown");
-  await connection.getByRole("button", { name: "coefficient: 1; edit", exact: true }).click();
-  await connection.getByRole("spinbutton", { name: "coefficient", exact: true }).fill("3");
-  await connection.getByRole("button", { name: "Done", exact: true }).click();
-  await connection.getByRole("button", { name: "Commit & simulate", exact: true }).click();
+  await connection.locator(".sem-parameter > summary").click();
+  await connection.getByRole("spinbutton", { name: / β$/ }).fill("3");
+  await connection.getByRole("button", { name: "Apply parameters", exact: true }).click();
   await connection.locator(".edge-causal-ledger > summary").click();
   await connection.getByLabel("Arrow meaning").selectOption("generation");
   const storedMeaning = () => page.evaluate(() => {
@@ -73,18 +72,18 @@ test("a hand-built arrow is immediate, editable, and reversible", async ({ page 
   await nodes.nth(0).click({ force: true });
   await nodes.nth(1).click({ force: true });
   await expect(connection.getByLabel("Arrow meaning")).toHaveValue("generation");
-  await expect(connection.getByRole("button", { name: "coefficient: 3; edit", exact: true })).toBeVisible();
+  await expect(connection.locator(".sem-parameter > summary")).toHaveText("β3");
   await connection.getByLabel("Arrow meaning").selectOption("diagram");
   await expect.poll(storedMeaning).toEqual({ kind: "structural_only", causal: true });
   await expect(connection.getByLabel("function V to V1")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(connection.getByLabel("Arrow meaning")).toHaveValue("generation");
-  await expect(connection.getByRole("button", { name: "coefficient: 3; edit", exact: true })).toBeVisible();
+  await expect(connection.locator(".sem-parameter > summary")).toHaveText("β3");
   await connection.getByLabel("Arrow meaning").selectOption("both");
   await expect.poll(storedMeaning).toEqual({ kind: "equation", causal: true });
   await page.reload();
   await page.locator(".react-flow__edge .edge-hit").dispatchEvent("pointerdown");
-  await expect(connection.getByRole("button", { name: "coefficient: 3; edit", exact: true })).toBeVisible();
+  await expect(connection.locator(".sem-parameter > summary")).toHaveText("β3");
   await connection.locator(".edge-causal-ledger > summary").click();
   await expect(connection.getByLabel("Arrow meaning")).toHaveValue("both");
 

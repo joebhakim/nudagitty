@@ -1062,6 +1062,31 @@ button.prov-chip { cursor: pointer; }
 .statistical-relation-editor { margin-bottom: 2px; border-color: #c9b6e6; background: #fbf9fe; }
 .statistical-relation-editor .field { grid-template-columns: minmax(82px, auto) minmax(0, 1fr); align-items: center; }
 
+/* The edge is one term in the SEM. Closed rows have a single, compact line. */
+.connection-editor > .selection-editor-body { gap: 6px; }
+.sem-relation-editor { display: grid; gap: 4px; min-width: 0; }
+.sem-equation { white-space: normal; overflow-wrap: anywhere; line-height: 1.65; }
+.sem-equation mark { color: #4e3475; background: #e4d6f6; border-radius: 3px; padding: 1px 3px; box-decoration-break: clone; }
+.sem-equation button { padding: 0 2px; border: 0; border-bottom: 1px dotted currentColor; background: transparent; color: inherit; font: inherit; }
+.sem-row, .connection-editor .sem-row.edge-causal-ledger { min-width: 0; margin: 0; padding: 0; border: 1px solid #ded7e8; border-radius: 5px; background: #fbf9fe; }
+.sem-row > summary, .connection-editor .sem-row > summary { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 28px; padding: 3px 7px; list-style: none; cursor: pointer; font-size: 11px; line-height: 20px; }
+.sem-row > summary::-webkit-details-marker { display: none; }
+.sem-row > summary::before { content: "▸"; color: #8b769f; }
+.sem-row[open] > summary::before { content: "▾"; }
+.sem-row > summary > span, .connection-editor .sem-row > summary > span { font-size: 11px; font-weight: 500; color: var(--text); text-transform: none; }
+.sem-row > summary > span:last-child:not(:first-of-type) { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.sem-row > summary small { font-size: 10px; }
+.sem-row-content, .sem-row > .compact-parameter { padding: 6px 8px 8px; display: grid; gap: 6px; }
+.sem-row-content select, .sem-row-content input { width: 100%; min-width: 0; font-size: 11px; padding: 4px 6px; }
+.sem-row-content .field { margin: 0; grid-template-columns: minmax(0, 1fr) 70px; align-items: center; gap: 6px; font-size: 11px; }
+.compact-parameter { border-top: 1px solid #eee8f4; }
+.compact-parameter .stat-parameter-heading select { max-width: 160px; font-size: 11px; }
+.compact-parameter .stat-starting-value { font-size: 11px; color: var(--muted); }
+.compact-parameter .stat-starting-value > summary { cursor: pointer; }
+.compact-parameter .stat-starting-value[open] .stat-parameter-values { margin-top: 5px; }
+.sem-relation-editor .generation-fit { justify-self: start; margin: 4px 0 2px; font-size: 11px; padding: 6px 10px; }
+.connection-editor .sem-row.edge-causal-ledger > :not(summary) { margin: 6px 8px 8px; }
+
 /* Observed-column attachment — a stated fact, separate from generation source and learned dependence. */
 .marginal-row { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; font-size: 12px; line-height: 1.4; flex-wrap: wrap; }
 .generation-source { display: grid; gap: 4px; margin: 2px 0 10px; }
