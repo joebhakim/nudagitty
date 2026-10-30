@@ -6,32 +6,13 @@ import type {
   ParameterRealizationPolicy,
   StatisticalModelIntent
 } from "@nudagitty/core";
-import { applyDgpCommand, bindInferenceRun, compileGraphInference, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood, measurementModelCandidate, runInference } from "@nudagitty/core";
+import { applyDgpCommand, bindInferenceRun, compileGraphInference, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood, measurementModelCandidate } from "@nudagitty/core";
 import { Check, FlaskConical, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { InferenceWorkerMessage } from "../../app/workers/inference.worker";
+import { runInferenceTask } from "./runInferenceTask";
 import { PredictiveHistogram } from "./PredictiveHistogram";
 import { MeasurementModelReview, MeasurementLatentEstimates } from "./MeasurementModelReview";
 import { listInferenceResults, saveInferenceResult } from "./runStore";
-
-async function runOffThread(request: InferenceRequest): Promise<InferenceResponse> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("../../app/workers/inference.worker.ts", import.meta.url), { type: "module" });
-    const timer = window.setTimeout(() => { worker.terminate(); reject(new Error("Inference worker timed out.")); }, 120_000);
-    worker.onmessage = (event: MessageEvent<InferenceWorkerMessage>) => {
-      window.clearTimeout(timer);
-      worker.terminate();
-      event.data.ok ? resolve(event.data.response) : reject(new Error(event.data.error));
-    };
-    worker.onerror = (event) => {
-      event.preventDefault();
-      window.clearTimeout(timer);
-      worker.terminate();
-      reject(new Error(event.message || "Inference worker failed."));
-    };
-    worker.postMessage(request);
-  });
-}
 
 export function GraphInferencePanel(props: {
   document: ModelDocument;
@@ -112,12 +93,7 @@ export function GraphInferencePanel(props: {
       compatibilitySignature: compilation.value.compatibilitySignature
     };
     try {
-      let result: InferenceResponse;
-      try { result = await runOffThread(request); }
-      catch (workerError) {
-        console.warn("Inference worker unavailable; using same-thread fallback.", workerError);
-        result = runInference(request);
-      }
+      const result = await runInferenceTask(request);
       const artifact = createInferenceRunArtifact(result.run, result.latentTrajectories);
       await saveInferenceResult({ id: result.run.id, modelTitle: props.document.title, response: result, artifact });
       setResponse(result);
