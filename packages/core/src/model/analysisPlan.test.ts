@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createNode } from "../graph/index";
+import { legacyComputationDocument } from "../compatibility/computationDocument";
+import { createModelDocument } from "./document";
 import type { GraphModel } from "../graph/types";
 import {
   analysisIntentFromLegacyGraph,
@@ -24,6 +26,19 @@ function graph(): GraphModel {
 }
 
 describe("analysis intent", () => {
+  it("leaves an unspecified causal question empty and displays only declared endpoint roles", () => {
+    const document = createModelDocument(stripLegacyAnalysisRoles(graph()));
+    const project = () => legacyComputationDocument(document).graph;
+    expect(project().nodes.every(node => !node.roles.exposure && !node.roles.outcome)).toBe(true);
+    document.analysis = withQuestionMembership(document.analysis, "Y", "outcome", true);
+    expect(project().nodes.find(node => node.id === "Y")?.roles.outcome).toBe(true);
+    expect(project().nodes.every(node => !node.roles.exposure)).toBe(true);
+    document.analysis = withQuestionMembership(document.analysis, "X", "exposure", true);
+    expect(project().nodes.find(node => node.id === "X")?.roles.exposure).toBe(true);
+    document.analysis = withQuestionMembership(document.analysis, "Y", "outcome", false);
+    expect(project().nodes.every(node => !node.roles.outcome)).toBe(true);
+  });
+
   it("builds the cross-product of candidate endpoints without self-questions", () => {
     let intent = analysisIntentFromLegacyGraph(graph());
     intent = withQuestionMembership(intent, "M", "exposure", true);

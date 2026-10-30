@@ -1,5 +1,35 @@
 import { expect, test } from "@playwright/test";
 
+test("imported readings have no implicit outcome or causal-path highlight", async ({ page }) => {
+  await page.goto("/workbench");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "Import data (CSV → nodes)" }).click();
+  await page.locator(".import-builtin-row").filter({ hasText: "Two thermometers" }).click();
+  const a = page.locator('.react-flow__node[data-id="thermometer_A"]');
+  const b = page.locator('.react-flow__node[data-id="thermometer_B"]');
+  const neutralReadings = async () => {
+    for (const node of [a, b]) {
+      await expect(node.locator("circle.node-base")).toHaveCount(1);
+      await expect(node.locator(".node-base")).toHaveCSS("fill", "rgb(255, 255, 255)");
+      await expect(node.locator(".flow-graph-node")).not.toHaveClass(/outcome|exposure|ancestor/);
+    }
+  };
+  await neutralReadings();
+  for (const node of [a, b]) {
+    await node.click();
+    await expect(page.getByRole("checkbox", { name: "outcome", exact: true })).not.toBeChecked();
+  }
+  await a.click();
+  await page.getByRole("checkbox", { name: "outcome", exact: true }).check();
+  await expect(a.locator("rect.node-base")).toHaveCount(1);
+  await expect(b.locator("circle.node-base")).toHaveCount(1);
+  await expect(a.locator(".node-base")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await page.getByRole("checkbox", { name: "outcome", exact: true }).uncheck();
+  await neutralReadings();
+  await page.reload();
+  await neutralReadings();
+});
+
 test("fits paired measurements, preserves observations, and makes calibration edits reversible", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/examples/two-thermometers");

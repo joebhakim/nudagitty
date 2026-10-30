@@ -1,7 +1,7 @@
 import { edgeKey, interceptKey, noiseKey } from "../fit/keys";
 import { defaultEdgeMechanism, normalizeVariableModel } from "../graph/index";
 import type { AnalysisQuestion } from "../model/analysisPlan";
-import { defaultAnalysisQuestion, normalizeAnalysisIntent, projectAnalysisIntentToGraph } from "../model/analysisPlan";
+import { defaultAnalysisQuestion, normalizeAnalysisIntent, projectAnalysisIntentToGraph, projectQuestionSpaceToGraph } from "../model/analysisPlan";
 import type { ModelDocument, ParameterRef } from "../model/types";
 import { parameterRefKey } from "../model/types";
 import { lowerResolvedDgp } from "../resolution/lowerResolvedDgp";
@@ -49,10 +49,10 @@ function project(document: ModelDocument, includeLegacyAuthority: boolean, reque
     } : {})
   };
   const analysis = normalizeAnalysisIntent(document.analysis, lowered.graph);
-  const question = requestedQuestion ?? defaultAnalysisQuestion(analysis, lowered.graph);
+  const question = requestedQuestion ?? defaultAnalysisQuestion(analysis);
   const graph = question
     ? projectAnalysisIntentToGraph(lowered.graph, analysis, question, Object.keys(document.scenario.selections))
-    : lowered.graph;
+    : projectQuestionSpaceToGraph(lowered.graph, analysis);
   return {
     schemaVersion: 2,
     id: document.id,

@@ -165,6 +165,10 @@ export function App() {
     () => ({ treatments: [focusedPair.x], outcome: focusedPair.y }),
     [focusedPair.x, focusedPair.y]
   );
+  // A fallback plot pair is not a user-specified causal question.
+  const hasFocusedQuestion = authoringDocument.analysis.questionSpace.exposureCandidates.includes(focusedPair.x)
+    && authoringDocument.analysis.questionSpace.outcomeCandidates.includes(focusedPair.y)
+    && focusedPair.x !== focusedPair.y;
   const focusedCausalScope = useMemo(() => authoringDocument.metadata.causal.completeFor.find((scope) =>
     scope.treatments.length === focusedQuestion.treatments.length &&
     scope.treatments.every((id) => focusedQuestion.treatments.includes(id)) &&
@@ -176,8 +180,8 @@ export function App() {
   // Temporary public-type bridge for estimator/output modules. It contains resolved execution, never v2
   // pins/authored authority; all live authoring and provenance queries read authoringDocument directly.
   const document = useMemo(
-    () => legacyComputationDocument(authoringDocument, focusedQuestion),
-    [authoringDocument, focusedQuestion]
+    () => legacyComputationDocument(authoringDocument, hasFocusedQuestion ? focusedQuestion : undefined),
+    [authoringDocument, focusedQuestion, hasFocusedQuestion]
   );
   const history = useWorkbenchStore((state) => state.history);
   const future = useWorkbenchStore((state) => state.future);

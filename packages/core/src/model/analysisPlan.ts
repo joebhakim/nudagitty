@@ -76,9 +76,8 @@ export function analysisQuestions(intent: AnalysisIntent): AnalysisQuestion[] {
   return questions;
 }
 
-export function defaultAnalysisQuestion(intent: AnalysisIntent, graph: GraphModel): AnalysisQuestion | null {
-  return analysisQuestions(intent)[0]
-    ?? fallbackQuestion(graph);
+export function defaultAnalysisQuestion(intent: AnalysisIntent): AnalysisQuestion | null {
+  return analysisQuestions(intent)[0] ?? null;
 }
 
 export function analysisPlanForQuestion(intent: AnalysisIntent, question: AnalysisQuestion, graph: GraphModel): AnalysisPlan {
@@ -370,12 +369,6 @@ function renameViewNode(view: AnalysisView, oldId: string, newId: string): Analy
   };
   if (view.kind === "instrumental") return { ...view, instrument: view.instrument === oldId ? newId : view.instrument };
   return view;
-}
-
-function fallbackQuestion(graph: GraphModel): AnalysisQuestion | null {
-  const ids = graph.nodes.map((node) => node.id);
-  if (ids.length < 2 || !ids[0] || !ids[1]) return null;
-  return { treatments: [ids[0]], outcome: ids[1] };
 }
 
 function normalizeIds(raw: unknown, allowed: ReadonlySet<string>): string[] {
