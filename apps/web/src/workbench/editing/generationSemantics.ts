@@ -1,5 +1,12 @@
 import { defaultResponseLaw } from "@nudagitty/core";
-import type { NodeResponseLaw, VariableModel } from "@nudagitty/core";
+import type { EditableStatisticalFamily, NodeResponseLaw, VariableModel } from "@nudagitty/core";
+
+/** The likelihood editor and SEM generator use different names for these same laws. */
+export const STATISTICAL_FAMILY_BY_RESPONSE: Record<string, EditableStatisticalFamily | undefined> = {
+  normal: "normal", student_t: "student_t", laplace: "laplace", lognormal: "lognormal",
+  bernoulli_logit: "bernoulli_logit", poisson: "poisson_log", gamma: "gamma_log_mean",
+  exponential: "exponential_log_mean", beta: "beta_logit_mean", normal_mixture: "normal_mixture"
+};
 
 export type ResponseFamily = VariableModel["valueType"];
 

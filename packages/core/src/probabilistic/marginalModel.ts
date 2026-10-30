@@ -58,7 +58,6 @@ export function inspectMarginalModel(document: ModelDocument, nodeId: string) {
   else if (source?.kind === "distribution_source" || (!source && document.dgp.nodeSources[nodeId]?.kind === "copula")) reason = "This variable belongs to a joint source. Edit it in Distribution sources.";
   else if (bindings.some(b => b.factorIds.some(id => id !== factor?.id)) || Object.values(model?.factors ?? {}).some(f => f.nodeId !== nodeId && [...parameterIds(model, f.distribution)].some(id => ids.has(id)))) reason = "This law shares a fit or parameters with other variables. Use Fit model to edit them together.";
   else if (factor && !factor.form) reason = "This variable has a custom probability law. Edit it in Fit model.";
-  else if (!families.length) reason = "Use the existing model editor for this variable kind.";
   const signature = fingerprint({ documentId: document.id, nodeId, kind: node?.variable.valueType, latent: node?.roles.latent,
     attachment, dataset, factor, parameters, parentEdges, source, bindings, nodeSource: document.dgp.nodeSources[nodeId],
     equation: document.dgp.nodeEquations[nodeId] });

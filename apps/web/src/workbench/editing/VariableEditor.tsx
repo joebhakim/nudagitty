@@ -649,19 +649,12 @@ export function VariableEditor(props: {
   const compact = marginal.reason === null;
   const activeSource = props.intent.scenario.valueSources?.[node.id];
   const equationActive = activeSource?.kind === "equation" || !activeSource && props.intent.dgp.nodeSources[node.id]?.kind === "equation";
-  const showMarginal = compact && !equationActive;
   const setCompactSource = (value: string) => {
     const latest = useWorkbenchStore.getState();
-    if (value === "equation") {
-      const authored = applyDgpCommand(latest.document, { kind: "use_equation", nodeId: node.id });
-      if (!authored.ok) return;
-      const result = applyDgpCommand(authored.document, { kind: "set_scenario_value_source", nodeId: node.id, source: { kind: "equation" } });
-      if (result.ok) latest.commit(result.document);
-      return;
-    }
     const info = inspectMarginalModel(latest.document, node.id);
     const source = value === "empirical"
       ? { kind: "preserve_rows" as const, attachmentId: info.attachment!.id }
+      : !info.factor && latest.document.dgp.nodeSources[node.id]?.kind === "equation" ? { kind: "equation" as const }
       : !info.factor ? { kind: "preserve_rows" as const, attachmentId: info.attachment!.id }
       : info.binding ? { kind: "fitted_model" as const, factorId: info.factor!.id }
       : info.currentModel?.parameters.every(p => p.fixed !== undefined) ? { kind: "statistical_model" as const, factorId: info.factor!.id }
@@ -671,11 +664,10 @@ export function VariableEditor(props: {
   };
   const compactSourceControl = <label className="generation-source compact-source-row"><span>Generate from</span>
     <select aria-label={`${node.id} generation source`}
-      value={equationActive ? "equation" : activeSource?.kind === "fitted_model" || activeSource?.kind === "statistical_model" ? "model" : "empirical"}
+      value={equationActive || activeSource?.kind === "fitted_model" || activeSource?.kind === "statistical_model" ? "model" : "empirical"}
       onChange={event => setCompactSource(event.target.value)}>
       <option value="empirical">Observed rows</option>
-      {(marginal.binding || marginal.currentModel?.parameters.every(p => p.fixed !== undefined) || activeSource?.kind === "statistical_model") && <option value="model">Model</option>}
-      <option value="equation">Equation</option>
+      {(marginal.binding || marginal.currentModel?.parameters.every(p => p.fixed !== undefined) || activeSource?.kind === "statistical_model" || !marginal.factor && props.intent.dgp.nodeSources[node.id]?.kind === "equation") && <option value="model">Model</option>}
     </select>
   </label>;
   const renderGeneration = () => {
@@ -692,6 +684,9 @@ export function VariableEditor(props: {
     const generationMode = compact && scenarioSource?.kind === "equation" ? "independent" : nodeGenerationMode(props.intent, node.id);
     const usesObservedRows = generationMode === "empirical";
     const generates = generationMode === "independent" || generationMode === "conditional";
+    // The older regression fitter is not a likelihood fitter for every SEM response law.
+    const equationFittingAvailable = mechanism.response?.kind === "normal" ||
+      mechanism.response?.kind === "bernoulli" && mechanism.response.probability === "logit";
     const parentEdges = props.intent.graph.edges
       .filter((edge) => edge.target === node.id && edge.kind === "directed" &&
         props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
@@ -731,7 +726,7 @@ export function VariableEditor(props: {
     return (
       <div className="selection-editor-block generation-block">
         {!compact && <div className="generation-head"><strong>Model</strong></div>}
-        {!compact && !distributionSource && <details ref={probabilityLawRef} open><summary>Probability law</summary><GraphFactorEditor
+        {!compact && !distributionSource && (marginal.factor || !generates) && <details ref={probabilityLawRef} open><summary>Model law</summary><GraphFactorEditor
           document={props.intent}
           node={node}
           defaultMean={state?.empirical.mean ?? undefined}
@@ -752,7 +747,7 @@ export function VariableEditor(props: {
           </label>
         )}
 
-        {compact && (factorSource || scenarioRowSource || usesObservedRows) ? null : distributionSource ? <div className="generation-regime-card">
+        {marginal.factor && !distributionSource || compact && (factorSource || scenarioRowSource || usesObservedRows) ? null : distributionSource ? <div className="generation-regime-card">
           <strong>Fitted distribution source</strong>
           <p>{sourceFamilyLabel(distributionSource.fit.family)} · {distributionSource.members.map(m => m.column).join(" · ")}</p>
           <p>Generated jointly from fitted parameters. Observed rows stay attached. Inspect, refit or restore the previous source using <b>Distribution sources</b>.</p>
@@ -803,6 +798,7 @@ export function VariableEditor(props: {
               document={props.intent}
               mechanism={mechanism}
               isData={isData}
+              fittingAvailable={equationFittingAvailable}
               parents={parentEdges}
               onMechanism={props.onMechanism}
               onCoefficient={props.onCoefficient}
@@ -811,7 +807,8 @@ export function VariableEditor(props: {
               onUnlearnNumber={props.onUnlearnNumber}
               onResponseLaw={(family, law) => props.onResponseLaw(node.id, family, law)}
             />
-            {isData && generates && parentEdges.length > 0 && (!allFitted || needsRefit) && (
+            {!equationFittingAvailable && <p className="muted">Fitting not implemented. Set parameters manually.</p>}
+            {equationFittingAvailable && isData && generates && parentEdges.length > 0 && (!allFitted || needsRefit) && (
               <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>
                 {needsRefit ? "Refit with current graph →" : "Fit all from data →"}
               </button>
@@ -833,7 +830,7 @@ export function VariableEditor(props: {
       </div>
 
       <div className="selection-editor-body">
-        {showMarginal && <MarginalModelEditor key={`${props.intent.id}:${node.id}`} document={props.intent} nodeId={node.id} onUseEquation={() => setCompactSource("equation")} />}
+        {compact && <MarginalModelEditor key={`${props.intent.id}:${node.id}`} document={props.intent} nodeId={node.id} />}
         <FamilyGuardrail
           document={props.document}
           nodeId={node.id}
@@ -842,8 +839,7 @@ export function VariableEditor(props: {
           onAddIndicator={props.onAddIndicator}
           onAddDummies={props.onAddDummies}
         />
-        {!showMarginal && renderGeneration()}
-        {compact && equationActive && <button type="button" className="sem-other-forms" onClick={() => setCompactSource("model")}>Distribution fitting…</button>}
+        {!compact && renderGeneration()}
         {props.distribution && <details className="output-box editor-section node-data-details">
           <summary><strong>Data and histogram</strong></summary>
           <NodeDistributionDetails view={props.distribution} variable={variable} />

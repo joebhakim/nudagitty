@@ -41,8 +41,6 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   await page.locator(".node-scenario-section > summary").click();
   await page.getByLabel("thermometer_A generation source", { exact: true }).selectOption("empirical");
   await expect(a).not.toHaveAttribute("data-model-mean", /\d/);
-  await page.getByLabel("thermometer_A generation source", { exact: true }).selectOption("equation");
-  await expect(a).toHaveAttribute("data-model-mean", "0");
   await page.getByLabel("thermometer_A generation source", { exact: true }).selectOption("model");
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   await page.locator(".node-scenario-section > summary").click();
@@ -84,13 +82,29 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   await expect(a.locator("title")).toContainText(observedA);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(editor.getByText("Fitted", { exact: true })).toBeVisible();
-  await editor.getByRole("button", { name: "Other SEM forms…", exact: true }).click();
-  await expect(page.getByLabel("Response law", { exact: true })).toBeVisible();
+  await editor.getByRole("combobox").selectOption("uniform");
+  await expect(editor.getByText("Fitting not implemented. Set parameters manually.", { exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: /Fit to data|Refit|Fit replacement/ })).toHaveCount(0);
+  await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   await expect(page.locator(".node-scenario-section")).not.toHaveAttribute("open");
-  await page.getByLabel("Response law", { exact: true }).selectOption("uniform");
-  await expect(page.locator(".eq-body")).toContainText("half-width");
-  await page.getByRole("button", { name: "Distribution fitting…", exact: true }).click();
+  await expect(editor.locator(".eq-body")).toContainText("half-width");
+  await editor.getByRole("button", { name: "Apply parameters" }).click();
+  await expect(editor.getByRole("combobox")).toHaveValue("uniform");
+  await expect(a).toHaveAttribute("data-model-mean", /\d/);
+  expect(Number(await a.getAttribute("data-model-mean"))).toBeLessThan(0.5);
+  await expect(a.locator("title")).toContainText(observedA);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(editor.getByRole("combobox")).toHaveValue("normal");
+  await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   expect(await estimate("Mean")).toBeCloseTo(average, 3);
+  await expect(a.locator("title")).toContainText(observedA);
+
+  // The same chooser can change the variable kind without changing the attached observations.
+  await editor.getByRole("combobox").selectOption("lognormal");
+  await editor.getByRole("button", { name: "Fit replacement" }).click();
+  await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+  const logMean = values.reduce((sum, value) => sum + Math.log(value), 0) / values.length;
+  expect(await estimate("Log mean")).toBeCloseTo(logMean, 3);
   await expect(a.locator("title")).toContainText(observedA);
 });
 

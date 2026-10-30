@@ -10,8 +10,7 @@ import type {
 } from "@nudagitty/core";
 import { normalizeVariableModel, parameterAuthorityForRef } from "@nudagitty/core";
 import { useEffect, useRef, useState } from "react";
-import type { ResponseLawOption } from "./generationSemantics";
-import { responseLawId, responseLawOptionsByFamily } from "./generationSemantics";
+import { responseLawId, responseLawOption, responseLawOptionsByFamily, STATISTICAL_FAMILY_BY_RESPONSE } from "./generationSemantics";
 
 // The generation block rendered as the node's REAL structural equation. The generative form is the thing
 // worth teaching (a binary node is a logistic; a two-part outcome is a gate × an exp()), so we show it
@@ -46,7 +45,7 @@ function fmt(v: number | null): string {
 
 /** A number in the equation + its popover — the single affordance for that number. */
 function NumberCell(props: {
-  value: number | null; state: DepState; editable: boolean; isData: boolean;
+  value: number | null; state: DepState; editable: boolean; isData: boolean; fittingAvailable?: boolean;
   onValue: (v: number) => void; onState: (s: DepState) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -91,6 +90,8 @@ function NumberCell(props: {
               <span className="eq-pop-label">how it&rsquo;s set</span>
               {STATES.map((s) => (
                 <button type="button" key={s}
+                  disabled={s === "fitted" && props.fittingAvailable === false}
+                  title={s === "fitted" && props.fittingAvailable === false ? "Fitting not implemented" : undefined}
                   className={`eq-pop-state st-${s}${s === props.state ? " active" : ""}`}
                   onClick={() => { props.onState(s); setOpen(false); }}>
                   <span className="eq-pop-glyph">{STATE_GLYPH[s]}</span>
@@ -119,6 +120,7 @@ function ResponseParameters(props: {
   law: NodeResponseLaw;
   nodeId: string;
   isData: boolean;
+  fittingAvailable?: boolean;
   stateOf: (ref: ParameterRef) => DepState;
   setState: (ref: ParameterRef) => (state: DepState) => void;
   onLaw: (law: NodeResponseLaw) => void;
@@ -126,7 +128,7 @@ function ResponseParameters(props: {
   const fitted = (symbol: string, meaning: string, value: number, parameter: NodeResponseParameter, update: (value: number) => NodeResponseLaw) => {
     const ref: ParameterRef = { kind: "node_response", nodeId: props.nodeId, parameter };
     return <div className="eq-term eq-parameter"><span className="eq-lead">{symbol} =</span>
-      <NumberCell value={value} state={props.stateOf(ref)} editable isData={props.isData}
+      <NumberCell value={value} state={props.stateOf(ref)} editable isData={props.isData} fittingAvailable={props.fittingAvailable}
         onValue={(next) => props.onLaw(update(next))} onState={props.setState(ref)} />
       <span className="eq-parameter-meaning">{meaning}</span>
     </div>;
@@ -148,19 +150,18 @@ function ResponseParameters(props: {
   return null;
 }
 
-function ResponseLawPicker(props: { value: NodeResponseLaw; onChange: (option: ResponseLawOption) => void }) {
+export function ModelLawPicker(props: { value: string; label?: string; disabled?: boolean; includeMixture?: boolean; onChange: (id: string) => void }) {
   const rhs = (equation: string) => equation
     .replace(/^Y\s*/, "")
     .replace(/^P\(Y\s*/, "P(· ");
   return (
-    <select className="response-law-select" aria-label="Response law" value={responseLawId(props.value)}
-      onChange={(event) => {
-        const option = responseLawOptionsByFamily().flatMap((group) => group.options).find((candidate) => candidate.id === event.target.value);
-        if (option) props.onChange(option);
-      }}>
+    <select className="response-law-select" aria-label={props.label ?? "Response law"} value={props.value} disabled={props.disabled}
+      onChange={(event) => props.onChange(event.target.value)}>
+      <option value="" disabled>Choose…</option>
       {responseLawOptionsByFamily().map((group) => (
         <optgroup label={group.label} key={group.family}>
-          {group.options.map((option) => <option value={option.id} key={option.id}>{rhs(option.equation)}</option>)}
+          {group.options.map((option) => <option value={option.id} key={option.id}>{rhs(option.equation)}{!STATISTICAL_FAMILY_BY_RESPONSE[option.id] ? " · fitting not implemented" : ""}</option>)}
+          {group.family === "continuous" && props.includeMixture && <option value="normal_mixture">Two-component Normal mixture</option>}
         </optgroup>
       ))}
     </select>
@@ -173,6 +174,8 @@ export function EquationBlock(props: {
   mechanism: NodeMechanism;
   isData: boolean;
   parents: ParentTerm[];
+  hideLawPicker?: boolean;
+  fittingAvailable?: boolean;
   onMechanism: (id: string, patch: Partial<NodeMechanism>) => void;
   onCoefficient: (edge: GraphEdge, coefficient: number) => void;
   onPinNumber: (ref: ParameterRef) => void;
@@ -216,7 +219,7 @@ export function EquationBlock(props: {
               onValue={(v) => props.onMechanism(node.id, { response: { ...law, gate: { intercept: v, coefficients: gate.coefficients } } as NodeResponseLaw })}
               onState={() => {}} />;
           })()
-          : <NumberCell value={mechanism.intercept} state={stateOf(interceptRef)} editable isData={isData}
+          : <NumberCell value={mechanism.intercept} state={stateOf(interceptRef)} editable isData={isData} fittingAvailable={props.fittingAvailable}
               onValue={(v) => props.onMechanism(node.id, { intercept: v })}
               onState={setState(interceptRef)} />}
       </div>
@@ -250,6 +253,7 @@ export function EquationBlock(props: {
           <div className={`eq-term${off ? " is-off" : ""}${derived ? " is-derived" : ""}`} key={p.edge.id}>
             <span className="eq-lead eq-op">+</span>
             <NumberCell value={off ? null : value} state={cellState}
+              fittingAvailable={props.fittingAvailable}
               editable={!off && !derived && !gateFitted} isData={isData}
               onValue={(v) => (forGate ? setGateCoef(p.edge.source, v) : props.onCoefficient(p.edge, v))}
               onState={derived ? () => {} : setState(p.ref)} />
@@ -285,7 +289,10 @@ export function EquationBlock(props: {
     <div className="eq-body">
       <div className="eq-term eq-shape-row">
         <span className="node-name">{node.label || node.id}</span>
-        <ResponseLawPicker value={law} onChange={(option) => props.onResponseLaw(option.family, option.law)} />
+        {props.hideLawPicker ? <code>{responseLawOption(law)?.equation.replace(/^Y/, "")}</code> : <ModelLawPicker value={responseLawId(law)} onChange={id => {
+          const option = responseLawOptionsByFamily().flatMap(group => group.options).find(option => option.id === id)!;
+          props.onResponseLaw(option.family, option.law);
+        }} />}
       </div>
 
       {law.kind === "two_part" && gate && (
@@ -299,7 +306,7 @@ export function EquationBlock(props: {
       )}
 
       {terms("η", false)}
-      <ResponseParameters law={law} nodeId={node.id} isData={isData} stateOf={stateOf} setState={setState}
+      <ResponseParameters law={law} nodeId={node.id} isData={isData} fittingAvailable={props.fittingAvailable} stateOf={stateOf} setState={setState}
         onLaw={(response) => props.onMechanism(node.id, { response })} />
     </div>
   );

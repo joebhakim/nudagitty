@@ -21,6 +21,5 @@
 .stat-equation-parameter .eq-pop { width: 210px; max-width: 60vw; }
 .stat-equation-parameter .stat-parameter-row { margin: 0; padding: 4px; }
 .stat-equation-body .eq-parent-link { text-align: left; white-space: normal; }
-.sem-other-forms { justify-self: start; font-size: 11px; background: transparent; border: 0; color: var(--muted); padding: 2px 0; }
 
 .stat-equation-body .eq-term > .eq-cell { flex: 0 0 auto; text-align: left; }

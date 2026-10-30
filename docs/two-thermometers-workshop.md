@@ -33,17 +33,18 @@ shows `?` until fitted; fixed and fitted values are labeled. Click a parameter t
 set its starting value or hold it fixed. If every parameter is fixed, **Apply
 parameters** creates a specified model without an estimation run. The large
 histogram, causal roles and scenario controls remain collapsed.
-The chooser offers the existing fitting families compatible with the variable kind.
+One model-law chooser includes the SEM forms and the two-component Normal mixture.
+Forms without a fitting implementation say **Fitting not implemented** and allow
+manual parameter entry. Choosing a law also chooses its variable kind.
 
 Choosing a replacement distribution creates **Unfitted changes**. The previous
 model stays active until the replacement succeeds. **Discard changes** abandons the
 draft; one **Undo** restores the previous fitted model after an accepted replacement.
 Selecting another variable or closing its editor cancels an unfinished fit. Saved
-fits survive reload. **Scenario → Generate from** switches between observed rows,
-the accepted model, and an authored equation without altering the attached data.
-**Other SEM forms…** opens the existing SEM family and parameter editor in the main
-model section and activates that equation. **Distribution fitting…** returns to the
-probability-law editor, restoring its accepted model when available. Conditional
+fits survive reload. **Scenario → Generate from** switches between observed rows
+and the accepted model without altering the attached data. Manual-only replacements
+also remain drafts until **Apply parameters**; applying one replaces the old law
+and fit together, and Undo restores them. Conditional
 factor equations also show their incoming coefficients; clicking a parent opens
 its arrow, and **Fit this model** opens the existing joint fitting workflow.
 
