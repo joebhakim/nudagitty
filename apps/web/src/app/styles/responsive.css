@@ -182,7 +182,7 @@
     grid-column: 1 / -1;
     grid-row: 3;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(34px, 1fr));
     gap: 5px;
   }
 
@@ -194,7 +194,12 @@
   }
 
   .toolbar[aria-label="Model actions"] .icon-button {
-    grid-row: 2;
+    min-width: 0;
+  }
+
+  .toolbar[aria-label="Model actions"] .fit-model-button {
+    grid-column: span 3;
+    min-width: 0;
   }
 
   .mode-toggle {

@@ -92,6 +92,7 @@ test("a hand-built arrow is immediate, editable, and reversible", async ({ page 
   await nodes.nth(1).click({ force: true });
   const editor = page.locator(".editor-column");
   await expect(editor.getByLabel("Response law")).toBeVisible();
+  await editor.locator(".node-data-details > summary").click();
   const distribution = editor.getByRole("region", { name: "Observed and model", exact: true });
   await expect(distribution).toBeVisible();
   await expect(distribution.locator(".node-observation-summary")).toContainText("No observed column attached");

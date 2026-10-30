@@ -1,4 +1,4 @@
-# Two thermometers: the smallest latent fitting workflow
+# Two thermometers: from imported data to a latent model
 
 Open **Examples → ML / data science → Two thermometers — latent model workshop**,
 or `/examples/two-thermometers`. This is the active dogfooding example; the
@@ -16,6 +16,33 @@ and drawing two arrows. It contains 160 fictional paired readings in °C, no
 temperature observations, no chosen probability laws, and no fitted parameters.
 Both arrows show `?`. The latent has no model values: adding a variable to a
 document containing data no longer implicitly generates Normal(0, 1) draws.
+
+## Start with the imported columns
+
+For the earlier checkpoint, use **New → Import data → Two thermometers**. Select
+thermometer A. The sidebar starts with **160 observations**, a distribution chooser,
+and **Fit to data**. Nothing is assumed until you choose a family.
+
+Choose **Normal → Fit to data**. Maximum likelihood estimates its marginal mean
+and SD from A's observed column. The result becomes A's model immediately; its
+canvas plot shows observations and model together. B and all recorded rows stay
+unchanged. This is a marginal fit because A has no model parents.
+
+The large histogram, causal roles and scenario controls are collapsed. **Parameters**
+lets you set starting values or fix individual parameters. If every parameter is
+fixed, **Apply parameters** creates a specified model without an estimation run.
+The chooser offers the existing fitting families compatible with the variable kind.
+
+Choosing a replacement distribution creates **Unfitted changes**. The previous
+model stays active until the replacement succeeds. **Discard changes** abandons the
+draft; one **Undo** restores the previous fitted model after an accepted replacement.
+Selecting another variable or closing its editor cancels an unfinished fit. Saved
+fits survive reload. **Scenario → Generate from** switches between observed rows,
+the accepted model, and an authored equation without altering the attached data.
+
+Conditional and latent fitting still use the existing **Fit model** workflow below.
+A variable with model parents, shared parameters, or a joint fit cannot be silently
+replaced with an independent marginal through this sidebar.
 
 ## Walk the states
 

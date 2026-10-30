@@ -1,0 +1,17 @@
+.marginal-model-editor { display: grid; gap: 10px; }
+.marginal-observations { color: var(--muted); font-size: 12px; }
+.marginal-family { margin: 0; }
+.marginal-family select { width: 100%; min-width: 0; }
+.marginal-draft-status { color: #966322; font-size: 11px; }
+.marginal-current { display: grid; gap: 7px; padding: 10px; background: #f0f6f3; border-radius: 5px; }
+.marginal-current > strong { font-size: 12px; }
+.marginal-current small { color: var(--muted); }
+.marginal-estimates { display: grid; gap: 6px; margin: 0; font-size: 12px; }
+.marginal-estimates > div { display: flex; justify-content: space-between; gap: 12px; }
+.marginal-estimates dd { margin: 0; font-variant-numeric: tabular-nums; }
+.marginal-fit-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.marginal-fit-actions > button { margin: 0; }
+.marginal-parameters > summary { cursor: pointer; font-weight: 600; font-size: 12px; }
+.marginal-parameters fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.marginal-error { margin: 0; padding: 8px; background: #fff1eb; color: #853c2f; font-size: 12px; }
+.node-data-details > .node-distribution-details { margin-top: 12px; }

@@ -14,6 +14,7 @@ import { EXAMPLES } from "@nudagitty/core";
 //   SHOT_NAME=edge-editor SHOT_SELECTOR=".connection-editor" npm run screenshots:responsive
 //
 // Env knobs: SHOT_NAME (file prefix), SHOT_EXAMPLE ("" to skip),
+// SHOT_DATASET (built-in import title), SHOT_FIT (marginal family), SHOT_NODE (node id),
 // SHOT_SELECT_NODE (0 to skip), SHOT_SELECTOR (one element instead
 // of the viewport), SHOT_FULLPAGE (1), SHOT_BASE_URL.
 
@@ -34,6 +35,9 @@ const SIZES = [
 ] as const;
 
 const SHOT = {
+  dataset: process.env.SHOT_DATASET ?? "",
+  fit: process.env.SHOT_FIT ?? "",
+  node: process.env.SHOT_NODE ?? "",
   name: process.env.SHOT_NAME ?? "responsive",
   example: process.env.SHOT_EXAMPLE ?? "Falling-cats",
   selectNode: process.env.SHOT_SELECT_NODE !== "0",
@@ -50,7 +54,13 @@ async function prepare(page: Page) {
   await page.goto(`${BASE_URL}${route}`);
   await expect(page.getByLabel("Editable causal graph")).toBeVisible();
 
-  if (SHOT.example && !exactExample) {
+  if (SHOT.dataset) {
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("button", { name: "Import data (CSV → nodes)" }).click();
+    await page.locator(".import-builtin-row").filter({ hasText: SHOT.dataset }).click();
+  }
+
+  if (!SHOT.dataset && SHOT.example && !exactExample) {
     await page.getByLabel("Examples", { exact: true }).click();
     await page.getByPlaceholder("Search examples — dose, longitudinal, outcomes…").fill(SHOT.example);
     await page.locator(".example-menu-popover").getByRole("menuitem").filter({ hasText: SHOT.example }).first().click();
@@ -59,8 +69,14 @@ async function prepare(page: Page) {
 
   if (SHOT.selectNode) {
     await page.getByRole("button", { name: "Fit View", exact: true }).click();
-    await page.locator(".react-flow__node").first().click();
+    await page.locator(SHOT.node ? `.react-flow__node[data-id="${SHOT.node}"]` : ".react-flow__node").first().click();
     await expect(page.locator(".selection-editor").first()).toBeVisible();
+    if (SHOT.fit) {
+      const editor = page.getByLabel("Distribution model", { exact: true });
+      await editor.getByRole("combobox").selectOption(SHOT.fit);
+      await editor.getByRole("button", { name: "Fit to data", exact: true }).click();
+      await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+    }
   }
   await expect(page.locator(".canvas-computation-status")).toHaveCount(0, { timeout: 20_000 });
   await page.evaluate(() => document.fonts.ready);

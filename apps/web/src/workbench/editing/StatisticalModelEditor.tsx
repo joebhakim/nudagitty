@@ -10,6 +10,7 @@ import type {
   StatisticalRelationIntent
 } from "@nudagitty/core";
 import {
+  marginalFamilies,
   addStatisticalRelation,
   replaceStatisticalFactorFamily,
   replaceStatisticalRelationBasis,
@@ -31,13 +32,9 @@ const FAMILY_LABELS: Record<EditableStatisticalFamily, string> = {
 };
 
 function allowedFamilies(node: GraphNode, hasRelations: boolean): EditableStatisticalFamily[] {
-  switch (node.variable.valueType) {
-    case "binary": return ["bernoulli_logit"];
-    case "count": return ["poisson_log"];
-    case "positive": return ["lognormal", "gamma_log_mean", "exponential_log_mean"];
-    case "proportion": return ["beta_logit_mean"];
-    default: return ["normal", "student_t", "laplace", ...(hasRelations ? [] : ["normal_mixture" as const])];
-  }
+  const families = marginalFamilies(node.variable.valueType);
+  return (families.length ? families : ["normal", "student_t", "laplace", "normal_mixture"] as EditableStatisticalFamily[])
+    .filter(family => !hasRelations || family !== "normal_mixture");
 }
 
 function parameterIds(factor: StatisticalFactorIntent): string[] {
@@ -104,8 +101,9 @@ function priorConstants(prior: NonNullable<ParameterSpec["prior"]>): Array<{ lab
   return [];
 }
 
-function ParameterEditor(props: {
+export function ParameterEditor(props: {
   parameter: ParameterSpec;
+  showPrior?: boolean;
   onChange: (model: StatisticalModelIntent) => void;
   model: StatisticalModelIntent;
 }) {
@@ -148,7 +146,7 @@ function ParameterEditor(props: {
           }}
         />)}
       </div>
-      <details className="stat-prior-editor">
+      {props.showPrior !== false && <details className="stat-prior-editor">
         <summary>{props.parameter.prior ? `prior · ${props.parameter.prior.distribution.family}` : fixed ? "held fixed during fitting" : "no prior · MLE-ready"}</summary>
         {!fixed && <>
           <label className="field">
@@ -171,7 +169,7 @@ function ParameterEditor(props: {
           </div>}
           {props.parameter.prior && priorEntries.length === 0 && <small>Linked or expression-valued prior; inspect it in the advanced contract.</small>}
         </>}
-      </details>
+      </details>}
     </div>
   );
 }

@@ -63,15 +63,14 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(page.getByLabel("Variable eruptions", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
   // Re-clicking the same target must reopen a manually collapsed editor too.
-  await page.getByText("Advanced probability law", { exact: true }).click();
+  await page.getByText("Probability law", { exact: true }).click();
   await defineLaw();
   await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
   await expect(page.getByText("double-click canvas to add variable")).toBeVisible();
   await waiting.click();
-  if (!await page.getByRole("button", { name: "Add probability law" }).isVisible()) await page.getByText("Advanced probability law", { exact: true }).click();
-  await page.getByRole("button", { name: "Add probability law" }).click();
-  await page.getByLabel("waiting probability family").selectOption("normal_mixture");
-  await expect(page.getByText("waiting ~ mixture of two Normal components")).toBeVisible();
+  await page.getByLabel("waiting distribution", { exact: true }).selectOption("normal_mixture");
+  await page.getByRole("button", { name: "Fit to data", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
 
   await defineLaw();
   await page.getByRole("button", { name: "Add probability law" }).click();
@@ -93,7 +92,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(dialog.getByText("given waiting")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Run MLE" })).toBeEnabled();
   const waitingPlot = waiting.locator(".node-distribution-graphic");
-  await expect(waitingPlot).not.toHaveAttribute("data-model-mean", /\d/);
+  await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
   await expect(page.locator(".edge-value-number")).toHaveText("?");
   await expect(waitingPlot.locator("title")).toContainText("272 finite values");
   await dialog.getByRole("button", { name: "Run MLE" }).click();

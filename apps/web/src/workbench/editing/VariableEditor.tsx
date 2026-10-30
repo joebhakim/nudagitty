@@ -19,6 +19,8 @@ import type {
   VariableModel
 } from "@nudagitty/core";
 import {
+  applyDgpCommand,
+  inspectMarginalModel,
   distributionSourceForNode,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
@@ -46,6 +48,7 @@ import { depStateOf, EquationBlock } from "./EquationBlock";
 import { FamilyGuardrail } from "./FamilyGuardrail";
 import { nodeGenerationMode } from "./generationMode";
 import type { ImposeSpec } from "./ImposedEffectPad";
+import { MarginalModelEditor } from "./MarginalModelEditor";
 import { GraphFactorEditor } from "./StatisticalModelEditor";
 
 export function HardDoEditor(props: {
@@ -639,6 +642,173 @@ export function VariableEditor(props: {
   const exposureCandidate = props.intent.analysis.questionSpace.exposureCandidates.includes(node.id);
   const outcomeCandidate = props.intent.analysis.questionSpace.outcomeCandidates.includes(node.id);
 
+  const marginal = useMemo(() => inspectMarginalModel(props.intent, node.id), [props.intent, node.id]);
+  const compact = marginal.reason === null;
+  const renderGeneration = () => {
+    const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
+    const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
+    const scenarioSource = props.intent.scenario.valueSources?.[node.id];
+    const distributionSource = distributionSourceForNode(props.intent, node.id);
+    const factorSource = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model"
+      ? scenarioSource
+      : null;
+    const scenarioRowSource = scenarioSource?.kind === "preserve_rows" || scenarioSource?.kind === "resample_rows"
+      ? scenarioSource
+      : null;
+    const generationMode = compact && scenarioSource?.kind === "equation" ? "independent" : nodeGenerationMode(props.intent, node.id);
+    const usesObservedRows = generationMode === "empirical";
+    const generates = generationMode === "independent" || generationMode === "conditional";
+    const parentEdges = props.intent.graph.edges
+      .filter((edge) => edge.target === node.id && edge.kind === "directed" &&
+        props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
+      .map((e) => {
+        const em = normalizeEdgeMechanism(props.document.simulation.edges[e.id]);
+        const parent = props.document.graph.nodes.find((n) => n.id === e.source);
+        return {
+          edge: e,
+          label: parent?.label ?? e.source,
+          coef: em.kind === "linear" ? em.coefficient : null,
+          kind: em.kind,
+          ref: { kind: "edge_coefficient" as const, edgeId: e.id }
+        };
+      });
+    const dep = (ref: ParameterRef) => depStateOf(props.intent, ref);
+    const responseRefs: ParameterRef[] = ownableResponseParameters(mechanism.response)
+      .map((parameter) => ({ kind: "node_response" as const, nodeId: node.id, parameter }));
+    const learnedRefs: ParameterRef[] = [
+      { kind: "node_intercept", nodeId: node.id },
+      ...responseRefs,
+      ...parentEdges.map((p) => p.ref)
+    ];
+    const allFitted = learnedRefs.every((ref) => dep(ref) === "fitted");
+    const equationFit = props.intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === node.id);
+    const fitStatus = equationFit ? props.intent.materialization.fits[equationFit.id]?.status ?? "unresolved" : null;
+    const needsRefit = fitStatus === "stale" || fitStatus === "unresolved" || fitStatus === "failed";
+    const copulaBlock = source.kind === "copula"
+      ? props.intent.dgp.copulaBlocks.find((block) => block.id === source.blockId)
+      : undefined;
+    const empiricalBlock = source.kind === "empirical"
+      ? props.intent.dgp.empiricalBlocks[source.blockId]
+      : undefined;
+    const empiricalDataset = empiricalBlock ? props.intent.data.datasets[empiricalBlock.datasetId] : undefined;
+    const copulaMembers = (copulaBlock?.nodes ?? []).map((id) =>
+      props.document.graph.nodes.find((candidate) => candidate.id === id)?.label ?? id
+    );
+    return (
+      <div className="selection-editor-block generation-block">
+        {!compact && <div className="generation-head"><strong>Model</strong></div>}
+        {!compact && !distributionSource && <details ref={probabilityLawRef} open={scenarioSource?.kind === "unassigned" ? true : undefined}><summary>Probability law</summary><GraphFactorEditor
+          document={props.intent}
+          node={node}
+          defaultMean={state?.empirical.mean ?? undefined}
+          onAdd={props.onAddStatisticalFactor}
+          onChange={props.onStatisticalModel}
+        /></details>}
+        {!compact && !distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
+          <label className="generation-source compact-source-row">
+            <span>source</span>
+            <select aria-label={`${node.id} generation source`} value={generationMode === "empirical" ? "empirical" : generationMode === "copula" ? "copula" : "equation"}
+              onChange={(event) => props.onSetDataMode(node.id, event.target.value === "empirical" ? "read" : "author")}>
+              {isData && <option value="empirical">Observed rows · attached column</option>}
+              {generationMode === "copula" && <option value="copula">Joint copula block</option>}
+              <option value="equation">Equation</option>
+            </select>
+          </label>
+        )}
+        {compact && <label className="generation-source compact-source-row"><span>Generate from</span>
+          <select aria-label={`${node.id} generation source`} value={factorSource ? "model" : scenarioSource?.kind === "equation" ? "equation" : scenarioRowSource || usesObservedRows ? "empirical" : "equation"} onChange={event => {
+            const latest = useWorkbenchStore.getState();
+            if (event.target.value === "equation") {
+              const authored = applyDgpCommand(latest.document, { kind: "use_equation", nodeId: node.id });
+              if (!authored.ok) return;
+              const result = applyDgpCommand(authored.document, { kind: "set_scenario_value_source", nodeId: node.id, source: { kind: "equation" } });
+              if (result.ok) latest.commit(result.document);
+              return;
+            }
+            const info = inspectMarginalModel(latest.document, node.id);
+            const source = event.target.value === "empirical"
+              ? { kind: "preserve_rows" as const, attachmentId: info.attachment!.id }
+              : info.binding ? { kind: "fitted_model" as const, factorId: info.factor!.id }
+              : { kind: "statistical_model" as const, factorId: info.factor!.id };
+            const result = applyDgpCommand(latest.document, { kind: "set_scenario_value_source", nodeId: node.id, source });
+            if (result.ok) latest.commit(result.document);
+          }}>
+            <option value="empirical">Observed rows</option>
+            {(marginal.binding || marginal.currentModel?.parameters.every(p => p.fixed !== undefined) || factorSource) && <option value="model">Model</option>}
+            <option value="equation">Equation</option>
+          </select>
+        </label>}
+        {compact && (factorSource || scenarioRowSource || usesObservedRows) ? null : distributionSource ? <div className="generation-regime-card">
+          <strong>Fitted distribution source</strong>
+          <p>{sourceFamilyLabel(distributionSource.fit.family)} · {distributionSource.members.map(m => m.column).join(" · ")}</p>
+          <p>Generated jointly from fitted parameters. Observed rows stay attached. Inspect, refit or restore the previous source using <b>Distribution sources</b>.</p>
+        </div> : factorSource ? (
+          <div className="generation-regime-card statistical-factor-regime">
+            <div className="generation-regime-summary">
+              <strong>{factorSource.kind === "fitted_model" ? "Fitted probability factor" : "Authored probability factor"}</strong>
+              <span>{factorSource.kind === "fitted_model"
+                ? "an explicitly selected immutable inference run supplies the parameters"
+                : "the factor's working parameter values generate this variable"}</span>
+            </div>
+            <code>{factorSource.factorId}</code>
+            <p className="generation-empty">Change the probability law above. Use <b>Fit model</b> only to estimate it and inspect the result. Observation remains a separate data attachment.</p>
+          </div>
+        ) : scenarioSource?.kind === "unassigned" ? (
+          <p className="generation-empty">This variable has no model values yet. Adding a latent variable does not assume its distribution.</p>
+        ) : scenarioRowSource ? (
+          <div className="generation-regime-card empirical-regime">
+            <div className="generation-regime-summary">
+              <strong>{scenarioRowSource.kind === "preserve_rows" ? "Observed rows · preserved order" : "Observed rows · resampled jointly"}</strong>
+              <span>the scenario source is explicit and separate from this variable's probability factor</span>
+            </div>
+            <p className="generation-empty">Change this source from <b>Fit model</b>, or use the data/replay controls for a joint empirical block.</p>
+          </div>
+        ) : generationMode === "copula" ? (
+          <div className="generation-regime-card copula-regime">
+            <div className="generation-regime-summary">
+              <strong>{copulaMembers.join(" · ") || "Joint source block"}</strong>
+              <span>{copulaBlock?.authority.kind === "fitted" ? "dependence fitted from data" : "authored dependence"} · edit the joint model from its shared-source control</span>
+            </div>
+            <DistributionEditor label={`${node.label || node.id} marginal`} distribution={mechanism.distribution} allowedKinds={FAMILY_DISTRIBUTIONS[variable.valueType]} onChange={onRootDistributionChange} />
+          </div>
+        ) : generationMode === "empirical" ? (
+          <div className="generation-regime-card empirical-regime">
+            <div className="generation-regime-summary">
+              <strong>{empiricalDataset?.name ?? empiricalBlock?.datasetId ?? "Attached dataset"}</strong>
+              <span>{empiricalBlock?.sampling === "joint_rows" ? "samples one shared row with the other block members" : "samples this column independently"}</span>
+            </div>
+            {parentEdges.length > 0 && (
+              <p className="generation-empty">The incoming arrows remain causal structure, but they do not generate this node while rows are replayed. Choose <b>Equation</b> above to fit or author a conditional response.</p>
+            )}
+          </div>
+        ) : (
+          <div className="dependence-block">
+            <EquationBlock
+              onSelectEdge={props.onSelectEdge}
+              node={node}
+              document={props.intent}
+              mechanism={mechanism}
+              isData={isData}
+              parents={parentEdges}
+              onMechanism={props.onMechanism}
+              onCoefficient={props.onCoefficient}
+              onPinNumber={props.onPinNumber}
+              onUnpinKey={props.onUnpinKey}
+              onUnlearnNumber={props.onUnlearnNumber}
+              onResponseLaw={(family, law) => props.onResponseLaw(node.id, family, law)}
+            />
+            {isData && generates && parentEdges.length > 0 && (!allFitted || needsRefit) && (
+              <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>
+                {needsRefit ? "Refit with current graph →" : "Fit all from data →"}
+              </button>
+            )}
+            {generates && <div ref={residualRef}><ResidualCheck d={residual} /></div>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="selection-editor" aria-label={`Variable ${node.id}`}>
       <div className="selection-editor-header">
@@ -649,7 +819,7 @@ export function VariableEditor(props: {
       </div>
 
       <div className="selection-editor-body">
-        {props.distribution && <NodeDistributionDetails view={props.distribution} variable={variable} />}
+        {compact && <MarginalModelEditor key={`${props.intent.id}:${node.id}`} document={props.intent} nodeId={node.id} />}
         <FamilyGuardrail
           document={props.document}
           nodeId={node.id}
@@ -658,158 +828,26 @@ export function VariableEditor(props: {
           onAddIndicator={props.onAddIndicator}
           onAddDummies={props.onAddDummies}
         />
-        {(() => {
-          const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
-          const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
-          const scenarioSource = props.intent.scenario.valueSources?.[node.id];
-          const distributionSource = distributionSourceForNode(props.intent, node.id);
-          const factorSource = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model"
-            ? scenarioSource
-            : null;
-          const scenarioRowSource = scenarioSource?.kind === "preserve_rows" || scenarioSource?.kind === "resample_rows"
-            ? scenarioSource
-            : null;
-          const generationMode = nodeGenerationMode(props.intent, node.id);
-          const usesObservedRows = generationMode === "empirical";
-          const generates = generationMode === "independent" || generationMode === "conditional";
-          const parentEdges = props.intent.graph.edges
-            .filter((edge) => edge.target === node.id && edge.kind === "directed" &&
-              props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
-            .map((e) => {
-              const em = normalizeEdgeMechanism(props.document.simulation.edges[e.id]);
-              const parent = props.document.graph.nodes.find((n) => n.id === e.source);
-              return {
-                edge: e,
-                label: parent?.label ?? e.source,
-                coef: em.kind === "linear" ? em.coefficient : null,
-                kind: em.kind,
-                ref: { kind: "edge_coefficient" as const, edgeId: e.id }
-              };
-            });
-          const dep = (ref: ParameterRef) => depStateOf(props.intent, ref);
-          const responseRefs: ParameterRef[] = ownableResponseParameters(mechanism.response)
-            .map((parameter) => ({ kind: "node_response" as const, nodeId: node.id, parameter }));
-          const learnedRefs: ParameterRef[] = [
-            { kind: "node_intercept", nodeId: node.id },
-            ...responseRefs,
-            ...parentEdges.map((p) => p.ref)
-          ];
-          const allFitted = learnedRefs.every((ref) => dep(ref) === "fitted");
-          const equationFit = props.intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === node.id);
-          const fitStatus = equationFit ? props.intent.materialization.fits[equationFit.id]?.status ?? "unresolved" : null;
-          const needsRefit = fitStatus === "stale" || fitStatus === "unresolved" || fitStatus === "failed";
-          const copulaBlock = source.kind === "copula"
-            ? props.intent.dgp.copulaBlocks.find((block) => block.id === source.blockId)
-            : undefined;
-          const empiricalBlock = source.kind === "empirical"
-            ? props.intent.dgp.empiricalBlocks[source.blockId]
-            : undefined;
-          const empiricalDataset = empiricalBlock ? props.intent.data.datasets[empiricalBlock.datasetId] : undefined;
-          const copulaMembers = (copulaBlock?.nodes ?? []).map((id) =>
-            props.document.graph.nodes.find((candidate) => candidate.id === id)?.label ?? id
-          );
-          return (
-            <div className="selection-editor-block generation-block">
-              <div className="generation-head"><strong>Model law &amp; sampling</strong></div>
-              {!distributionSource && <details ref={probabilityLawRef} open={scenarioSource?.kind === "unassigned" ? true : undefined}><summary>Advanced probability law</summary><GraphFactorEditor
-                document={props.intent}
-                node={node}
-                defaultMean={state?.empirical.mean ?? undefined}
-                onAdd={props.onAddStatisticalFactor}
-                onChange={props.onStatisticalModel}
-              /></details>}
-              {!distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
-                <label className="generation-source compact-source-row">
-                  <span>source</span>
-                  <select aria-label={`${node.id} generation source`} value={generationMode === "empirical" ? "empirical" : generationMode === "copula" ? "copula" : "equation"}
-                    onChange={(event) => props.onSetDataMode(node.id, event.target.value === "empirical" ? "read" : "author")}>
-                    {isData && <option value="empirical">Observed rows · attached column</option>}
-                    {generationMode === "copula" && <option value="copula">Joint copula block</option>}
-                    <option value="equation">Equation</option>
-                  </select>
-                </label>
-              )}
-              {distributionSource ? <div className="generation-regime-card">
-                <strong>Fitted distribution source</strong>
-                <p>{sourceFamilyLabel(distributionSource.fit.family)} · {distributionSource.members.map(m => m.column).join(" · ")}</p>
-                <p>Generated jointly from fitted parameters. Observed rows stay attached. Inspect, refit or restore the previous source using <b>Distribution sources</b>.</p>
-              </div> : factorSource ? (
-                <div className="generation-regime-card statistical-factor-regime">
-                  <div className="generation-regime-summary">
-                    <strong>{factorSource.kind === "fitted_model" ? "Fitted probability factor" : "Authored probability factor"}</strong>
-                    <span>{factorSource.kind === "fitted_model"
-                      ? "an explicitly selected immutable inference run supplies the parameters"
-                      : "the factor's working parameter values generate this variable"}</span>
-                  </div>
-                  <code>{factorSource.factorId}</code>
-                  <p className="generation-empty">Change the probability law above. Use <b>Fit model</b> only to estimate it and inspect the result. Observation remains a separate data attachment.</p>
-                </div>
-              ) : scenarioSource?.kind === "unassigned" ? (
-                <p className="generation-empty">This variable has no model values yet. Adding a latent variable does not assume its distribution.</p>
-              ) : scenarioRowSource ? (
-                <div className="generation-regime-card empirical-regime">
-                  <div className="generation-regime-summary">
-                    <strong>{scenarioRowSource.kind === "preserve_rows" ? "Observed rows · preserved order" : "Observed rows · resampled jointly"}</strong>
-                    <span>the scenario source is explicit and separate from this variable's probability factor</span>
-                  </div>
-                  <p className="generation-empty">Change this source from <b>Fit model</b>, or use the data/replay controls for a joint empirical block.</p>
-                </div>
-              ) : generationMode === "copula" ? (
-                <div className="generation-regime-card copula-regime">
-                  <div className="generation-regime-summary">
-                    <strong>{copulaMembers.join(" · ") || "Joint source block"}</strong>
-                    <span>{copulaBlock?.authority.kind === "fitted" ? "dependence fitted from data" : "authored dependence"} · edit the joint model from its shared-source control</span>
-                  </div>
-                  <DistributionEditor label={`${node.label || node.id} marginal`} distribution={mechanism.distribution} allowedKinds={FAMILY_DISTRIBUTIONS[variable.valueType]} onChange={onRootDistributionChange} />
-                </div>
-              ) : generationMode === "empirical" ? (
-                <div className="generation-regime-card empirical-regime">
-                  <div className="generation-regime-summary">
-                    <strong>{empiricalDataset?.name ?? empiricalBlock?.datasetId ?? "Attached dataset"}</strong>
-                    <span>{empiricalBlock?.sampling === "joint_rows" ? "samples one shared row with the other block members" : "samples this column independently"}</span>
-                  </div>
-                  {parentEdges.length > 0 && (
-                    <p className="generation-empty">The incoming arrows remain causal structure, but they do not generate this node while rows are replayed. Choose <b>Equation</b> above to fit or author a conditional response.</p>
-                  )}
-                </div>
-              ) : (
-                <div className="dependence-block">
-                  <EquationBlock
-                    onSelectEdge={props.onSelectEdge}
-                    node={node}
-                    document={props.intent}
-                    mechanism={mechanism}
-                    isData={isData}
-                    parents={parentEdges}
-                    onMechanism={props.onMechanism}
-                    onCoefficient={props.onCoefficient}
-                    onPinNumber={props.onPinNumber}
-                    onUnpinKey={props.onUnpinKey}
-                    onUnlearnNumber={props.onUnlearnNumber}
-                    onResponseLaw={(family, law) => props.onResponseLaw(node.id, family, law)}
-                  />
-                  {isData && generates && parentEdges.length > 0 && (!allFitted || needsRefit) && (
-                    <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>
-                      {needsRefit ? "Refit with current graph →" : "Fit all from data →"}
-                    </button>
-                  )}
-                  {generates && <div ref={residualRef}><ResidualCheck d={residual} /></div>}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-        <CausalQuestionStrip
-          nodeId={node.id}
-          exposureCandidate={exposureCandidate}
-          outcomeCandidate={outcomeCandidate}
-          observed={!node.roles.latent}
-          onToggleRole={props.onToggleRole}
-        />
+        {!compact && renderGeneration()}
+        {props.distribution && <details className="output-box editor-section node-data-details">
+          <summary><strong>Data and histogram</strong></summary>
+          <NodeDistributionDetails view={props.distribution} variable={variable} />
+        </details>}
+        <details className="output-box editor-section node-causal-section">
+          <summary><strong>Causal question</strong></summary>
+          <CausalQuestionStrip
+            nodeId={node.id}
+            exposureCandidate={exposureCandidate}
+            outcomeCandidate={outcomeCandidate}
+            observed={!node.roles.latent}
+            onToggleRole={props.onToggleRole}
+          />
+        </details>
 
         <details className="output-box editor-section node-scenario-section">
-          <summary><strong>Scenario</strong><span>interventions and sample inclusion</span></summary>
+          <summary><strong>Scenario</strong></summary>
           <div className="editor-section-body">
+            {compact && renderGeneration()}
             <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
             <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
           </div>

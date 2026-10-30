@@ -232,6 +232,8 @@ function sampleSd(title: string): number {
 }
 
 async function openMarginal(editor: Locator): Promise<void> {
+  const details = editor.locator(".node-data-details");
+  if (await details.getAttribute("open") === null) await details.locator("summary").first().click();
   await expect(editor.locator(".node-distribution-details svg")).toBeVisible();
 }
 
