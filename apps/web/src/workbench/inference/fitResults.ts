@@ -1,0 +1,60 @@
+import { compileGraphInference, compileProbabilisticModel } from "@nudagitty/core";
+import type { InferenceRun, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
+import type { StoredInferenceResult } from "./runStore";
+
+/** Display snapshot only: never used to reconstitute or execute a model. */
+export function fitResultModel(document: ModelDocument, model: ProbabilisticModel): ProbabilisticModel {
+  const snapshot = structuredClone(model);
+  const label = (id: string) => model.variables.find(variable => variable.id === id)?.label ?? id;
+  const labels = new Map<string, string>();
+  for (const factor of Object.values(document.dgp.statisticalModel?.factors ?? {})) {
+    const form = factor.form;
+    if (form?.kind !== "linear_response") continue;
+    const prefix = `${label(factor.nodeId)} · `;
+    const conditional = factor.conditionalOn.length > 0;
+    if (form.family === "normal") {
+      labels.set(form.interceptParameterId, prefix + (conditional ? "Intercept" : "Mean"));
+      if (form.scaleParameterId) labels.set(form.scaleParameterId, prefix + (conditional ? "Residual SD" : "SD"));
+    }
+  }
+  for (const relation of Object.values(document.dgp.statisticalModel?.relations ?? {})) {
+    relation.coefficientParameterIds.forEach((id, index) => labels.set(id,
+      `${label(relation.sourceNodeId)} → ${label(relation.targetNodeId)}${relation.basis.kind === "quadratic" ? index === 0 ? " · linear" : " · quadratic" : ""}`));
+  }
+  snapshot.parameters = snapshot.parameters.map(parameter => ({ ...parameter, label: labels.get(parameter.id) ?? parameter.label ?? parameter.id }));
+  return snapshot;
+}
+
+export function fitMatchesDocument(result: StoredInferenceResult, document: ModelDocument): boolean {
+  return result.model?.metadata?.graphDocumentId === document.id ||
+    result.response.run.modelId.startsWith(`${document.id}:selection:`) ||
+    Boolean(document.scenario.runBindings?.some(binding => binding.runId === result.id));
+}
+
+export function inspectFit(document: ModelDocument, run: InferenceRun) {
+  try {
+    if (!run.selection) return { current: false, model: undefined };
+    const compilation = compileGraphInference(document, run.selection.nodeIds);
+    const compiled = compileProbabilisticModel(compilation.model, compilation.data);
+    const current = run.compatibilitySignature === compilation.compatibilitySignature && run.dataFingerprint === compiled.dataFingerprint;
+    return { current, model: current ? fitResultModel(document, compilation.model) : undefined };
+  } catch {
+    return { current: false, model: undefined };
+  }
+}
+
+export function fitInUse(document: ModelDocument, run: InferenceRun): boolean {
+  const binding = document.scenario.runBindings?.find(candidate => candidate.runId === run.id);
+  return Boolean(binding?.factorIds.length && binding.factorIds.every(id => {
+    const factor = document.dgp.statisticalModel?.factors[id];
+    const source = factor && document.scenario.valueSources?.[factor.nodeId];
+    return source?.kind === "fitted_model" && source.factorId === id;
+  }));
+}
+
+export function fitTitle(run: InferenceRun, model?: ProbabilisticModel): string {
+  const label = (id: string) => model?.variables.find(variable => variable.id === id)?.label ?? id;
+  const outcomes = (run.selection?.nodeIds ?? []).map(label).join(", ");
+  const inputs = model?.variables.filter(variable => variable.role === "input").map(variable => label(variable.id)) ?? [];
+  return `${outcomes || "Saved fit"}${inputs.length ? ` given ${inputs.join(", ")}` : ""}`;
+}

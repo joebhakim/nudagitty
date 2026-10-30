@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { lookupDataset } from "@nudagitty/core";
+import { exampleModelDocument, statisticalModelFromEquationDgp, lookupDataset } from "@nudagitty/core";
 
 async function importReadings(page: Page) {
   await page.goto("/workbench");
@@ -190,4 +190,59 @@ test("abandons a pending fit when selecting another variable, then allows a fres
   await expect(page.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
   await expect(plot(page, "thermometer_A")).not.toHaveAttribute("data-model-mean", /\d/);
   await expect(plot(page, "thermometer_B")).toHaveAttribute("data-model-mean", /\d/);
+});
+
+
+test("keeps the cars regression results in the right panel across activation, reload and model edits", async ({ page }) => {
+  const document = exampleModelDocument("synthetic-cars")!;
+  // Begin at the observed regression step of the workshop.
+  document.graph.edges = document.graph.edges.filter(edge => !(edge.source === "engine" && edge.target === "mpg"));
+  document.dgp.statisticalModel = statisticalModelFromEquationDgp(document, ["mpg"]);
+  await page.addInitScript(document => {
+    if (!localStorage.getItem("nudagitty.workspace.v1")) localStorage.setItem("nudagitty.workspace.v1", JSON.stringify({
+      kind: "nudagitty.autosave", version: 1, savedAt: new Date().toISOString(), originExampleId: "synthetic-cars", document
+    }));
+  }, document);
+  await page.goto("/workbench");
+  await page.getByRole("button", { name: "Fit model", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
+  await dialog.getByRole("button", { name: "Run MLE", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Use for simulation", exact: true })).toBeEnabled();
+  const fit = page.getByRole("region", { name: "Model fit results" });
+  await dialog.getByRole("button", { name: "Close inference" }).click();
+  await expect(fit).toContainText("mpg given weight, horsepower");
+  await expect(fit).toContainText("240 rows used · 0 incomplete rows excluded");
+  await expect(fit).toContainText("Uses: mpg, weight, horsepower");
+  await expect(fit).toContainText("Columns matched by row. Rows treated as independent.");
+  await expect(fit.getByText("Not in use", { exact: true })).toBeVisible();
+  const estimate = async (label: string) => Number(await fit.getByRole("row").filter({ has: page.getByRole("cell", { name: label, exact: true }) }).getByRole("cell").nth(1).textContent());
+  expect(await estimate("weight → mpg")).toBeCloseTo(-3.67470, 3);
+  expect(await estimate("horsepower → mpg")).toBeCloseTo(-3.33358, 3);
+  expect(await estimate("mpg · Intercept")).toBeCloseTo(44.97832, 3);
+  expect(await estimate("mpg · Residual SD")).toBeCloseTo(2.27564, 3);
+  await expect(fit.getByRole("img", { name: "Observed and replicated distributions for mpg" })).toBeVisible();
+  // An inspected but unactivated result must survive closing the dialog and reloading.
+  await page.reload();
+  await expect(fit.getByText("Not in use", { exact: true })).toBeVisible();
+  await fit.getByRole("button", { name: "Refit / use fit" }).click();
+  await dialog.getByRole("button", { name: "Use for simulation", exact: true }).click();
+  await dialog.getByRole("button", { name: "Close inference" }).click();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  expect(await estimate("weight → mpg")).toBeCloseTo(-3.67470, 3);
+  // Edit through the existing model JSON entry point to invalidate the actual fit contract.
+  await fit.getByRole("button", { name: "Refit / use fit" }).click();
+  await dialog.locator(".inference-model-contract > summary").click();
+  const modelEditor = dialog.locator(".inference-model-contract textarea");
+  const model = JSON.parse(await modelEditor.inputValue());
+  model.parameters.find((parameter: { id: string }) => parameter.id.endsWith(":intercept")).fixed = 0;
+  await modelEditor.fill(JSON.stringify(model));
+  await dialog.getByRole("button", { name: "Compile into graph" }).click();
+  await dialog.getByRole("button", { name: "Close inference" }).click();
+  await expect(fit.getByRole("status")).toContainText("Model or data changed");
+  expect(await estimate("mpg · Intercept")).toBeCloseTo(44.97832, 3);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document.data)).toEqual(document.data);
 });

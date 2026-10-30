@@ -1,11 +1,20 @@
 import { createInferenceRunArtifact } from "@nudagitty/core";
-import type { InferenceResponse, InferenceRunArtifact } from "@nudagitty/core";
+import type { InferenceResponse, InferenceRunArtifact, ProbabilisticModel } from "@nudagitty/core";
 
 export interface StoredInferenceResult {
   id: string;
   modelTitle: string;
   response: InferenceResponse;
   artifact?: InferenceRunArtifact;
+  /** Fit-time description, retained when the graph or its data changes. */
+  model?: ProbabilisticModel;
+  datasetName?: string;
+}
+
+const listeners = new Set<() => void>();
+export function subscribeInferenceResults(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
 }
 
 const DATABASE = "nudagitty-inference";
@@ -79,7 +88,11 @@ export async function saveInferenceResult(result: StoredInferenceResult): Promis
     ...result,
     artifact: createInferenceRunArtifact(result.response.run, result.response.latentTrajectories)
   };
-  if (typeof indexedDB === "undefined") return saveFallback(normalized);
+  if (typeof indexedDB === "undefined") {
+    saveFallback(normalized);
+    listeners.forEach(listener => listener());
+    return;
+  }
   try {
     const database = await openDatabase();
     await new Promise<void>((resolve, reject) => {
@@ -92,13 +105,16 @@ export async function saveInferenceResult(result: StoredInferenceResult): Promis
   } catch {
     saveFallback(normalized);
   }
+  listeners.forEach(listener => listener());
 }
 
 export async function saveInferenceArtifact(artifact: InferenceRunArtifact, modelTitle: string): Promise<void> {
+  const stored = (await listInferenceResults()).find(result => result.id === artifact.run.id);
   await saveInferenceResult({
+    ...stored,
     id: artifact.run.id,
     modelTitle,
-    response: { run: artifact.run, ...(artifact.latentTrajectories ? { latentTrajectories: artifact.latentTrajectories } : {}) },
+    response: { ...stored?.response, run: artifact.run, ...(artifact.latentTrajectories ? { latentTrajectories: artifact.latentTrajectories } : {}) },
     artifact
   });
 }

@@ -10,19 +10,23 @@ import { applyDgpCommand, bindInferenceRun, compileGraphInference, compileProbab
 import { Check, FlaskConical, Play, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { runInferenceTask } from "./runInferenceTask";
-import { PredictiveHistogram } from "./PredictiveHistogram";
-import { MeasurementModelReview, MeasurementLatentEstimates } from "./MeasurementModelReview";
+import { MeasurementModelReview } from "./MeasurementModelReview";
 import { listInferenceResults, saveInferenceResult } from "./runStore";
+import { InferenceResults } from "./InferenceResults";
+import { fitResultModel } from "./fitResults";
+import type { StoredInferenceResult } from "./runStore";
 
 export function GraphInferencePanel(props: {
   document: ModelDocument;
   selectedNodeIds: string[];
+  initialResult?: StoredInferenceResult;
   onCommit: (document: ModelDocument) => void;
   onClose: () => void;
 }) {
   const [method, setMethod] = useState<InferencePlan["method"]>("mle");
   const [seed, setSeed] = useState(props.document.scenario.seed || 1);
   const [running, setRunning] = useState(false);
+  const [resultContext, setResultContext] = useState<Pick<StoredInferenceResult, "model" | "datasetName">>({});
   const [response, setResponse] = useState<InferenceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeNodeIds, setActiveNodeIds] = useState(() => props.selectedNodeIds.slice());
@@ -33,7 +37,9 @@ export function GraphInferencePanel(props: {
     setActiveNodeIds(props.selectedNodeIds.slice());
     setModelJson(JSON.stringify(props.document.dgp.statisticalModel, null, 2));
     setEditorMessage(null);
-    setResponse(null);
+    setResponse(props.initialResult?.response ?? null);
+    setResultContext(props.initialResult ?? {});
+    if (props.initialResult) setRealization(props.document.scenario.runBindings?.find(binding => binding.runId === props.initialResult!.id)?.realization ?? "point");
   }, [props.document.id]);
   const compilation = useMemo(() => {
     try {
@@ -57,6 +63,7 @@ export function GraphInferencePanel(props: {
       const stored = results.find(result => result.id === storedRunId && result.response.run.compatibilitySignature === signature && result.response.run.dataFingerprint === compilation.dataFingerprint);
       if (!cancelled && stored) {
         setResponse(stored.response);
+        setResultContext(stored);
         setRealization(props.document.scenario.runBindings?.find(b => b.runId === storedRunId)?.realization ?? "point");
       }
     });
@@ -95,7 +102,12 @@ export function GraphInferencePanel(props: {
     try {
       const result = await runInferenceTask(request);
       const artifact = createInferenceRunArtifact(result.run, result.latentTrajectories);
-      await saveInferenceResult({ id: result.run.id, modelTitle: props.document.title, response: result, artifact });
+      const context = {
+        model: fitResultModel(props.document, compilation.value.model),
+        datasetName: props.document.data.datasets[compilation.value.model.defaultDatasetId!]?.name
+      };
+      await saveInferenceResult({ id: result.run.id, modelTitle: props.document.title, response: result, artifact, ...context });
+      setResultContext(context);
       setResponse(result);
       if (result.run.draws.length === 0) setRealization("point");
     } catch (caught) {
@@ -237,20 +249,13 @@ export function GraphInferencePanel(props: {
             {!response ? <div className="result-placeholder"><FlaskConical size={28} /><p>A fit does not alter the graph. Inspect it here, then explicitly use it for simulation.</p></div> : <>
               {!responseIsCurrent && <p className="inference-warning" role="status">Model or data changed. This is the previous result; refit before using it.</p>}
               <h3>{response.run.method === "metropolis" ? "Posterior" : response.run.method.toUpperCase()} · {response.run.diagnostics.converged ? "completed" : "check diagnostics"}</h3>
-              <table className="inference-result-table"><thead><tr><th>parameter</th><th>estimate</th><th>{response.run.method === "metropolis" ? "90% interval" : "SE (approx.)"}</th></tr></thead><tbody>
-                {response.run.estimates.filter(estimate => !measurement || compilation.value?.model.parameters.find(p => p.id === estimate.parameterId)?.fixed === undefined).map((estimate) => <tr key={`${estimate.parameterId}:${estimate.index}`}><td>{measurement ? compilation.value?.model.parameters.find(p => p.id === estimate.parameterId)?.label ?? estimate.label : estimate.label}</td><td>{estimate.value.toPrecision(5)}</td><td>{estimate.lower90 !== undefined ? `${estimate.lower90.toPrecision(3)}–${estimate.upper90?.toPrecision(3)}` : estimate.standardDeviation?.toPrecision(3) ?? "—"}</td></tr>)}
-              </tbody></table>
-              {response.run.latentSummaries && <MeasurementLatentEstimates response={response} document={props.document} />}
-              {response.run.diagnostics.warnings.map((warning) => <p className="inference-warning" key={warning}>{warning}</p>)}
+              <InferenceResults response={response} document={props.document}
+                model={resultContext.model ?? (responseIsCurrent && compilation.value ? fitResultModel(props.document, compilation.value.model) : undefined)}
+                datasetName={resultContext.datasetName}>
               {response.run.draws.length > 0 && <label className="number-setting"><span>Generation uncertainty</span><select value={realization} onChange={(event) => setRealization(event.target.value as ParameterRealizationPolicy)}><option value="posterior_draw_per_dataset">Draw once per generated dataset</option><option value="posterior_draw_per_row">Draw a coherent vector per row</option><option value="point">Posterior mean plug-in</option></select></label>}
               <button type="button" className="run-button use-run-button" disabled={running || runIsActive || !responseIsCurrent || (Boolean(measurement) && !response.run.diagnostics.converged)} onClick={useRun}><Check size={17} /> {runIsActive ? "In use for simulation" : "Use for simulation"}</button>
-              {runIsActive && <p role="status">The selected variables now generate from this fitted run. Close this panel to inspect their simulated distributions. You can refit and activate a new result to replace it.</p>}
-              {response.predictive?.series.map((series) => <article className="graph-predictive-card" key={series.variableId}>
-                <h4>{response.predictive!.kind === "posterior_predictive" ? "Posterior-predictive" : "Plug-in predictive"} · {props.document.graph.nodes.find((node) => node.id === series.variableId)?.label ?? series.variableId}</h4>
-                <PredictiveHistogram series={series} />
-                <div className="predictive-means"><span>Observed mean <strong>{series.observedMean?.toFixed(3) ?? "—"}</strong></span><span>Replicated mean range <strong>{series.replicatedMeans.length ? `${Math.min(...series.replicatedMeans).toFixed(3)}–${Math.max(...series.replicatedMeans).toFixed(3)}` : "—"}</strong></span></div>
-              </article>)}
-
+              {runIsActive && <p role="status">This fit is in use. Its results remain in the right panel when you close this dialog.</p>}
+              </InferenceResults>
             </>}
           </section>
         </div>

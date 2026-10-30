@@ -8,6 +8,7 @@ import type { DgpAuthoringCommand, EditableStatisticalFamily, MarginalModelDraft
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
 import { runInferenceTask } from "../inference/runInferenceTask";
 import { saveInferenceResult, loadInferenceArtifacts } from "../inference/runStore";
+import { fitResultModel } from "../inference/fitResults";
 import { StatisticalEquationEditor } from "./StatisticalModelEditor";
 import { EquationBlock, ModelLawPicker } from "./EquationBlock";
 import { RESPONSE_LAW_OPTIONS, responseLawId, STATISTICAL_FAMILY_BY_RESPONSE } from "./generationSemantics";
@@ -110,13 +111,17 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
         const compilation = compileGraphInference(provisional, [nodeId]);
         const response = await runInferenceTask({ ...compilation, plan: {
           id: `${start.id}:${nodeId}:mle:${Date.now()}`, method: "mle", seed: start.scenario.seed || 1,
-          optimization: { starts: 3, maxIterations: 3_000 }
+          optimization: { starts: 3, maxIterations: 3_000 },
+          predictive: { variableIds: [nodeId], draws: 50 }
         } }, controller.signal);
         controller.signal.throwIfAborted();
         const artifact = createInferenceRunArtifact(response.run);
         // Validate before persistence, then rebase again after the asynchronous write.
         acceptMarginalModel(withKind(useWorkbenchStore.getState().document, nodeId, draftKind), candidate, response.run, artifact.hash);
-        await saveInferenceResult({ id: response.run.id, modelTitle: start.title, response, artifact });
+        await saveInferenceResult({ id: response.run.id, modelTitle: start.title, response, artifact,
+          model: fitResultModel(provisional, compilation.model),
+          datasetName: provisional.data.datasets[compilation.model.defaultDatasetId!]?.name
+        });
         controller.signal.throwIfAborted();
         const latest = useWorkbenchStore.getState();
         latest.commit(acceptMarginalModel(withKind(latest.document, nodeId, draftKind), candidate, response.run, artifact.hash));

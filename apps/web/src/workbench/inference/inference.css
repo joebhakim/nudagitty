@@ -53,20 +53,40 @@
 .edge-relation-semantics { fill: #315f58; font-size: 8px; font-weight: 800; letter-spacing: .04em; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .graph-predictive-card { margin-top: 14px; padding-top: 10px; border-top: 1px solid #d7dfda; }
 .graph-predictive-card h4 { margin: 0 0 5px; }
-.graph-inference-grid .predictive-chart { margin: 7px 0 0; }
-.graph-inference-grid .predictive-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.graph-inference-grid .predictive-chart svg text { fill: #6f7976; font-size: 9px; }
-.graph-inference-grid .axis-line { stroke: #8d9894; stroke-width: 1; }
-.graph-inference-grid .replicated-bar { fill: #57a89c; opacity: .48; }
-.graph-inference-grid .observed-bar { fill: #263a36; opacity: .82; }
-.graph-inference-grid .predictive-chart figcaption { display: flex; align-items: center; justify-content: center; gap: 5px; color: #66736f; font-size: 9px; }
-.graph-inference-grid .observed-key, .graph-inference-grid .replicated-key { display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: #263a36; }
-.graph-inference-grid .replicated-key { background: #57a89c; opacity: .65; }
-.graph-inference-grid .predictive-means { display: flex; gap: 7px; margin-top: 8px; }
-.graph-inference-grid .predictive-means span { flex: 1; padding: 6px; background: #f0f4f2; color: #60706b; font-size: 9px; }
-.graph-inference-grid .predictive-means strong { display: block; margin-top: 2px; color: #284b44; font: 11px "SFMono-Regular", Consolas, monospace; }
+.inference-results .predictive-chart { margin: 7px 0 0; }
+.inference-results .predictive-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.inference-results .predictive-chart svg text { fill: #6f7976; font-size: 9px; }
+.inference-results .axis-line { stroke: #8d9894; stroke-width: 1; }
+.inference-results .replicated-bar { fill: #57a89c; opacity: .48; }
+.inference-results .observed-bar { fill: #263a36; opacity: .82; }
+.inference-results .predictive-chart figcaption { display: flex; align-items: center; justify-content: center; gap: 5px; color: #66736f; font-size: 9px; }
+.inference-results .observed-key, .inference-results .replicated-key { display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: #263a36; }
+.inference-results .replicated-key { background: #57a89c; opacity: .65; }
+.inference-results .predictive-means { display: flex; gap: 7px; margin-top: 8px; }
+.inference-results .predictive-means span { flex: 1; padding: 6px; background: #f0f4f2; color: #60706b; font-size: 9px; }
+.inference-results .predictive-means strong { display: block; margin-top: 2px; color: #284b44; font: 11px "SFMono-Regular", Consolas, monospace; }
 
 @media (max-width: 900px) {
   .graph-inference-grid { display: block; max-height: 78vh; overflow: auto; }
   .graph-inference-grid > section { border-right: 0; border-bottom: 1px solid #d3dbd6; overflow: visible; }
 }
+
+.fit-results-pane { height: 100%; overflow: auto; background: var(--panel); }
+.graph-fit-results { padding: 14px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.graph-fit-results h3 { margin: 0 0 12px; }
+.graph-fit-results h4 { margin: 10px 0 4px; font-size: 14px; }
+.graph-fit-results p { margin: 6px 0; color: #596660; }
+.fit-run-picker { display: grid; gap: 4px; color: #596660; }
+.fit-run-picker select { width: 100%; min-width: 0; padding: 5px; border: 1px solid #c1ccc6; border-radius: 4px; background: white; font: inherit; }
+.graph-fit-results .fit-use-status { color: #276d64; font-weight: 700; }
+.fit-sample { margin: 12px 0; padding: 8px; background: #f0f4f2; border-radius: 4px; }
+.fit-sample p { margin: 3px 0; font-size: 11px; }
+.inference-results .inference-result-table td:first-child { overflow-wrap: anywhere; }
+.inference-results .inference-result-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.fit-model-checks { margin-top: 14px; }
+.fit-model-checks > summary, .fit-other-results > summary { padding: 8px 0; font-weight: 700; cursor: pointer; }
+.fit-model-checks > p, .fit-checks-empty { font-size: 11px; color: #596660; }
+.graph-fit-results > button { margin-top: 12px; }
+.fit-other-results { border-top: 1px solid #d7dfda; }
+.fit-other-results > summary { padding: 10px 14px; font-size: 12px; }
+.fit-legacy-results { height: 640px; }

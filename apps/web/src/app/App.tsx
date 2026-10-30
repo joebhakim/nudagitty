@@ -112,7 +112,9 @@ import { useUnifiedAdjustment } from "../workbench/results/adjustment/useUnified
 import { ExampleInsightModal } from "../workbench/examples/ExampleInsightModal";
 import { exampleInsight } from "../workbench/examples/exampleInsights";
 import { GraphInferencePanel } from "../workbench/inference/GraphInferencePanel";
+import { GraphFitResults, useGraphFitResults } from "../workbench/inference/GraphFitResults";
 import { loadInferenceArtifacts, saveInferenceArtifact } from "../workbench/inference/runStore";
+import type { StoredInferenceResult } from "../workbench/inference/runStore";
 import { DgpInspector } from "../workbench/results/diagnostics/DgpInspector";
 import { DisambiguationMap } from "../workbench/examples/glossary/DisambiguationMap";
 import { displayNodeName } from "../shared/labels";
@@ -265,7 +267,9 @@ export function App() {
   const [showInference, setShowInference] = useState(false);
   const [inferenceSelectionIds, setInferenceSelectionIds] = useState<string[]>([]);
   const [inferencePanelNodeIds, setInferencePanelNodeIds] = useState<string[]>([]);
+  const [inferenceResult, setInferenceResult] = useState<StoredInferenceResult | undefined>();
   const [inferenceArtifacts, setInferenceArtifacts] = useState<Record<string, InferenceRunArtifact>>({});
+  const savedGraphFits = useGraphFitResults(authoringDocument);
   const [showInsight, setShowInsight] = useState(false);
   // The DGP module is now tabbed: structural equations · the confounder joint (copula) · replay (plasmode).
   // This merges the former separate "Joint / DGM" modal — same object, so they belong under one roof.
@@ -579,6 +583,7 @@ export function App() {
   });
 
   const openGraphInference = useCallback(() => {
+    setInferenceResult(undefined);
     const factors = Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {});
     const available = new Set(factors.map((factor) => factor.nodeId));
     const observed = new Set(authoringDocument.data.attachments.map((attachment) => attachment.nodeId));
@@ -834,9 +839,10 @@ export function App() {
     </Panel>
   );
 
+  const hasGraphFits = savedGraphFits.length > 0 || Object.keys(authoringDocument.dgp.statisticalModel?.factors ?? {}).length > 0;
   const distributionSourcesActive = activeDistributionSources(authoringDocument).length > 0;
   const renderDistributionResultsPane = () => <Panel id="distribution-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel"><aside className="side-panel module-pane"><DistributionResults document={authoringDocument} simulation={simulation}/></aside></Panel>;
-  const renderDemoResultsPane = (order: number) => distributionSourcesActive ? renderDistributionResultsPane() : (
+  const renderDemoResultsPane = (order: number) => hasGraphFits ? renderFitResultsPane() : distributionSourcesActive ? renderDistributionResultsPane() : (
     <Panel id="demo-results" defaultSize={compactWorkspace ? 28 : 30} minSize={compactWorkspace ? 24 : 22} className="workspace-panel results-pane" key="demo-results">
       <aside className="side-panel module-pane basic-results-column" aria-label="Results">
         <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
@@ -875,8 +881,7 @@ export function App() {
     </Panel>
   );
 
-  const renderProOutputsPane = (order: number) => distributionSourcesActive ? renderDistributionResultsPane() : (
-    <Panel id="outputs" defaultSize={compactWorkspace ? 28 : presentationActive ? 42 : 28} minSize={compactWorkspace ? 24 : 22} className="workspace-panel outputs-panel" key="outputs">
+  const renderProResultsContent = () => (
       <div className="question-space-output-shell">
       <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
       <PanelGroup orientation="vertical" className="workspace-output-panel-group">
@@ -978,6 +983,25 @@ export function App() {
         )}
       </PanelGroup>
       </div>
+  );
+
+  const renderFitResultsPane = () => (
+    <Panel id="model-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel">
+      <aside className="fit-results-pane">
+        <GraphFitResults document={authoringDocument} results={savedGraphFits}
+          selectedNodeId={selectedEdge?.target ?? selectedNode?.id}
+          onOpenFit={(nodeIds, result) => { setInferencePanelNodeIds(nodeIds); setInferenceResult(result); setShowInference(true); }} />
+        {distributionSourcesActive && <details className="fit-other-results"><summary>Joint distributions</summary><DistributionResults document={authoringDocument} simulation={simulation} /></details>}
+        <details className="fit-other-results"><summary>Causal analysis</summary>
+          <div className="fit-legacy-results">{renderProResultsContent()}</div>
+        </details>
+      </aside>
+    </Panel>
+  );
+
+  const renderProOutputsPane = (order: number) => hasGraphFits ? renderFitResultsPane() : distributionSourcesActive ? renderDistributionResultsPane() : (
+    <Panel id="outputs" defaultSize={compactWorkspace ? 28 : presentationActive ? 42 : 28} minSize={compactWorkspace ? 24 : 22} className="workspace-panel outputs-panel" key="outputs">
+      {renderProResultsContent()}
     </Panel>
   );
 
@@ -1085,6 +1109,7 @@ export function App() {
         <GraphInferencePanel
           document={authoringDocument}
           selectedNodeIds={inferencePanelNodeIds}
+          initialResult={inferenceResult}
           onCommit={commitAuthoring}
           onClose={() => setShowInference(false)}
         />
