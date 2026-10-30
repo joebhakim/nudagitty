@@ -27,7 +27,7 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   const values = lookupDataset("two-thermometers")!.rows.map(row => row[0]!);
   const average = values.reduce((a, b) => a + b, 0) / values.length;
   const sd = Math.sqrt(values.reduce((a, b) => a + (b - average) ** 2, 0) / values.length);
-  const estimate = async (label: string) => Number(await editor.locator(".marginal-estimates > div").filter({ has: page.locator("dt", { hasText: label }) }).locator("dd").textContent());
+  const estimate = async (label: string) => Number(await editor.getByRole("button", { name: `Edit ${label}`, exact: true }).textContent());
   expect(await estimate("Mean")).toBeCloseTo(average, 3);
   expect(await estimate("SD")).toBeCloseTo(sd, 4);
   await expect(a).toHaveAttribute("data-model-mean", /\d/);
@@ -36,7 +36,6 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   await expect(a.locator("title")).toContainText(observedA);
   await expect(b.locator("title")).toHaveText(observedB!);
   console.log("Marginal MLE vs observations", { mean: await estimate("Mean"), sd: await estimate("SD"), expectedMean: average, expectedSD: sd });
-  await page.screenshot({ path: "screenshots/verify/marginal-fitted.png", fullPage: true });
 
   const oldDraw = await a.getAttribute("data-model-mean");
   await page.locator(".node-scenario-section > summary").click();
@@ -64,15 +63,20 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
   expect(await estimate("Mean")).toBeCloseTo(average, 3);
 
-  await editor.getByText("Parameters", { exact: true }).click();
+  await editor.getByRole("button", { name: "Edit Mean", exact: true }).click();
   await editor.getByLabel("Mean authority", { exact: true }).selectOption("fixed");
-  await editor.getByLabel("SD authority", { exact: true }).selectOption("fixed");
   await editor.getByLabel("Mean", { exact: true }).fill("20");
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await editor.getByRole("button", { name: "Edit SD", exact: true }).click();
+  await editor.getByLabel("SD authority", { exact: true }).selectOption("fixed");
   await editor.getByLabel("SD", { exact: true }).fill("-1");
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
   await editor.getByRole("button", { name: "Apply parameters" }).click();
   await expect(editor.getByRole("alert")).toBeVisible();
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
+  await editor.getByRole("button", { name: "Edit SD", exact: true }).click();
   await editor.getByLabel("SD", { exact: true }).fill("2");
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
   await editor.getByRole("button", { name: "Apply parameters" }).click();
   await expect(editor.getByText("Specified", { exact: true })).toBeVisible();
   expect(await estimate("Mean")).toBe(20);
@@ -80,6 +84,14 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   await expect(a.locator("title")).toContainText(observedA);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(editor.getByText("Fitted", { exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Other SEM forms…", exact: true }).click();
+  await expect(page.getByLabel("Response law", { exact: true })).toBeVisible();
+  await expect(page.locator(".node-scenario-section")).not.toHaveAttribute("open");
+  await page.getByLabel("Response law", { exact: true }).selectOption("uniform");
+  await expect(page.locator(".eq-body")).toContainText("half-width");
+  await page.getByRole("button", { name: "Distribution fitting…", exact: true }).click();
+  expect(await estimate("Mean")).toBeCloseTo(average, 3);
+  await expect(a.locator("title")).toContainText(observedA);
 });
 
 test("abandons a pending fit when selecting another variable, then allows a fresh fit", async ({ page }) => {

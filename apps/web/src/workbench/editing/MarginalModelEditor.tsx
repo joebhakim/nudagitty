@@ -8,10 +8,10 @@ import type { EditableStatisticalFamily, MarginalModelDraft, ModelDocument } fro
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
 import { runInferenceTask } from "../inference/runInferenceTask";
 import { saveInferenceResult, loadInferenceArtifacts } from "../inference/runStore";
-import { ParameterEditor } from "./StatisticalModelEditor";
+import { StatisticalEquationEditor } from "./StatisticalModelEditor";
 import "./marginal-model.css";
 
-export function MarginalModelEditor({ document, nodeId }: { document: ModelDocument; nodeId: string }) {
+export function MarginalModelEditor({ document, nodeId, onUseEquation }: { document: ModelDocument; nodeId: string; onUseEquation: () => void }) {
   const info = useMemo(() => inspectMarginalModel(document, nodeId), [document, nodeId]);
   const [draft, setDraft] = useState<MarginalModelDraft | null>(null);
   const [running, setRunning] = useState(false);
@@ -100,10 +100,17 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
     {draft && <span className="marginal-draft-status">Unfitted changes{stale ? " · model changed" : ""}</span>}
     {current && <div className="marginal-current">
       <strong>{draft ? `Current: ${currentFamily ? MARGINAL_FAMILY_LABELS[currentFamily] : "custom law"} · ` : ""}{info.binding ? "Fitted" : specified ? "Specified" : "Unfitted"}</strong>
-      {summary.length > 0 && <dl className="marginal-estimates">{summary.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{Number.isFinite(value) ? Number(value.toPrecision(6)).toString() : "—"}</dd></div>)}</dl>}
+      {draft && summary.length > 0 && <dl className="marginal-estimates">{summary.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{Number.isFinite(value) ? Number(value.toPrecision(6)).toString() : "—"}</dd></div>)}</dl>}
       {info.binding && source?.kind !== "fitted_model" && <small>{source?.kind === "equation" ? "Equation active" : "Observed rows active"}</small>}
     </div>}
     {!current && hasLegacyEquation && <p className="muted">Current: equation model. Edit it under Scenario.</p>}
+    {parameterModel && <fieldset className="marginal-equation" disabled={running || stale}>
+      <StatisticalEquationEditor model={parameterModel} factor={Object.values(parameterModel.factors)[0]!}
+        point={draft ? null : point} showPrior={false} onChange={model => {
+          setDraft({ ...(draft ?? createMarginalDraft(useWorkbenchStore.getState().document, nodeId)), model });
+          setError(null);
+        }} />
+    </fieldset>}
     <div className="marginal-fit-actions">
       <button type="button" className="generation-fit" disabled={running || !family || !info.values.length || stale} onClick={() => void execute()}>
         {running ? "Fitting…" : fixed ? "Apply parameters" : draft && (info.binding || specified || hasLegacyEquation) ? "Fit replacement" : info.binding ? "Refit" : "Fit to data"}
@@ -112,12 +119,6 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
     </div>
     {!info.values.length && <p className="marginal-error">No finite observations are available.</p>}
     {error && <p role="alert" className="marginal-error">{error}</p>}
-    {parameterModel && <details className="marginal-parameters"><summary>Parameters</summary>
-      <p className="muted">Free parameters are estimated by maximum likelihood. Fixed values stay fixed.</p>
-      <fieldset disabled={running || stale}>{parameterModel.parameters.map(parameter => <ParameterEditor key={parameter.id} parameter={parameter} model={parameterModel} showPrior={false} onChange={model => {
-        setDraft({ ...(draft ?? createMarginalDraft(useWorkbenchStore.getState().document, nodeId)), model });
-        setError(null);
-      }} />)}</fieldset>
-    </details>}
+    <button type="button" className="sem-other-forms" disabled={running} onClick={onUseEquation}>Other SEM forms…</button>
   </div>;
 }

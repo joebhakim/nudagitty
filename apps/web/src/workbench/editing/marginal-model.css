@@ -11,7 +11,16 @@
 .marginal-estimates dd { margin: 0; font-variant-numeric: tabular-nums; }
 .marginal-fit-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .marginal-fit-actions > button { margin: 0; }
-.marginal-parameters > summary { cursor: pointer; font-weight: 600; font-size: 12px; }
-.marginal-parameters fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.marginal-equation { min-width: 0; margin: 0; padding: 0; border: 0; }
 .marginal-error { margin: 0; padding: 8px; background: #fff1eb; color: #853c2f; font-size: 12px; }
 .node-data-details > .node-distribution-details { margin-top: 12px; }
+
+.stat-equation-body { display: grid; gap: 5px; }
+.stat-equation-body > .stat-equation { white-space: normal; overflow-wrap: anywhere; }
+.stat-equation-state { margin-left: 4px; font-size: 9px; color: var(--muted); }
+.stat-equation-parameter .eq-pop { width: 210px; max-width: 60vw; }
+.stat-equation-parameter .stat-parameter-row { margin: 0; padding: 4px; }
+.stat-equation-body .eq-parent-link { text-align: left; white-space: normal; }
+.sem-other-forms { justify-self: start; font-size: 11px; background: transparent; border: 0; color: var(--muted); padding: 2px 0; }
+
+.stat-equation-body .eq-term > .eq-cell { flex: 0 0 auto; text-align: left; }

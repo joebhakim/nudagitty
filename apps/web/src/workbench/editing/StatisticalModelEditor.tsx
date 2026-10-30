@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+import { RESPONSE_LAW_OPTIONS } from "./generationSemantics";
 import type {
   EditableStatisticalFamily,
   Expression,
@@ -174,6 +176,79 @@ export function ParameterEditor(props: {
   );
 }
 
+/** Equation presentation of the existing factor; every control edits its own parameter block. */
+export function StatisticalEquationEditor(props: {
+  model: StatisticalModelIntent;
+  factor: StatisticalFactorIntent;
+  point?: Record<string, number[]> | null;
+  showPrior?: boolean;
+  onChange: (model: StatisticalModelIntent) => void;
+  onSelectEdge?: (edgeId: string) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!editing) return;
+    const close = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node) || !(event.target as Element).closest?.(".stat-equation-parameter")) setEditing(null);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setEditing(null); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
+  }, [editing]);
+  const { factor, model } = props;
+  const form = factor.form;
+  if (!form) return <code>{factor.nodeId} ~ {factor.distribution.family}</code>;
+  const cell = (id: string, symbol: string) => {
+    const stored = model.parameters.find(p => p.id === id);
+    if (!stored) return <span>?</span>;
+    const point = props.point?.[id];
+    // The popover starts from the displayed estimate; only the edited parameter is updated.
+    const parameter = stored.fixed === undefined && point
+      ? { ...stored, initial: stored.size ? point : point[0] } : stored;
+    const fixed = parameter.fixed !== undefined;
+    const fitted = !fixed && Boolean(props.point?.[id]);
+    const values = workingValues(parameter);
+    const value = fixed || fitted ? values.map(v => Number(v.toPrecision(6))).join(", ") : "?";
+    const state = fixed ? "fixed" : fitted ? "fitted" : "free";
+    const label = parameter.label ?? symbol;
+    return <span className="eq-cell stat-equation-parameter" key={id}>
+      <button type="button" className={`eq-num st-${fixed ? "authored" : fitted ? "fitted" : "not-learned"}`}
+        aria-label={`Edit ${label}`} title={`${label} · ${state}`}
+        onClick={() => setEditing(editing === id ? null : id)}>{value}</button>
+      <small className="stat-equation-state">{state}</small>
+      {editing === id && <div className="eq-pop" role="dialog" aria-label={`Edit ${label}`}>
+        <ParameterEditor parameter={parameter} model={model} showPrior={props.showPrior} onChange={props.onChange} />
+        <button type="button" onClick={() => setEditing(null)}>Done</button>
+      </div>}
+    </span>;
+  };
+  const relations = Object.values(model.relations ?? {}).filter(r => r.factorId === factor.id);
+  const alias: Record<string, string> = { poisson_log: "poisson", gamma_log_mean: "gamma", exponential_log_mean: "exponential", beta_logit_mean: "beta" };
+  const equation = form.kind === "normal_mixture" ? `${factor.nodeId} ~ w Normal(μ₁, σ₁) + (1 − w) Normal(μ₂, σ₂)`
+    : RESPONSE_LAW_OPTIONS.find(option => option.id === (alias[form.family] ?? form.family))!.equation.replace(/^Y/, factor.nodeId);
+  return <div className="eq-body stat-equation-body" ref={root} aria-label={`${factor.nodeId} model equation`}>
+    <code className="stat-equation">{equation}</code>
+    {form.kind === "linear_response" && <>
+      <div className="eq-term"><span className="eq-lead">η =</span>{cell(form.interceptParameterId, "Intercept")}</div>
+      {relations.flatMap(relation => relation.coefficientParameterIds.map((id, index) => <div className="eq-term" key={id}>
+        <span className="eq-lead eq-op">+</span>{cell(id, `β${index + 1}`)}<span>×</span>
+        <button type="button" className="eq-parent eq-parent-link" onClick={() => props.onSelectEdge?.(relation.edgeId)} disabled={!props.onSelectEdge}>
+          {relation.basis.center ? `(${relation.sourceNodeId} − ${relation.basis.center})` : relation.sourceNodeId}{index === 1 ? "²" : ""}
+        </button>
+      </div>))}
+    </>}
+    {parameterIds(factor).filter(id => form.kind !== "linear_response" || id !== form.interceptParameterId).map(id => {
+      const parameter = model.parameters.find(p => p.id === id);
+      const symbol = form.kind === "normal_mixture" ? id === form.weightParameterId ? "w" : id === form.meansParameterId ? "μ₁, μ₂" : "σ₁, σ₂"
+        : id === form.scaleParameterId ? form.family === "normal" ? "σ" : form.family === "lognormal" ? "σlog" : form.family === "laplace" ? "b" : "s"
+        : id === form.shapeParameterId ? "k" : id === form.precisionParameterId ? "φ" : "ν";
+      return <div className="eq-term eq-parameter" key={id}><span className="eq-lead">{symbol} =</span>{cell(id, symbol)}<span className="eq-parameter-meaning">{parameter?.label}</span></div>;
+    })}
+  </div>;
+}
+
 function factorEquation(factor: StatisticalFactorIntent, relations: StatisticalRelationIntent[]): string {
   if (factor.form?.kind === "normal_mixture") return `${factor.nodeId} ~ mixture of two Normal components`;
   if (factor.form?.kind !== "linear_response") return `${factor.nodeId} ~ ${factor.distribution.family}`;
@@ -187,6 +262,7 @@ export function GraphFactorEditor(props: {
   defaultMean?: number;
   defaultSd?: number;
   onAdd: (nodeId: string) => void;
+  onSelectEdge?: (edgeId: string) => void;
   onChange: (model: StatisticalModelIntent) => void;
 }) {
   const model = props.document.dgp.statisticalModel;
@@ -228,13 +304,9 @@ export function GraphFactorEditor(props: {
               {allowedFamilies(props.node, relations.length > 0).map((family) => <option value={family} key={family}>{FAMILY_LABELS[family]}</option>)}
             </select>
           </label>
-          <div className="stat-parameter-list">
-            {parameterIds(factor).map((id) => {
-              const parameter = model.parameters.find((candidate) => candidate.id === id);
-              return parameter ? <ParameterEditor key={id} parameter={parameter} model={model} onChange={props.onChange} /> : null;
-            })}
-          </div>
-          {relations.length > 0 && <p className="muted">Incoming terms are edited on their arrows. This node owns the response family, intercept, and residual parameters.</p>}
+          <StatisticalEquationEditor model={model} factor={factor}
+            point={Object.assign({}, ...(props.document.scenario.runBindings ?? []).map(binding => binding.point ?? {}))}
+            onChange={props.onChange} onSelectEdge={props.onSelectEdge} />
         </div>
       )}
     </div>

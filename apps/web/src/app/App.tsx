@@ -741,6 +741,7 @@ export function App() {
             onAddIndicator={(id) => commitAuthoring(addPointMassIndicatorV3(authoringDocument, id))}
             onAddDummies={(id) => commitAuthoring(addCategoryDummiesV3(authoringDocument, id))}
             onAuthorNumber={authorParameterIntent}
+            onFitModel={openGraphInference}
             onAddStatisticalFactor={addStatisticalFactor}
             onStatisticalModel={setStatisticalModel}
             onRelationSemantics={setRelationSemantics}

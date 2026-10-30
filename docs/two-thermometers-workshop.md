@@ -28,9 +28,11 @@ and SD from A's observed column. The result becomes A's model immediately; its
 canvas plot shows observations and model together. B and all recorded rows stay
 unchanged. This is a marginal fit because A has no model parents.
 
-The large histogram, causal roles and scenario controls are collapsed. **Parameters**
-lets you set starting values or fix individual parameters. If every parameter is
-fixed, **Apply parameters** creates a specified model without an estimation run.
+The model is displayed as an equation with clickable parameters. A free parameter
+shows `?` until fitted; fixed and fitted values are labeled. Click a parameter to
+set its starting value or hold it fixed. If every parameter is fixed, **Apply
+parameters** creates a specified model without an estimation run. The large
+histogram, causal roles and scenario controls remain collapsed.
 The chooser offers the existing fitting families compatible with the variable kind.
 
 Choosing a replacement distribution creates **Unfitted changes**. The previous
@@ -39,6 +41,11 @@ draft; one **Undo** restores the previous fitted model after an accepted replace
 Selecting another variable or closing its editor cancels an unfinished fit. Saved
 fits survive reload. **Scenario → Generate from** switches between observed rows,
 the accepted model, and an authored equation without altering the attached data.
+**Other SEM forms…** opens the existing SEM family and parameter editor in the main
+model section and activates that equation. **Distribution fitting…** returns to the
+probability-law editor, restoring its accepted model when available. Conditional
+factor equations also show their incoming coefficients; clicking a parent opens
+its arrow, and **Fit this model** opens the existing joint fitting workflow.
 
 Conditional and latent fitting still use the existing **Fit model** workflow below.
 A variable with model parents, shared parameters, or a joint fit cannot be silently

@@ -302,6 +302,7 @@ export function SelectionEditor(props: {
   onPinNumber: (ref: ParameterRef) => void;
   onUnpinKey: (ref: ParameterRef) => void;
   onUnlearnNumber: (ref: ParameterRef) => void;
+  onFitModel?: () => void;
   onAddStatisticalFactor: (nodeId: string) => void;
   onStatisticalModel: (model: StatisticalModelIntent) => void;
   onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
@@ -332,6 +333,7 @@ export function SelectionEditor(props: {
     onChangeFamily={props.onChangeFamily}
     onAddIndicator={props.onAddIndicator}
     onAddDummies={props.onAddDummies}
+    onFitModel={props.onFitModel}
     onAddStatisticalFactor={props.onAddStatisticalFactor}
     onStatisticalModel={props.onStatisticalModel}
   />;
@@ -574,6 +576,7 @@ export function VariableEditor(props: {
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAddIndicator: (nodeId: string) => void;
   onAddDummies: (nodeId: string) => void;
+  onFitModel?: () => void;
   onAddStatisticalFactor: (nodeId: string) => void;
   onStatisticalModel: (model: StatisticalModelIntent) => void;
 }) {
@@ -644,6 +647,37 @@ export function VariableEditor(props: {
 
   const marginal = useMemo(() => inspectMarginalModel(props.intent, node.id), [props.intent, node.id]);
   const compact = marginal.reason === null;
+  const activeSource = props.intent.scenario.valueSources?.[node.id];
+  const equationActive = activeSource?.kind === "equation" || !activeSource && props.intent.dgp.nodeSources[node.id]?.kind === "equation";
+  const showMarginal = compact && !equationActive;
+  const setCompactSource = (value: string) => {
+    const latest = useWorkbenchStore.getState();
+    if (value === "equation") {
+      const authored = applyDgpCommand(latest.document, { kind: "use_equation", nodeId: node.id });
+      if (!authored.ok) return;
+      const result = applyDgpCommand(authored.document, { kind: "set_scenario_value_source", nodeId: node.id, source: { kind: "equation" } });
+      if (result.ok) latest.commit(result.document);
+      return;
+    }
+    const info = inspectMarginalModel(latest.document, node.id);
+    const source = value === "empirical"
+      ? { kind: "preserve_rows" as const, attachmentId: info.attachment!.id }
+      : !info.factor ? { kind: "preserve_rows" as const, attachmentId: info.attachment!.id }
+      : info.binding ? { kind: "fitted_model" as const, factorId: info.factor!.id }
+      : info.currentModel?.parameters.every(p => p.fixed !== undefined) ? { kind: "statistical_model" as const, factorId: info.factor!.id }
+      : { kind: "preserve_rows" as const, attachmentId: info.attachment!.id };
+    const result = applyDgpCommand(latest.document, { kind: "set_scenario_value_source", nodeId: node.id, source });
+    if (result.ok) latest.commit(result.document);
+  };
+  const compactSourceControl = <label className="generation-source compact-source-row"><span>Generate from</span>
+    <select aria-label={`${node.id} generation source`}
+      value={equationActive ? "equation" : activeSource?.kind === "fitted_model" || activeSource?.kind === "statistical_model" ? "model" : "empirical"}
+      onChange={event => setCompactSource(event.target.value)}>
+      <option value="empirical">Observed rows</option>
+      {(marginal.binding || marginal.currentModel?.parameters.every(p => p.fixed !== undefined) || activeSource?.kind === "statistical_model") && <option value="model">Model</option>}
+      <option value="equation">Equation</option>
+    </select>
+  </label>;
   const renderGeneration = () => {
     const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
     const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
@@ -697,13 +731,15 @@ export function VariableEditor(props: {
     return (
       <div className="selection-editor-block generation-block">
         {!compact && <div className="generation-head"><strong>Model</strong></div>}
-        {!compact && !distributionSource && <details ref={probabilityLawRef} open={scenarioSource?.kind === "unassigned" ? true : undefined}><summary>Probability law</summary><GraphFactorEditor
+        {!compact && !distributionSource && <details ref={probabilityLawRef} open><summary>Probability law</summary><GraphFactorEditor
           document={props.intent}
           node={node}
           defaultMean={state?.empirical.mean ?? undefined}
           onAdd={props.onAddStatisticalFactor}
           onChange={props.onStatisticalModel}
+          onSelectEdge={props.onSelectEdge}
         /></details>}
+        {!compact && marginal.factor && marginal.attachment && props.onFitModel && <button type="button" className="generation-fit" onClick={props.onFitModel}>Fit this model</button>}
         {!compact && !distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
           <label className="generation-source compact-source-row">
             <span>source</span>
@@ -715,29 +751,7 @@ export function VariableEditor(props: {
             </select>
           </label>
         )}
-        {compact && <label className="generation-source compact-source-row"><span>Generate from</span>
-          <select aria-label={`${node.id} generation source`} value={factorSource ? "model" : scenarioSource?.kind === "equation" ? "equation" : scenarioRowSource || usesObservedRows ? "empirical" : "equation"} onChange={event => {
-            const latest = useWorkbenchStore.getState();
-            if (event.target.value === "equation") {
-              const authored = applyDgpCommand(latest.document, { kind: "use_equation", nodeId: node.id });
-              if (!authored.ok) return;
-              const result = applyDgpCommand(authored.document, { kind: "set_scenario_value_source", nodeId: node.id, source: { kind: "equation" } });
-              if (result.ok) latest.commit(result.document);
-              return;
-            }
-            const info = inspectMarginalModel(latest.document, node.id);
-            const source = event.target.value === "empirical"
-              ? { kind: "preserve_rows" as const, attachmentId: info.attachment!.id }
-              : info.binding ? { kind: "fitted_model" as const, factorId: info.factor!.id }
-              : { kind: "statistical_model" as const, factorId: info.factor!.id };
-            const result = applyDgpCommand(latest.document, { kind: "set_scenario_value_source", nodeId: node.id, source });
-            if (result.ok) latest.commit(result.document);
-          }}>
-            <option value="empirical">Observed rows</option>
-            {(marginal.binding || marginal.currentModel?.parameters.every(p => p.fixed !== undefined) || factorSource) && <option value="model">Model</option>}
-            <option value="equation">Equation</option>
-          </select>
-        </label>}
+
         {compact && (factorSource || scenarioRowSource || usesObservedRows) ? null : distributionSource ? <div className="generation-regime-card">
           <strong>Fitted distribution source</strong>
           <p>{sourceFamilyLabel(distributionSource.fit.family)} · {distributionSource.members.map(m => m.column).join(" · ")}</p>
@@ -819,7 +833,7 @@ export function VariableEditor(props: {
       </div>
 
       <div className="selection-editor-body">
-        {compact && <MarginalModelEditor key={`${props.intent.id}:${node.id}`} document={props.intent} nodeId={node.id} />}
+        {showMarginal && <MarginalModelEditor key={`${props.intent.id}:${node.id}`} document={props.intent} nodeId={node.id} onUseEquation={() => setCompactSource("equation")} />}
         <FamilyGuardrail
           document={props.document}
           nodeId={node.id}
@@ -828,7 +842,8 @@ export function VariableEditor(props: {
           onAddIndicator={props.onAddIndicator}
           onAddDummies={props.onAddDummies}
         />
-        {!compact && renderGeneration()}
+        {!showMarginal && renderGeneration()}
+        {compact && equationActive && <button type="button" className="sem-other-forms" onClick={() => setCompactSource("model")}>Distribution fitting…</button>}
         {props.distribution && <details className="output-box editor-section node-data-details">
           <summary><strong>Data and histogram</strong></summary>
           <NodeDistributionDetails view={props.distribution} variable={variable} />
@@ -847,7 +862,7 @@ export function VariableEditor(props: {
         <details className="output-box editor-section node-scenario-section">
           <summary><strong>Scenario</strong></summary>
           <div className="editor-section-body">
-            {compact && renderGeneration()}
+            {compact && compactSourceControl}
             <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
             <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
           </div>
