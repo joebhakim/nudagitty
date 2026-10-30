@@ -12,7 +12,7 @@ function valuesOf(value: number | number[] | undefined, size: number, fallback: 
 }
 
 
-function workingParameters(parameters: ParameterSpec[]): Record<string, number[]> {
+export function workingParameters(parameters: ParameterSpec[]): Record<string, number[]> {
   return Object.fromEntries(parameters.map((parameter) => {
     const size = Math.max(1, Math.round(parameter.size ?? 1));
     const fallback = parameter.domain.kind === "unit_interval" ? 0.5

@@ -187,7 +187,7 @@ export function EdgePanel(props: {
       : mechanism.kind === "threshold" ? [["threshold", "c"], ["low", "low"], ["high", "high"]] : [];
     return <div className="sem-relation-editor">
       <code className="stat-equation sem-equation">{selected?.equation ?? mechanism.kind}</code>
-      <details className="sem-row sem-form"><summary><span>Form</span><span>{selected?.label ?? mechanism.kind}</span></summary>
+      <details className="sem-row sem-form"><summary><span>Term form</span><span>{selected?.label ?? mechanism.kind}</span></summary>
         <div className="sem-row-content"><select aria-label={`function ${props.edge.source} to ${props.edge.target}`} value={mechanism.kind}
           onChange={event => props.onDraft({ ...defaultEdgeMechanism(event.target.value as EdgeMechanismKind), coefficient: mechanism.coefficient })}>
           {EDGE_MECHANISMS.filter(item => ["linear", "quadratic", "saturating", "threshold", mechanism.kind].includes(item.kind)).map(item =>

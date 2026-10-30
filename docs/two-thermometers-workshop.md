@@ -28,6 +28,13 @@ and SD from A's observed column. The result becomes A's model immediately; its
 canvas plot shows observations and model together. B and all recorded rows stay
 unchanged. This is a marginal fit because A has no model parents.
 
+The reference overlay evaluates the fitted model's density, not a histogram of
+generated draws. Normal linear models integrate modeled Normal parents, including
+shared-ancestor covariance. Other supported conditional laws average their densities
+over aligned observed parent rows, as identified in the plot description. Discrete
+laws show model probabilities. These reference plots are independent of simulation
+seeds and interventions; **Current scenario** remains the view of simulated values.
+
 The model is displayed as an equation with clickable parameters. A free parameter
 shows `?` until fitted; fixed and fitted values are labeled. Click a parameter to
 set its starting value or hold it fixed. If every parameter is fixed, **Apply
@@ -53,7 +60,7 @@ A variable with model parents, shared parameters, or a joint fit cannot be silen
 replaced with an independent marginal through this sidebar.
 
 Selecting a modeled arrow shows the target equation with that arrow's term highlighted.
-**Form** and each coefficient are compact expandable rows; coefficients show `?`,
+**Term form** and each coefficient are compact expandable rows; coefficients show `?`,
 fixed values, or active fitted values. **Fit [target]'s model** opens the target's
 conditional likelihood (or the paired measurement fit when a shared latent requires it).
 Linear and quadratic terms are editable; saturating and threshold terms are explicitly

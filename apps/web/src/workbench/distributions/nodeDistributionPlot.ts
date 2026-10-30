@@ -1,9 +1,10 @@
-import { histogram, weightedMean, weightedVariance } from "@nudagitty/core";
+import { histogram, probabilisticLogProbability, weightedMean, weightedVariance } from "@nudagitty/core";
 import type { NodeDistributionView, NodeModelDistribution, VariableModel } from "@nudagitty/core";
 
 
 export function modelMoments(model: NodeModelDistribution | null) {
   if (!model) return null;
+  if (model.moments) return { mean: model.moments.mean, sd: Math.sqrt(model.moments.variance) };
   const components = model.components;
   const values = components.length ? components.map(c => c.mean) : model.samples;
   const weights = components.length ? components.map(c => c.weight) : model.weights ?? values.map(() => 1);
@@ -20,13 +21,14 @@ export function nodeDistributionPlot(view: NodeDistributionView, variable: Varia
   const include = (x: number) => { if (Number.isFinite(x)) { low = Math.min(low, x); high = Math.max(high, x); } };
   view.observed.forEach(include);
   view.model?.samples.forEach(include);
+  view.model?.density?.range.forEach(include);
   for (const c of view.model?.components ?? []) {
     include(c.mean - 4 * Math.sqrt(c.variance));
     include(c.mean + 4 * Math.sqrt(c.variance));
   }
   const empty = !Number.isFinite(low);
   if (empty) { low = -1; high = 1; }
-  const discrete = ["binary", "categorical", "ordinal"].includes(variable.valueType)
+  const discrete = view.model?.density?.discrete || ["binary", "categorical", "ordinal"].includes(variable.valueType)
     || variable.valueType === "count" && high - low <= 30;
   if (variable.valueType === "binary") { low = 0; high = 1; }
   if (variable.valueType === "categorical" || variable.valueType === "ordinal") {
@@ -43,11 +45,18 @@ export function nodeDistributionPlot(view: NodeDistributionView, variable: Varia
       total > 0 ? (weights?.[i] ?? 1) / total / (discrete ? 1 : binWidth) : 0));
   };
   const observed = normalize(view.observed);
-  const modelBins = normalize(view.model?.samples ?? [], view.model?.weights);
+  const density = view.model?.density;
+  const probability = (x: number) => density ? density.inputs.reduce((sum, variables) =>
+    sum + Math.exp(probabilisticLogProbability(density.distribution, x, { parameters: density.parameters, variables })) / density.inputs.length, 0) : 0;
+  const modelBins = density?.discrete ? Array.from({ length: count }, (_, i) => {
+    let mass = 0;
+    for (let x = Math.ceil(low + i * binWidth); x < low + (i + 1) * binWidth; x++) mass += probability(x);
+    return mass;
+  }) : normalize(view.model?.samples ?? [], view.model?.weights);
   const components = view.model?.components ?? [];
-  const curve = components.length ? Array.from({ length: 161 }, (_, i) => {
+  const curve = components.length || density && !density.discrete ? Array.from({ length: 161 }, (_, i) => {
     const x = low + (high - low) * i / 160;
-    return components.reduce((sum, c) => c.variance > 0
+    return density ? probability(x) : components.reduce((sum, c) => c.variance > 0
       ? sum + c.weight * Math.exp(-0.5 * (x - c.mean) ** 2 / c.variance) / Math.sqrt(2 * Math.PI * c.variance)
       : sum, 0);
   }) : [];

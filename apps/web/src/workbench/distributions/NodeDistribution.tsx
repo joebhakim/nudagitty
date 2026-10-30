@@ -67,7 +67,7 @@ export function NodeDistributionDetails({ view, variable }: {
     </div>
     <div className="node-model-summary"><strong>Model</strong><span>{view.model?.context ?? view.modelUnavailable}</span>
       {moments && <span>Mean {formatValue(moments.mean)} · SD {formatValue(moments.sd)}{variable.unit && ` ${variable.unit}`}</span>}
-      {view.model && <span>{view.model.method === "density" ? "Dashed density" : view.model.method === "draws" ? "Dashed bins from model draws" : "Dashed model values"}. Predictions and draws use this law.</span>}
+      {view.model && <span>{view.model.method === "density" ? "Dashed model density" : view.model.method === "mass" ? "Dashed model probabilities" : view.model.method === "draws" ? "Dashed bins from model draws" : "Dashed model values"}. Predictions and draws use this law.</span>}
     </div>
   </section>;
 }

@@ -296,7 +296,7 @@ export function GraphFactorEditor(props: {
         <div className="stat-factor-form">
           <code className="stat-equation">{factorEquation(factor, relations)}</code>
           <label className="field compact-source-row">
-            <span>response family + link</span>
+            <span>Response law</span>
             <select
               aria-label={`${props.node.id} probability family`}
               value={factor.form.kind === "normal_mixture" ? "normal_mixture" : factor.form.family}
@@ -382,7 +382,7 @@ export function StatisticalRelationEditor(props: {
         <button type="button" onClick={() => setContextParameter(null)}>Done</button>
       </div></div>}
       <details className="sem-row sem-form">
-        <summary><span>Form</span><span>{relation.basis.kind === "linear" ? "Linear" : "Quadratic"}</span></summary>
+        <summary><span>Term form</span><span>{relation.basis.kind === "linear" ? "Linear" : "Quadratic"}</span></summary>
         <div className="sem-row-content">
         <select aria-label={`${props.edge.id} statistical basis`} value={relation.basis.kind} onChange={(event) => props.onChange(replaceStatisticalRelationBasis(model, props.edge.id, event.target.value as "linear" | "quadratic"))}>
           <option value="linear">Linear · βA</option>

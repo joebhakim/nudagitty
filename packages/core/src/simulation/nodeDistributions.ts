@@ -7,6 +7,8 @@ import { evaluatePreparedNode } from "./evaluator";
 import { prepareDgp } from "./prepare";
 import type { PreparedNode } from "./prepare";
 import type { SimulationResult } from "./types";
+import type { DistributionSpec } from "../probabilistic/types";
+import { factorDistribution } from "./factorDistributions";
 
 export type DistributionModelContext = "reference" | "scenario";
 export interface NormalMarginalComponent { weight: number; mean: number; variance: number }
@@ -14,9 +16,11 @@ export interface NodeModelDistribution {
   components: NormalMarginalComponent[];
   samples: number[];
   weights?: number[];
+  density?: { distribution: DistributionSpec; parameters: Record<string, number[]>; inputs: Record<string, number>[]; range: [number, number]; discrete: boolean };
+  moments?: { mean: number; variance: number };
   context: string;
-  /** Exact density versus a binned approximation from model draws. */
-  method: "density" | "draws" | "values";
+  /** Evaluated density/mass, deterministic values, or explicit scenario draws. */
+  method: "density" | "mass" | "draws" | "values";
 }
 export interface NodeDistributionView {
   observed: number[];
@@ -27,8 +31,8 @@ export interface NodeDistributionView {
 
 /**
  * A read-only comparison, never a replacement data source. Observations always come from attachments.
- * Reference curves evaluate each response at aligned recorded parents, independently of the scenario.
- * Other families use the existing scalar evaluator, not a second implementation of their laws.
+ * Reference factor curves integrate supported modeled parents or average at aligned recorded parents.
+ * PDFs reuse the likelihood kernel; older equation laws retain their scalar evaluator.
  */
 export function nodeDistributionViews(
   document: ModelDocument,
@@ -74,12 +78,17 @@ export function nodeDistributionViews(
       view.model = { components, samples: [], context: "Fitted marginal · before scenario", method: "density" };
       continue;
     }
+    const factor = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model";
+    if (context === "reference" && factor) {
+      view.model = factorDistribution(document, node.id);
+      view.modelUnavailable = "Model marginal density unavailable for this law or parameter binding.";
+      continue;
+    }
     if (!prepared?.valid) {
       view.modelUnavailable = "Model unavailable: resolve its parameters and sources.";
       continue;
     }
     const plan = prepared.nodeById.get(node.id);
-    const factor = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model";
     if (context === "reference" && plan?.source === "equation" && !factor && !plan.copulaMember) {
       const parentIds = [...new Set([
         ...plan.activeIncoming.map(e => e.edge.source),

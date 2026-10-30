@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  activateDistributionSource, addEdge, applyDgpCommand, createModelDocument, createNode,
+  acceptMarginalModel, createMarginalDraft, activateDistributionSource, addEdge, applyDgpCommand, createModelDocument, createNode,
   distributionData, documentFromDataFrameV3, fitDistribution, hydrateModelDocument, nodeDistributionViews,
   normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, parseCsvToDataFrame,
   runGraphDocumentSimulation
@@ -25,6 +25,52 @@ function equationFixture() {
 }
 
 describe('observed and model distributions', () => {
+  it('plots the law PDF and PMF directly, without model replications', () => {
+    let document = documentFromDataFrameV3(parseCsvToDataFrame('x\n1\n2\n3'));
+    const draft = createMarginalDraft(document, 'x', 'laplace');
+    draft.model.parameters.forEach(p => { p.fixed = p.domain.kind === 'positive' ? 1 : 2; });
+    document = acceptMarginalModel(document, draft);
+    const view = nodeDistributionViews(document).x!;
+    const plot = nodeDistributionPlot(view, variable);
+    expect(view.model?.samples).toEqual([]);
+    expect(modelMoments(view.model)).toEqual({mean:2,sd:Math.sqrt(2)});
+    expect(plot.curve[80]).toBeCloseTo(.5,12);
+    expect(plot.curve.reduce((a,b)=>a+b,0)*(plot.high-plot.low)/160).toBeCloseTo(1,2);
+    const binary = normalizeVariableModel({valueType:'binary'});
+    const mass = nodeDistributionPlot({...view, model:{components:[],samples:[],context:'model',method:'mass',
+      density:{distribution:{family:'bernoulli',probability:{kind:'constant',value:.75}},parameters:{},inputs:[{}],range:[0,1],discrete:true}}},binary);
+    expect(mass.curve).toEqual([]);
+    expect(mass.modelBins).toEqual([.25,.75]);
+  });
+
+  it('integrates fitted Normal parents and preserves covariance from shared ancestors', () => {
+    let document = documentFromDataFrameV3(parseCsvToDataFrame('x,y,z\n1,10,1\n2,20,2\n3,30,3'));
+    const observations = structuredClone(document.data);
+    for (const [id, mean, sd] of [['x',2,1],['y',1,3],['z',0,1]] as const) {
+      const draft = createMarginalDraft(document,id,'normal');
+      draft.model.parameters.forEach(p => { p.fixed = p.label === 'Mean' ? mean : sd; });
+      document = acceptMarginalModel(document,draft);
+    }
+    const connect = (source: string, target: string, beta: number) => {
+      document = command(document,{kind:'replace_graph',graph:addEdge(document.graph,source,target,'directed')});
+      const edge = document.graph.edges.find(e=>e.source===source&&e.target===target)!;
+      document = command(document,{kind:'set_relation_semantics',edgeId:edge.id,statistical:true,causal:false});
+      const model = structuredClone(document.dgp.statisticalModel!);
+      const relation = Object.values(model.relations!).find(r=>r.sourceNodeId===source&&r.targetNodeId===target)!;
+      model.parameters.find(p=>p.id===relation.coefficientParameterIds[0])!.fixed=beta;
+      document=command(document,{kind:'set_statistical_model',model});
+    };
+    connect('x','y',2);
+    expect(nodeDistributionViews(document).y!.model!.components).toEqual([{weight:1,mean:5,variance:13}]);
+    connect('x','z',3); connect('z','y',4);
+    const view = nodeDistributionViews(document).y!;
+    expect(view.model!.components).toEqual([{weight:1,mean:29,variance:221}]);
+    document.scenario.seed += 500;
+    document.scenario.overrides.x=123;
+    expect(nodeDistributionViews(document).y).toEqual(view);
+    expect(document.data).toEqual(observations);
+  });
+
   it('normalizes recorded bars and analytic densities on one scale, including a model without observations', () => {
     const view = {observed:[-1,0,0,1],observation:'attached',modelUnavailable:'',model:{components:[{weight:1,mean:0,variance:1}],samples:[],context:'marginal',method:'density' as const}};
     const plot = nodeDistributionPlot(view, variable);
