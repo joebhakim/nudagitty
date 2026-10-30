@@ -334,6 +334,7 @@ export interface DgpIntent {
 }
 
 export type ScenarioValueSource =
+  | { kind: "unassigned" }
   | { kind: "equation" }
   | { kind: "distribution_source"; sourceId: string }
   | { kind: "statistical_model"; factorId: string }

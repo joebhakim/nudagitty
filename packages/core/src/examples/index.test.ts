@@ -5,6 +5,7 @@ import { exampleModelDocument } from "./documents";
 import { exampleDenouement, EXAMPLES, legacyExampleDocument } from "./index";
 import { generateSyntheticCars, syntheticCarsHoldout } from "../data/synthetic-cars";
 import { nodeDistributionViews } from "../simulation/nodeDistributions";
+import { generateThermometers } from "../data/two-thermometers";
 
 describe("example catalog", () => {
   it("has unique IDs and retains the Galton starter", () => {
@@ -38,6 +39,31 @@ describe("example catalog", () => {
     // Editing one opened example must not mutate the canonical rows used on reset.
     dataset.rows[0]![2] = -999;
     expect(Object.values(exampleModelDocument("synthetic-cars")!.data.datasets)[0]!.data).toEqual(observed);
+  });
+
+  it("opens the thermometer checkpoint with paired readings and no assumed latent law", () => {
+    const document = exampleModelDocument("two-thermometers")!;
+    const { observed } = generateThermometers();
+    expect(document.graph.nodes).toHaveLength(3);
+    expect(document.graph.edges).toHaveLength(2);
+    expect(document.data.attachments.map(a => a.nodeId)).toEqual(observed.columns);
+    expect(Object.values(document.data.datasets)[0]!.data).toEqual(observed);
+    expect(document.scenario.valueSources?.temperature).toEqual({ kind: "unassigned" });
+    expect(document.dgp.parameters.filter(p => p.ref.kind === "edge_coefficient").map(p => p.authority))
+      .toEqual([{ kind: "unset" }, { kind: "unset" }]);
+    expect(document.dgp.statisticalModel!.factors).toEqual({});
+    expect(document.scenario.runBindings).toEqual([]);
+    const simulation = runGraphDocumentSimulation(document);
+    expect(simulation.diagnostics).toEqual([]);
+    expect(simulation.nodeStates.temperature!.empirical.samples).toEqual([]);
+    expect(Number.isNaN(simulation.values.temperature)).toBe(true);
+    const views = nodeDistributionViews(document, simulation);
+    expect(views.temperature).toMatchObject({ observed: [], model: null, modelUnavailable: "No probability law specified." });
+    for (const [index, column] of observed.columns.entries()) {
+      expect(simulation.nodeStates[column]!.empirical.samples).toEqual(observed.rows.map(row => row[index]));
+      expect(views[column]!.observed).toEqual(observed.rows.map(row => row[index]));
+      expect(views[column]!.model).toBeNull();
+    }
   });
 
   it("keeps every expansion example review-gated and categorized", () => {

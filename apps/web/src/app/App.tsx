@@ -27,6 +27,7 @@ import {
   findEdge,
   findNode,
   legacyComputationDocument,
+  measurementModelCandidate,
   normalizeVariableModel,
   orphanDataColumns,
   parseModel,
@@ -583,9 +584,12 @@ export function App() {
     if (chosen.length === 0 && available.size > 0) {
       chosen = factors.filter((factor) => observed.has(factor.nodeId)).map((factor) => factor.nodeId);
     }
+    const measurement = measurementModelCandidate(authoringDocument);
+    if (measurement) chosen = measurement.readings.map(node => node.id);
+    else if (chosen.length === 0) chosen = [...observed];
     setInferencePanelNodeIds(chosen);
     setShowInference(true);
-  }, [authoringDocument.data.attachments, authoringDocument.dgp.statisticalModel?.factors, inferenceSelectionIds, selection]);
+  }, [authoringDocument, inferenceSelectionIds, selection]);
   const {
     setStatisticalModel,
     addStatisticalFactor,
@@ -1004,7 +1008,7 @@ export function App() {
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Distribution sources" pressed={showDistributionSources} onClick={() => setShowDistributionSources(true)}><FlaskConical size={18} /></IconButton>}
-            {!presentationActive && <details className="advanced-modeling"><summary>Advanced modeling</summary><button onClick={openGraphInference}>Fit / infer selected model</button><p>Legacy probability factors and inference.</p></details>}
+            {!presentationActive && <button type="button" className="fit-model-button" onClick={openGraphInference}><FlaskConical size={16} /> Fit model</button>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
             <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>

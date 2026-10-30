@@ -106,7 +106,7 @@ export function resolveExternalNodeValue(
   }
   const provided = options.rootProvider?.(context);
   if (provided !== null && provided !== undefined) {
-    return { value: coerceVariableValue(provided, node.variable), source: "root_provider" };
+    return { value: Number.isFinite(provided) ? coerceVariableValue(provided, node.variable) : Number.NaN, source: "root_provider" };
   }
   return null;
 }

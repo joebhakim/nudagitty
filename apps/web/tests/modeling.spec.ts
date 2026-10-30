@@ -83,8 +83,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
 
   await waiting.click();
   await eruptions.click({ modifiers: ["Shift"] });
-  await page.getByText("Advanced modeling", { exact: true }).click();
-  await page.getByRole("button", { name: "Fit / infer selected model" }).click();
+  await page.getByRole("button", { name: "Fit model", exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
   await expect(dialog.getByRole("heading", { name: /waiting.*eruptions|eruptions.*waiting/ })).toBeVisible();

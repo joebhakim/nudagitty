@@ -13,6 +13,7 @@ import { OLD_FAITHFUL_DATASET } from "./old-faithful";
 import { withPointMassIndicator } from "./pointMass";
 import { SUPPORT_RHC_DATASET } from "./support-rhc";
 import { TWINS_DATASET } from "./twins";
+import { THERMOMETERS_DATASET } from "./two-thermometers";
 
 // Registry of embedded canonical causal-inference datasets, available for plasmode / generative
 // simulation and (where they carry ground truth) for benchmark examples. The `table_lookup` edge
@@ -41,7 +42,8 @@ export const DATASETS: Record<string, CovariateDataset> = {
   "card-krueger": CARD_KRUEGER_DATASET,
   "card-krueger-analysis": CARD_KRUEGER_ANALYSIS_DATASET,
   "old-faithful": OLD_FAITHFUL_DATASET,
-  "auto-mpg": AUTO_MPG_DATASET
+  "auto-mpg": AUTO_MPG_DATASET,
+  "two-thermometers": THERMOMETERS_DATASET
 };
 
 

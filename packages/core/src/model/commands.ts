@@ -137,6 +137,9 @@ function editIntent(document: ModelDocument, command: DgpAuthoringCommand): DgpC
         return { code: "invalid_command", message: `Node ${command.nodeId} has no equation intent.` };
       }
       document.dgp.nodeEquations[command.nodeId] = { nodeId: command.nodeId, template: normalizeNodeMechanism(command.template) };
+      if (document.scenario.valueSources?.[command.nodeId]?.kind === "unassigned") {
+        document.scenario.valueSources[command.nodeId] = { kind: "equation" };
+      }
       reconcileParameterLedger(document);
       for (const ref of command.authoredRefs ?? []) {
         const authority = authorityFor(document, ref);
@@ -622,6 +625,7 @@ function installStatisticalModel(
       if (source.kind === "fitted_model" && !(document.scenario.runBindings ?? []).some((binding) => binding.factorIds.includes(source.factorId))) {
         const attachment = document.data.attachments.find((candidate) => candidate.nodeId === nodeId);
         if (attachment) return [[nodeId, { kind: "preserve_rows" as const, attachmentId: attachment.id }]];
+        if (document.graph.nodes.find(node => node.id === nodeId)?.roles.latent) return [[nodeId, { kind: "unassigned" as const }]];
         return [[nodeId, { kind: "statistical_model" as const, factorId: source.factorId }]];
       }
       return [[nodeId, source]];
@@ -641,6 +645,11 @@ function replaceGraphIntent(document: ModelDocument, graph: GraphModel): void {
     if (previousNodes.has(node.id)) continue;
     document.dgp.nodeSources[node.id] = { kind: "equation" };
     document.dgp.nodeEquations[node.id] = { nodeId: node.id, template: defaultResponseNodeMechanism(node) };
+    // Adding a variable to a data-backed graph proposes structure, not a Normal(0, 1) generator.
+    if (document.data.attachments.length > 0) {
+      document.scenario.valueSources ??= {};
+      document.scenario.valueSources[node.id] = { kind: "unassigned" };
+    }
   }
   for (const source of Object.values(document.scenario.distributionSources ?? {})) {
     if (source.members.some(member => !nextNodes.has(member.nodeId))) document.scenario = deactivateDistributionSource(document, source.id).scenario;

@@ -57,6 +57,11 @@ export function nodeDistributionViews(
     };
     result[node.id] = view;
     const scenarioSource = document.scenario.valueSources?.[node.id];
+    if (scenarioSource?.kind === "unassigned") {
+      view.modelUnavailable = Object.values(document.dgp.statisticalModel?.factors ?? {}).some(factor => factor.nodeId === node.id)
+        ? "Probability law specified; no model output activated." : "No probability law specified.";
+      continue;
+    }
     const replay = scenarioSource
       ? scenarioSource.kind === "preserve_rows" || scenarioSource.kind === "resample_rows"
       : document.dgp.nodeSources[node.id]?.kind === "empirical";

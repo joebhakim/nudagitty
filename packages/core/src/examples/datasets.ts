@@ -63,6 +63,10 @@ const BUILT_IN_BLURBS: Record<string, { label: string; blurb: string }> = {
   "old-faithful": {
     label: "Old Faithful — eruption and waiting times",
     blurb: "R's canonical 272-row geyser dataset: eruption duration and waiting time, useful for marginal, mixture, regression, and joint-model teaching."
+  },
+  "two-thermometers": {
+    label: "Two thermometers — paired readings",
+    blurb: "160 fictional paired readings in °C. Import the two columns, then propose room temperature as their latent common cause. No true temperatures are included."
   }
 };
 

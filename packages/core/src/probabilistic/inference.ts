@@ -1,3 +1,4 @@
+import { gaussianMeasurementLikelihood } from "./gaussianMeasurement";
 import { compileProbabilisticModel } from "./compiler";
 import type { CompiledProbabilisticModel } from "./compiler";
 import { createRandomSource, fingerprint, mean, quantile, sampleVariance } from "./math";
@@ -434,7 +435,8 @@ export function generatePredictiveCheck(
 
 export function runInference(request: InferenceRequest, now = new Date()): InferenceResponse {
   const compiled = compileProbabilisticModel(request.model, request.data);
-  if (compiled.hasLatentVariables && request.plan.method !== "metropolis") {
+  const marginal = compiled.hasLatentVariables ? gaussianMeasurementLikelihood(request.model, request.data) : null;
+  if (compiled.hasLatentVariables && !marginal && request.plan.method !== "metropolis") {
     throw new Error("MLE/MAP for non-marginalized row-latent variables is not implemented. Use posterior sampling or express an analytically marginalized distribution.");
   }
   const createdAt = now.toISOString();
@@ -466,9 +468,15 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
     converged = worstRHat <= 1.1;
   } else {
     const includePrior = request.plan.method === "map";
-    const optimized = optimize(compiled, request.plan, includePrior);
+    const optimizerModel = marginal ? { ...compiled, logLikelihood: marginal.logLikelihood,
+      logJoint: (parameters: Record<string, number[]>) => marginal.logLikelihood(parameters) + compiled.logPrior(parameters) } : compiled;
+    const optimized = optimize(optimizerModel, request.plan, includePrior);
     point = compiled.constrain(optimized.point);
-    estimates = optimizerEstimates(compiled, optimized, includePrior);
+    estimates = optimizerEstimates(optimizerModel, optimized, includePrior);
+    if (marginal) {
+      latentSummaries = marginal.latentSummaries(point);
+      warnings.push("Latent intervals condition on the fitted parameters; parameter uncertainty is not included.");
+    }
     iterations = optimized.iterations;
     converged = optimized.converged;
     objective = -optimized.value;

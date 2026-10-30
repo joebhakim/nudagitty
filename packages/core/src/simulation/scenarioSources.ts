@@ -40,14 +40,14 @@ export function createScenarioValueProvider(
   const model = document.dgp.statisticalModel;
   const sources = document.scenario.valueSources ?? {};
   const joint = createDistributionSourceProvider(document);
-  if (!model || Object.keys(sources).length === 0) return { ...joint, activeNodeIds: Object.keys(sources) };
+  if (Object.keys(sources).length === 0) return { ...joint, activeNodeIds: [] };
   const diagnostics: string[] = [...joint.diagnostics];
-  const factors = model.factors;
+  const factors = model?.factors ?? {};
   const bindings = document.scenario.runBindings ?? [];
   const valueRandom = createRandomSource((document.scenario.seed || 1) ^ 0x51f15e);
   const parameterRandom = createRandomSource((document.scenario.seed || 1) ^ 0x9e3779b9);
   const rowRandom = createRandomSource((document.scenario.seed || 1) ^ 0x7f4a7c15);
-  const defaults = workingParameters(model.parameters);
+  const defaults = workingParameters(model?.parameters ?? []);
   const rowCache = new Map<string, Map<number, Record<string, number[]>>>();
   const datasetCache = new Map<string, Record<string, number[]>>();
   const missing = new Set<string>();
@@ -155,7 +155,13 @@ export function createScenarioValueProvider(
   }
   const provider: RootValueProvider = ({ nodeId, sampleIndex, values }) => {
     const source = sources[nodeId];
-    if (!source || source.kind === "equation") return undefined;
+    if (source?.kind === "unassigned") return Number.NaN;
+    if (!source || source.kind === "equation") {
+      // Propagate missing model input instead of allowing a discrete response to turn NaN into zero.
+      const missingParent = document.graph.edges.some(edge => edge.target === nodeId && edge.kind === "directed" &&
+        document.dgp.edgeRealizations[edge.id]?.kind === "equation" && !Number.isFinite(values[edge.source]));
+      return missingParent ? Number.NaN : undefined;
+    }
     if (source.kind === "preserve_rows") {
       const rows = preserved.get(nodeId)?.values;
       return rows?.length ? rows[sampleIndex % rows.length] : undefined;
@@ -174,6 +180,7 @@ export function createScenarioValueProvider(
     if (source.kind === "distribution_source") return joint.provider?.({ nodeId, sampleIndex, values, variable: document.graph.nodes.find(n => n.id === nodeId)!.variable });
     const factor = factors[source.factorId];
     if (!factor || factor.nodeId !== nodeId) return undefined;
+    if (factor.conditionalOn.some(parent => !Number.isFinite(values[parent]))) return Number.NaN;
     const parameters = structuredClone(defaults);
     if (source.kind === "fitted_model") {
       const binding = bindings.find((candidate) => candidate.factorIds.includes(source.factorId));

@@ -711,7 +711,7 @@ export function VariableEditor(props: {
           return (
             <div className="selection-editor-block generation-block">
               <div className="generation-head"><strong>Model law &amp; sampling</strong></div>
-              {!distributionSource && <details ref={probabilityLawRef}><summary>Advanced probability law</summary><GraphFactorEditor
+              {!distributionSource && <details ref={probabilityLawRef} open={scenarioSource?.kind === "unassigned" ? true : undefined}><summary>Advanced probability law</summary><GraphFactorEditor
                 document={props.intent}
                 node={node}
                 defaultMean={state?.empirical.mean ?? undefined}
@@ -742,15 +742,17 @@ export function VariableEditor(props: {
                       : "the factor's working parameter values generate this variable"}</span>
                   </div>
                   <code>{factorSource.factorId}</code>
-                  <p className="generation-empty">Change the probability law above. Use <b>Fit / infer selected model</b> only to estimate it and inspect the result. Observation remains a separate data attachment.</p>
+                  <p className="generation-empty">Change the probability law above. Use <b>Fit model</b> only to estimate it and inspect the result. Observation remains a separate data attachment.</p>
                 </div>
+              ) : scenarioSource?.kind === "unassigned" ? (
+                <p className="generation-empty">This variable has no model values yet. Adding a latent variable does not assume its distribution.</p>
               ) : scenarioRowSource ? (
                 <div className="generation-regime-card empirical-regime">
                   <div className="generation-regime-summary">
                     <strong>{scenarioRowSource.kind === "preserve_rows" ? "Observed rows · preserved order" : "Observed rows · resampled jointly"}</strong>
                     <span>the scenario source is explicit and separate from this variable's probability factor</span>
                   </div>
-                  <p className="generation-empty">Change this source from <b>Fit / infer selected model</b>, or use the data/replay controls for a joint empirical block.</p>
+                  <p className="generation-empty">Change this source from <b>Fit model</b>, or use the data/replay controls for a joint empirical block.</p>
                 </div>
               ) : generationMode === "copula" ? (
                 <div className="generation-regime-card copula-regime">

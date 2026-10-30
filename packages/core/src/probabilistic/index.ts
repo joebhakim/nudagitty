@@ -12,3 +12,6 @@ export {
 export type { BindRunResult, GraphInferenceCompilation } from "./graphDocument";
 export { generatePredictiveCheck, runInference } from "./inference";
 export * from "./types";
+
+export { gaussianMeasurementLikelihood } from "./gaussianMeasurement";
+export { measurementModelCandidate, calibratedMeasurementModel } from "./measurementModel";

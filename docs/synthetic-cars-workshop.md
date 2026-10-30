@@ -1,5 +1,9 @@
 # Synthetic cars: walking the model states
 
+**Deferred:** first refine [the two-thermometer workflow](two-thermometers-workshop.md).
+This larger fixture stays available, but its general latent fitting and joint-parent
+model workflow are TODO. The thermometer marginal MLE path does not fit this graph.
+
 Open **Examples → ML / data science → Synthetic cars — model workshop**, or
 `/examples/synthetic-cars`. The existing example explanation contains the starting
 state, short walk, and a collapsed synthetic-reference section.

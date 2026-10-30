@@ -44,9 +44,11 @@ export function statisticalEdgeDisplays(
     const prefix = fitted ? (artifact?.run.method === "metropolis" ? "posterior mean" : "fitted") : active ? "working" : "fixed";
     for (const edgeId of factor.relationIds) {
       const relation = model!.relations?.[edgeId];
+      const allFixed = relation?.coefficientParameterIds.every(id => model!.parameters.find(p => p.id === id)?.fixed !== undefined);
+      const relationPrefix = allFixed ? "fixed" : prefix;
       const coefficients = relation?.coefficientParameterIds.map((id) => {
-        if (fitted) return point?.[id]?.[0];
         const parameter = model!.parameters.find((candidate) => candidate.id === id);
+        if (fitted && parameter?.fixed === undefined) return point?.[id]?.[0];
         const value = parameter?.fixed ?? (active ? parameter?.initial : undefined);
         return Array.isArray(value) ? value[0] : value;
       });
@@ -63,14 +65,14 @@ export function statisticalEdgeDisplays(
         beta1: available ? coefficients![0]! : 0,
         beta2: available ? coefficients![1] ?? 0 : 0
       });
-      const context = available ? `${prefix} ${relation!.basis.kind === "linear" ? "β" : "β₁, β₂"}` : `${prefix} term`;
+      const context = available ? `${relationPrefix} ${relation!.basis.kind === "linear" ? "β" : "β₁, β₂"}` : `${relationPrefix} term`;
       const value = available
         ? coefficients!.map((coefficient) => `${coefficient! >= 0 ? "+" : ""}${formatInputNumber(coefficient!)}`).join(", ")
         : fitted && !point ? "unavailable" : "expression";
       const basis = relation ? `Predictor term centered at ${formatInputNumber(relation.basis.center)}.` : "Advanced probability factor.";
       result[edgeId] = {
         mechanism, context, value, hasCoefficients: available,
-        title: `${context}: ${value}. ${basis}${fitted ? " Values come from the active inference run; authored starting values remain unchanged." : " Values come from the authored probability law."}${prefix === "posterior mean" ? " Generation follows the selected posterior draw policy." : ""}`
+        title: `${context}: ${value}. ${basis}${fitted && !allFixed ? " Values come from the active inference run; authored starting values remain unchanged." : " Values come from the authored probability law."}${relationPrefix === "posterior mean" ? " Generation follows the selected posterior draw policy." : ""}`
       };
     }
   }

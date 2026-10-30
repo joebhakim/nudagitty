@@ -1,7 +1,19 @@
-.graph-inference-modal { max-width: min(1180px, 96vw); }
+.graph-inference-modal { display: flex; flex-direction: column; max-width: min(1180px, 96vw); max-height: calc(100dvh - 56px); overflow: hidden; }
+.graph-inference-modal .explanation-modal-header { flex-shrink: 0; }
+.fit-model-button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid #7baba1; border-radius: 5px; background: #e9f3ef; color: #235e55; font-weight: 700; white-space: nowrap; }
+.measurement-model-review ul { padding-left: 20px; color: #465c54; font-size: 12px; line-height: 1.5; }
+.measurement-model-review li + li { margin-top: 7px; }
+.measurement-equations { padding: 10px; border-left: 3px solid #77a69b; background: #f0f6f3; font-size: 12px; line-height: 1.7; }
+.measurement-assumption-editor, .measurement-latent-estimates, .inference-method-options { margin: 12px 0; font-size: 12px; }
+.measurement-assumption-editor details { margin-top: 10px; }
+.measurement-assumption-editor summary, .measurement-latent-estimates summary, .inference-method-options summary { cursor: pointer; color: #315f58; font-weight: 700; }
+.inference-method-options .method-tabs { margin-top: 10px; }
+.measurement-latent-table { max-height: 260px; overflow: auto; }
+.measurement-latent-table th { position: sticky; top: 0; background: #f3f7f5; }
+.graph-inference-grid .run-button:disabled { opacity: .5; cursor: default; }
 .graph-inference-modal .explanation-modal-header strong { display: inline-flex; align-items: center; gap: 7px; }
-.graph-inference-grid { display: grid; grid-template-columns: minmax(0, .95fr) minmax(260px, .75fr) minmax(0, 1.15fr); min-height: 480px; }
-.graph-inference-grid > section { min-width: 0; padding: 18px; border-right: 1px solid #d3dbd6; }
+.graph-inference-grid { display: grid; grid-template-columns: minmax(0, .95fr) minmax(260px, .75fr) minmax(0, 1.15fr); min-height: 0; overflow: hidden; }
+.graph-inference-grid > section { min-width: 0; padding: 18px; border-right: 1px solid #d3dbd6; overflow: auto; }
 .graph-inference-grid > section:last-child { border-right: 0; }
 .graph-inference-grid h3 { margin: 5px 0 10px; }
 .graph-inference-grid p { color: #596660; font-size: 12px; line-height: 1.45; }
@@ -56,5 +68,5 @@
 
 @media (max-width: 900px) {
   .graph-inference-grid { display: block; max-height: 78vh; overflow: auto; }
-  .graph-inference-grid > section { border-right: 0; border-bottom: 1px solid #d3dbd6; }
+  .graph-inference-grid > section { border-right: 0; border-bottom: 1px solid #d3dbd6; overflow: visible; }
 }

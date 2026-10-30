@@ -83,6 +83,7 @@ import {
 } from "./configurators";
 import { configurePendingReviewExample, PENDING_REVIEW_EXAMPLES } from "./pendingReviewCatalog";
 import { legacySyntheticCarsDocument, SYNTHETIC_CARS_DENOUEMENT, SYNTHETIC_CARS_EXAMPLE } from "./syntheticCars";
+import { legacyThermometersDocument, THERMOMETERS_DENOUEMENT, THERMOMETERS_EXAMPLE } from "./twoThermometers";
 
 export const EXAMPLE_DOMAINS = [
   { id: "classic", label: "Classic DAG patterns", description: "Compact examples for teaching and fast bias checks." },
@@ -272,6 +273,7 @@ export const EXAMPLES: ExampleModel[] = [
   Tutoring -> Test_score
 }`
   },
+  THERMOMETERS_EXAMPLE,
   SYNTHETIC_CARS_EXAMPLE,
   {
     id: "flexible-adjustment",
@@ -3199,6 +3201,7 @@ const EXAMPLE_DENOUEMENTS: Record<string, ExampleDenouement> = {
 };
 
 export function exampleDenouement(id: string): ExampleDenouement | null {
+  if (id === THERMOMETERS_EXAMPLE.id) return THERMOMETERS_DENOUEMENT;
   if (id === SYNTHETIC_CARS_EXAMPLE.id) return SYNTHETIC_CARS_DENOUEMENT;
   return EXAMPLE_DENOUEMENTS[id] ?? whatIfDenouement(id) ?? generatedDenouementForExample(id);
 }
@@ -3331,6 +3334,7 @@ function whatIfDenouement(id: string): ExampleDenouement | null {
 }
 
 export function legacyExampleDocument(id: string): LegacyGraphDocument | null {
+  if (id === THERMOMETERS_EXAMPLE.id) return legacyThermometersDocument();
   if (id === SYNTHETIC_CARS_EXAMPLE.id) return legacySyntheticCarsDocument();
   const example = EXAMPLES.find((candidate) => candidate.id === id);
   if (!example) return null;

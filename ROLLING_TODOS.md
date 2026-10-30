@@ -7,10 +7,18 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
-Use [Synthetic cars — model workshop](docs/synthetic-cars-workshop.md) as the fixed
-dogfooding fixture for model-state transitions. Unestimated arrows now show dotted
-lines with `?`, and creating/editing observed probability laws preserves recorded
-rows until a generator is explicitly chosen. Continue walking the remaining states.
+Use [Two thermometers — latent model workshop](docs/two-thermometers-workshop.md)
+as the active dogfooding fixture: two observed columns, one proposed latent, and
+unestimated arrows. The bounded fitting flow now reviews explicit calibration and
+Normal laws, fits both readings jointly by marginal MLE, retains row-latent
+summaries, and activates model output without replacing observations.
+
+**TODO: return to [Synthetic cars](docs/synthetic-cars-workshop.md)** after walking
+and refining the smaller example. Keep the cars fixture accessible, but defer its
+joint parent law, unrestricted loadings, and multi-outcome inference workflow.
+Next checks should start from a real table import and exercise drawing/deleting
+arrows, changing latent roles, missing rows, and constraints that approach zero
+variance. General latent marginalization and identification checks remain deferred.
 
 1. Enforce the agreed joint-source arrow rule: reject new generative arrows into active source members,
    including between members; continue allowing outgoing arrows into downstream SEM variables.
@@ -21,8 +29,8 @@ rows until a generator is explicitly chosen. Continue walking the remaining stat
    miss this. Distribution controls reserve space outside the graph; replay is shown on edges.
 4. Investigate bundle splitting separately: the existing 13.2 MB main bundle warning remains.
 
-Keep broader factor/inference expansion parked while the bounded
-[distribution-source workflow](docs/distribution-sources.md) is made usable end to end.
+Keep broader factor/inference expansion parked while the thermometer workflow is
+refined. Existing [distribution sources](docs/distribution-sources.md) remain supported.
 
 ## Deferred ideas retained from historical notes
 

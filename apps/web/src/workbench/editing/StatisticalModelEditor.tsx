@@ -211,7 +211,7 @@ export function GraphFactorEditor(props: {
         <div className="generation-regime-card statistical-factor-regime">
           <div className="generation-regime-summary">
             <strong>{factorEquation(factor, relations)}</strong>
-            <span>Advanced expression factor. Edit its complete contract from Fit / infer.</span>
+            <span>Advanced expression factor. Edit its complete contract from Fit model.</span>
           </div>
         </div>
       ) : (
