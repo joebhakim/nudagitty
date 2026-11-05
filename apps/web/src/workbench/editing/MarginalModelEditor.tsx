@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  acceptMarginalModel, applyDgpCommand, compileGraphInference, createInferenceRunArtifact, createMarginalDraft,
+  acceptMarginalModel, applyDgpCommand, createMarginalDraft,
   fixedOrInitialParameters, inspectMarginalModel, marginalParameterSummary, MARGINAL_FAMILY_LABELS,
   normalizeNodeMechanism, normalizeVariableModel, ownableResponseParameters, prepareMarginalDocument, validateMarginalData
 } from "@nudagitty/core";
 import type { DgpAuthoringCommand, EditableStatisticalFamily, MarginalModelDraft, ModelDocument, NodeMechanism, VariableModel } from "@nudagitty/core";
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
-import { runInferenceTask } from "../inference/runInferenceTask";
-import { saveInferenceResult, loadInferenceArtifacts } from "../inference/runStore";
-import { fitResultModel } from "../inference/fitResults";
+import { GraphInferencePanel } from "../inference/GraphInferencePanel";
+import { loadInferenceArtifacts } from "../inference/runStore";
+import { applyFit } from "../inference/fitResults";
 import { StatisticalEquationEditor } from "./StatisticalModelEditor";
 import { EquationBlock, ModelLawPicker } from "./EquationBlock";
 import { RESPONSE_LAW_OPTIONS, responseLawId, STATISTICAL_FAMILY_BY_RESPONSE } from "./generationSemantics";
+import { displayNodeName } from "../../shared/labels";
 import "./marginal-model.css";
 
 function command(document: ModelDocument, action: DgpAuthoringCommand): ModelDocument {
@@ -30,6 +31,7 @@ function withKind(document: ModelDocument, nodeId: string, kind: VariableModel["
 
 export function MarginalModelEditor({ document, nodeId }: { document: ModelDocument; nodeId: string }) {
   const info = useMemo(() => inspectMarginalModel(document, nodeId), [document, nodeId]);
+  const nodeLabel = displayNodeName(info.node?.label ?? nodeId);
   const [draft, setDraft] = useState<MarginalModelDraft | null>(null);
   const [draftKind, setDraftKind] = useState<VariableModel["valueType"] | null>(null);
   const [manualDraft, setManualDraft] = useState<{ mechanism: NodeMechanism; baselineSignature: string } | null>(null);
@@ -37,7 +39,7 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storedPoint, setStoredPoint] = useState<Record<string, number[]> | null>(null);
-  const request = useRef<AbortController | null>(null);
+  const [fitReview, setFitReview] = useState<{ candidate: MarginalModelDraft; document: ModelDocument } | null>(null);
   const focus = useWorkbenchStore(state => state.focusProbabilityLaw);
   const editor = useRef<HTMLDivElement>(null);
   const current = info.currentModel;
@@ -61,7 +63,6 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
   const summary = info.factor && point ? marginalParameterSummary(info.factor.distribution, point) : [];
   const changed = Boolean(draft || manualDraft);
   const discard = () => { setDraft(null); setManualDraft(null); setDraftKind(null); setError(null); };
-  useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (focus?.id === nodeId) {
       editor.current?.scrollIntoView({ block: "start" });
@@ -80,9 +81,6 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
   }, [info.binding?.artifactHash]);
 
   const execute = async () => {
-    const controller = new AbortController();
-    request.current?.abort();
-    request.current = controller;
     setRunning(true);
     setError(null);
     try {
@@ -107,35 +105,17 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
       if (fixed) {
         useWorkbenchStore.getState().commit(acceptMarginalModel(start, candidate));
       } else {
-        const provisional = prepareMarginalDocument(start, candidate);
-        const compilation = compileGraphInference(provisional, [nodeId]);
-        const response = await runInferenceTask({ ...compilation, plan: {
-          id: `${start.id}:${nodeId}:mle:${Date.now()}`, method: "mle", seed: start.scenario.seed || 1,
-          optimization: { starts: 3, maxIterations: 3_000 },
-          predictive: { variableIds: [nodeId], draws: 50 }
-        } }, controller.signal);
-        controller.signal.throwIfAborted();
-        const artifact = createInferenceRunArtifact(response.run);
-        // Validate before persistence, then rebase again after the asynchronous write.
-        acceptMarginalModel(withKind(useWorkbenchStore.getState().document, nodeId, draftKind), candidate, response.run, artifact.hash);
-        await saveInferenceResult({ id: response.run.id, modelTitle: start.title, response, artifact,
-          model: fitResultModel(provisional, compilation.model),
-          datasetName: provisional.data.datasets[compilation.model.defaultDatasetId!]?.name
-        });
-        controller.signal.throwIfAborted();
-        const latest = useWorkbenchStore.getState();
-        latest.commit(acceptMarginalModel(withKind(latest.document, nodeId, draftKind), candidate, response.run, artifact.hash));
+        setFitReview({ candidate, document: prepareMarginalDocument(start, candidate) });
+        return;
       }
       discard();
     } catch (caught) {
-      if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
+      setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
-      if (!controller.signal.aborted) setRunning(false);
+      setRunning(false);
     }
   };
-  return <div className="marginal-model-editor" ref={editor} aria-label="Distribution model">
-    <div className="marginal-observations">{info.values.length.toLocaleString()} observations{info.excluded > 0 && ` · ${info.excluded} missing`}</div>
-    <label className="field marginal-family"><span>Model law</span><ModelLawPicker label={`${nodeId} distribution`} disabled={running} value={family ?? ""} includeMixture onChange={id => {
+  const familyPicker = <ModelLawPicker compactLabels label={`${nodeId} distribution`} disabled={running} value={family ?? ""} includeMixture onChange={id => {
       try {
         const latest = useWorkbenchStore.getState().document;
         const option = RESPONSE_LAW_OPTIONS.find(option => option.id === id);
@@ -147,9 +127,13 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
         setManualDraft(supported ? null : { mechanism: normalizeNodeMechanism({ ...mechanism, response: option!.law }), baselineSignature: info.signature });
         setError(null);
       } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)); }
-    }} /></label>
+    }} />;
+  return <div className="marginal-model-editor" ref={editor} aria-label="Distribution model">
+    <div className="marginal-observations">{info.values.length.toLocaleString()} observations{info.excluded > 0 && ` · ${info.excluded} missing`}</div>
+    {!parameterModel && <><div className="shared-model-heading"><strong>Model for {nodeLabel}</strong><small>No parents</small></div>
+      <div className="shared-model-family"><span>{nodeLabel} ~</span>{familyPicker}</div></>}
     {changed && <span className="marginal-draft-status">{manual ? "Unapplied changes" : "Unfitted changes"}{stale ? " · model changed" : ""}</span>}
-    {current && <div className="marginal-current">
+    {current && changed && <div className="marginal-current">
       <strong>{changed ? `Current: ${currentFamily ? MARGINAL_FAMILY_LABELS[currentFamily] : "custom law"} · ` : ""}{info.binding ? "Fitted" : specified ? "Specified" : "Unfitted"}</strong>
       {changed && summary.length > 0 && <dl className="marginal-estimates">{summary.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{Number.isFinite(value) ? Number(value.toPrecision(6)).toString() : "—"}</dd></div>)}</dl>}
       {info.binding && source?.kind !== "fitted_model" && <small>{source?.kind === "equation" ? "Equation active" : "Observed rows active"}</small>}
@@ -165,18 +149,36 @@ export function MarginalModelEditor({ document, nodeId }: { document: ModelDocum
     </>}
     {parameterModel && <fieldset className="marginal-equation" disabled={running || stale}>
       <StatisticalEquationEditor model={parameterModel} factor={Object.values(parameterModel.factors)[0]!}
-        point={draft ? null : point} showPrior={false} onChange={model => {
+        nodes={document.graph.nodes} viewKey={`${document.id}:${nodeId}`} familyControl={familyPicker}
+        point={draft ? null : point} onChange={model => {
           setDraft({ ...(draft ?? createMarginalDraft(withKind(useWorkbenchStore.getState().document, nodeId, draftKind), nodeId, fittingFamily)), model });
           setError(null);
         }} />
     </fieldset>}
     <div className="marginal-fit-actions">
       <button type="button" className="generation-fit" disabled={running || !family || !info.values.length || stale} onClick={() => void execute()}>
-        {running ? "Fitting…" : manual || fixed ? "Apply parameters" : draft && (info.binding || specified || hasLegacyEquation) ? "Fit replacement" : info.binding ? "Refit" : "Fit to data"}
+        {running ? "Fitting…" : manual || fixed ? "Apply parameters" : `Fit ${nodeLabel}…`}
       </button>
       {changed && <button type="button" disabled={running} onClick={discard}>Discard changes</button>}
     </div>
     {!info.values.length && <p className="marginal-error">No finite observations are available.</p>}
     {error && <p role="alert" className="marginal-error">{error}</p>}
+    {fitReview && <GraphInferencePanel document={fitReview.document} selectedNodeIds={[nodeId]}
+      onClose={() => setFitReview(null)}
+      onCommit={next => setFitReview(review => review ? { ...review, document: next } : null)}
+      onComplete={result => {
+        const selection = result.response.run.selection!;
+        const model = fitReview.document.dgp.statisticalModel!;
+        const candidate = { ...fitReview.candidate, model: { ...model,
+          factors: Object.fromEntries(selection.factorIds.map(id => [id, model.factors[id]!])),
+          parameters: model.parameters.filter(parameter => selection.parameterIds.includes(parameter.id)),
+          relations: Object.fromEntries(Object.entries(model.relations ?? {}).filter(([, relation]) => selection.factorIds.includes(relation.factorId)))
+        } };
+        const latest = withKind(useWorkbenchStore.getState().document, nodeId, draftKind);
+        const accepted = acceptMarginalModel(latest, candidate, result.response.run, result.artifact!.hash);
+        useWorkbenchStore.getState().commit(result.response.run.draws.length ? applyFit(accepted, result) : accepted);
+        setFitReview(null);
+        discard();
+      }} /> }
   </div>;
 }

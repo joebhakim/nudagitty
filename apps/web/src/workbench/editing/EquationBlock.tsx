@@ -150,7 +150,7 @@ function ResponseParameters(props: {
   return null;
 }
 
-export function ModelLawPicker(props: { value: string; label?: string; disabled?: boolean; includeMixture?: boolean; onChange: (id: string) => void }) {
+export function ModelLawPicker(props: { value: string; label?: string; disabled?: boolean; includeMixture?: boolean; compactLabels?: boolean; onChange: (id: string) => void }) {
   const rhs = (equation: string) => equation
     .replace(/^Y\s*/, "")
     .replace(/^P\(Y\s*/, "P(· ");
@@ -160,7 +160,7 @@ export function ModelLawPicker(props: { value: string; label?: string; disabled?
       <option value="" disabled>Choose…</option>
       {responseLawOptionsByFamily().map((group) => (
         <optgroup label={group.label} key={group.family}>
-          {group.options.map((option) => <option value={option.id} key={option.id}>{rhs(option.equation)}{!STATISTICAL_FAMILY_BY_RESPONSE[option.id] ? " · fitting not implemented" : ""}</option>)}
+          {group.options.map((option) => <option value={option.id} key={option.id}>{props.compactLabels ? option.label : rhs(option.equation)}{!STATISTICAL_FAMILY_BY_RESPONSE[option.id] ? " · fitting not implemented" : ""}</option>)}
           {group.family === "continuous" && props.includeMixture && <option value="normal_mixture">Two-component Normal mixture</option>}
         </optgroup>
       ))}

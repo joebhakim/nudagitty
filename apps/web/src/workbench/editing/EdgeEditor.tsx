@@ -43,6 +43,7 @@ export function EdgeEditor(props: {
   onAuthorNumber: (ref: ParameterRef) => void;
   onStatisticalModel: (model: StatisticalModelIntent) => void;
   onFitModel?: () => void;
+  onAddStatisticalFactor: (nodeId: string) => void;
   onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
 }) {
   const editProbabilityLaw = useWorkbenchStore((state) => state.editProbabilityLaw);
@@ -87,7 +88,8 @@ export function EdgeEditor(props: {
     .some((factor) => factor.nodeId === props.edge.target);
   const targetSource = props.intent.scenario.valueSources?.[props.edge.target];
   const usesEquation = targetSource?.kind === "equation" || !targetSource && props.intent.dgp.nodeSources[props.edge.target]?.kind === "equation";
-  const showFactor = hasTargetFactor && !usesEquation;
+  const showFactor = hasTargetFactor || !usesEquation && props.intent.data.attachments.some(attachment => attachment.nodeId === props.edge.target);
+  const sharedArrowControls = showFactor && semantics.statistical && Boolean(props.intent.dgp.statisticalModel?.relations?.[props.edge.id]);
   const equationEditor = <>
     <EdgePanel compact edge={props.edge} mechanism={draft} onDraft={setDraft}
       coefficientInput={unestimated ? coefficientInput : undefined} onCoefficientInput={(raw) => {
@@ -115,7 +117,7 @@ export function EdgeEditor(props: {
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
       <div className="selection-editor-body">
-        <div className="edge-meaning-row">
+        {!sharedArrowControls && <div className="edge-meaning-row">
           <span>Meaning</span>
           <div role="group" aria-label="Arrow meaning">
             {([false, true] as const).map(causal => <button key={String(causal)} type="button"
@@ -125,12 +127,13 @@ export function EdgeEditor(props: {
                 setMeaningHelp(true);
               }}>{causal ? "Causal" : "Statistical"}</button>)}
           </div>
-        </div>
+        </div>}
         {meaningHelp && <p className="edge-meaning-help" role="status">{semantics.causal
           ? `Also assumes that changing ${sourceLabel} can change ${targetLabel}.`
           : `${targetLabel}’s model depends on ${sourceLabel}.`}</p>}
         {semantics.statistical ? <>
-          {showFactor ? <StatisticalRelationEditor key={props.edge.id} document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} onFit={props.onFitModel} />
+          {showFactor ? <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} onFit={props.onFitModel}
+            onAdd={props.onAddStatisticalFactor} onRelationSemantics={props.onRelationSemantics} onDeleteEdge={props.onDelete} />
           : imposed ? <>
             <details className="sem-row">
               <summary><span>Effect constraint</span><span>Derived parameters</span></summary>
@@ -141,7 +144,7 @@ export function EdgeEditor(props: {
               </p>
             </details>
           </> : equationEditor}
-          {!hasTargetFactor && !usesEquation && <button type="button" onClick={() => editProbabilityLaw(props.edge.target)}>Choose {targetLabel}’s law</button>}
+          {!showFactor && !hasTargetFactor && !usesEquation && <button type="button" onClick={() => editProbabilityLaw(props.edge.target)}>Choose {targetLabel}’s law</button>}
         </> : <div className="edge-unspecified-model">
           <span>No model specified</span>
           {editableMeaning && <button type="button" onClick={() => {
@@ -149,7 +152,7 @@ export function EdgeEditor(props: {
             editProbabilityLaw(props.edge.target);
           }}>Specify model…</button>}
         </div>}
-        {(authoredNote || sources.length > 0) && <details className="sem-row edge-notes"><summary>Notes</summary>
+        {!sharedArrowControls && (authoredNote || sources.length > 0) && <details className="sem-row edge-notes"><summary>Notes</summary>
           <div className="sem-row-content">{authoredNote && <p>{authoredNote}</p>}{sources.length > 0 && <p>Sources: {sources.join(", ")}</p>}</div>
         </details>}
         {(!showFactor || imposed) && <details className="sem-row"><summary>Simulation</summary>
@@ -165,9 +168,9 @@ export function EdgeEditor(props: {
           </details>}
           </div>
         </details>}
-        <div className="button-row">
+        {!sharedArrowControls && <div className="button-row">
           <button type="button" onClick={() => props.onDelete(props.edge.id)}>delete</button>
-        </div>
+        </div>}
       </div>
     </div>
   );

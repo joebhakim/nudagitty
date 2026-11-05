@@ -74,8 +74,10 @@ async function prepare(page: Page) {
     if (SHOT.fit) {
       const editor = page.getByLabel("Distribution model", { exact: true });
       await editor.getByRole("combobox").selectOption(SHOT.fit);
-      await editor.getByRole("button", { name: "Fit to data", exact: true }).click();
-      await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+      await editor.locator(".generation-fit").click();
+      const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
+      await dialog.getByRole("button", { name: "Fit", exact: true }).click();
+      await expect(dialog).not.toBeVisible();
     }
   }
   await expect(page.locator(".canvas-computation-status")).toHaveCount(0, { timeout: 20_000 });

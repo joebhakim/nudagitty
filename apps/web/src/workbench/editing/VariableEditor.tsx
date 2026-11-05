@@ -337,6 +337,8 @@ export function SelectionEditor(props: {
     onFitModel={props.onFitModel}
     onAddStatisticalFactor={props.onAddStatisticalFactor}
     onStatisticalModel={props.onStatisticalModel}
+    onRelationSemantics={props.onRelationSemantics}
+    onDeleteEdge={props.onDeleteEdge}
   />;
   if (props.edge) return <EdgeEditor
     edge={props.edge}
@@ -354,6 +356,7 @@ export function SelectionEditor(props: {
     onStatisticalModel={props.onStatisticalModel}
     onRelationSemantics={props.onRelationSemantics}
     onFitModel={props.onFitModel}
+    onAddStatisticalFactor={props.onAddStatisticalFactor}
   />;
   return (
     <div className="selection-empty-state">
@@ -554,6 +557,8 @@ function ResidualCheck({ d }: { d: ResidualDiagnostic }) {
 }
 
 export function VariableEditor(props: {
+  onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
+  onDeleteEdge: (edgeId: string) => void;
   node: GraphNode;
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
@@ -592,12 +597,11 @@ export function VariableEditor(props: {
   const isRoot = parentIds.length === 0;
   // The instrument role is contextual: offerable only on a structural candidate (or to un-assign one).
   const residual = useMemo(() => residualDiagnostics(props.intent, node.id), [props.intent, node.id]);
-  const probabilityLawRef = useRef<HTMLDetailsElement | null>(null);
+  const probabilityLawRef = useRef<HTMLDivElement | null>(null);
   const focusProbabilityLaw = useWorkbenchStore((state) => state.focusProbabilityLaw);
   useEffect(() => {
     const editor = probabilityLawRef.current;
     if (focusProbabilityLaw?.id !== node.id || !editor) return;
-    editor.open = true;
     editor.scrollIntoView({ block: "start" });
     editor.querySelector<HTMLElement>("select, button")?.focus({ preventScroll: true });
   }, [focusProbabilityLaw?.id, focusProbabilityLaw?.nonce, node.id]);
@@ -727,16 +731,16 @@ export function VariableEditor(props: {
     );
     return (
       <div className="selection-editor-block generation-block">
-        {!compact && <div className="generation-head"><strong>Model</strong></div>}
-        {!compact && !distributionSource && (marginal.factor || !generates) && <details ref={probabilityLawRef} open><summary>Model law</summary><GraphFactorEditor
+        {!compact && !distributionSource && (marginal.factor || !generates) && <div ref={probabilityLawRef}><GraphFactorEditor
           document={props.intent}
           node={node}
           defaultMean={state?.empirical.mean ?? undefined}
           onAdd={props.onAddStatisticalFactor}
           onChange={props.onStatisticalModel}
-          onSelectEdge={props.onSelectEdge}
-        /></details>}
-        {!compact && marginal.factor && marginal.attachment && props.onFitModel && <button type="button" className="generation-fit" onClick={props.onFitModel}>Fit model…</button>}
+          onFit={props.onFitModel}
+          onRelationSemantics={props.onRelationSemantics}
+          onDeleteEdge={props.onDeleteEdge}
+        /></div>}
         {!compact && !distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
           <label className="generation-source compact-source-row">
             <span>source</span>

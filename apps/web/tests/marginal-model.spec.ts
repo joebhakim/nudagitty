@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { exampleModelDocument, statisticalModelFromEquationDgp, lookupDataset } from "@nudagitty/core";
+import { defaultEdgeMechanism, documentFromDataFrameV3, parseCsvToDataFrame, exampleModelDocument, statisticalModelFromEquationDgp, lookupDataset } from "@nudagitty/core";
 
 async function importReadings(page: Page) {
   await page.goto("/workbench");
@@ -11,80 +11,90 @@ async function importReadings(page: Page) {
 }
 const plot = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"] .node-distribution-graphic`);
 
-test("edits and fits a thermometer relation through compact SEM rows", async ({ page }) => {
+test("keeps many parent controls compact and reveals a selected edge through a filter", async ({ page }) => {
+  const parents = Array.from({ length: 18 }, (_, index) => `x${index + 1}`);
+  const names = [...parents, "y"];
+  const csv = [names.join(","), ...Array.from({ length: 30 }, (_, row) => names.map((_, column) => Math.sin(row * (column + 1)) + row).join(","))].join("\n");
+  const document = documentFromDataFrameV3(parseCsvToDataFrame(csv));
+  for (const source of parents) {
+    const id = `directed:${source}->y`;
+    document.graph.edges.push({ id, source, target: "y", kind: "directed" });
+    document.dgp.edgeRealizations[id] = { kind: "equation", edgeId: id, template: defaultEdgeMechanism("linear") };
+  }
+  document.dgp.statisticalModel = statisticalModelFromEquationDgp(document, ["y"]);
+  await page.addInitScript(doc => localStorage.setItem("nudagitty.workspace.v1", JSON.stringify({ kind: "nudagitty.autosave", version: 1, savedAt: new Date().toISOString(), originExampleId: null, document: doc })), document);
+  await page.goto("/workbench");
+  await page.locator('.react-flow__node[data-id="y"] .node-label').dispatchEvent("click");
+  const editor = page.locator(".shared-model-editor");
+  const list = editor.locator(".model-parent-list");
+  await expect(editor.locator(".model-parent")).toHaveCount(18);
+  expect(await list.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  expect(await list.evaluate(element => element.clientHeight)).toBeLessThanOrEqual(360);
+  for (const row of await editor.locator(".model-parent > summary").all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(32);
+  await editor.getByLabel("Find parent").fill("x1");
+  await page.locator('.react-flow__edge[data-id="directed:x18->y"] .edge-hit').dispatchEvent("pointerdown");
+  const focused = editor.locator('.model-parent[data-edge-id="directed:x18->y"]');
+  await expect(editor.getByLabel("Find parent")).toHaveValue("");
+  await expect(focused).toHaveClass(/focused-contribution/);
+  await expect(focused).toHaveAttribute("open");
+  await expect(focused.locator("summary").first()).toBeInViewport();
+  await focused.getByLabel(/ contribution form$/).selectOption("quadratic");
+  await editor.getByLabel("y distribution", { exact: true }).selectOption("student_t");
+  await page.locator('.react-flow__node[data-id="y"] .node-label').dispatchEvent("click");
+  await expect(focused).toHaveAttribute("open");
+  await expect(focused.getByLabel(/ contribution form$/)).toHaveValue("quadratic");
+  await expect(editor.getByLabel("y distribution", { exact: true })).toHaveValue("student_t");
+  await expect(editor.locator(".model-parent")).toHaveCount(18);
+});
+
+async function fitSelectedModel(page: Page) {
+  await page.locator(".selection-editor .generation-fit").first().click();
+  const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+}
+const parameterRow = (page: Page, id: string) => page.locator(`.selection-editor details[data-parameter-id="${id}"]`);
+
+test("uses the same model editor on a variable and its edge, preserving observations and root fit", async ({ page }) => {
   await importReadings(page);
   for (const id of ["thermometer_A", "thermometer_B"]) {
     await page.locator(`.react-flow__node[data-id="${id}"]`).click();
     await page.getByLabel(`${id} distribution`, { exact: true }).selectOption("normal");
-    await page.getByRole("button", { name: "Fit to data", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+    await fitSelectedModel(page);
   }
-  const aBinding = () => page.evaluate(() => {
+  const snapshot = () => page.evaluate(() => {
     const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
-    return doc.scenario.runBindings.find((binding: { factorIds: string[] }) => binding.factorIds.some(id => doc.dgp.statisticalModel.factors[id].nodeId === "thermometer_A"));
+    return { data: doc.data, a: doc.scenario.runBindings.find((binding: { factorIds: string[] }) => binding.factorIds.includes("factor:thermometer_A")) };
   });
-  const originalBinding = await aBinding();
-  expect(originalBinding).toBeTruthy();
-  const observations = await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document.data);
+  const original = await snapshot();
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.locator('.react-flow__node[data-id="thermometer_A"]').click();
   await page.locator('.react-flow__node[data-id="thermometer_B"]').click();
-  const editor = page.locator(".connection-editor");
-  const form = editor.locator(".sem-form");
-  await expect(form).not.toHaveAttribute("open");
-  await expect(editor.locator(".sem-parameter > summary")).toHaveText("β? · estimate");
-  await expect(editor.getByText("Equation-simulation fallback")).toHaveCount(0);
-  await expect(editor.getByRole("button", { name: /Probability law for/ })).toHaveCount(0);
-  await form.locator("summary").click();
-  await editor.getByLabel(/statistical basis/).selectOption("quadratic");
-  await form.locator("summary").click();
-  await expect(editor.locator(".sem-parameter > summary")).toHaveCount(2);
-  await expect(editor.locator("mark")).toContainText("β₂");
-  for (const row of await editor.locator(".sem-form > summary, .sem-parameter > summary").all()) {
-    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(32);
-  }
-  const beta2 = editor.locator(".sem-parameter").nth(1);
-  await beta2.locator("summary").first().click();
-  await beta2.getByLabel(/ authority$/).selectOption("fixed");
-  await expect(beta2.getByRole("spinbutton")).toHaveValue("0");
-  await expect(beta2.locator("summary").first()).toContainText("fixed");
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(beta2.locator("summary").first()).toContainText("estimate");
-  await form.locator("summary").click();
-  await editor.getByLabel(/statistical basis/).selectOption("linear");
-  await form.locator("summary").click();
-  await editor.getByRole("button", { name: "Fit model…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
-  await expect(dialog.getByText("160 rows · 0 excluded")).toBeVisible();
-  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
-  await expect(dialog).not.toBeVisible();
-  await expect(page.getByRole("region", { name: "Model fit results" }).getByText("In use", { exact: true })).toBeVisible();
-  const summary = editor.locator(".sem-parameter > summary");
-  await expect(summary).toContainText("fitted");
+  const shared = page.locator(".shared-model-editor");
+  const parent = shared.locator(".model-parent");
+  await expect(shared).toContainText("Model for thermometer B");
+  await expect(parent).toHaveAttribute("open");
+  await shared.getByLabel("thermometer_B distribution", { exact: true }).selectOption("student_t");
+  await shared.getByLabel(/ contribution form$/).selectOption("quadratic");
+  await expect(parent.locator(".sem-parameter")).toHaveCount(2);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.locator('.react-flow__node[data-id="thermometer_B"]').click();
+  await expect(parent).toHaveAttribute("open");
+  await expect(shared.getByLabel("thermometer_B distribution", { exact: true })).toHaveValue("student_t");
+  await expect(shared.getByLabel(/ contribution form$/)).toHaveValue("quadratic");
+  await shared.getByLabel(/ contribution form$/).selectOption("linear");
+  await shared.getByLabel("thermometer_B distribution", { exact: true }).selectOption("normal");
+  await fitSelectedModel(page);
   const rows = lookupDataset("two-thermometers")!.rows;
   const mean = (column: number) => rows.reduce((sum, row) => sum + row[column]!, 0) / rows.length;
   const ma = mean(0), mb = mean(1);
-  const slope = rows.reduce((sum, row) => sum + (row[0]! - ma) * (row[1]! - mb), 0) /
-    rows.reduce((sum, row) => sum + (row[0]! - ma) ** 2, 0);
-  const fitted = Number((await summary.innerText()).match(/[-+]?\d*\.?\d+/)![0]);
-  expect(fitted).toBeCloseTo(slope, 3);
-  expect(await aBinding()).toEqual(originalBinding);
-  const fittedModel = await page.evaluate(() => {
-    const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
-    return { model: doc.dgp.statisticalModel, bindings: doc.scenario.runBindings };
-  });
-  for (const meaning of ["Statistical", "Causal"]) {
-    await editor.getByRole("button", { name: meaning, exact: true }).click();
-    await expect(editor.getByRole("button", { name: meaning, exact: true })).toHaveAttribute("aria-pressed", "true");
-    expect(await page.evaluate(() => {
-      const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
-      return { model: doc.dgp.statisticalModel, bindings: doc.scenario.runBindings };
-    })).toEqual(fittedModel);
-    await expect(summary).toContainText("fitted");
-  }
-  await expect(editor.getByText("Sources and notes", { exact: true })).toHaveCount(0);
-  await expect(editor.locator(".edge-notes")).toHaveCount(0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document.data)).toEqual(observations);
+  const slope = rows.reduce((sum, row) => sum + (row[0]! - ma) * (row[1]! - mb), 0) / rows.reduce((sum, row) => sum + (row[0]! - ma) ** 2, 0);
+  const coefficient = parameterRow(page, "factor:directed:thermometer_A->thermometer_B:coefficient");
+  expect(Number((await coefficient.locator("summary").first().innerText()).match(/[-+]?\d*\.\d+/)![0])).toBeCloseTo(slope, 3);
+  await page.locator(".react-flow__edge .edge-hit").dispatchEvent("pointerdown");
+  await expect(shared.getByLabel("thermometer_B distribution", { exact: true })).toHaveValue("normal");
+  await expect(coefficient.locator("summary").first()).toContainText("fitted");
+  expect(await snapshot()).toEqual(original);
 });
 
 test("fits an imported marginal from the sidebar, preserves data, and replaces it reversibly", async ({ page }) => {
@@ -94,16 +104,16 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   const observedA = (await a.locator("title").textContent())!.split(" Model:")[0]!, observedB = await b.locator("title").textContent();
   await expect(page.locator(".node-data-details")).not.toHaveAttribute("open");
   await expect(page.locator(".node-causal-section")).not.toHaveAttribute("open");
-  await expect(editor.getByRole("button", { name: "Fit to data" })).toBeDisabled();
-  await expect(editor.getByRole("combobox")).toHaveValue("");
-  await editor.getByRole("combobox").selectOption("normal");
+  await expect(editor.locator(".generation-fit")).toBeDisabled();
+  await expect(editor.getByLabel("thermometer_A distribution", { exact: true })).toHaveValue("");
+  await editor.getByLabel("thermometer_A distribution", { exact: true }).selectOption("normal");
   await expect(a).not.toHaveAttribute("data-model-mean", /\d/);
-  await editor.getByRole("button", { name: "Fit to data", exact: true }).click();
-  await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+  await fitSelectedModel(page);
+  await expect(editor.locator(".generation-fit")).toBeEnabled();
   const values = lookupDataset("two-thermometers")!.rows.map(row => row[0]!);
   const average = values.reduce((a, b) => a + b, 0) / values.length;
   const sd = Math.sqrt(values.reduce((a, b) => a + (b - average) ** 2, 0) / values.length);
-  const estimate = async (label: string) => Number(await editor.getByRole("button", { name: `Edit ${label}`, exact: true }).textContent());
+  const estimate = async (label: string) => Number((await parameterRow(page, `marginal:thermometer_A:${label === "SD" ? "scale" : "location"}`).locator("summary").first().innerText()).match(/[-+]?\d*\.?\d+/)![0]);
   expect(await estimate("Mean")).toBeCloseTo(average, 3);
   expect(await estimate("SD")).toBeCloseTo(sd, 4);
   await expect(a).toHaveAttribute("data-model-mean", /\d/);
@@ -120,71 +130,71 @@ test("fits an imported marginal from the sidebar, preserves data, and replaces i
   await page.getByLabel("thermometer_A generation source", { exact: true }).selectOption("model");
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   await page.locator(".node-scenario-section > summary").click();
-  await editor.getByRole("combobox").selectOption("laplace");
+  await editor.getByLabel("thermometer_A distribution", { exact: true }).selectOption("laplace");
   await expect(editor.getByText("Unfitted changes", { exact: true })).toBeVisible();
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   await editor.getByRole("button", { name: "Discard changes" }).click();
-  await expect(editor.getByRole("combobox")).toHaveValue("normal");
-  await editor.getByRole("combobox").selectOption("laplace");
-  await editor.getByRole("button", { name: "Fit replacement" }).click();
-  await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
-  await expect(editor.getByRole("combobox")).toHaveValue("laplace");
+  await expect(editor.getByLabel("thermometer_A distribution", { exact: true })).toHaveValue("normal");
+  await editor.getByLabel("thermometer_A distribution", { exact: true }).selectOption("laplace");
+  await fitSelectedModel(page);
+  await expect(editor.locator(".generation-fit")).toBeEnabled();
+  await expect(editor.getByLabel("thermometer_A distribution", { exact: true })).toHaveValue("laplace");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(editor.getByRole("combobox")).toHaveValue("normal");
+  await expect(editor.getByLabel("thermometer_A distribution", { exact: true })).toHaveValue("normal");
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   await page.reload();
   await page.locator('.react-flow__node[data-id="thermometer_A"]').click();
-  await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+  await expect(editor.locator(".generation-fit")).toBeEnabled();
   expect(await estimate("Mean")).toBeCloseTo(average, 3);
 
-  await editor.getByRole("button", { name: "Edit Mean", exact: true }).click();
+  await parameterRow(page, "marginal:thermometer_A:location").locator("summary").first().click();
   await editor.getByLabel("Mean authority", { exact: true }).selectOption("fixed");
   await editor.getByLabel("Mean", { exact: true }).fill("20");
-  await editor.getByRole("button", { name: "Done", exact: true }).click();
-  await editor.getByRole("button", { name: "Edit SD", exact: true }).click();
+  await editor.locator(".sem-parameter[open] > summary").click();
+  await parameterRow(page, "marginal:thermometer_A:scale").locator("summary").first().click();
   await editor.getByLabel("SD authority", { exact: true }).selectOption("fixed");
   await editor.getByLabel("SD", { exact: true }).fill("-1");
-  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await editor.locator(".sem-parameter[open] > summary").click();
   await editor.getByRole("button", { name: "Apply parameters" }).click();
   await expect(editor.getByRole("alert")).toBeVisible();
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
-  await editor.getByRole("button", { name: "Edit SD", exact: true }).click();
+  await parameterRow(page, "marginal:thermometer_A:scale").locator("summary").first().click();
   await editor.getByLabel("SD", { exact: true }).fill("2");
-  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await editor.locator(".sem-parameter[open] > summary").click();
   await editor.getByRole("button", { name: "Apply parameters" }).click();
-  await expect(editor.getByText("Specified", { exact: true })).toBeVisible();
+  await expect(parameterRow(page, "marginal:thermometer_A:scale").locator("summary").first()).toContainText("fixed");
   expect(await estimate("Mean")).toBe(20);
   expect(await estimate("SD")).toBe(2);
   await expect(a.locator("title")).toContainText(observedA);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(editor.getByText("Fitted", { exact: true })).toBeVisible();
-  await editor.getByRole("combobox").selectOption("uniform");
+  await expect(parameterRow(page, "marginal:thermometer_A:scale").locator("summary").first()).toContainText("fitted");
+  await editor.getByLabel("thermometer_A distribution", { exact: true }).selectOption("uniform");
   await expect(editor.getByText("Fitting not implemented. Set parameters manually.", { exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: /Fit to data|Refit|Fit replacement/ })).toHaveCount(0);
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   await expect(page.locator(".node-scenario-section")).not.toHaveAttribute("open");
   await expect(editor.locator(".eq-body")).toContainText("half-width");
   await editor.getByRole("button", { name: "Apply parameters" }).click();
-  await expect(editor.getByRole("combobox")).toHaveValue("uniform");
+  await expect(editor.getByLabel("thermometer_A distribution", { exact: true })).toHaveValue("uniform");
   await expect(a).toHaveAttribute("data-model-mean", /\d/);
   expect(Number(await a.getAttribute("data-model-mean"))).toBeLessThan(0.5);
   await expect(a.locator("title")).toContainText(observedA);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(editor.getByRole("combobox")).toHaveValue("normal");
+  await expect(editor.getByLabel("thermometer_A distribution", { exact: true })).toHaveValue("normal");
   await expect(a).toHaveAttribute("data-model-mean", oldDraw!);
   expect(await estimate("Mean")).toBeCloseTo(average, 3);
   await expect(a.locator("title")).toContainText(observedA);
 
   // The same chooser can change the variable kind without changing the attached observations.
-  await editor.getByRole("combobox").selectOption("lognormal");
-  await editor.getByRole("button", { name: "Fit replacement" }).click();
-  await expect(editor.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+  await editor.getByLabel("thermometer_A distribution", { exact: true }).selectOption("lognormal");
+  await fitSelectedModel(page);
+  await expect(editor.locator(".generation-fit")).toBeEnabled();
   const logMean = values.reduce((sum, value) => sum + Math.log(value), 0) / values.length;
   expect(await estimate("Log mean")).toBeCloseTo(logMean, 3);
   await expect(a.locator("title")).toContainText(observedA);
 });
 
-test("abandons a pending fit when selecting another variable, then allows a fresh fit", async ({ page }) => {
+test("abandons a pending fit when closing its dialog, then allows a fresh fit", async ({ page }) => {
   await page.addInitScript(() => {
     const NativeWorker = window.Worker;
     window.Worker = class extends NativeWorker {
@@ -197,12 +207,13 @@ test("abandons a pending fit when selecting another variable, then allows a fres
   });
   await importReadings(page);
   await page.getByLabel("thermometer_A distribution", { exact: true }).selectOption("normal");
-  await page.getByRole("button", { name: "Fit to data", exact: true }).click();
+  await page.locator(".selection-editor .generation-fit").click();
+  await page.getByRole("dialog", { name: "Fit selected graph factors" }).getByRole("button", { name: "Fit", exact: true }).click();
   await expect(page.getByRole("button", { name: "Fitting…", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Close inference" }).click();
   await page.locator('.react-flow__node[data-id="thermometer_B"]').click();
   await page.getByLabel("thermometer_B distribution", { exact: true }).selectOption("normal");
-  await page.getByRole("button", { name: "Fit to data", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
+  await fitSelectedModel(page);
   await expect(plot(page, "thermometer_A")).not.toHaveAttribute("data-model-mean", /\d/);
   await expect(plot(page, "thermometer_B")).toHaveAttribute("data-model-mean", /\d/);
 });

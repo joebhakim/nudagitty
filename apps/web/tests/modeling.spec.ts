@@ -47,38 +47,22 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
 
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: "Choose relation meaning" })).toHaveCount(0);
-  await page.locator(".connection-editor").getByRole("button", { name: "Statistical", exact: true }).click();
-  await expect(page.locator(".connection-editor .sem-form > summary")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Fit eruptions from data/ })).toHaveCount(0);
-
-  await expect(page.locator(".wire-prompt.replay")).toHaveCount(0);
-  await expect(page.locator(".edge-value-number")).toHaveText("?");
-  await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "1px, 5px");
-  const defineLaw = async () => {
-    await page.locator(".react-flow__edge .edge-hit").click({ force: true });
-    await page.getByRole("button", { name: "Choose eruptions’s law", exact: true }).click();
-  };
-  await defineLaw();
-  await expect(page.getByLabel("Variable eruptions", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
-  // Re-clicking the same target must reopen a manually collapsed editor too.
-  await page.getByText("Model law", { exact: true }).click();
-  await defineLaw();
-  await expect(page.getByRole("button", { name: "Add probability law", exact: true })).toBeInViewport();
-  await expect(page.getByText("double-click canvas to add variable")).toBeVisible();
+  await expect(page.locator(".connection-editor")).toContainText("Model for eruptions");
+  await expect(page.getByRole("button", { name: "Specify model…", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   await waiting.click();
   await page.getByLabel("waiting distribution", { exact: true }).selectOption("normal_mixture");
-  await page.getByRole("button", { name: "Fit to data", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Refit", exact: true })).toBeEnabled();
-
-  await defineLaw();
-  await page.getByRole("button", { name: "Add probability law" }).click();
-  await expect(page.getByText("eruptions | waiting ~ Normal · identity")).toBeVisible();
-
-  await page.locator(".react-flow__edge").first().click({ force: true });
-  await expect(page.locator(".connection-editor mark")).toContainText("waiting");
-  await page.locator(".connection-editor .sem-form > summary").click();
-  await expect(page.getByLabel(/statistical basis/)).toHaveValue("linear");
+  await page.locator(".selection-editor .generation-fit").click();
+  const rootFit = page.getByRole("dialog", { name: "Fit selected graph factors" });
+  await rootFit.getByRole("button", { name: "Fit", exact: true }).click();
+  await expect(rootFit).not.toBeVisible();
+  await page.locator(".react-flow__edge .edge-hit").dispatchEvent("pointerdown");
+  await page.getByRole("button", { name: "Specify model…", exact: true }).click();
+  const contribution = page.locator(".connection-editor .model-parent");
+  await expect(contribution).toHaveAttribute("open");
+  await expect(contribution.getByLabel(/ contribution form$/)).toHaveValue("linear");
+  await contribution.locator(".model-arrow-settings > summary").click();
+  await contribution.getByRole("button", { name: "Statistical", exact: true }).click();
 
   await waiting.click();
   await eruptions.click({ modifiers: ["Shift"] });
@@ -117,11 +101,11 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await expect(page.locator(".react-flow__edge title")).toContainText("active inference run");
   await expect(page.locator(".wire-prompt.replay")).toHaveCount(0);
   await waiting.click();
-  await expect(page.getByText("Fitted probability factor", { exact: true })).toBeVisible();
+  await expect(page.locator(".selection-editor .sem-parameter > summary").first()).toContainText("fitted");
   await page.reload();
   await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "none");
   await expect(page.locator(".edge-value-context")).toHaveText("fitted β");
   expect(Number(await page.locator(".edge-value-number").textContent())).toBeCloseTo(fittedSlope, 4);
   await waiting.click();
-  await expect(page.getByText("Fitted probability factor", { exact: true })).toBeVisible();
+  await expect(page.locator(".selection-editor .sem-parameter > summary").first()).toContainText("fitted");
 });

@@ -1086,6 +1086,33 @@ button.prov-chip { cursor: pointer; }
 .compact-parameter .stat-starting-value[open] .stat-parameter-values { margin-top: 5px; }
 .sem-relation-editor .generation-fit { justify-self: start; margin: 4px 0 2px; font-size: 11px; padding: 6px 10px; }
 
+/* Node and arrow selection use the same target-model editor. Only the parent list scrolls. */
+.shared-model-editor { display: grid; gap: 6px; min-width: 0; }
+.shared-model-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.shared-model-heading strong { font-size: 12px; }
+.shared-model-heading small { color: var(--muted); font-size: 10px; }
+.shared-model-equation { padding: 7px; border-radius: 5px; background: #f0ebf8; color: #4e3475; display: grid; gap: 5px; }
+.shared-model-family { display: flex; align-items: center; gap: 7px; font-size: 12px; min-width: 0; }
+.shared-model-family > span { overflow-wrap: anywhere; }
+.shared-model-family select { flex: 1; width: 0; min-width: 90px; padding: 4px 20px 4px 6px; font-size: 11px; }
+.shared-model-equation code { white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 1.6; }
+.full-model-equation { font-size: 10px; }
+.full-model-equation summary { cursor: pointer; }
+.model-parents { min-width: 0; display: grid; gap: 5px; }
+.model-parents-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
+.model-parents-heading input { min-width: 0; width: 125px; padding: 4px 6px; font-size: 11px; }
+.model-parent-list { position: relative; display: grid; align-content: start; gap: 4px; min-height: 0; max-height: min(40vh, 360px); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.shared-model-editor .model-parent > summary { grid-template-columns: 9px minmax(35px, 1fr) auto auto; gap: 5px; }
+.model-parent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-parent > summary > span { font-size: 10px; }
+.model-parent > summary small { font-size: 9px; }
+.model-parent .field { grid-template-columns: minmax(0, 1fr) minmax(85px, 1fr); }
+.model-parent.focused-contribution { border-color: #9971bd; box-shadow: 0 0 0 1px #9971bd; }
+.model-arrow-settings { font-size: 10px; color: var(--muted); }
+.model-arrow-settings > summary { cursor: pointer; }
+.model-arrow-settings[open] { display: grid; gap: 7px; }
+.graph-factor-editor > .generation-fit, .marginal-fit-actions > .generation-fit { justify-self: start; margin: 3px 0 0; font-size: 11px; }
+
 /* Observed-column attachment — a stated fact, separate from generation source and learned dependence. */
 .marginal-row { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 10px; font-size: 12px; line-height: 1.4; flex-wrap: wrap; }
 .generation-source { display: grid; gap: 4px; margin: 2px 0 10px; }

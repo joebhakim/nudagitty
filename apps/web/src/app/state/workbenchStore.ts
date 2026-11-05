@@ -40,6 +40,8 @@ type WorkbenchStore = {
   focusResidual: { id: string; nonce: number } | null;
   focusResidualPanel: (id: string) => void;
   focusProbabilityLaw: { id: string; nonce: number } | null;
+  modelEditorViews: Record<string, { expanded: string[]; query: string }>;
+  setModelEditorView: (key: string, view: { expanded: string[]; query: string }) => void;
   editProbabilityLaw: (id: string) => void;
   commit: (next: ModelDocument) => void;
   undo: () => void;
@@ -138,6 +140,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   focusResidual: null,
   focusResidualPanel: (id: string) => set((state) => ({ focusResidual: { id, nonce: (state.focusResidual?.nonce ?? 0) + 1 } })),
   focusProbabilityLaw: null,
+  modelEditorViews: {},
+  setModelEditorView: (key, view) => set(state => ({ modelEditorViews: { ...state.modelEditorViews, [key]: view } })),
   editProbabilityLaw: (id) => set((state) => ({
     selection: { kind: "node", id },
     tool: "select",
@@ -194,6 +198,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   setBasicResultsOpen: (basicResultsOpen) => set({ basicResultsOpen }),
   setActiveExampleId: (activeExampleId) => set({ activeExampleId }),
   openDocument: (document, activeExampleId, workspaceModified, restoredWorkspace = false) => set({
+    modelEditorViews: {},
     document: structuredClone(document),
     activeExampleId,
     workspaceModified,

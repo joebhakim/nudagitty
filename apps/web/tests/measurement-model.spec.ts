@@ -85,8 +85,8 @@ test("fits paired measurements, preserves observations, and makes calibration ed
   await dialog.locator(".fit-measurement-settings > summary").click();
   await dialog.getByText("Edit assumptions", { exact: true }).click();
   await dialog.getByText("room temperature → thermometer A", { exact: true }).click();
-  await dialog.locator(".sem-parameter > summary").first().click();
-  await dialog.getByLabel("thermometer A sensitivity authority", { exact: true }).selectOption("estimate");
+  await dialog.locator(".model-parent[open] .sem-parameter > summary:visible").first().click();
+  await dialog.locator('select[aria-label="thermometer A sensitivity authority"]:visible').selectOption("estimate");
   await expect(dialog.getByRole("button", { name: "Fit", exact: true })).toBeDisabled();
   await expect(fit.getByRole("button", { name: "Use fit", exact: true })).toHaveCount(0);
   await expect(latent).not.toHaveAttribute("data-model-mean", /\d/);
