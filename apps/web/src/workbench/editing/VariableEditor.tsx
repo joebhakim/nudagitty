@@ -736,7 +736,7 @@ export function VariableEditor(props: {
           onChange={props.onStatisticalModel}
           onSelectEdge={props.onSelectEdge}
         /></details>}
-        {!compact && marginal.factor && marginal.attachment && props.onFitModel && <button type="button" className="generation-fit" onClick={props.onFitModel}>Fit this model</button>}
+        {!compact && marginal.factor && marginal.attachment && props.onFitModel && <button type="button" className="generation-fit" onClick={props.onFitModel}>Fit model…</button>}
         {!compact && !distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
           <label className="generation-source compact-source-row">
             <span>source</span>
@@ -762,7 +762,7 @@ export function VariableEditor(props: {
                 : "the factor's working parameter values generate this variable"}</span>
             </div>
             <code>{factorSource.factorId}</code>
-            <p className="generation-empty">Change the probability law above. Use <b>Fit model</b> only to estimate it and inspect the result. Observation remains a separate data attachment.</p>
+            <p className="generation-empty">Change the probability law above. Use <b>Fit model…</b> to estimate and apply its parameters. Observation remains a separate data attachment.</p>
           </div>
         ) : scenarioSource?.kind === "unassigned" ? (
           <p className="generation-empty">This variable has no model values yet. Adding a latent variable does not assume its distribution.</p>

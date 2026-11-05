@@ -1,4 +1,4 @@
-import { compileGraphInference, compileProbabilisticModel } from "@nudagitty/core";
+import { bindInferenceRun, compileGraphInference, compileProbabilisticModel, createInferenceRunArtifact } from "@nudagitty/core";
 import type { InferenceRun, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
 import type { StoredInferenceResult } from "./runStore";
 
@@ -47,6 +47,21 @@ export function inspectFit(document: ModelDocument, run: InferenceRun) {
   } catch {
     return { current: false, model: undefined };
   }
+}
+
+/** Validate against the latest document before changing the active model. */
+export function applyFit(document: ModelDocument, result: StoredInferenceResult): ModelDocument {
+  const { run } = result.response;
+  if (run.status !== "completed" || !run.diagnostics.converged || !Object.values(run.point).flat().every(Number.isFinite)) {
+    throw new Error("The fit did not converge to valid parameters. The previous fit is unchanged.");
+  }
+  if (!run.selection || !run.compatibilitySignature || !fitMatchesDocument(result, document) || !inspectFit(document, run).current) {
+    throw new Error("The model or data changed while fitting. Fit again to apply updated parameters.");
+  }
+  const artifact = result.artifact ?? createInferenceRunArtifact(run, result.response.latentTrajectories);
+  const bound = bindInferenceRun(document, run, run.selection, run.compatibilitySignature, artifact.hash);
+  if (!bound.ok) throw new Error(bound.conflict ?? "The fit could not be applied.");
+  return bound.document;
 }
 
 export function fitInUse(document: ModelDocument, run: InferenceRun): boolean {

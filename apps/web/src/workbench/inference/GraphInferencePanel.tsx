@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { runInferenceTask } from "./runInferenceTask";
 import { MeasurementModelReview } from "./MeasurementModelReview";
 import { saveInferenceResult } from "./runStore";
-import { fitResultModel } from "./fitResults";
+import { applyFit, fitResultModel } from "./fitResults";
 import type { StoredInferenceResult } from "./runStore";
 import { displayNodeName } from "../../shared/labels";
 
@@ -24,6 +24,8 @@ export function GraphInferencePanel(props: {
   const [modelJson, setModelJson] = useState(() => JSON.stringify(props.document.dgp.statisticalModel, null, 2));
   const [editorMessage, setEditorMessage] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
+  const latestDocument = useRef(props.document);
+  latestDocument.current = props.document;
   useEffect(() => () => pending.current?.abort(), []);
   const compilation = useMemo(() => {
     try {
@@ -70,8 +72,10 @@ export function GraphInferencePanel(props: {
         id: response.run.id, modelTitle: props.document.title, response, artifact,
         model: model!, datasetName: props.document.data.datasets[compilation.value.model.defaultDatasetId!]?.name
       };
+      applyFit(latestDocument.current, result);
       await saveInferenceResult(result);
       controller.signal.throwIfAborted();
+      props.onCommit(applyFit(latestDocument.current, result));
       props.onComplete(result);
     } catch (caught) {
       if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
@@ -139,7 +143,7 @@ export function GraphInferencePanel(props: {
             </details>
           </fieldset>
         </details>
-        <button type="button" className="run-button" disabled={running || !compilation.value || unsupportedMethod} onClick={() => void execute()}><Play size={17} />{running ? "Fitting…" : `Fit ${title}`}</button>
+        <button type="button" className="run-button" disabled={running || !compilation.value || unsupportedMethod} onClick={() => void execute()}><Play size={17} />{running ? "Fitting…" : "Fit"}</button>
         {error && <p className="run-error" role="alert"><TriangleAlert size={15} />{error}</p>}
       </div>
     </div>

@@ -399,7 +399,7 @@ export function StatisticalRelationEditor(props: {
         </div>
       </details>
       {coefficients.map((parameter, index) => parameterRow(parameter, coefficients.length === 1 ? "β" : index === 0 ? "β₁" : "β₂"))}
-      {props.onFit && <button type="button" className="generation-fit" onClick={props.onFit}>Fit {label(props.edge.target)}’s model</button>}
+      {props.onFit && <button type="button" className="generation-fit" onClick={props.onFit}>Fit model…</button>}
     </div>
   );
 }

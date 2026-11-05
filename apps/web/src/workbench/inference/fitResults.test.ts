@@ -1,0 +1,30 @@
+import { expect, it } from "vitest";
+import { compileGraphInference, exampleModelDocument, runInference, statisticalModelFromEquationDgp } from "@nudagitty/core";
+import { applyFit } from "./fitResults";
+
+it("applies a compatible fit and preserves the active model when a later result fails or uses stale inputs", () => {
+  const document = exampleModelDocument("synthetic-cars")!;
+  document.graph.edges = document.graph.edges.filter(edge => !(edge.source === "engine" && edge.target === "mpg"));
+  document.dgp.statisticalModel = statisticalModelFromEquationDgp(document, ["mpg"]);
+  const compilation = compileGraphInference(document, ["mpg"]);
+  const response = runInference({ ...compilation, plan: { id: "apply-fit", method: "mle", seed: 1 } });
+  const result = { id: response.run.id, modelTitle: document.title, response };
+  const active = applyFit(document, result);
+  expect(active.data).toEqual(document.data);
+  expect(active.scenario.valueSources?.mpg?.kind).toBe("fitted_model");
+  const before = structuredClone(active);
+  const failed = structuredClone(result);
+  failed.response.run.diagnostics.converged = false;
+  expect(() => applyFit(active, failed)).toThrow("did not converge");
+  const changedModel = structuredClone(active);
+  changedModel.dgp.statisticalModel!.parameters[0]!.fixed = 0;
+  const modelBefore = structuredClone(changedModel);
+  expect(() => applyFit(changedModel, result)).toThrow("model or data changed");
+  expect(changedModel).toEqual(modelBefore);
+  const changedData = structuredClone(active);
+  changedData.data.datasets[compilation.model.defaultDatasetId!]!.data!.rows[0]![0]! += 1;
+  const dataBefore = structuredClone(changedData);
+  expect(() => applyFit(changedData, result)).toThrow("model or data changed");
+  expect(changedData).toEqual(dataBefore);
+  expect(active).toEqual(before);
+});

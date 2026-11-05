@@ -1,8 +1,7 @@
 import type { ModelDocument } from "@nudagitty/core";
-import { bindInferenceRun, createInferenceRunArtifact, measurementModelCandidate } from "@nudagitty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InferenceResults } from "./InferenceResults";
-import { fitInUse, fitMatchesDocument, fitTitle, inspectFit, selectedFit } from "./fitResults";
+import { applyFit, fitInUse, fitMatchesDocument, fitTitle, inspectFit, selectedFit } from "./fitResults";
 import { listInferenceResults, subscribeInferenceResults } from "./runStore";
 import type { StoredInferenceResult } from "./runStore";
 
@@ -51,14 +50,12 @@ export function GraphFitResults({ document, results, selectedNodeId, focusRunId,
   const previousInUse = !inUse && results.some(candidate => candidate.id !== result.id &&
     candidate.response.run.selection?.factorIds.some(id => run.selection?.factorIds.includes(id)) &&
     fitInUse(document, candidate.response.run) && inspectFit(document, candidate.response.run).current);
-  const canUse = current && run.status === "completed" && (!measurementModelCandidate(document) || run.diagnostics.converged);
+  const canUse = current && run.status === "completed" && run.diagnostics.converged;
   const families = [...new Set(model?.variables.filter(variable => variable.distribution).map(variable => variable.distribution!.family.replaceAll("_", " ")))];
   const useFit = () => {
-    if (!canUse || !run.selection || !run.compatibilitySignature) return;
-    const artifact = result.artifact ?? createInferenceRunArtifact(run, result.response.latentTrajectories);
-    const bound = bindInferenceRun(document, run, run.selection, run.compatibilitySignature, artifact.hash);
-    if (!bound.ok) { setError(bound.conflict ?? "The fit could not be activated."); return; }
-    onCommit(bound.document);
+    if (!canUse) return;
+    try { onCommit(applyFit(document, result)); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)); }
   };
   return <section ref={root} tabIndex={-1} className="graph-fit-results" aria-label="Model fit results">
     <h3>Model fit</h3>

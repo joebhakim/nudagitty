@@ -47,8 +47,7 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
 
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: "Choose relation meaning" })).toHaveCount(0);
-  await page.locator(".connection-editor .edge-causal-ledger > summary").click();
-  await page.getByLabel("Arrow meaning").selectOption("generation");
+  await page.locator(".connection-editor").getByRole("button", { name: "Statistical", exact: true }).click();
   await expect(page.locator(".connection-editor .sem-form > summary")).toBeVisible();
   await expect(page.getByRole("button", { name: /Fit eruptions from data/ })).toHaveCount(0);
 
@@ -83,21 +82,20 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
 
   await waiting.click();
   await eruptions.click({ modifiers: ["Shift"] });
-  await page.getByRole("button", { name: "Fit model", exact: true }).click();
+  await page.locator(".fit-model-button").click();
 
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
   const fit = page.getByRole("region", { name: "Model fit results" });
   await expect(dialog.locator(".fit-scope")).toContainText("Outcomes");
   await expect(dialog.getByText("272 rows · 0 excluded")).toBeVisible();
   await expect(dialog.getByText("marginal factor")).toHaveCount(0);
-  const runFit = () => dialog.getByRole("button", { name: /Fit .*waiting.*eruptions|Fit .*eruptions.*waiting/ });
+  const runFit = () => dialog.getByRole("button", { name: "Fit", exact: true });
   await expect(runFit()).toBeEnabled();
   const waitingPlot = waiting.locator(".node-distribution-graphic");
   await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
   await expect(page.locator(".edge-value-number")).toHaveText("?");
   await runFit().click();
   await expect(dialog).not.toBeVisible({ timeout: 60_000 });
-  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   // Fitting changes the model while preserving the attached observations.
   await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
@@ -111,7 +109,6 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await fit.getByRole("button", { name: "Refit…" }).click();
   await runFit().click();
   await expect(dialog).not.toBeVisible({ timeout: 60_000 });
-  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   const fittedSlope = await estimate("sem:directed:waiting->eruptions:coefficient");
   await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "none");

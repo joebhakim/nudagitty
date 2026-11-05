@@ -53,12 +53,12 @@ test("edits and fits a thermometer relation through compact SEM rows", async ({ 
   await form.locator("summary").click();
   await editor.getByLabel(/statistical basis/).selectOption("linear");
   await form.locator("summary").click();
-  await editor.getByRole("button", { name: "Fit thermometer B’s model" }).click();
+  await editor.getByRole("button", { name: "Fit model…" }).click();
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
   await expect(dialog.getByText("160 rows · 0 excluded")).toBeVisible();
-  await dialog.getByRole("button", { name: "Fit thermometer B", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await page.getByRole("region", { name: "Model fit results" }).getByRole("button", { name: "Use fit", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Model fit results" }).getByText("In use", { exact: true })).toBeVisible();
   const summary = editor.locator(".sem-parameter > summary");
   await expect(summary).toContainText("fitted");
   const rows = lookupDataset("two-thermometers")!.rows;
@@ -69,6 +69,21 @@ test("edits and fits a thermometer relation through compact SEM rows", async ({ 
   const fitted = Number((await summary.innerText()).match(/[-+]?\d*\.?\d+/)![0]);
   expect(fitted).toBeCloseTo(slope, 3);
   expect(await aBinding()).toEqual(originalBinding);
+  const fittedModel = await page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
+    return { model: doc.dgp.statisticalModel, bindings: doc.scenario.runBindings };
+  });
+  for (const meaning of ["Statistical", "Causal"]) {
+    await editor.getByRole("button", { name: meaning, exact: true }).click();
+    await expect(editor.getByRole("button", { name: meaning, exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => {
+      const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
+      return { model: doc.dgp.statisticalModel, bindings: doc.scenario.runBindings };
+    })).toEqual(fittedModel);
+    await expect(summary).toContainText("fitted");
+  }
+  await expect(editor.getByText("Sources and notes", { exact: true })).toHaveCount(0);
+  await expect(editor.locator(".edge-notes")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document.data)).toEqual(observations);
 });
 
@@ -204,12 +219,12 @@ test("keeps the cars regression results in the right panel across activation, re
     }));
   }, document);
   await page.goto("/workbench");
-  await page.getByRole("button", { name: "Fit model", exact: true }).click();
+  await page.locator(".fit-model-button").click();
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
   await expect(dialog.locator(".fit-scope")).toContainText("Givenweight, horsepower");
   await expect(dialog.getByLabel("Seed")).not.toBeVisible();
   await expect(dialog.locator(".inference-result-table")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Fit mpg", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const fit = page.getByRole("region", { name: "Model fit results" });
   await expect(fit.getByLabel("Saved fit")).toHaveCount(0);
@@ -217,18 +232,15 @@ test("keeps the cars regression results in the right panel across activation, re
   await expect(fit).toContainText("240 rows used · 0 incomplete rows excluded");
   await expect(fit).toContainText("Uses: mpg, weight, horsepower");
   await expect(fit).toContainText("Columns matched by row. Rows treated as independent.");
-  await expect(fit.getByText("Not in use", { exact: true })).toBeVisible();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  await expect(fit.getByRole("button", { name: "Use fit", exact: true })).toHaveCount(0);
   const estimate = async (label: string) => Number(await fit.getByRole("row").filter({ has: page.getByRole("cell", { name: label, exact: true }) }).getByRole("cell").nth(1).textContent());
   expect(await estimate("weight → mpg")).toBeCloseTo(-3.67470, 3);
   expect(await estimate("horsepower → mpg")).toBeCloseTo(-3.33358, 3);
   expect(await estimate("mpg · Intercept")).toBeCloseTo(44.97832, 3);
   expect(await estimate("mpg · Residual SD")).toBeCloseTo(2.27564, 3);
   await expect(fit.getByRole("img", { name: "Observed and replicated distributions for mpg" })).toBeVisible();
-  // An inspected but unactivated result must survive closing the dialog and reloading.
-  await page.reload();
-  await expect(fit.getByText("Not in use", { exact: true })).toBeVisible();
-  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
-  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  // The fit is already active and survives reload.
   await page.reload();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   expect(await estimate("weight → mpg")).toBeCloseTo(-3.67470, 3);
@@ -244,12 +256,10 @@ test("keeps the cars regression results in the right panel across activation, re
   await expect(fit.getByText("Not in use", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
-  // Refitting presents a new result without changing which parameters are in use.
+  // Refitting applies the new result immediately.
   await fit.getByRole("button", { name: "Refit…" }).click();
-  await dialog.getByRole("button", { name: "Fit mpg", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(fit).toContainText("Not in use · previous fit still active");
-  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   await expect(fit.getByRole("combobox")).toHaveCount(0);
   // Edit through the existing model JSON entry point to invalidate the actual fit contract.

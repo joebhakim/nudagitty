@@ -40,15 +40,15 @@ test("fits paired measurements, preserves observations, and makes calibration ed
   await expect(reading.locator("title")).toContainText("160 finite values");
   await expect(latent).not.toHaveAttribute("data-model-mean", /\d/);
   const observed = await reading.locator("title").textContent();
-  await page.getByRole("button", { name: "Fit model", exact: true }).click();
+  await page.locator(".fit-model-button").click();
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
   const fit = page.getByRole("region", { name: "Model fit results" });
-  await expect(dialog.getByRole("button", { name: "Fit thermometer A, thermometer B", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Fit", exact: true })).toBeDisabled();
   await dialog.getByRole("button", { name: "Use these assumptions" }).click();
   await expect(dialog.getByText("160 rows · 0 excluded")).toBeVisible();
   await expect(page.locator(".edge-value-context")).toHaveText(["fixed β", "fixed β"]);
   await expect(latent).not.toHaveAttribute("data-model-mean", /\d/);
-  await dialog.getByRole("button", { name: "Fit thermometer A, thermometer B", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
   await expect(fit.locator(".inference-result-table").first().locator("tbody tr")).toHaveCount(8);
   const estimate = async (name: string) => Number(await fit.locator(".inference-result-table").first().locator("tr").filter({ has: page.getByRole("cell", { name, exact: true }) }).locator("td").nth(1).innerText());
   expect(await estimate("room temperature · Mean")).toBeCloseTo(19.7743, 3);
@@ -59,7 +59,6 @@ test("fits paired measurements, preserves observations, and makes calibration ed
   await expect(fit.locator(".measurement-latent-table tbody tr")).toHaveCount(160);
   console.log("Fitted parameters:", await fit.locator(".inference-result-table").first().innerText());
   console.log("First inferred temperature:", await fit.locator(".measurement-latent-table tbody tr").first().innerText());
-  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   await expect(latent).toHaveAttribute("data-model-mean", /\d/);
   expect(Math.abs(Number(await latent.getAttribute("data-model-mean")) - 19.7743)).toBeLessThan(0.7);
@@ -67,8 +66,7 @@ test("fits paired measurements, preserves observations, and makes calibration ed
   // Fixed calibration stays labeled fixed, even when other quantities have been fitted.
   await expect(page.locator(".edge-value-context")).toHaveText(["fixed β", "fixed β"]);
   await fit.getByRole("button", { name: "Refit…" }).click();
-  await dialog.getByRole("button", { name: "Fit thermometer A, thermometer B", exact: true }).click();
-  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   // Clearing latent draws switches the whole fitted group and preserves recorded rows.
   await page.locator('.react-flow__node[data-id="thermometer_A"]').click();
@@ -81,7 +79,7 @@ test("fits paired measurements, preserves observations, and makes calibration ed
   await expect(latent).toHaveAttribute("data-model-mean", /\d/);
   await page.reload();
   await expect(latent).toHaveAttribute("data-model-mean", /\d/);
-  await page.getByRole("button", { name: "Fit model", exact: true }).click();
+  await page.locator(".fit-model-button").click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   await expect(fit.getByText("Inferred latent values · 160 rows", { exact: true })).toBeVisible();
   await dialog.locator(".fit-measurement-settings > summary").click();
@@ -89,7 +87,7 @@ test("fits paired measurements, preserves observations, and makes calibration ed
   await dialog.getByText("room temperature → thermometer A", { exact: true }).click();
   await dialog.locator(".sem-parameter > summary").first().click();
   await dialog.getByLabel("thermometer A sensitivity authority", { exact: true }).selectOption("estimate");
-  await expect(dialog.getByRole("button", { name: "Fit thermometer A, thermometer B", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Fit", exact: true })).toBeDisabled();
   await expect(fit.getByRole("button", { name: "Use fit", exact: true })).toHaveCount(0);
   await expect(latent).not.toHaveAttribute("data-model-mean", /\d/);
   await expect(reading.locator("title")).toHaveText(observed!);
@@ -102,12 +100,11 @@ test("fits paired measurements, preserves observations, and makes calibration ed
 test("measurement fitting stays usable on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/examples/two-thermometers");
-  await page.getByRole("button", { name: "Fit model", exact: true }).click();
+  await page.locator(".fit-model-button").click();
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
   const fit = page.getByRole("region", { name: "Model fit results" });
   await dialog.getByRole("button", { name: "Use these assumptions" }).click();
-  await dialog.getByRole("button", { name: "Fit thermometer A, thermometer B", exact: true }).click();
-  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   expect(await fit.evaluate(el => el.scrollWidth <= window.innerWidth)).toBe(true);
 });

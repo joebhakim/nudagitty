@@ -18,7 +18,7 @@ import { EDGE_MECHANISMS } from "./mechanisms";
 import { chartFrame } from "../../shared/charts/chartFrame";
 import { computeEdgeTransfer } from "../../shared/charts/edgeTransfer";
 import { functionGlyphPath } from "./mechanisms";
-import { nodeOutputLabel } from "../../shared/labels";
+import { nodeDisplayName } from "../../shared/labels";
 import { EditableNumberField as TactileNumberField } from "../../shared/controls/index";
 import { formatSignedValue, formatValue } from "../../shared/formatting";
 import { SvgAxisName } from "../../shared/NodeNames";
@@ -66,14 +66,20 @@ export function EdgeEditor(props: {
   const sourceState = props.simulation.nodeStates[props.edge.source];
   const sourceNode = props.document.graph.nodes.find((node) => node.id === props.edge.source);
   const targetNode = props.document.graph.nodes.find((node) => node.id === props.edge.target);
-  const sourceLabel = sourceNode ? nodeOutputLabel(sourceNode) : props.edge.source;
-  const targetLabel = targetNode ? nodeOutputLabel(targetNode) : props.edge.target;
+  const sourceLabel = sourceNode ? nodeDisplayName(sourceNode) : props.edge.source;
+  const targetLabel = targetNode ? nodeDisplayName(targetNode) : props.edge.target;
   const editablePoints = draft.kind === "piecewise_linear" || draft.kind === "monotone_spline";
   const imposed = imposedEffectEdgeV3(props.intent)?.edgeId === props.edge.id;
   const causalBasis = props.intent.metadata.causal.edgeAssertions[props.edge.id];
-  const statisticalRelation = props.intent.dgp.statisticalModel?.relations?.[props.edge.id];
   const semantics = relationSemantics(props.intent, props.edge.id);
-  const meaning = semantics.statistical ? semantics.causal ? "both" : "generation" : "diagram";
+  const [meaningHelp, setMeaningHelp] = useState(false);
+  useEffect(() => { setMeaningHelp(false); }, [props.edge.id]);
+  const note = causalBasis?.note?.trim();
+  const authoredNote = note && ![
+    "Causal interpretation chosen explicitly in the workbench.",
+    "Arrow added in the workbench; numerical parameter authority is tracked separately."
+  ].includes(note) ? note : null;
+  const sources = (causalBasis?.sourceIds ?? []).map(id => props.intent.metadata.sources.find(source => source.id === id)?.label ?? id);
   const realization = props.intent.dgp.edgeRealizations[props.edge.id];
   const editableMeaning = props.edge.kind === "directed" && (!realization ||
     ["equation", "structural_only", "legacy_noop"].includes(realization.kind));
@@ -82,8 +88,6 @@ export function EdgeEditor(props: {
   const targetSource = props.intent.scenario.valueSources?.[props.edge.target];
   const usesEquation = targetSource?.kind === "equation" || !targetSource && props.intent.dgp.nodeSources[props.edge.target]?.kind === "equation";
   const showFactor = hasTargetFactor && !usesEquation;
-  const expressionRelation = !statisticalRelation && Object.values(props.intent.dgp.statisticalModel?.factors ?? {})
-    .some((factor) => factor.relationIds.includes(props.edge.id));
   const equationEditor = <>
     <EdgePanel compact edge={props.edge} mechanism={draft} onDraft={setDraft}
       coefficientInput={unestimated ? coefficientInput : undefined} onCoefficientInput={(raw) => {
@@ -111,6 +115,20 @@ export function EdgeEditor(props: {
   return (
     <div className="selection-editor connection-editor" aria-label={`Connection ${props.edge.source} to ${props.edge.target}`}>
       <div className="selection-editor-body">
+        <div className="edge-meaning-row">
+          <span>Meaning</span>
+          <div role="group" aria-label="Arrow meaning">
+            {([false, true] as const).map(causal => <button key={String(causal)} type="button"
+              aria-pressed={semantics.causal === causal} disabled={!editableMeaning}
+              onClick={() => {
+                if (semantics.causal !== causal) props.onRelationSemantics(props.edge.id, semantics.statistical || !causal, causal);
+                setMeaningHelp(true);
+              }}>{causal ? "Causal" : "Statistical"}</button>)}
+          </div>
+        </div>
+        {meaningHelp && <p className="edge-meaning-help" role="status">{semantics.causal
+          ? `Also assumes that changing ${sourceLabel} can change ${targetLabel}.`
+          : `${targetLabel}’s model depends on ${sourceLabel}.`}</p>}
         {semantics.statistical ? <>
           {showFactor ? <StatisticalRelationEditor key={props.edge.id} document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} onFit={props.onFitModel} />
           : imposed ? <>
@@ -124,34 +142,18 @@ export function EdgeEditor(props: {
             </details>
           </> : equationEditor}
           {!hasTargetFactor && !usesEquation && <button type="button" onClick={() => editProbabilityLaw(props.edge.target)}>Choose {targetLabel}’s law</button>}
-        </> : <p className="muted">This arrow belongs to the causal diagram only. It contributes no values to the simulation.</p>}
-        <details className="sem-row edge-causal-ledger">
-          <summary><span>Causal interpretation</span><span>{semantics.causal ? "Assumed" : "Not assumed"}</span></summary>
-          {editableMeaning ? <>
-            <label className="field">
-              <span>Arrow meaning</span>
-              <select aria-label="Arrow meaning" value={meaning} onChange={(event) => props.onRelationSemantics(
-                props.edge.id, event.target.value !== "diagram", event.target.value !== "generation"
-              )}>
-                <option value="both">Model + causal</option>
-                <option value="generation">Model only</option>
-                <option value="diagram" disabled={imposed || expressionRelation}>Causal diagram only</option>
-              </select>
-            </label>
-            <p className="muted">{imposed
-              ? "Clear the imposed effect before making this arrow diagram-only."
-              : expressionRelation ? "Remove this relation from its probability expression before making it diagram-only."
-              : "Diagram only removes the numerical term. Undo restores it; enabling generation again starts a default term."}</p>
-          </> : <p className="muted">This relation is managed by its data source.</p>}
-          <details>
-            <summary>Sources and notes</summary>
-            <div className="edge-causal-ledger-grid">
-              <p><b>Arrow</b><span>{!causalBasis ? "not asserted causally" : causalBasis.support === "explicit" ? "explicitly supported by a cited source" : causalBasis.support === "interpretive" ? "an interpretation informed by the cited source" : "an authored causal assumption"}</span></p>
-              <p><b>Certainty</b><span>{!causalBasis ? "statistical relation only" : causalBasis.certainty === "timing_uncertain" ? "within-period timing is uncertain" : "asserted for this working graph"}</span></p>
-              <p><b>Sources</b><span>{causalBasis?.sourceIds.length ? causalBasis.sourceIds.map((id) => props.intent.metadata.sources.find((source) => source.id === id)?.label ?? id).join(", ") : "none attached"}</span></p>
-            </div>
-            {causalBasis?.note && <p className="muted">{causalBasis.note}</p>}
-          </details>
+        </> : <div className="edge-unspecified-model">
+          <span>No model specified</span>
+          {editableMeaning && <button type="button" onClick={() => {
+            props.onRelationSemantics(props.edge.id, true, semantics.causal);
+            editProbabilityLaw(props.edge.target);
+          }}>Specify model…</button>}
+        </div>}
+        {(authoredNote || sources.length > 0) && <details className="sem-row edge-notes"><summary>Notes</summary>
+          <div className="sem-row-content">{authoredNote && <p>{authoredNote}</p>}{sources.length > 0 && <p>Sources: {sources.join(", ")}</p>}</div>
+        </details>}
+        {(!showFactor || imposed) && <details className="sem-row"><summary>Simulation</summary>
+          <div className="sem-row-content">
           {!showFactor && <details className="sem-row"><summary><span>Simulation benchmark</span></summary>
             <EffectEdgeFitWarning document={props.intent} edge={props.edge} onAuthor={props.onAuthorNumber} />
             {(imposableEffectV3(props.intent, props.edge.id) || imposed) && <FamilyGuardrail document={props.document} nodeId={props.edge.target}
@@ -161,7 +163,8 @@ export function EdgeEditor(props: {
           {showFactor && imposed && <details className="sem-row"><summary><span>Equation model constraint</span><span>Inactive</span></summary>
             <ImposedEffectPad document={props.intent} edgeId={props.edge.id} onChange={props.onImposedEffect} onClear={props.onClearImposedEffect} />
           </details>}
-        </details>
+          </div>
+        </details>}
         <div className="button-row">
           <button type="button" onClick={() => props.onDelete(props.edge.id)}>delete</button>
         </div>
