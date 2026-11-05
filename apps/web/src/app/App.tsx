@@ -267,6 +267,7 @@ export function App() {
   const [showInference, setShowInference] = useState(false);
   const [inferenceSelectionIds, setInferenceSelectionIds] = useState<string[]>([]);
   const [inferencePanelNodeIds, setInferencePanelNodeIds] = useState<string[]>([]);
+  const [completedFitId, setCompletedFitId] = useState<string>();
   const [inferenceResult, setInferenceResult] = useState<StoredInferenceResult | undefined>();
   const [inferenceArtifacts, setInferenceArtifacts] = useState<Record<string, InferenceRunArtifact>>({});
   const savedGraphFits = useGraphFitResults(authoringDocument);
@@ -587,7 +588,7 @@ export function App() {
     const factors = Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {});
     const available = new Set(factors.map((factor) => factor.nodeId));
     const observed = new Set(authoringDocument.data.attachments.map((attachment) => attachment.nodeId));
-    const selectable = (id: string) => observed.has(id) && (available.size === 0 || available.has(id));
+    const selectable = (id: string) => observed.has(id);
     let chosen = inferenceSelectionIds.filter(selectable);
     if (selection?.kind === "edge") {
       const target = authoringDocument.graph.edges.find(edge => edge.id === selection.id)?.target;
@@ -990,6 +991,7 @@ export function App() {
       <aside className="fit-results-pane">
         <GraphFitResults document={authoringDocument} results={savedGraphFits}
           selectedNodeId={selectedEdge?.target ?? selectedNode?.id}
+          focusRunId={completedFitId} onCommit={commitAuthoring}
           onOpenFit={(nodeIds, result) => { setInferencePanelNodeIds(nodeIds); setInferenceResult(result); setShowInference(true); }} />
         {distributionSourcesActive && <details className="fit-other-results"><summary>Joint distributions</summary><DistributionResults document={authoringDocument} simulation={simulation} /></details>}
         <details className="fit-other-results"><summary>Causal analysis</summary>
@@ -1111,6 +1113,13 @@ export function App() {
           selectedNodeIds={inferencePanelNodeIds}
           initialResult={inferenceResult}
           onCommit={commitAuthoring}
+          onComplete={result => {
+            setShowInference(false);
+            setCompletedFitId(result.id);
+            setBasicResultsOpen(true);
+            const outcomes = result.response.run.selection?.nodeIds ?? [];
+            if (!outcomes.includes(selectedEdge?.target ?? selectedNode?.id ?? "") && outcomes[0]) selectNode(outcomes[0]);
+          }}
           onClose={() => setShowInference(false)}
         />
       )}

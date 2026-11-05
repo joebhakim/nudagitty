@@ -86,37 +86,34 @@ test("authors an imported SEM on graph nodes and edges, then fits it", async ({ 
   await page.getByRole("button", { name: "Fit model", exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
-  await expect(dialog.getByRole("heading", { name: /waiting.*eruptions|eruptions.*waiting/ })).toBeVisible();
-  await expect(dialog.getByText("Nothing selected")).toHaveCount(0);
-  await expect(dialog.getByText("272 complete rows included.")).toBeVisible();
-  await expect(dialog.getByText("marginal factor")).toBeVisible();
-  await expect(dialog.getByText("given waiting")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Run MLE" })).toBeEnabled();
+  const fit = page.getByRole("region", { name: "Model fit results" });
+  await expect(dialog.locator(".fit-scope")).toContainText("Outcomes");
+  await expect(dialog.getByText("272 rows · 0 excluded")).toBeVisible();
+  await expect(dialog.getByText("marginal factor")).toHaveCount(0);
+  const runFit = () => dialog.getByRole("button", { name: /Fit .*waiting.*eruptions|Fit .*eruptions.*waiting/ });
+  await expect(runFit()).toBeEnabled();
   const waitingPlot = waiting.locator(".node-distribution-graphic");
   await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
   await expect(page.locator(".edge-value-number")).toHaveText("?");
-  await expect(waitingPlot.locator("title")).toContainText("272 finite values");
-  await dialog.getByRole("button", { name: "Run MLE" }).click();
-  await dialog.getByRole("button", { name: "Use for simulation" }).click({ timeout: 60_000 });
-  await expect(dialog.getByRole("button", { name: "In use for simulation" })).toBeDisabled();
-  await expect(dialog.getByRole("status")).toContainText("now generate from this fitted run");
-  // Fitting changes the authored model's draws while preserving the attached observations.
+  await runFit().click();
+  await expect(dialog).not.toBeVisible({ timeout: 60_000 });
+  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  // Fitting changes the model while preserving the attached observations.
   await expect(waitingPlot).toHaveAttribute("data-model-mean", /\d/);
-  const estimate = async (name: string) => Number(await dialog.locator(".inference-result-table tr")
-    .filter({ has: page.getByRole("cell", { name, exact: true }) }).locator("td").nth(1).innerText());
+  const estimate = async (id: string, index = 0) => Number(await fit.locator(`.inference-result-table tr:has(td[title="${id}"])`).nth(index).locator("td").nth(1).innerText());
   const weight = await estimate("factor:waiting:mixture-weight");
-  const fittedMean = weight * await estimate("factor:waiting:component-means[1]")
-    + (1 - weight) * await estimate("factor:waiting:component-means[2]");
-  // Compare draws to the fitted law, which need not reproduce the observed mean exactly.
+  const fittedMean = weight * await estimate("factor:waiting:component-means", 0)
+    + (1 - weight) * await estimate("factor:waiting:component-means", 1);
   const samplingTolerance = 5 * Number(await waitingPlot.getAttribute("data-model-sd")) / Math.sqrt(272);
   expect(Math.abs(Number(await waitingPlot.getAttribute("data-model-mean")) - fittedMean)).toBeLessThan(samplingTolerance);
   await expect(waitingPlot.locator("title")).toContainText("272 finite values");
-  await dialog.getByRole("button", { name: "Run MLE" }).click();
-  await dialog.getByRole("button", { name: "Use for simulation", exact: true }).click({ timeout: 60_000 });
-  await expect(dialog.getByRole("button", { name: "In use for simulation" })).toBeDisabled();
-  await expect(dialog.locator(".run-error")).toHaveCount(0);
-  const fittedSlope = Number(await dialog.locator(".inference-result-table tr").filter({ hasText: "sem:directed:waiting->eruptions:coefficient" }).locator("td").nth(1).innerText());
-  await page.getByRole("button", { name: "Close inference" }).click();
+  await fit.getByRole("button", { name: "Refit…" }).click();
+  await runFit().click();
+  await expect(dialog).not.toBeVisible({ timeout: 60_000 });
+  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  const fittedSlope = await estimate("sem:directed:waiting->eruptions:coefficient");
   await expect(page.locator(".react-flow__edge .edge-line")).toHaveCSS("stroke-dasharray", "none");
   await expect(page.locator(".edge-value-context")).toHaveText("fitted β");
   expect(Number(await page.locator(".edge-value-number").textContent())).toBeCloseTo(fittedSlope, 4);

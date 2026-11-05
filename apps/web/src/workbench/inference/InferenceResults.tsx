@@ -1,14 +1,12 @@
 import type { InferenceResponse, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
-import type { ReactNode } from "react";
 import { MeasurementLatentEstimates } from "./MeasurementModelReview";
 import { PredictiveHistogram } from "./PredictiveHistogram";
 
-export function InferenceResults({ response, document, model, datasetName, children }: {
+export function InferenceResults({ response, document, model, datasetName }: {
   response: InferenceResponse;
   document: ModelDocument;
   model?: ProbabilisticModel;
   datasetName?: string;
-  children?: ReactNode;
 }) {
   const { run } = response;
   const observed = model?.variables.filter(variable => variable.observation);
@@ -34,7 +32,6 @@ export function InferenceResults({ response, document, model, datasetName, child
     {run.latentSummaries && <MeasurementLatentEstimates response={response} document={document} />}
     {run.diagnostics.warnings.map(warning => <p className="inference-warning" key={warning}>{warning}</p>)}
     {run.error && <p className="inference-warning">{run.error}</p>}
-    {children}
     {response.predictive?.series.length ? <details className="fit-model-checks" open>
       <summary>Model checks</summary>
       <p>{response.predictive.kind === "posterior_predictive" ? "Replications include posterior parameter uncertainty." : "Replications use the fitted parameter estimates."} Compared with the rows used for fitting.</p>

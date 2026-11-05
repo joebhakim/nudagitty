@@ -55,10 +55,10 @@ test("edits and fits a thermometer relation through compact SEM rows", async ({ 
   await form.locator("summary").click();
   await editor.getByRole("button", { name: "Fit thermometer B’s model" }).click();
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
-  await expect(dialog.getByText("160 complete rows included.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Run MLE", exact: true }).click();
-  await dialog.getByRole("button", { name: "Use for simulation", exact: true }).click();
-  await dialog.getByRole("button", { name: "Close inference" }).click();
+  await expect(dialog.getByText("160 rows · 0 excluded")).toBeVisible();
+  await dialog.getByRole("button", { name: "Fit thermometer B", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await page.getByRole("region", { name: "Model fit results" }).getByRole("button", { name: "Use fit", exact: true }).click();
   const summary = editor.locator(".sem-parameter > summary");
   await expect(summary).toContainText("fitted");
   const rows = lookupDataset("two-thermometers")!.rows;
@@ -206,10 +206,13 @@ test("keeps the cars regression results in the right panel across activation, re
   await page.goto("/workbench");
   await page.getByRole("button", { name: "Fit model", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
-  await dialog.getByRole("button", { name: "Run MLE", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Use for simulation", exact: true })).toBeEnabled();
+  await expect(dialog.locator(".fit-scope")).toContainText("Givenweight, horsepower");
+  await expect(dialog.getByLabel("Seed")).not.toBeVisible();
+  await expect(dialog.locator(".inference-result-table")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Fit mpg", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
   const fit = page.getByRole("region", { name: "Model fit results" });
-  await dialog.getByRole("button", { name: "Close inference" }).click();
+  await expect(fit.getByLabel("Saved fit")).toHaveCount(0);
   await expect(fit).toContainText("mpg given weight, horsepower");
   await expect(fit).toContainText("240 rows used · 0 incomplete rows excluded");
   await expect(fit).toContainText("Uses: mpg, weight, horsepower");
@@ -224,24 +227,44 @@ test("keeps the cars regression results in the right panel across activation, re
   // An inspected but unactivated result must survive closing the dialog and reloading.
   await page.reload();
   await expect(fit.getByText("Not in use", { exact: true })).toBeVisible();
-  await fit.getByRole("button", { name: "Refit / use fit" }).click();
-  await dialog.getByRole("button", { name: "Use for simulation", exact: true }).click();
-  await dialog.getByRole("button", { name: "Close inference" }).click();
+  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   await page.reload();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   expect(await estimate("weight → mpg")).toBeCloseTo(-3.67470, 3);
+  // Selecting an unfitted parent must not fall back to the MPG fit.
+  await page.locator('.react-flow__node[data-id="weight"]').click();
+  await expect(fit).toContainText("No fit for weight yet.");
+  await expect(fit.locator(".inference-result-table")).toHaveCount(0);
+  await page.locator('.react-flow__node[data-id="mpg"]').click();
+  await expect(fit).toContainText("mpg given weight, horsepower");
+  // The moved generation controls preserve the observations and support undo.
+  await page.locator(".node-scenario-section > summary").click();
+  await page.getByLabel("mpg generation source", { exact: true }).selectOption("authored");
+  await expect(fit.getByText("Not in use", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  // Refitting presents a new result without changing which parameters are in use.
+  await fit.getByRole("button", { name: "Refit…" }).click();
+  await dialog.getByRole("button", { name: "Fit mpg", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(fit).toContainText("Not in use · previous fit still active");
+  await fit.getByRole("button", { name: "Use fit", exact: true }).click();
+  await expect(fit.getByText("In use", { exact: true })).toBeVisible();
+  await expect(fit.getByRole("combobox")).toHaveCount(0);
   // Edit through the existing model JSON entry point to invalidate the actual fit contract.
-  await fit.getByRole("button", { name: "Refit / use fit" }).click();
+  await fit.getByRole("button", { name: "Refit…" }).click();
+  await dialog.locator(".inference-settings > summary").click();
   await dialog.locator(".inference-model-contract > summary").click();
   const modelEditor = dialog.locator(".inference-model-contract textarea");
   const model = JSON.parse(await modelEditor.inputValue());
   model.parameters.find((parameter: { id: string }) => parameter.id.endsWith(":intercept")).fixed = 0;
   await modelEditor.fill(JSON.stringify(model));
-  await dialog.getByRole("button", { name: "Compile into graph" }).click();
+  await dialog.getByRole("button", { name: "Apply model" }).click();
   await dialog.getByRole("button", { name: "Close inference" }).click();
-  await expect(fit.getByRole("status")).toContainText("Model or data changed");
+  await expect(fit.getByRole("status")).toContainText("model or data changed");
   expect(await estimate("mpg · Intercept")).toBeCloseTo(44.97832, 3);
+  await expect(fit.getByRole("button", { name: "Use fit", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document.data)).toEqual(document.data);

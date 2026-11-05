@@ -50,6 +50,7 @@ import { nodeGenerationMode } from "./generationMode";
 import type { ImposeSpec } from "./ImposedEffectPad";
 import { MarginalModelEditor } from "./MarginalModelEditor";
 import { GraphFactorEditor } from "./StatisticalModelEditor";
+import { FactorSimulationControls } from "./scenario/FactorSimulationControls";
 
 export function HardDoEditor(props: {
   node: GraphNode;
@@ -857,9 +858,10 @@ export function VariableEditor(props: {
         </details>
 
         <details className="output-box editor-section node-scenario-section">
-          <summary><strong>Scenario</strong></summary>
+          <summary><strong>Simulation</strong></summary>
           <div className="editor-section-body">
-            {compact && compactSourceControl}
+            {marginal.factor ? <FactorSimulationControls document={props.intent} nodeId={node.id}
+              onCommit={document => useWorkbenchStore.getState().commit(document)} /> : compact && compactSourceControl}
             <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
             <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
           </div>

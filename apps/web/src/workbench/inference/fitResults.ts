@@ -31,6 +31,12 @@ export function fitMatchesDocument(result: StoredInferenceResult, document: Mode
     Boolean(document.scenario.runBindings?.some(binding => binding.runId === result.id));
 }
 
+/** Results follow the outcome (or a latent in a joint fit), never an unrelated recent run. */
+export function selectedFit(results: StoredInferenceResult[], nodeId?: string): StoredInferenceResult | undefined {
+  return nodeId ? results.find(result => result.response.run.selection?.nodeIds.includes(nodeId) ||
+    result.model?.variables.some(variable => variable.id === nodeId && variable.role === "latent")) : results[0];
+}
+
 export function inspectFit(document: ModelDocument, run: InferenceRun) {
   try {
     if (!run.selection) return { current: false, model: undefined };
