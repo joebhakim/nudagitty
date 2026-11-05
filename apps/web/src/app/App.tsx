@@ -82,7 +82,7 @@ import { useScenarioActions } from "../workbench/editing/scenario/useScenarioAct
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { FlowGraphCanvas } from "../workbench/canvas/FlowGraphCanvas";
 import { statisticalEdgeDisplays } from "../workbench/canvas/statisticalEdgeDisplay";
-import type { JointSourceCloud } from "../workbench/canvas/types";
+import type { DatasetReference, JointSourceCloud } from "../workbench/canvas/types";
 import { useCanvasEditing } from "../workbench/canvas/useCanvasEditing";
 import { shouldShowAdjustedOutputColumn } from "../workbench/results/adjustment/adjustmentOutput";
 import { nodeDisplayName } from "../shared/labels";
@@ -428,11 +428,8 @@ export function App() {
     setCouplingHint
   } = useCanvasEditing(authoringDocument, document, focusedPlan, focusedQuestion, updateFocusedPlan);
 
-  // The document's "joint sources" as clouds — one unified visual for however the covariates' shared
-  // dependence is generated. Two mechanisms today: a COPULA block (parametric — the latent projection
-  // of the coupling; coupled nodes are children, a moderated edge's conditioner feeds INTO the cloud)
-  // and a PLASMODE row-source (empirical — a latent source relation fanning out to the covariates).
-  // Both render as the same cloud; plasmode's real source node + edges are hidden by the canvas.
+  // Shared source descriptors. Observed row sources use local dataset references on the canvas;
+  // parametric sources retain their joint cloud. Both keep the underlying model wiring.
   const jointSources = useMemo<JointSourceCloud[]>(() => {
     const clouds: JointSourceCloud[] = [];
     for (const block of document.simulation.copulaBlocks ?? []) {
@@ -467,6 +464,14 @@ export function App() {
     return remaining;
   }, [document, authoringDocument.scenario.distributionSources, authoringDocument.scenario.valueSources]);
   const hasCopulaSource = jointSources.some((cloud) => cloud.kind === "copula");
+  const datasetReferences = useMemo<Record<string, DatasetReference>>(() => {
+    const ids = Object.keys(authoringDocument.data.datasets);
+    return Object.fromEntries(authoringDocument.data.attachments.map(attachment => [attachment.nodeId, {
+      index: ids.indexOf(attachment.datasetId) + 1,
+      name: authoringDocument.data.datasets[attachment.datasetId]?.name ?? attachment.datasetId,
+      column: attachment.column
+    }]));
+  }, [authoringDocument.data]);
   // Any plasmode wiring — true even when the joint is BROKEN (independent per-covariate sources, no cloud),
   // so the Plasmode tab stays reachable to restore the shared joint.
   const hasPlasmodeSource = useMemo(() =>
@@ -794,6 +799,7 @@ export function App() {
         modulations={modulations}
         copulaCouplings={copulaCouplings}
         jointSources={jointSources}
+        datasetReferences={datasetReferences}
         hiddenSourceNodeIds={distributionSourceMembership(authoringDocument).hiddenEmpiricalNodeIds}
         showProvenance={showProvenance}
         nodeProvenanceById={provenance.nodes}

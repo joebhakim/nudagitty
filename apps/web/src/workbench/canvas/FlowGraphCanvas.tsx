@@ -149,6 +149,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         ancestor: props.ancestorIds.has(node.id),
         changed: props.simulation.changedNodes.includes(node.id),
         distribution: props.distributions[node.id],
+        datasetReference: props.datasetReferences?.[node.id],
         candidateInstrument: candidateInstrumentIds.has(node.id),
         showNoise: props.showNoiseNodes,
         showProvenance: props.showProvenance,
@@ -162,7 +163,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [props.distributions, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
+  }), [props.distributions, props.datasetReferences, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -206,6 +207,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     const centerOf = (id: string) => { const n = nodes.find((item) => item.id === id); return n ? { x: n.position.x + FLOW_NODE_CENTER_X, y: n.position.y + FLOW_NODE_CENTER_Y } : null; };
     const out: Array<{ cloud: JointSourceCloud; position: { x: number; y: number }; center: { x: number; y: number } }> = [];
     for (const cloud of props.jointSources) {
+      // Observed tables are referenced locally at each variable instead of spanning the DAG.
+      if (cloud.kind === "plasmode" && cloud.nodeIds.every(id => props.datasetReferences?.[id])) continue;
       const centers = cloud.nodeIds.map(centerOf).filter((c): c is { x: number; y: number } => Boolean(c));
       if (centers.length === 0) continue;
       const cx = centers.reduce((sum, c) => sum + c.x, 0) / centers.length;
@@ -214,7 +217,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       out.push({ cloud, position, center: { x: position.x + CLOUD_NODE_W / 2, y: position.y + CLOUD_NODE_H / 2 } });
     }
     return out;
-  }, [props.jointSources, nodes, cloudPositions]);
+  }, [props.jointSources, props.datasetReferences, nodes, cloudPositions]);
   const cloudNodes = useMemo<FlowCloudNode[]>(() => cloudLayout.map(({ cloud, position }) => ({
     id: `cloud:${cloud.id}`,
     type: "copulaCloud",
@@ -285,10 +288,11 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     window.setTimeout(() => {
       const rect = frameRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
-      const positions = props.graph.nodes.map((node) => graphPointToFlowPoint(node.position));
+      const positions = props.graph.nodes.filter(node => !hiddenNodeIds.has(node.id)).map((node) => graphPointToFlowPoint(node.position));
+      if (positions.length === 0) return;
       const minX = Math.min(...positions.map((point) => point.x));
       // Joint-source clouds float above their covariates — reserve room so the fit frames them too.
-      const cloudPad = (props.jointSources?.length ?? 0) > 0 ? 132 : 0;
+      const cloudPad = props.jointSources.some(cloud => cloud.kind !== "plasmode" || !cloud.nodeIds.every(id => props.datasetReferences?.[id])) ? 132 : 0;
       const minY = Math.min(...positions.map((point) => point.y)) - cloudPad;
       const maxX = Math.max(...positions.map((point) => point.x + FLOW_NODE_WIDTH));
       const maxY = Math.max(...positions.map((point) => point.y + FLOW_NODE_HEIGHT));
@@ -302,7 +306,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       void flow.setViewport(viewport);
     }, 0);
     return undefined;
-  }, [flow, panZoom, props.graph.nodes, props.mode, viewportSignature, props.jointSources]);
+  }, [flow, panZoom, props.graph.nodes, props.mode, viewportSignature, props.jointSources, props.datasetReferences, hiddenNodeIds]);
 
   const onNodesChange = useCallback((changes: NodeChange<AnyFlowNode>[]) => {
     // Cloud drags update their own aesthetic position; selection is driven explicitly by onNodeClick
@@ -462,7 +466,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 // square outcomes and circular covariates by SHAPE rather than colour.
 
 function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
-  const { node, selected, edgeSource, ancestor, changed, distribution, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
+  const { node, selected, edgeSource, ancestor, changed, distribution, datasetReference, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
   const showInstrumentHint = candidateInstrument && !node.roles.instrument;
   const variable = normalizeVariableModel(node.variable);
   const labelLines = nodeLabelLines(node.label);
@@ -515,6 +519,13 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
             )}
           </g>
         )}
+        {datasetReference && <g className="dataset-satellite" aria-label={`Dataset ${datasetReference.index}: ${datasetReference.name}, column ${datasetReference.column}`}>
+          <title>{`Dataset ${datasetReference.index}: ${datasetReference.name}\nColumn: ${datasetReference.column}\nMatching subscripts refer to the same dataset.`}</title>
+          <line className="dataset-link" x1={45} y1={-23} x2={18} y2={-14} />
+          <rect className="dataset-table" x={46} y={-36} width={14} height={12} rx={1.5} />
+          <path className="dataset-grid" d="M46 -32 H60 M46 -28 H60 M51 -32 V-24" />
+          <text x={62} y={-21}>{datasetReference.index}</text>
+        </g>}
         {node.roles.exposure ? (
           <polygon className="node-base" points={PENTAGON_POINTS}><title>Intervention — the cause you do()</title></polygon>
         ) : node.roles.outcome ? (
@@ -529,7 +540,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
             <text x="26" y="-24">IV?</text>
           </g>
         )}
-        {showProvenance && (provenance === "data" || provenance === "authored") && (
+        {showProvenance && (provenance === "data" && !datasetReference || provenance === "authored") && (
           <g className={`prov-node-badge prov-${provenance}`} transform="translate(-30,-30)">
             <title>{provenance === "data"
               ? "Observed column attached. This node badge says nothing about whether generation replays that column or uses an equation."

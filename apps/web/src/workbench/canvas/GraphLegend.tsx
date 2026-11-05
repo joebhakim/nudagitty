@@ -31,6 +31,7 @@ export function GraphLegend(props: {
 
       <section className="flow-graph-legend-section" aria-labelledby="graph-legend-distributions">
         <div className="flow-graph-legend-section-title" id="graph-legend-distributions">Variable distributions</div>
+        <div><strong>▦₁:</strong> attached data. Matching subscripts refer to the same dataset.</div>
         <div><strong>Gray bars:</strong> attached observations, unchanged by model edits.</div>
         <div><strong>Dashed teal:</strong> model density or binned draws, on the same scale.</div>
         <div>Reference inputs use recorded parent rows where available. Current scenario includes interventions and filters. Each plot states its context.</div>
@@ -81,10 +82,6 @@ export function GraphLegend(props: {
         <section className="flow-graph-legend-section provenance" aria-labelledby="graph-legend-provenance">
           <div className="flow-graph-legend-section-title" id="graph-legend-provenance">Provenance overlay</div>
           <div className="flow-graph-legend-group">Node observation</div>
-          <div className="flow-graph-legend-row">
-            <ProvenanceNodeMark kind="data" />
-            <span><strong>observed column</strong> attached</span>
-          </div>
           <div className="flow-graph-legend-row">
             <ProvenanceNodeMark kind="authored" />
             <span><strong>model variable</strong> — no observed column</span>

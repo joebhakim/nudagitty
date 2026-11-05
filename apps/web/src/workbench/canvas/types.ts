@@ -16,11 +16,11 @@ import type { StatisticalEdgeDisplay } from "./statisticalEdgeDisplay";
 /** A pairwise copula coupling to draw on the canvas (a bidirected dependence link). */
 export interface CopulaCoupling { id: string; aId: string; bId: string; short: string; label: string }
 
-/** A "joint source" cloud: the shared hidden origin of a set of covariates' dependence, rendered
- *  identically whether the mechanism is a copula block (parametric — the latent projection of the
- *  coupling) or a plasmode row-source (empirical — resample real rows). Faded arrows to each coupled
- *  node; a moderator (if any) feeds INTO the cloud. A VIEW, not a model node — for plasmode, `sourceId`
- *  names the real latent node this cloud stands in for (hidden from the canvas with its table_lookup edges). */
+/** Repeated dataset references beside observed variables, independent of generation. */
+export interface DatasetReference { index: number; name: string; column: string }
+
+/** A shared source rendered as a cloud, or local dataset references for observed row sources.
+ *  `sourceId` names the real source node hidden from the canvas along with its source edges. */
 export interface JointSourceCloud {
   id: string;
   kind: "copula" | "plasmode" | "distribution";
@@ -52,6 +52,7 @@ export interface GraphCanvasProps {
   modulations: ModulationLink[];
   copulaCouplings: CopulaCoupling[];
   jointSources: JointSourceCloud[];
+  datasetReferences?: Record<string, DatasetReference>;
   hiddenSourceNodeIds?: string[];
   showProvenance: boolean;
   nodeProvenanceById: Map<string, Provenance>;
@@ -105,6 +106,7 @@ export type EdgeGeometry = { path: string; control: Point; label: Point; start: 
 
 export type FlowGraphNodeData = Record<string, unknown> & {
   distribution?: import("@nudagitty/core").NodeDistributionView;
+  datasetReference?: DatasetReference;
   node: GraphNode;
   selected: boolean;
   edgeSource: boolean;

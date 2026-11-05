@@ -15,7 +15,7 @@ describe("GraphLegend", () => {
     const html = renderToStaticMarkup(<GraphLegend showNoise showProvenance />);
     expect(html).toContain("Roles and operations");
     expect(html).toContain("Provenance overlay");
-    expect(html).toContain("observed column");
+    expect(html).toContain("attached data");
     expect(html).toContain("fitted");
     expect(html).toContain("disturbance");
     expect((html.match(/aria-label="Graph legend"/g) ?? [])).toHaveLength(1);
