@@ -1,6 +1,43 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+test("imports a readable grid and opens observed data without moving the canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/workbench");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "Import data (CSV → nodes)" }).click();
+  const names = Array.from({ length: 12 }, (_, index) => `column_${index + 1}`);
+  const csv = [names.join(","), ...[0, 1, 2].map(row => names.map((_, index) => row * 100 + index + 1).join(","))].join("\n");
+  await page.locator(".import-textarea").fill(csv);
+  await page.locator(".import-go").click();
+  await expect(page.locator(".dataset-satellite")).toHaveCount(12);
+  const positions = await page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
+    return doc.graph.nodes.filter((node: { roles: { latent: boolean } }) => !node.roles.latent).map((node: { position: { x: number; y: number } }) => node.position);
+  });
+  expect(new Set(positions.map((position: { x: number }) => position.x)).size).toBeGreaterThan(1);
+  expect(new Set(positions.map((position: { y: number }) => position.y)).size).toBeGreaterThan(1);
+  for (let a = 0; a < positions.length; a++) for (let b = a + 1; b < positions.length; b++) {
+    expect(Math.abs(positions[a].x - positions[b].x) >= 210 || Math.abs(positions[a].y - positions[b].y) >= 210).toBe(true);
+  }
+  const viewport = page.locator(".react-flow__viewport");
+  await expect.poll(async () => Number((await viewport.getAttribute("style"))?.match(/scale\(([^)]+)\)/)?.[1])).toBeGreaterThanOrEqual(0.7);
+  await page.locator(".react-flow__controls-zoomout").click();
+  await page.waitForTimeout(250); // React Flow animates the explicit zoom control.
+  const transform = await viewport.getAttribute("style");
+  await page.getByRole("button", { name: "Dataset 1: user-data, column column_1", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Data table", exact: true });
+  await expect(dialog).toContainText("Observed data · user-data");
+  await expect(dialog).toContainText("12 variables × 3 rows");
+  await expect(dialog.locator("tbody tr")).toHaveCount(3);
+  await expect(dialog.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("101");
+  await expect(dialog.locator("th.data-column-selected")).toContainText("column_1");
+  await page.getByRole("button", { name: "Close data table" }).click();
+  await expect(viewport).toHaveAttribute("style", transform!);
+  await page.locator('.react-flow__node[data-id="column_1"] .node-label').click();
+  await expect(viewport).toHaveAttribute("style", transform!);
+});
+
 
 test("the model toolbar wraps instead of overflowing", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });

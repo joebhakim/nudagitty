@@ -90,6 +90,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   const panZoom = useStore((state) => state.panZoom);
   const touchScrollViewport = useMediaQuery("(max-width: 700px)");
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const fittedViewportKey = useRef("");
   const nodesById = useMemo(() => new Map(props.graph.nodes.map((node) => [node.id, node])), [props.graph.nodes]);
   const denseEdges = props.graph.edges.length > 7;
   const viewportSignature = useMemo(() => graphViewportSignature(props.graph), [props.graph]);
@@ -150,6 +151,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         changed: props.simulation.changedNodes.includes(node.id),
         distribution: props.distributions[node.id],
         datasetReference: props.datasetReferences?.[node.id],
+        onOpenDataset: props.onOpenDataset,
         candidateInstrument: candidateInstrumentIds.has(node.id),
         showNoise: props.showNoiseNodes,
         showProvenance: props.showProvenance,
@@ -163,7 +165,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [props.distributions, props.datasetReferences, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
+  }), [props.distributions, props.datasetReferences, props.onOpenDataset, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -285,7 +287,10 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 
   useEffect(() => {
     if (!panZoom || !frameRef.current || props.graph.nodes.length === 0) return undefined;
-    window.setTimeout(() => {
+    const key = JSON.stringify([props.documentId, viewportSignature, props.mode, [...hiddenNodeIds].sort(),
+      props.jointSources.map(source => source.id)]);
+    if (fittedViewportKey.current === key) return;
+    const timer = window.setTimeout(() => {
       const rect = frameRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const positions = props.graph.nodes.filter(node => !hiddenNodeIds.has(node.id)).map((node) => graphPointToFlowPoint(node.position));
@@ -298,15 +303,19 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       const maxY = Math.max(...positions.map((point) => point.y + FLOW_NODE_HEIGHT));
       const graphWidth = Math.max(1, maxX - minX);
       const graphHeight = Math.max(1, maxY - minY);
-      const padding = 0.18;
-      const zoom = clamp(Math.min(rect.width / (graphWidth * (1 + padding * 2)), rect.height / (graphHeight * (1 + padding * 2))), 0.25, 3);
-      const x = (rect.width - graphWidth * zoom) / 2 - minX * zoom;
-      const y = (rect.height - graphHeight * zoom) / 2 - minY * zoom;
+      const unconnectedData = props.graph.nodes.filter(node => !hiddenNodeIds.has(node.id)).every(node => props.datasetReferences?.[node.id]) &&
+        !props.graph.edges.some(edge => !hiddenNodeIds.has(edge.source) && !hiddenNodeIds.has(edge.target));
+      const padding = unconnectedData ? 24 : Math.min(rect.width, rect.height) * 0.12;
+      const zoom = clamp(Math.min((rect.width - padding * 2) / graphWidth, (rect.height - padding * 2) / graphHeight), unconnectedData ? 0.7 : 0.25, unconnectedData ? 1.2 : 3);
+      // Large imports start at the first row at a readable scale; the rest remains reachable by panning.
+      const x = (unconnectedData ? Math.max(padding, (rect.width - graphWidth * zoom) / 2) : (rect.width - graphWidth * zoom) / 2) - minX * zoom;
+      const y = (unconnectedData ? Math.max(padding, (rect.height - graphHeight * zoom) / 2) : (rect.height - graphHeight * zoom) / 2) - minY * zoom;
       const viewport = { x, y, zoom };
+      fittedViewportKey.current = key;
       void flow.setViewport(viewport);
     }, 0);
-    return undefined;
-  }, [flow, panZoom, props.graph.nodes, props.mode, viewportSignature, props.jointSources, props.datasetReferences, hiddenNodeIds]);
+    return () => window.clearTimeout(timer);
+  }, [flow, panZoom, props.documentId, props.graph.nodes, props.graph.edges, props.mode, viewportSignature, props.jointSources, props.datasetReferences, hiddenNodeIds]);
 
   const onNodesChange = useCallback((changes: NodeChange<AnyFlowNode>[]) => {
     // Cloud drags update their own aesthetic position; selection is driven explicitly by onNodeClick
@@ -466,7 +475,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 // square outcomes and circular covariates by SHAPE rather than colour.
 
 function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
-  const { node, selected, edgeSource, ancestor, changed, distribution, datasetReference, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
+  const { node, selected, edgeSource, ancestor, changed, distribution, datasetReference, onOpenDataset, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
   const showInstrumentHint = candidateInstrument && !node.roles.instrument;
   const variable = normalizeVariableModel(node.variable);
   const labelLines = nodeLabelLines(node.label);
@@ -519,8 +528,19 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
             )}
           </g>
         )}
-        {datasetReference && <g className="dataset-satellite" aria-label={`Dataset ${datasetReference.index}: ${datasetReference.name}, column ${datasetReference.column}`}>
+        {datasetReference && <g className="dataset-satellite nodrag nopan" role="button" tabIndex={0}
+          aria-label={`Dataset ${datasetReference.index}: ${datasetReference.name}, column ${datasetReference.column}`}
+          onPointerDown={event => event.stopPropagation()}
+          onDoubleClick={event => event.stopPropagation()}
+          onClick={event => { event.stopPropagation(); onOpenDataset?.(datasetReference.id, datasetReference.column); }}
+          onKeyDown={event => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault(); event.stopPropagation();
+              onOpenDataset?.(datasetReference.id, datasetReference.column);
+            }
+          }}>
           <title>{`Dataset ${datasetReference.index}: ${datasetReference.name}\nColumn: ${datasetReference.column}\nMatching subscripts refer to the same dataset.`}</title>
+          <rect className="dataset-hit" x={42} y={-41} width={32} height={27} rx={3} />
           <line className="dataset-link" x1={45} y1={-23} x2={18} y2={-14} />
           <rect className="dataset-table" x={46} y={-36} width={14} height={12} rx={1.5} />
           <path className="dataset-grid" d="M46 -32 H60 M46 -28 H60 M51 -32 V-24" />

@@ -17,7 +17,7 @@ import type { StatisticalEdgeDisplay } from "./statisticalEdgeDisplay";
 export interface CopulaCoupling { id: string; aId: string; bId: string; short: string; label: string }
 
 /** Repeated dataset references beside observed variables, independent of generation. */
-export interface DatasetReference { index: number; name: string; column: string }
+export interface DatasetReference { id: string; index: number; name: string; column: string }
 
 /** A shared source rendered as a cloud, or local dataset references for observed row sources.
  *  `sourceId` names the real source node hidden from the canvas along with its source edges. */
@@ -36,6 +36,7 @@ export interface JointSourceCloud {
 // Prop shape for the canvas surface. Extracted verbatim from the (now-deleted) legacy
 // GraphCanvas so FlowGraphCanvas/FlowGraphCanvasInner keep their exact prop type.
 export interface GraphCanvasProps {
+  documentId: string;
   mode: WorkbenchMode;
   graph: GraphModel;
   sourceGraph: GraphModel;
@@ -53,6 +54,7 @@ export interface GraphCanvasProps {
   copulaCouplings: CopulaCoupling[];
   jointSources: JointSourceCloud[];
   datasetReferences?: Record<string, DatasetReference>;
+  onOpenDataset?: (datasetId: string, column: string) => void;
   hiddenSourceNodeIds?: string[];
   showProvenance: boolean;
   nodeProvenanceById: Map<string, Provenance>;
@@ -107,6 +109,7 @@ export type EdgeGeometry = { path: string; control: Point; label: Point; start: 
 export type FlowGraphNodeData = Record<string, unknown> & {
   distribution?: import("@nudagitty/core").NodeDistributionView;
   datasetReference?: DatasetReference;
+  onOpenDataset?: (datasetId: string, column: string) => void;
   node: GraphNode;
   selected: boolean;
   edgeSource: boolean;

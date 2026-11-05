@@ -655,8 +655,11 @@
 .noise-satellite circle { fill: #fff; stroke: #9aa7b3; stroke-width: 1.2px; stroke-dasharray: 3 2; }
 .noise-satellite text { fill: #6b7782; font-size: 9px; font-style: italic; text-anchor: middle; }
 .noise-satellite.resid-ok { opacity: 0.6; }
-.dataset-satellite { color: #7b8790; cursor: help; opacity: 0.7; }
+.dataset-satellite { color: #7b8790; cursor: pointer; opacity: 0.7; }
 .dataset-satellite:hover { opacity: 1; }
+.dataset-hit { fill: transparent; stroke: none; }
+.dataset-satellite:focus-visible { outline: none; opacity: 1; }
+.dataset-satellite:focus-visible .dataset-hit { stroke: currentColor; stroke-width: 1; }
 .dataset-link { stroke: currentColor; stroke-width: 1px; stroke-dasharray: 2 3; }
 .dataset-table { fill: #fff; stroke: currentColor; stroke-width: 1px; }
 .dataset-grid { fill: none; stroke: currentColor; stroke-width: 0.8px; }

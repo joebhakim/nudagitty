@@ -1,6 +1,6 @@
-import { useMemo } from "react";
-import { dataFrameFromSimulation, dataFrameToCsv } from "@nudagitty/core";
-import type { DataColumn, GraphModel, SimulationResult } from "@nudagitty/core";
+import { useEffect, useMemo, useRef } from "react";
+import { dataFrameFromSimulation, dataFrameToCsv, documentDatasetAssets } from "@nudagitty/core";
+import type { DataColumn, DataFrame, GraphModel, ModelDocument, SimulationResult } from "@nudagitty/core";
 import "./data-table.css";
 
 const LABELLED = new Set(["categorical", "ordinal", "binary"]);
@@ -12,9 +12,24 @@ function cellText(column: DataColumn, index: number): string {
   return Number.isInteger(value) ? String(value) : (Math.round(value * 1000) / 1000).toString();
 }
 
-// Phase 1 of the data-table rework: the simulated sample as an actual typed table + CSV export.
-export function DataTablePanel(props: { graph: GraphModel; simulation: SimulationResult; title?: string; orphanColumns?: string[] }) {
-  const df = useMemo(() => dataFrameFromSimulation(props.graph, props.simulation), [props.graph, props.simulation]);
+export function DataTablePanel(props: { graph: GraphModel; simulation: SimulationResult; title?: string; orphanColumns?: string[];
+  observed?: { document: ModelDocument; datasetId: string; column: string }
+}) {
+  const selectedColumn = useRef<HTMLTableCellElement>(null);
+  const df = useMemo<DataFrame | null>(() => {
+    if (!props.observed) return dataFrameFromSimulation(props.graph, props.simulation);
+    const { document, datasetId } = props.observed;
+    const dataset = documentDatasetAssets(document).resolve(datasetId)?.dataset;
+    if (!dataset) return null;
+    return { nRows: dataset.rows.length, columns: dataset.columns.map((name, index) => {
+      const attachment = document.data.attachments.find(item => item.datasetId === datasetId && item.column === name);
+      const variable = document.graph.nodes.find(node => node.id === attachment?.nodeId)?.variable;
+      return { name, values: dataset.rows.map(row => row[index] ?? Number.NaN),
+        type: variable?.valueType ?? "continuous", categories: variable?.categories, unit: variable?.unit };
+    }) };
+  }, [props.observed, props.graph, props.simulation]);
+  useEffect(() => { selectedColumn.current?.scrollIntoView({ block: "nearest", inline: "center" }); }, [props.observed?.column]);
+  if (!df) return <p className="data-table-empty">This dataset is unavailable. Reattach its data to inspect the original rows.</p>;
   const previewRows = Math.min(df.nRows, 200);
   const orphans = props.orphanColumns ?? [];
   const download = () => {
@@ -45,7 +60,8 @@ export function DataTablePanel(props: { graph: GraphModel; simulation: Simulatio
             <tr>
               <th className="data-rownum">#</th>
               {df.columns.map((column) => (
-                <th key={column.name}>{column.name}<span className="data-coltype">{column.unit ? column.unit : column.type}</span></th>
+                <th key={column.name} ref={column.name === props.observed?.column ? selectedColumn : undefined}
+                  className={column.name === props.observed?.column ? "data-column-selected" : undefined}>{column.name}<span className="data-coltype">{column.unit ? column.unit : column.type}</span></th>
               ))}
             </tr>
           </thead>
@@ -53,7 +69,7 @@ export function DataTablePanel(props: { graph: GraphModel; simulation: Simulatio
             {Array.from({ length: previewRows }, (_, i) => (
               <tr key={i}>
                 <td className="data-rownum">{i + 1}</td>
-                {df.columns.map((column) => <td key={column.name} className={LABELLED.has(column.type) ? "data-cat" : "data-num"}>{cellText(column, i)}</td>)}
+                {df.columns.map((column) => <td key={column.name} className={`${LABELLED.has(column.type) ? "data-cat" : "data-num"}${column.name === props.observed?.column ? " data-column-selected" : ""}`}>{cellText(column, i)}</td>)}
               </tr>
             ))}
           </tbody>

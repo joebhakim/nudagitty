@@ -12,6 +12,7 @@
 .data-table thead .data-rownum { z-index: 2; }
 .data-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--line, #eef1f3) 22%, transparent); }
 .data-table tbody tr:nth-child(even) td.data-rownum { background: var(--panel, #fff); }
+.data-table .data-column-selected, .data-table tbody tr:nth-child(even) td.data-column-selected { background: #eef6f3; }
 .data-table-empty { color: var(--muted, #5a6670); font-size: 13px; }
 .data-orphan-warning { font-size: 12px; color: #8a5a00; background: #fdf3e0; border: 1px solid #f0d9a8; border-radius: 8px; padding: 7px 12px; margin-bottom: 10px; }
 .data-orphan-warning b { color: #7a4f00; }

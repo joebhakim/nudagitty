@@ -93,6 +93,7 @@ import { CopulaBlockEditor } from "../workbench/sources/copula/CopulaBlockEditor
 import { DataTablePanel } from "../workbench/data/DataTablePanel";
 import { ImportDataModal } from "../workbench/data/ImportDataModal";
 import { builtInDatasetDocument } from "../workbench/data/builtInDataset";
+import { layoutImportedDocument } from "../workbench/data/importLayout";
 import { PlasmodeSourcePanel } from "../workbench/data/PlasmodeSourcePanel";
 import { fittableDgpIntent, useFitActions } from "../workbench/editing/useFitActions";
 import { useMechanismEditing } from "../workbench/editing/useMechanismEditing";
@@ -279,6 +280,11 @@ export function App() {
   const [showGlossary, setShowGlossary] = useState(false);
   const [showOverlap, setShowOverlap] = useState(false);
   const [showData, setShowData] = useState(false);
+  const [dataSource, setDataSource] = useState<{ datasetId: string; column: string } | null>(null);
+  const openDataset = useCallback((datasetId: string, column: string) => {
+    setDataSource({ datasetId, column });
+    setShowData(true);
+  }, []);
   const [showImport, setShowImport] = useState(false);
   const [showDistributionSources, setShowDistributionSources] = useState(false);
   const [presentationMode, setPresentationMode] = useState(false);
@@ -467,6 +473,7 @@ export function App() {
   const datasetReferences = useMemo<Record<string, DatasetReference>>(() => {
     const ids = Object.keys(authoringDocument.data.datasets);
     return Object.fromEntries(authoringDocument.data.attachments.map(attachment => [attachment.nodeId, {
+      id: attachment.datasetId,
       index: ids.indexOf(attachment.datasetId) + 1,
       name: authoringDocument.data.datasets[attachment.datasetId]?.name ?? attachment.datasetId,
       column: attachment.column
@@ -681,7 +688,8 @@ export function App() {
   const importDataDocument = useCallback((nextDocument: ModelDocument) => {
     trackAnalyticsEvent("graph_action", { action: "import_csv" });
     closePaperNetwork();
-    openDocument(nextDocument, null, true);
+    const bounds = window.document.querySelector(".flow-canvas-frame")?.getBoundingClientRect();
+    openDocument(layoutImportedDocument(nextDocument, bounds ?? { width: 700, height: 700 }), null, true);
     window.history.pushState(null, "", WORKBENCH_ROUTE_PATH);
     setShowImport(false);
   }, [closePaperNetwork, openDocument]);
@@ -783,6 +791,7 @@ export function App() {
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
       <FlowGraphCanvas
+        documentId={authoringDocument.id}
         mode={workbenchMode}
         graph={visibleGraph}
         sourceGraph={document.graph}
@@ -800,6 +809,7 @@ export function App() {
         copulaCouplings={copulaCouplings}
         jointSources={jointSources}
         datasetReferences={datasetReferences}
+        onOpenDataset={openDataset}
         hiddenSourceNodeIds={distributionSourceMembership(authoringDocument).hiddenEmpiricalNodeIds}
         showProvenance={showProvenance}
         nodeProvenanceById={provenance.nodes}
@@ -1057,7 +1067,7 @@ export function App() {
             <IconButton label="Data-generating process" pressed={showDgp} onClick={() => setShowDgp((open) => !open)}><Sigma size={18} /></IconButton>
             <IconButton label="Glossary" pressed={showGlossary} onClick={() => setShowGlossary((open) => !open)}><BookOpen size={18} /></IconButton>
             <IconButton label="Overlap / positivity" pressed={showOverlap} badge={positivity === "ok" ? null : positivity} onClick={() => setShowOverlap((open) => !open)}><Blend size={18} /></IconButton>
-            <IconButton label="Data — the current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => setShowData((open) => !open)}><Table size={18} /></IconButton>
+            <IconButton label="Data — the current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => { setDataSource(null); setShowData((open) => !open); }}><Table size={18} /></IconButton>
             <IconButton label="Provenance" pressed={showProvenance} onClick={toggleProvenance}><Palette size={18} /></IconButton>
             <input
               ref={snapshotInputRef}
@@ -1205,10 +1215,13 @@ export function App() {
         <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Data table" onClick={() => setShowData(false)}>
           <div className="explanation-modal wide" onClick={(event) => event.stopPropagation()}>
             <div className="explanation-modal-header">
-              <strong>Data — the current sample · {activeExample?.title ?? document.title}</strong>
+              <strong>{dataSource ? `Observed data · ${authoringDocument.data.datasets[dataSource.datasetId]?.name ?? dataSource.datasetId}` : `Data — the current sample · ${activeExample?.title ?? document.title}`}</strong>
               <button type="button" aria-label="Close data table" onClick={() => setShowData(false)}><X size={16} /></button>
             </div>
-            <DataTablePanel graph={document.graph} simulation={simulation} title={activeExample?.title ?? document.title} orphanColumns={dataOrphans} />
+            <DataTablePanel graph={document.graph} simulation={simulation}
+              title={dataSource ? authoringDocument.data.datasets[dataSource.datasetId]?.name : activeExample?.title ?? document.title}
+              observed={dataSource ? { document: authoringDocument, ...dataSource } : undefined}
+              orphanColumns={dataSource ? undefined : dataOrphans} />
             <DataPrepNote />
           </div>
         </div>
