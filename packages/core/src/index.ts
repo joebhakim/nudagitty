@@ -5,6 +5,7 @@ export * from "./analysis/graph";
 export * from "./analysis/instrument";
 export * from "./analysis/literature";
 export * from "./analysis/runtime";
+export * from "./analysis/observedSample";
 export * from "./compatibility/dataQueries";
 export * from "./compatibility/documentV2";
 export * from "./compatibility/fitDgp";

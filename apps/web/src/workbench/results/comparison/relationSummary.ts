@@ -15,7 +15,7 @@ import { formatOutcomeDifference, formatOutcomeMean, signForPunchline } from "..
 import { buildSimulationDerivedCache, isBinaryGraphNode, pairDerivedSummary } from "../../../shared/simulation/scatterStats";
 
 
-export function computeObservedRelationSummary(graph: GraphModel, simulation: SimulationResult, derived: SimulationDerivedCache): BasicRelationSummary | null {
+export function computeObservedRelationSummary(graph: GraphModel, simulation: SimulationResult, derived: SimulationDerivedCache, sampleSource: "observed" | "simulated" = "simulated"): BasicRelationSummary | null {
   const pair = defaultScatterPair(graph);
   const xNode = graph.nodes.find((node) => node.id === pair.x);
   const yNode = graph.nodes.find((node) => node.id === pair.y);
@@ -29,7 +29,8 @@ export function computeObservedRelationSummary(graph: GraphModel, simulation: Si
   const yLabel = shortNodeLabel(yNode);
   const xIsBinary = isBinaryGraphNode(xNode, xState);
   const yIsBinary = isBinaryGraphNode(yNode, yState);
-  const sampleLabel = simulation.conditioning.activeConditions.length > 0 ? "current analysis sample" : "simulated sample";
+  const sampleLabel = simulation.conditioning.activeConditions.length > 0 ? "current analysis sample" : sampleSource === "observed" ? "observed sample" : "simulated sample";
+  const sourceLabel = sampleSource === "observed" ? "Observed" : "Simulated";
   if (xIsBinary && yIsBinary) {
     const contrast = pairSummary.binaryContrast;
     if (contrast.diff === null) return null;
@@ -37,7 +38,7 @@ export function computeObservedRelationSummary(graph: GraphModel, simulation: Si
     return {
       relationLabel: `${xLabel} -> ${yLabel}`,
       observed: {
-        label: "Simulated risk diff",
+        label: `${sourceLabel} risk diff`,
         value: formatPercentagePoints(contrast.diff),
         detail: `${yLabel} at ${xLabel}=1 ${contrast.yAtX1 === null ? "n/a" : formatPercent(contrast.yAtX1)} vs ${contrast.yAtX0 === null ? "n/a" : formatPercent(contrast.yAtX0)}`,
         numericValue: contrast.diff,
@@ -60,7 +61,7 @@ export function computeObservedRelationSummary(graph: GraphModel, simulation: Si
     return {
       relationLabel: `${xLabel} -> ${yLabel}`,
       observed: {
-        label: "Simulated mean difference",
+        label: `${sourceLabel} mean difference`,
         value: formatSignedValue(gap),
         detail: `${xLabel}=1 mean ${formatValue(groupOneMean)} vs ${xLabel}=0 mean ${formatValue(groupZeroMean)}`,
         numericValue: gap,
@@ -76,7 +77,7 @@ export function computeObservedRelationSummary(graph: GraphModel, simulation: Si
   return {
     relationLabel: `${xLabel} -> ${yLabel}`,
     observed: {
-      label: "Simulated correlation",
+      label: `${sourceLabel} correlation`,
       value: formatSignedValue(stats.correlation),
       detail: `slope ${formatSignedValue(stats.slope)} across ${points.length} samples`,
       numericValue: stats.correlation
@@ -129,7 +130,7 @@ export function computeBasicRelationSummary(
       note: modulePunchline.note
     };
   }
-  const observed = computeObservedRelationSummary(context.document.graph, context.simulation, derived);
+  const observed = computeObservedRelationSummary(context.document.graph, context.simulation, derived, context.sampleSource);
   return observed ? {
     ...observed,
     ledgerRows: [rawLedgerRow(context, observed.observed, "Full sample")]
@@ -311,7 +312,7 @@ export function computeSelectionRelationSummary(
   options: { hideOracle?: boolean } = {}
 ): BasicRelationSummary | null {
   if (context.simulation.conditioning.activeConditions.length === 0) return null;
-  const current = computeObservedRelationSummary(context.document.graph, context.simulation, derived);
+  const current = computeObservedRelationSummary(context.document.graph, context.simulation, derived, context.sampleSource);
   if (!current) return null;
   const baselineSimulation = runSimulation(context.document.graph, { ...context.document.simulation, overrides: {}, selections: {} });
   const baseline = computeObservedRelationSummary(context.document.graph, baselineSimulation, buildSimulationDerivedCache(baselineSimulation));

@@ -47,6 +47,7 @@ export function ScatterplotPanel(props: {
   plan?: AnalysisPlan;
   simulation: SimulationResult;
   derived: SimulationDerivedCache;
+  sampleSource?: "observed" | "simulated";
   pair: ScatterPair;
   pending?: ResultPendingState;
   pendingLabel?: string;
@@ -164,7 +165,7 @@ export function ScatterplotPanel(props: {
   return (
     <div className={demoVariant ? "scatterplot-panel demo-scatterplot" : "scatterplot-panel"} aria-busy={resultPendingActive(props.pending)}>
       {!demoVariant && <div className="pairwise-relation-header pairwise-plot-tools">
-        <span className="muted">Current scenario · simulated draws</span>
+        <span className="muted">{props.sampleSource === "observed" ? "Observed data · original rows" : "Current scenario · simulated draws"}</span>
         {points.length > 0 && (
           <label className="scatter-alpha-control" title="Point opacity">
             <span aria-hidden="true">α</span>

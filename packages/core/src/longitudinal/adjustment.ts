@@ -6,7 +6,7 @@ import type { TreatmentStrategy } from "./metadata";
 import { compareLongitudinalGMethods } from "./estimation";
 import { simulateLongitudinalCohort } from "./extract";
 import { binaryProbabilityTable, effectiveSampleSize, matchesStrategy, probabilityFromTable } from "./internal";
-import type { AdjustmentSpec, GMethodsComparison, GMethodsComparisonConfig, OverlapDiagnostic, PositivityStatus } from "./types";
+import type { AdjustmentSpec, GMethodsComparison, GMethodsComparisonConfig, LongitudinalCohort, OverlapDiagnostic, PositivityStatus } from "./types";
 
 function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, TreatmentStrategy] {
   const make = (id: string, label: string, value: number): TreatmentStrategy => ({
@@ -94,7 +94,7 @@ export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan
   };
 }
 
-export function analyzeAdjustment(document: LegacyGraphDocument, spec: AdjustmentSpec): GMethodsComparison | null {
+export function analyzeAdjustment(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): GMethodsComparison | null {
   return compareLongitudinalGMethods(document, {
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
@@ -105,13 +105,14 @@ export function analyzeAdjustment(document: LegacyGraphDocument, spec: Adjustmen
     covariateBasis: spec.covariateBasis ?? "linear",
     outcomeModel: spec.outcomeModel,
     outcomeModelSpec: spec.outcomeModelSpec
-  });
+  }, cohort);
 }
 
-export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: GMethodsComparisonConfig): OverlapDiagnostic | null {
+export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: GMethodsComparisonConfig, observedCohort?: LongitudinalCohort): OverlapDiagnostic | null {
   const treatment = config.treatmentVariables[0];
   if (!treatment || config.timeVaryingCovariates.length === 0 || !config.strategies) return null;
-  const cohort = simulateLongitudinalCohort(document);
+  if (observedCohort && [treatment, ...config.timeVaryingCovariates].some(id => !observedCohort.result.nodeStates[id])) return null;
+  const cohort = observedCohort ?? simulateLongitudinalCohort(document);
   const [left, right] = config.strategies;
   const table = binaryProbabilityTable(cohort, treatment, 1, config.timeVaryingCovariates);
   const treated: number[] = [];
@@ -140,7 +141,7 @@ export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: 
   };
 }
 
-export function adjustmentOverlap(document: LegacyGraphDocument, spec: AdjustmentSpec): OverlapDiagnostic | null {
+export function adjustmentOverlap(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): OverlapDiagnostic | null {
   return computeOverlapDiagnostic(document, {
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
@@ -151,7 +152,7 @@ export function adjustmentOverlap(document: LegacyGraphDocument, spec: Adjustmen
     covariateBasis: spec.covariateBasis ?? "linear",
     outcomeModel: spec.outcomeModel,
     outcomeModelSpec: spec.outcomeModelSpec
-  });
+  }, cohort);
 }
 
 // Heuristic verdict on whether positivity/overlap looks satisfied. Positivity fails two distinct

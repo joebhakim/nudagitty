@@ -19,6 +19,7 @@ import {
   analyzeGraph,
   analyzeQuestionSpace,
   causalGraphProjection,
+  cohortFromSimulationResult,
   distributionSourceMembership,
   documentDgpProvenance,
   edgeId,
@@ -30,6 +31,7 @@ import {
   measurementModelCandidate,
   normalizeVariableModel,
   orphanDataColumns,
+  observedAnalysisSample,
   parseModel,
   plasmodeSources,
   relationSemantics,
@@ -340,12 +342,18 @@ export function App() {
   const setOutcomeModelSpec = useCallback((model: OutcomeModelSpec) => {
     updateFocusedPlan({ ...focusedPlan, outcomeModelSpec: model });
   }, [focusedPlan, updateFocusedPlan]);
+  const observedSample = useMemo(() => observedAnalysisSample(authoringDocument, [estimatorPair.x, estimatorPair.y]),
+    [authoringDocument, estimatorPair.x, estimatorPair.y]);
+  const analysisSample = observedSample ?? simulation;
+  const observedCohort = useMemo(() => observedSample ? cohortFromSimulationResult(observedSample) : undefined, [observedSample]);
+  const analysisDerived = useMemo(() => buildSimulationDerivedCache(analysisSample), [analysisSample]);
   const outputContext = useMemo<OutputContext>(() => ({
     analysis: focusedAnalysis,
     document: computationDocument,
-    simulation,
+    simulation: analysisSample,
+    sampleSource: observedSample ? "observed" : "simulated",
     outcomeModelSpec
-  }), [focusedAnalysis, computationDocument, simulation, outcomeModelSpec]);
+  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, outcomeModelSpec]);
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
   const distributions = useMemo(() => nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext), [simulationAuthoringDocument, simulation, simulationPending, distributionContext]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);
@@ -372,7 +380,7 @@ export function App() {
     demoBinaryAdjustmentOutput,
     binaryContinuousAdjustmentOutput,
     frameOperation
-  } = useOutputComputations(outputContext, simulationDerived, activeExample, computationDocument, scatterPair, document, focusedPlan);
+  } = useOutputComputations(outputContext, analysisDerived, activeExample, computationDocument, scatterPair, document, focusedPlan);
 
   useEffect(() => startEngagementMilestones(), []);
   const outputPresentation = completedOutput?.module.presentation;
@@ -391,8 +399,8 @@ export function App() {
       : frameOperation === "condition" ? "Each stratum shown separately — not combined or standardized"
         : frameOperation === "select" ? "Restricted to the selected sub-population; the complement is unobserved"
           : "Derived from the DAG structure — set an operation on a variable to refine the estimand");
-  const { basicRelationSummary, basicDemoContext } = useBasicOutputs(outputContext, simulationDerived, demoBinaryAdjustmentOutput, activeExample, completedOutput, isBasicMode, document, simulation);
-  const showAdjustedOutputColumn = shouldShowAdjustedOutputColumn(computationDocument, simulation, activeExample?.outputModule ?? null, activeOutputPair);
+  const { basicRelationSummary, basicDemoContext } = useBasicOutputs(outputContext, analysisDerived, demoBinaryAdjustmentOutput, activeExample, completedOutput, isBasicMode, document, analysisSample);
+  const showAdjustedOutputColumn = shouldShowAdjustedOutputColumn(computationDocument, analysisSample, activeExample?.outputModule ?? null, activeOutputPair);
   // Keep the raw scatter visible for continuous exposures (the cloud IS the teaching view, e.g. the
   // collider examples) even when the adjusted column also shows its estimand/structure; hide it only
   // for binary adjustment, where it would just duplicate the adjusted estimate.
@@ -405,11 +413,12 @@ export function App() {
     computationDocument,
     authoringDocument.analysis,
     authoringDocument.graph,
-    simulationDerived,
+    analysisDerived,
     activeOutputPair,
-    defaultOutputPair
+    defaultOutputPair,
+    observedCohort
   );
-  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, simulation, activeOutputPair, outcomeModelSpec);
+  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, analysisSample, activeOutputPair, outcomeModelSpec);
   const {
     copulaCouplings,
     createOrSelectCoupling,
@@ -539,7 +548,7 @@ export function App() {
     return [...residualDiagnosticsMap.entries()].map(([id, d]) => ({ id, label: labelOf.get(id) ?? id, d }));
   }, [residualDiagnosticsMap, document.graph.nodes]);
   const dataOrphans = useMemo(() => orphanDataColumns(document), [document]);
-  const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument);
+  const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument, observedCohort);
   const basicRecommendedAdjustmentId = basicDemoRecommendedAdjustmentId(activeExample?.outputModule ?? null, document.graph);
 
   useAppTelemetry(activeExample, focusedAnalysis, completedOutput, document, selection, simulation, activeOutputPair, focusedPlan);
@@ -862,7 +871,7 @@ export function App() {
   const renderDemoResultsPane = (order: number) => hasGraphFits ? renderFitResultsPane() : distributionSourcesActive ? renderDistributionResultsPane() : (
     <Panel id="demo-results" defaultSize={compactWorkspace ? 28 : 30} minSize={compactWorkspace ? 24 : 22} className="workspace-panel results-pane" key="demo-results">
       <aside className="side-panel module-pane basic-results-column" aria-label="Results">
-        <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
+        <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={analysisDerived} observedCohort={observedCohort} pair={estimatorPair} onPair={setScatterPair} />
         <ModuleFrame
           tone="output"
           label="Output"
@@ -873,8 +882,8 @@ export function App() {
         >
           <DemoResultPanel
             graph={document.graph}
-            simulation={simulation}
-            derived={simulationDerived}
+            simulation={analysisSample}
+            derived={analysisDerived}
             pair={defaultOutputPair}
             summary={basicRelationSummary}
             context={basicDemoContext}
@@ -900,7 +909,8 @@ export function App() {
 
   const renderProResultsContent = () => (
       <div className="question-space-output-shell">
-      <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={simulationDerived} pair={estimatorPair} onPair={setScatterPair} />
+      <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={analysisDerived} observedCohort={observedCohort} pair={estimatorPair} onPair={setScatterPair} />
+      {observedSample?.diagnostics.map(message => <p className="muted" key={message}>{message}</p>)}
       <PanelGroup orientation="vertical" className="workspace-output-panel-group">
         {showAdjustedOutputColumn && (
           <Panel id="adjusted" defaultSize={showPairwiseScatter ? 58 : 100} minSize={30} className="workspace-panel">
@@ -921,7 +931,7 @@ export function App() {
                       analysis={authoringDocument.analysis}
                       plan={focusedPlan}
                       pair={activeOutputPair}
-                      simulation={simulation}
+                      simulation={analysisSample}
                       onPair={setScatterPair}
                       onPlanChange={updateFocusedPlan}
                     />
@@ -976,7 +986,7 @@ export function App() {
                       analysis={authoringDocument.analysis}
                       plan={focusedPlan}
                       pair={activeOutputPair}
-                      simulation={simulation}
+                      simulation={analysisSample}
                       onPair={setScatterPair}
                       onPlanChange={updateFocusedPlan}
                     />
@@ -985,8 +995,9 @@ export function App() {
                     graph={document.graph}
                     analysis={authoringDocument.analysis}
                     plan={focusedPlan}
-                    simulation={simulation}
-                    derived={simulationDerived}
+                    simulation={analysisSample}
+                    derived={analysisDerived}
+                    sampleSource={observedSample ? "observed" : "simulated"}
                     pair={activeOutputPair}
                     pending={pairwisePending}
                     simulationSpec={document.simulation}

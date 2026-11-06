@@ -9,6 +9,8 @@ export interface OutputContext {
   analysis: AnalysisReport;
   document: LegacyGraphDocument;
   simulation: SimulationResult;
+  /** Observation summaries use original rows; model intervention runs remain separate. */
+  sampleSource?: "observed" | "simulated";
   outcomeModelSpec?: OutcomeModelSpec;
 }
 

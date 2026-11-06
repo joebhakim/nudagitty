@@ -17,12 +17,14 @@ import { stratifiedEstimate } from "./estimators/stratified";
 import { fitLinearModel } from "./fit";
 import { weightedOutcomeMean } from "./shared";
 
-export function compareLongitudinalGMethods(document: LegacyGraphDocument, config: GMethodsComparisonConfig): GMethodsComparison | null {
+export function compareLongitudinalGMethods(document: LegacyGraphDocument, config: GMethodsComparisonConfig, observedCohort?: LongitudinalCohort): GMethodsComparison | null {
   const fullMetadata = normalizeGraphDocumentMetadata(document.metadata);
   const metadata = fullMetadata.longitudinal;
   const strategies = config.strategies ?? resolveStrategies(metadata.treatmentStrategies, config.strategyIds);
   if (!strategies) return null;
-  const cohort = simulateLongitudinalCohort(document);
+  if (observedCohort && [...config.treatmentVariables, config.outcome, ...config.timeVaryingCovariates, ...(config.censoringVariables ?? [])]
+    .some(id => !observedCohort.result.nodeStates[id])) return null;
+  const cohort = observedCohort ?? simulateLongitudinalCohort(document);
   const [leftStrategy, rightStrategy] = strategies;
   const strategyEvaluations: [StrategyEvaluation, StrategyEvaluation] = [
     evaluateTreatmentStrategy(document, leftStrategy, config.outcome),

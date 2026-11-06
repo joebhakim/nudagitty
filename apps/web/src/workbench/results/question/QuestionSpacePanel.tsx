@@ -4,6 +4,7 @@ import type {
   GMethodsComparison,
   LegacyGraphDocument,
   LongitudinalEstimand,
+  LongitudinalCohort,
   TreatmentStrategy
 } from "@nudagitty/core";
 import { analyzeAdjustment, deriveAdjustmentSpec, normalizeGraphDocumentMetadata, normalizeVariableModel } from "@nudagitty/core";
@@ -24,6 +25,7 @@ export function QuestionSpacePanel(props: {
   document: LegacyGraphDocument;
   space: AtomicAnalysisQuestionSpace;
   derived: SimulationDerivedCache;
+  observedCohort?: LongitudinalCohort;
   pair: ScatterPair;
   onPair: (pair: ScatterPair) => void;
 }) {
@@ -43,9 +45,9 @@ export function QuestionSpacePanel(props: {
     ? strategyQuestions.find((question) => question.estimand.id === strategyFocus.estimandId) ?? null
     : null;
   const strategyComparison = useMemo(() => focusedStrategy && strategyFocus
-    ? computeStrategyComparison(props.document, focusedStrategy, strategyFocus.outcome)
+    ? computeStrategyComparison(props.document, focusedStrategy, strategyFocus.outcome, props.observedCohort)
     : null,
-  [focusedStrategy, strategyFocus, props.document]);
+  [focusedStrategy, strategyFocus, props.document, props.observedCohort]);
 
   if (!hasQuestionSpace) return null;
 
@@ -168,10 +170,10 @@ function StrategyQuestionDetail(props: {
   );
 }
 
-function computeStrategyComparison(document: LegacyGraphDocument, question: StrategyQuestion, outcome: string): GMethodsComparison | null {
+function computeStrategyComparison(document: LegacyGraphDocument, question: StrategyQuestion, outcome: string, cohort?: LongitudinalCohort): GMethodsComparison | null {
   const spec = deriveAdjustmentSpec(document, { outcome });
   if (!spec) return null;
-  return analyzeAdjustment(document, { ...spec, strategies: [question.left, question.right] });
+  return analyzeAdjustment(document, { ...spec, strategies: [question.left, question.right] }, cohort);
 }
 
 function pairMetric(pair: AtomicPairAnalysis, derived: SimulationDerivedCache, document: LegacyGraphDocument): string {

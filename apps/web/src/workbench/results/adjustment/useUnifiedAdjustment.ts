@@ -1,4 +1,4 @@
-import type { AnalysisIntent, ExampleModel, GraphModel, LegacyGraphDocument } from "@nudagitty/core";
+import type { AnalysisIntent, ExampleModel, GraphModel, LegacyGraphDocument, LongitudinalCohort } from "@nudagitty/core";
 import { analysisPlanForQuestion, analyzeAdjustment, deriveAdjustmentSpecFromPlan, normalizeVariableModel } from "@nudagitty/core";
 import { useCallback, useMemo } from "react";
 import type { buildSimulationDerivedCache } from "../../../shared/simulation/scatterStats";
@@ -18,7 +18,8 @@ export function useUnifiedAdjustment(
   authoringGraph: GraphModel,
   simulationDerived: SimulationDerived,
   activeOutputPair: ScatterPair,
-  defaultOutputPair: ScatterPair
+  defaultOutputPair: ScatterPair,
+  observedCohort?: LongitudinalCohort
 ) {
   const computeUnifiedAdjustment = useCallback((pair: ScatterPair) => {
     if (activeExample?.outputModule?.startsWith("what-if-") || activeExample?.outputModule?.startsWith("literature-") || activeExample?.outputModule === "support-rhc") return null;
@@ -35,14 +36,14 @@ export function useUnifiedAdjustment(
     // still render via the structural diagnosis.
     const treatmentNode = computationDocument.graph.nodes.find((node) => node.id === (spec.treatments[0] ?? pair.x));
     if (treatmentNode && normalizeVariableModel(treatmentNode.variable).valueType !== "binary") return null;
-    const comparison = analyzeAdjustment(computationDocument, spec);
+    const comparison = analyzeAdjustment(computationDocument, spec, observedCohort);
     if (!comparison) return null;
     const outcomeNode = computationDocument.graph.nodes.find((node) => node.id === spec.outcome);
     // Observed individual outcome-by-treatment points (the swarm + the observed mean/CI) for the
     // effect graph; treatment node id is kept so the graph can style the X axis like other charts.
     const observed = pairDerivedSummary(simulationDerived, spec.treatments[0] ?? pair.x, spec.outcome);
     return { comparison, outcomeScale: spec.outcomeScale, outcomeUnit: outcomeNode?.variable.unit ?? "", points: observed.points, treatmentId: spec.treatments[0] ?? pair.x };
-  }, [activeExample, analysisIntent, authoringGraph, computationDocument, simulationDerived]);
+  }, [activeExample, analysisIntent, authoringGraph, computationDocument, simulationDerived, observedCohort]);
   const unifiedAdjustment = useMemo(() => computeUnifiedAdjustment(activeOutputPair), [computeUnifiedAdjustment, activeOutputPair]);
   const demoUnifiedAdjustment = useMemo(() =>
     activeOutputPair.x === defaultOutputPair.x && activeOutputPair.y === defaultOutputPair.y

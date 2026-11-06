@@ -1,6 +1,35 @@
-import { analyzeGraph, legacyExampleDocument, runSimulation } from "@nudagitty/core";
+import { analyzeAdjustment, analyzeGraph, cohortFromSimulationResult, deriveAdjustmentSpec, legacyComputationDocument, legacyExampleDocument, observedAnalysisSample, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { computeStructuralDiagnosis } from "./modules";
+import { builtInDatasetDocument } from "../data/builtInDataset";
+import { buildSimulationDerivedCache, pairDerivedSummary } from "../../shared/simulation/scatterStats";
+
+it("uses all 747 paired IHDP observations in the diagnosis, group summaries, and estimator comparison", () => {
+  const intent = builtInDatasetDocument("ihdp");
+  const originalData = structuredClone(intent.data);
+  for (const seed of [1, 827]) {
+    intent.scenario.seed = seed;
+    intent.scenario.generatedRows = 80;
+    intent.scenario.overrides.treatment = 0;
+    const document = legacyComputationDocument(intent);
+    document.graph.nodes.find(node => node.id === "treatment")!.roles.exposure = true;
+    document.graph.nodes.find(node => node.id === "y_factual")!.roles.outcome = true;
+    const simulation = observedAnalysisSample(intent, ["treatment", "y_factual"])!;
+    const analysis = analyzeGraph(document.graph);
+    const output = computeStructuralDiagnosis({ document, analysis, simulation, sampleSource: "observed" })!;
+    expect(output.metrics.find(metric => metric.label === "crude contrast")?.numericValue).toBeCloseTo(4.0211197948, 8);
+    expect(output.metrics.find(metric => metric.label === "crude contrast")?.detail).toContain("747 observed rows");
+    expect(output.metrics.find(metric => metric.label === "simulated do() benchmark")?.numericValue).toBeUndefined();
+    const groups = pairDerivedSummary(buildSimulationDerivedCache(simulation), "treatment", "y_factual").binaryContinuousGroups;
+    expect(groups.map(group => group.count)).toEqual([608, 139]);
+    expect(groups[0]!.mean).toBeCloseTo(2.4112981908, 8);
+    expect(groups[1]!.mean).toBeCloseTo(6.4324179856, 8);
+    const comparison = analyzeAdjustment(document, deriveAdjustmentSpec(document)!, cohortFromSimulationResult(simulation))!;
+    expect(comparison.cohort.sampleSize).toBe(747);
+    expect(comparison.estimates.find(estimate => estimate.id === "naive")?.estimate).toBeCloseTo(4.0211197948, 8);
+  }
+  expect(intent.data).toEqual(originalData);
+});
 
 describe("computeStructuralDiagnosis on Lord's paradox", () => {
   it("reads the gain-score pattern as an estimand split (Lord's), not generic confounding", () => {
