@@ -2184,13 +2184,21 @@
 /* Causal question space: the complete exposure × outcome surface. A selected cell is only
    the detail-view focus; the matrix deliberately remains visible around it. */
 .question-space-output-shell {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
 }
 
+/* The question matrix is optional; the results must fill the remaining space
+   even before a question is selected, or when data diagnostics precede them. */
+.question-space-output-shell > .workspace-output-panel-group {
+  flex: 1;
+  min-height: 0;
+}
+
 .question-space {
+  flex-shrink: 0;
   margin: 6px 8px 4px;
   border: 1px solid var(--line);
   border-radius: 8px;

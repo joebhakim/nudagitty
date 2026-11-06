@@ -1,6 +1,23 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+test("fresh IHDP import shows the question prompt, then the observed comparison", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/workbench");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "Import data (CSV → nodes)" }).click();
+  await page.locator(".import-builtin-row").filter({ hasText: "IHDP" }).click();
+  await expect(page.getByText("Choose a question", { exact: true })).toBeInViewport();
+  await page.locator('.react-flow__node[data-id="treatment"] .node-label').click();
+  await page.locator("summary").filter({ hasText: /^Causal question$/ }).click();
+  await page.getByRole("checkbox", { name: "exposure", exact: true }).check();
+  await page.locator('.react-flow__node[data-id="y_factual"] .node-label').click();
+  await page.getByRole("checkbox", { name: "outcome", exact: true }).check();
+  await expect(page.locator(".completed-metric-grid")).toContainText("+4.02");
+  await expect(page.locator(".completed-metric-grid")).toContainText("747 observed rows");
+  await expect(page.getByText("crude contrast", { exact: true })).toBeInViewport();
+});
+
 test("multi-selects IHDP node bodies with modifier-drag and keeps the selection for group actions", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
