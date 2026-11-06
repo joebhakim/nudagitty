@@ -1,8 +1,9 @@
-import { analyzeAdjustment, analyzeGraph, cohortFromSimulationResult, deriveAdjustmentSpec, legacyComputationDocument, legacyExampleDocument, observedAnalysisSample, runSimulation } from "@nudagitty/core";
+import { analyzeAdjustment, analyzeGraph, cohortFromSimulationResult, deriveAdjustmentSpec, documentFromDataFrameV3, legacyComputationDocument, legacyExampleDocument, observedAnalysisSample, parseCsvToDataFrame, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { computeStructuralDiagnosis } from "./modules";
 import { builtInDatasetDocument } from "../data/builtInDataset";
 import { buildSimulationDerivedCache, pairDerivedSummary } from "../../shared/simulation/scatterStats";
+import { computeBasicRelationSummary } from "./comparison/relationSummary";
 
 it("uses all 747 paired IHDP observations in the diagnosis, group summaries, and estimator comparison", () => {
   const intent = builtInDatasetDocument("ihdp");
@@ -29,6 +30,25 @@ it("uses all 747 paired IHDP observations in the diagnosis, group summaries, and
     expect(comparison.estimates.find(estimate => estimate.id === "naive")?.estimate).toBeCloseTo(4.0211197948, 8);
   }
   expect(intent.data).toEqual(originalData);
+});
+
+it("compares selected observations with the original full table, even with a model intervention active", () => {
+  const intent = documentFromDataFrameV3(parseCsvToDataFrame("t,y,z\n0,10,0\n0,20,1\n1,30,0\n1,80,1"));
+  const unselectedObservations = observedAnalysisSample(intent, ["t", "y"])!;
+  intent.scenario.overrides.t = 0;
+  intent.scenario.selections.z = { operator: "at_least", value: 1, upper: null, valueRef: null, upperRef: null, sampling: "auto" };
+  const document = legacyComputationDocument(intent);
+  document.graph.nodes.find(node => node.id === "t")!.roles.exposure = true;
+  document.graph.nodes.find(node => node.id === "y")!.roles.outcome = true;
+  const simulation = observedAnalysisSample(intent, ["t", "y"])!;
+  const output = computeBasicRelationSummary({
+    analysis: analyzeGraph(document.graph), document, simulation, unselectedObservations, sampleSource: "observed", moduleId: null
+  }, null, buildSimulationDerivedCache(simulation), null)!;
+  expect(output.observed.label).toBe("Selected sample");
+  expect(output.observed.numericValue).toBe(60);
+  expect(output.comparison?.numericValue).toBe(40);
+  expect(simulation.conditioning.acceptedSamples).toBe(2);
+  expect(simulation.conditioning.totalSamples).toBe(4);
 });
 
 describe("computeStructuralDiagnosis on Lord's paradox", () => {

@@ -69,6 +69,7 @@ export function ScenarioPanel(props: {
 
 export function AnalysisSampleBanner(props: {
   simulation: SimulationResult;
+  sampleSource?: "observed" | "simulated";
   pending: boolean;
   onClearSelections: () => void;
 }) {
@@ -82,8 +83,8 @@ export function AnalysisSampleBanner(props: {
       {conditioning.activeConditions.map((condition) => (
         <span className="analysis-sample-chip" key={condition}>{condition}</span>
       ))}
-      <span>method {inferenceModeLabel(conditioning.primaryMethod)}</span>
-      <span>samples {conditioning.acceptedSamples} / {conditioning.totalSamples}</span>
+      <span>{props.sampleSource === "observed" ? "observed row filter" : `method ${inferenceModeLabel(conditioning.primaryMethod)}`}</span>
+      <span>{props.sampleSource === "observed" ? "rows" : "samples"} {conditioning.acceptedSamples} / {conditioning.totalSamples}</span>
       {conditioning.effectiveSampleSize !== null && <span>ESS {formatValue(conditioning.effectiveSampleSize)}</span>}
       <button type="button" onClick={props.onClearSelections}>clear conditions</button>
     </div>

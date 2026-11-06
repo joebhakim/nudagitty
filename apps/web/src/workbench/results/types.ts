@@ -11,6 +11,7 @@ export interface OutputContext {
   simulation: SimulationResult;
   /** Observation summaries use original rows; model intervention runs remain separate. */
   sampleSource?: "observed" | "simulated";
+  unselectedObservations?: SimulationResult;
   outcomeModelSpec?: OutcomeModelSpec;
 }
 

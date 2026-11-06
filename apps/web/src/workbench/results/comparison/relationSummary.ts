@@ -111,7 +111,7 @@ export function computeBasicRelationSummary(
       };
     }
   }
-  const activeInterventionSummary = computeInterventionRelationSummary(context);
+  const activeInterventionSummary = context.sampleSource === "observed" ? null : computeInterventionRelationSummary(context);
   if (activeInterventionSummary) return activeInterventionSummary;
   const activeSelectionSummary = computeSelectionRelationSummary(context, derived, completedOutput, options);
   if (activeSelectionSummary) return activeSelectionSummary;
@@ -314,8 +314,11 @@ export function computeSelectionRelationSummary(
   if (context.simulation.conditioning.activeConditions.length === 0) return null;
   const current = computeObservedRelationSummary(context.document.graph, context.simulation, derived, context.sampleSource);
   if (!current) return null;
-  const baselineSimulation = runSimulation(context.document.graph, { ...context.document.simulation, overrides: {}, selections: {} });
-  const baseline = computeObservedRelationSummary(context.document.graph, baselineSimulation, buildSimulationDerivedCache(baselineSimulation));
+  const baselineSimulation = context.sampleSource === "observed" ? context.unselectedObservations
+    : runSimulation(context.document.graph, { ...context.document.simulation, overrides: {}, selections: {} });
+  const baseline = baselineSimulation
+    ? computeObservedRelationSummary(context.document.graph, baselineSimulation, buildSimulationDerivedCache(baselineSimulation), context.sampleSource)
+    : null;
   const selectedMetric: BasicOutputPunchlineMetric = {
     ...current.observed,
     label: "Selected sample"

@@ -345,6 +345,10 @@ export function App() {
   const observedSample = useMemo(() => observedAnalysisSample(authoringDocument, [estimatorPair.x, estimatorPair.y]),
     [authoringDocument, estimatorPair.x, estimatorPair.y]);
   const analysisSample = observedSample ?? simulation;
+  const unselectedObservations = useMemo(() => observedSample && Object.keys(authoringDocument.scenario.selections).length
+    ? observedAnalysisSample({ ...authoringDocument, scenario: { ...authoringDocument.scenario, selections: {} } }, [estimatorPair.x, estimatorPair.y]) ?? undefined
+    : observedSample ?? undefined,
+  [authoringDocument, estimatorPair.x, estimatorPair.y, observedSample]);
   const observedCohort = useMemo(() => observedSample ? cohortFromSimulationResult(observedSample) : undefined, [observedSample]);
   const analysisDerived = useMemo(() => buildSimulationDerivedCache(analysisSample), [analysisSample]);
   const outputContext = useMemo<OutputContext>(() => ({
@@ -352,8 +356,9 @@ export function App() {
     document: computationDocument,
     simulation: analysisSample,
     sampleSource: observedSample ? "observed" : "simulated",
+    unselectedObservations,
     outcomeModelSpec
-  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, outcomeModelSpec]);
+  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec]);
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
   const distributions = useMemo(() => nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext), [simulationAuthoringDocument, simulation, simulationPending, distributionContext]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);
@@ -1253,7 +1258,7 @@ export function App() {
           <PaperNetworkView study={K562_NETWORK_STUDY} onClose={closePaperNetwork} />
         </main>
       ) : <>
-      <AnalysisSampleBanner simulation={simulation} pending={simulationPending} onClearSelections={clearSelections} />
+      <AnalysisSampleBanner simulation={analysisSample} sampleSource={observedSample ? "observed" : "simulated"} pending={!observedSample && simulationPending} onClearSelections={clearSelections} />
 
       <main className="workspace">
         <PanelGroup orientation={compactWorkspace ? "vertical" : "horizontal"} className="workspace-panel-group">
