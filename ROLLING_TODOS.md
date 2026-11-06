@@ -39,6 +39,11 @@ without treating them as instructions to immediately redesign or repair the app.
   rank/convergence handling and any fallback estimators. Check whether solver damping
   preserves the objective before treating it as regularization. Smoothing-off does not
   claim these other paths have been corrected.
+- [ ] Remove the implicit `ridge: 1e-6` from Gaussian outcome regression when the
+  requested model is ordinary OLS; handle singular designs explicitly. The browser
+  IHDP audit reproduced a 3.28e-8 effect difference even after uploading original
+  full-precision input. Independently reproducing the ridge calculation matches
+  the app. See [browser findings](docs/ihdp-workshop.md#browser-walkthrough-build-4193f02).
 - [x] Collect IHDP numerical targets from the existing workshop sources. Berkeley's
   course CSV matches CEVAE replication 1 after row alignment; its unpenalized HT-IPW
   reference is 3.6956988430. Independent Python calculations reproduce DoWhy's

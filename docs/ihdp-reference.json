@@ -30,6 +30,17 @@
     "effect": 4.021121012430829
   },
   "true_ate_mu1_minus_mu0": 4.016066896118338,
+  "gaussian_penalty_audit": {
+    "note": "Hidden ridge penalizes all design columns, including intercept. Diagnostic only, not intended OLS acceptance targets.",
+    "full_precision_input": {
+      "unpenalized_ols": 3.928671750872718,
+      "current_hidden_ridge_1e_minus6": 3.9286717180782023
+    },
+    "four_decimal_input": {
+      "unpenalized_ols": 3.9286719596265898,
+      "current_hidden_ridge_1e_minus6": 3.9286719268319614
+    }
+  },
   "ols": {
     "treated": 6.357171291636188,
     "control": 2.4284995407634726,

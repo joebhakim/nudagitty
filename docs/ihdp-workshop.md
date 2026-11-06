@@ -219,10 +219,13 @@ teaching reference, not a failed numerical comparison against +4.
    This preference changes presentation only; it cannot restore rounded inputs.
    The bundled TypeScript data rounds to four decimals: our prior app checks gave
    crude **4.021119794822036** and OLS **3.92867192683196**, differing from the
-   references by about 1.22e-6 and 1.76e-7. These are input differences, not evidence
-   of an estimator bug. Regenerate only IHDP when implementing this change.
+   references by about 1.22e-6 and 1.76e-7. The browser audit below found **both
+   input rounding and hidden ridge regularization**; the earlier claim that the
+   OLS discrepancy was only an input difference was incorrect. Regenerate only
+   IHDP when implementing the input-precision change.
 2. Match sample counts, arm means, crude, truth and OLS first. Compare OLS
    coefficients/standardized means too, not only the treatment coefficient.
+   Remove the implicit Gaussian penalty before calling the result ordinary OLS.
 3. Expose logistic propensity plus explicit IPW normalization, and reproduce
    Berkeley's unpenalized/full-sample formula. The current comparison uses joint
    covariate-bin frequencies; selecting the same 25 variables is not equivalent.
@@ -234,6 +237,49 @@ For arithmetic and OLS, aim initially for absolute effect differences <=1e-9 on
 identical inputs. For logistic fits, match solver/convergence behavior before
 setting a tolerance; small coefficient differences can change a nearest-neighbour
 or stratum assignment. CausalML's stochastic learners are a later, separate task.
+
+### Browser walkthrough, build `4193f02`
+
+Ran the production build at localhost in isolated Chromium sessions, through the
+normal controls: **New → Import data → IHDP**, select `treatment` as exposure and
+`y_factual` as outcome, then **Adjust → x1–x25 → Primary method → Outcome
+regression**. No causal arrows were authored: this checks the statistical
+calculation, not causal identification. `mu0` and `mu1` remained available and
+were not selected as predictors.
+
+| Inputs / operation | Browser result | Independent unpenalized reference | Assessment |
+| --- | ---: | ---: | --- |
+| Bundled data, crude | 4.021119794822038 | 4.021119794822036 on the same rounded rows | Pass |
+| Bundled data, adjusted regression | 3.928671926831960 | 3.928671959626590 on the same rounded rows | Fails 1e-9 OLS tolerance |
+| Original full-precision CSV, crude | 4.021121012430832 | 4.021121012430829 | Pass |
+| Original full-precision CSV, adjusted regression | 3.928671718078204 | 3.928671750872716 | Fails 1e-9 OLS tolerance |
+
+The second session uploaded the pinned CEVAE CSV through the file picker, keeping
+the same 29 columns as the built-in and preserving the source number strings.
+Thus restoring input precision is sufficient for crude, but not OLS.
+[The Gaussian outcome fitter](../packages/core/src/fit/outcomeModel.ts) explicitly
+passes `ridge: 1e-6` to [the normal-equation solver](../packages/core/src/stats/linalg.ts),
+which adds it to every diagonal, including the intercept. This changes the
+objective; it is not just a convergence tolerance. The independent script now
+reproduces that penalized calculation with the editor's predictor scaling and
+matches both browser results to approximately 1e-14. The JSON marks these values
+as **defect diagnostics**, not desired OLS targets.
+
+Other observed checks:
+
+- Full-precision display starts off (`+4.02`), reveals stored digits when enabled,
+  and persists after reload.
+- Changing simulation draws from 320 to 10,000 and resampling leaves the bundled
+  crude and adjusted readouts **exactly unchanged**. The data window confirms
+  **29 variables × 10,000 generated rows**, while analysis still uses 747 observed
+  rows. The draw count also persists after reload. No browser page errors occurred
+  in the completed built-in walkthrough.
+- I selected the 25 adjustment chips individually; each selection recomputes results.
+  Clicks took roughly 0.6–3 seconds in this run. This is a usability finding, not
+  a general performance benchmark.
+- The unavailable simulated oracle still displays arm means in its graph/table;
+  the misleading causal terminology also remains. These are already deferred
+  audit items, not fixed by the display preference.
 
 ### DoWhy source specification audit
 

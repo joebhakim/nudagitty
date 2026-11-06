@@ -76,6 +76,21 @@ def propensity(x, a, penalty, max_iter):
     }
 
 
+def gaussian_penalty_audit(data):
+    """Diagnose the current app's hidden penalty; these are not desired OLS targets."""
+    x = data[:, 5:].copy()
+    # The default editor uses linear terms for x1-x6/x14 and indicators for the
+    # remaining binary covariates. Linear terms use sample-SD standardization.
+    continuous = [0, 1, 2, 3, 4, 5, 13]
+    x[:, continuous] = ((x[:, continuous] - x[:, continuous].mean(axis=0))
+                        / x[:, continuous].std(axis=0, ddof=1))
+    design = sm.add_constant(np.column_stack([data[:, 0], x]))
+    y = data[:, 1]
+    ridge = np.linalg.solve(design.T @ design + 1e-6 * np.eye(design.shape[1]), design.T @ y)
+    return {"unpenalized_ols": float(sm.OLS(y, design).fit().params[1]),
+            "current_hidden_ridge_1e_minus6": float(ridge[1])}
+
+
 b, c = fetch(SOURCES["berkeley"]), fetch(SOURCES["cevae"])
 # Same covariates identify all 747 rows; only use rounding to align the files.
 # Estimation below retains each file's original precision and original row order.
@@ -123,6 +138,11 @@ reference = {
     "rows": len(y), "treated_count": len(t), "control_count": len(u),
     "crude": contrast(t.mean(), u.mean()),
     "true_ate_mu1_minus_mu0": float(np.mean(c[:, 4] - c[:, 3])),
+    "gaussian_penalty_audit": {
+        "note": "Hidden ridge penalizes all design columns, including intercept. Diagnostic only, not intended OLS acceptance targets.",
+        "full_precision_input": gaussian_penalty_audit(c),
+        "four_decimal_input": gaussian_penalty_audit(np.round(c, 4)),
+    },
     "ols": {
         **contrast(ols.predict(design1).mean(), ols.predict(design0).mean()),
         "treatment_coefficient": float(ols.params[1]),
