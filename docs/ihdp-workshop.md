@@ -139,10 +139,106 @@ matching/tie rules; and weight normalization. Compare intermediate fitted values
 retained rows, weights and arm means as well as the final effect. Expected values
 must come from an independent reference run, not our own output snapshots.
 
+### Numerical targets collected and independently checked, 2026-11-06
+
+The Berkeley exercise and DoWhy notebook can share our first replication dataset.
+The [Berkeley CSV](https://raw.githubusercontent.com/ds-102/sp23/7d20794faab1e0de57fec01b8ee86a557855c89a/homeworks/hw4/ihdp.csv)
+is the same 747 observations as [CEVAE replication 1](https://raw.githubusercontent.com/AMLab-Amsterdam/CEVAE/d64c8ed1474dd03524d2a770ccbbd399a3f830bb/datasets/IHDP/csv/ihdp_npci_1.csv),
+with rows reordered, columns renamed and counterfactual/truth columns omitted.
+We verified all rows against their covariates: maximum numerical difference after
+alignment is 1.78e-15. Berkeley's `feature0`–`feature24` correspond to `x1`–`x25`.
+Both have **139 treated and 608 controls**, with observed outcome means
+**6.432417812422448** and **2.4112967999916193**, respectively.
+
+| Reference / operation | Target effect | Required analysis |
+| --- | ---: | --- |
+| DoWhy published crude difference; also computed on Berkeley CSV | 4.021121012430829 | All 747 rows; treated minus control mean. The notebook labels this “ATE”, but it is the unadjusted observed contrast. |
+| Benchmark truth, independently computed from CEVAE CSV | 4.016066896118338 | Mean of `mu1 - mu0` across all 747 rows; these are conditional potential-outcome means. |
+| DoWhy published outcome regression | 3.9286717508727156 | OLS: `y_factual ~ 1 + treatment + x1 + ... + x25`; no interactions or penalty. |
+| Berkeley HW4 prescribed IPW, independently computed here | 3.6956988430232256 | Unpenalized logistic propensity; Horvitz–Thompson normalization, dividing by 747. The exercise does not publish an answer. |
+| DoWhy published propensity weighting | 4.028748218389751 | L2 logistic propensity, `C=1`; clip to [0.05, 0.95]; separately normalize each arm by its weight sum. |
+| DoWhy published propensity matching | 3.97913882321704 | One nearest neighbour with replacement; ATE = `(139 × ATT + 608 × ATC) / 747`. |
+| DoWhy published propensity stratification | 3.4550471588628207 | 50 requested rank-based strata; require >5 observations in each arm. **Only five strata / 75 rows survive**; weight by retained stratum size. |
+
+Sources: [Berkeley Data 102 Spring 2023 HW4, question 1](https://data102.org/sp23/assets/homework/hw4.pdf)
+and [DoWhy v0.9.1 IHDP notebook](https://www.pywhy.org/dowhy/v0.9.1/example_notebooks/dowhy_ihdp_data_example.html).
+The [independent calculation script](../scripts/generate-ihdp-reference.py) imports
+NumPy, statsmodels and scikit-learn, **not nudagitty or DoWhy**. It follows the
+inspected reference algorithms and reproduces all five published DoWhy numbers
+above (including crude) within 1e-9; this run's largest difference was below 3e-13.
+This is stronger evidence than simply copying the notebook's printed output, but
+does not establish that our app implements those same procedures.
+
+Run `uv run --python 3.11 scripts/generate-ihdp-reference.py` to regenerate
+[the numerical record](ihdp-reference.json). It pins source revisions, verifies
+both CSV SHA-256 hashes and records dependency versions, OLS coefficients and SE,
+propensity coefficients and diagnostics, weight sums, arm estimates, ATT/ATC and
+retained stratum counts. No app build or estimator changes are involved.
+
+Berkeley explicitly requests `LogisticRegression(penalty='none', max_iter=200,
+random_state=0)`. The pinned reproduction uses sklearn 1.1.3's `lbfgs`, intercept
+and `tol=1e-4`, retaining input numeric coding and scaling. No pseudocounts,
+clipping or exclusions are applied. Its estimator is
+`mean(A*Y/p - (1-A)*Y/(1-p))`. Changing only the normalization to separate arm
+weight sums gives **4.025608041157683**, not 3.6956988430232256. Both values are
+computed references, not an official answer key; that distinction also catches
+an accidental estimator substitution.
+
+### Other workshop sources: separate targets
+
+The [CausalML walkthrough](https://causalml.readthedocs.io/en/stable/tutorial.html)
+publishes these targets for its `fetch_ihdp(replication=0)` **672-row training /
+75-row test split**, with seed 42. Training has 123 treated, test has 16;
+training truth is **4.012**, not the full-sample 4.0160668961.
+
+| Learner | Published training ATE | Published test PEHE | Published test `ate_error` |
+| --- | ---: | ---: | ---: |
+| X-learner, XGBoost | 4.16 | 0.883 | +0.164 |
+| R-learner, XGBoost | 4.14 | 2.132 | +0.395 |
+| Causal random forest | 3.99 | 0.797 | +0.064 |
+| DragonNet, JAX | 3.87 | 0.455 | +0.034 |
+
+These are **collected, not reproduced**. They require learners beyond our current
+simple estimator path. Pin the data files/split, library versions and learner
+settings before treating their displayed precision as a pass criterion. The
+tutorial explicitly widens its elastic-net propensity CV grid. Do not compare
+these train/test results, or averages over many IHDP replications, with a fit on
+all 747 bundled rows.
+
+[Hill's introduction, PDF page 113](https://cduhr.org/wp-content/uploads/2024/03/Hill-Intro-Causal-Inference-March-2024.pdf#page=113)
+reports an adjusted IHDP impact of **+6.4, SE 1.2** in its randomized-experiment
+discussion. Its earlier example also uses a small hypothetical table. Neither is
+a numerical target for the 747-row semi-synthetic `npci_1` data. Keep it as a
+teaching reference, not a failed numerical comparison against +4.
+
+### What to replicate in the app first
+
+1. Preserve/import **full-precision** `npci_1` values before tightening tolerances.
+   The bundled TypeScript data rounds to four decimals: our prior app checks gave
+   crude **4.021119794822036** and OLS **3.92867192683196**, differing from the
+   references by about 1.22e-6 and 1.76e-7. These are input differences, not evidence
+   of an estimator bug. Regenerate only IHDP when implementing this change.
+2. Match sample counts, arm means, crude, truth and OLS first. Compare OLS
+   coefficients/standardized means too, not only the treatment coefficient.
+3. Expose logistic propensity plus explicit IPW normalization, and reproduce
+   Berkeley's unpenalized/full-sample formula. The current comparison uses joint
+   covariate-bin frequencies; selecting the same 25 variables is not equivalent.
+4. Reproduce DoWhy's explicitly chosen penalty, clipping, matching target and
+   propensity strata, checking the intermediate record. Do not adopt those
+   settings as hidden app defaults.
+
+For arithmetic and OLS, aim initially for absolute effect differences <=1e-9 on
+identical inputs. For logistic fits, match solver/convergence behavior before
+setting a tolerance; small coefficient differences can change a nearest-neighbour
+or stratum assignment. CausalML's stochastic learners are a later, separate task.
+
+### DoWhy source specification audit
+
 The [published IHDP notebook](https://www.pywhy.org/dowhy/v0.9.1/example_notebooks/dowhy_ihdp_data_example.html)
 and DoWhy's **v0.9.1 source** give the following specification audit. This is source
-inspection, not a claim that the stored notebook outputs have been rerun under a
-pinned environment; the notebook does not state its full dependency versions.
+inspection; the independent calculations above reproduce its point estimates,
+but the notebook does not state its full dependency versions and we have not
+rerun the DoWhy package itself.
 
 | Component | What the reference implementation does |
 | --- | --- |

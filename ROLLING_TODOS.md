@@ -39,7 +39,16 @@ without treating them as instructions to immediately redesign or repair the app.
   rank/convergence handling and any fallback estimators. Check whether solver damping
   preserves the objective before treating it as regularization. Smoothing-off does not
   claim these other paths have been corrected.
-- [ ] Build a small external-reference replication set, starting with the exact IHDP
+- [x] Collect IHDP numerical targets from the existing workshop sources. Berkeley's
+  course CSV matches CEVAE replication 1 after row alignment; its unpenalized HT-IPW
+  reference is 3.6956988430. Independent Python calculations reproduce DoWhy's
+  published crude/OLS/IPW/matching/stratification results within 1e-9; retain CausalML
+  split-specific targets separately. See the [target table and reproduction](docs/ihdp-workshop.md#numerical-targets-collected-and-independently-checked-2026-11-06).
+- [ ] Match the app against the external-reference set, starting with full-precision
+  IHDP (bundled values currently round to four decimals), then Berkeley logistic
+  propensity + explicit HT-IPW normalization and the DoWhy specifications. See the
+  [implementation order](docs/ihdp-workshop.md#what-to-replicate-in-the-app-first).
+  Expand to the exact IHDP
   tutorial methods and selected book examples already represented in the app. Pin data
   precision/checksum, dependency versions, model, estimand and all statistical options.
   Verify coefficients/propensities, retained rows, weights and arm means as well as the
