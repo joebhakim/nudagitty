@@ -30,11 +30,12 @@ without treating them as instructions to immediately redesign or repair the app.
   adjustment-variable selection, the fitted estimating model, and estimator reliability.
   Explain why adding covariate → treatment arrows can change the causal interpretation
   without changing numerical estimates. Defer copy/layout changes for now.
-- [ ] Audit the **`Data_rows` causal-graph bug**. Confirmed: imported row-pairing edges
-  create the spurious path `treatment ← Data_rows → y_factual`. In a diagnostic run,
-  excluding these internal edges leaves zero open paths after adjusting for x1–x25;
-  with covariates pointing to both treatment and outcome, removing adjustment leaves
-  25 real backdoor paths. No fix applied yet.
+- [x] Fix the **`Data_rows` causal-graph bug** (explicitly requested after the audit).
+  Empirical row-selector links no longer enter causal analysis, including assertions
+  retained in saved imports; new imports do not assert these links as causal. IHDP
+  with covariates pointing to treatment and outcome has zero open paths after adjusting
+  for x1–x25 and 25 without adjustment. Focused checks preserve genuine latent confounding,
+  the 747 observed rows, crude +4.02112 and outcome regression +3.92867.
 - [ ] Audit **unavailable oracle output** across panels: the effect is correctly
   unavailable, but the chart and method table still show replay means 3.04 / 3.04.
 - [ ] Audit **estimator support and shared propensity calculations** with all 25

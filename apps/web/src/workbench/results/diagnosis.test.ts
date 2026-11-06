@@ -1,4 +1,10 @@
-import { analyzeAdjustment, analyzeGraph, cohortFromSimulationResult, deriveAdjustmentSpec, documentFromDataFrameV3, legacyComputationDocument, legacyExampleDocument, observedAnalysisSample, parseCsvToDataFrame, runSimulation } from "@nudagitty/core";
+import {
+  addEdge, addNode, analyzeAdjustment, analyzeGraph, analyzeQuestionSpace, applyDgpCommand,
+  causalGraphProjection, cohortFromSimulationResult, createDefaultAnalysisPlan, createNode,
+  deriveAdjustmentSpec, deriveAdjustmentSpecFromPlan, documentFromDataFrameV3, hydrateModelDocument,
+  legacyComputationDocument, legacyExampleDocument, observedAnalysisSample, parseCsvToDataFrame,
+  relationSemantics, runSimulation
+} from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { computeStructuralDiagnosis } from "./modules";
 import { builtInDatasetDocument } from "../data/builtInDataset";
@@ -30,6 +36,65 @@ it("uses all 747 paired IHDP observations in the diagnosis, group summaries, and
     expect(comparison.estimates.find(estimate => estimate.id === "naive")?.estimate).toBeCloseTo(4.0211197948, 8);
   }
   expect(intent.data).toEqual(originalData);
+});
+
+it("identifies adjusted IHDP without treating row pairing as confounding, including saved imports", () => {
+  const imported = builtInDatasetDocument("ihdp");
+  const data = structuredClone(imported.data);
+  const sample = observedAnalysisSample(imported, ["treatment", "y_factual"])!;
+  const controls = Array.from({ length: 25 }, (_, index) => `x${index + 1}`);
+  let graph = addEdge(imported.graph, "treatment", "y_factual", "directed");
+  for (const id of controls) {
+    graph = addEdge(addEdge(graph, id, "treatment", "directed"), id, "y_factual", "directed");
+  }
+  const added = applyDgpCommand(imported, { kind: "replace_graph", graph });
+  if (!added.ok) throw new Error(added.conflict.message);
+  const question = { treatments: ["treatment"], outcome: "y_factual" };
+  const plan = createDefaultAnalysisPlan(graph, question, {
+    kind: "adjusted", covariates: controls.map(nodeId => ({ nodeId, encoding: { kind: "native" } }))
+  });
+  added.document.analysis = {
+    questionSpace: { exposureCandidates: ["treatment"], outcomeCandidates: ["y_factual"] }, plans: [plan]
+  };
+  const saved = structuredClone(added.document);
+  // Previous imports asserted every row-selector edge as causal. Refreshing an existing
+  // workspace must fix its analysis without rewriting its data or losing authored arrows.
+  for (const edge of imported.graph.edges) {
+    saved.metadata.causal.edgeAssertions[edge.id] = {
+      origin: "user_authored", support: "none", certainty: "asserted", sourceIds: []
+    };
+  }
+  const restored = hydrateModelDocument(JSON.parse(JSON.stringify(saved)))!.document;
+  for (const intent of [added.document, restored]) {
+    const document = legacyComputationDocument(intent, question);
+    const projected = causalGraphProjection(intent, document.graph);
+    const report = analyzeQuestionSpace(projected, intent.analysis).pairs[0]!.analysis;
+    expect(projected.edges).toHaveLength(51);
+    expect(report.biasingPaths).toEqual([]);
+    expect(report.totalEffect.valid).toBe(true);
+    const crude = analyzeQuestionSpace(projected, {
+      ...intent.analysis, plans: [{ ...plan, view: { kind: "crude" } }]
+    }).pairs[0]!.analysis;
+    expect(crude.openBiasingPathCount).toBe(25);
+    expect(crude.totalEffect.valid).toBe(false);
+    for (const edge of imported.graph.edges) expect(relationSemantics(intent, edge.id).causal).toBe(false);
+    expect(intent.data).toEqual(data);
+    expect(observedAnalysisSample(intent, question.treatments.concat(question.outcome))).toEqual(sample);
+    const comparison = analyzeAdjustment(document, deriveAdjustmentSpecFromPlan(document, plan)!, cohortFromSimulationResult(sample))!;
+    expect(comparison.estimates.find(item => item.id === "naive")!.estimate).toBeCloseTo(4.0211197948, 8);
+    expect(comparison.estimates.find(item => item.id === "outcome_regression")!.estimate).toBeCloseTo(3.9286719268, 8);
+    const output = computeStructuralDiagnosis({ document, analysis: report, simulation: sample, sampleSource: "observed" })!;
+    expect(output.badge).toBe("identified");
+  }
+  // An actual authored latent common cause must still block identification.
+  const latentGraph = addNode(restored.graph, createNode("U", { x: 0, y: 0 }, { latent: true }));
+  const withLatent = applyDgpCommand(restored, {
+    kind: "replace_graph", graph: addEdge(addEdge(latentGraph, "U", "treatment", "directed"), "U", "y_factual", "directed")
+  });
+  if (!withLatent.ok) throw new Error(withLatent.conflict.message);
+  const confounded = analyzeQuestionSpace(causalGraphProjection(withLatent.document), withLatent.document.analysis).pairs[0]!.analysis;
+  expect(confounded.biasingPaths).toEqual([["treatment", "U", "y_factual"]]);
+  expect(confounded.totalEffect.valid).toBe(false);
 });
 
 it("compares selected observations with the original full table, even with a model intervention active", () => {

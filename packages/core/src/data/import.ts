@@ -166,6 +166,7 @@ export function documentFromDataFrameV3(df: DataFrame, options?: { title?: strin
   for (const member of members) document.dgp.nodeSources[member.nodeId] = { kind: "empirical", blockId };
   for (const edge of edges) {
     document.dgp.edgeRealizations[edge.id] = { kind: "source_relation", edgeId: edge.id, blockKind: "empirical", blockId };
+    delete document.metadata.causal.edgeAssertions[edge.id];
   }
   setUniformRowSource(document, sourceId, dataset.rows.length);
   const ownableKeys = new Set(Object.values(document.dgp.edgeRealizations).flatMap((realization) =>

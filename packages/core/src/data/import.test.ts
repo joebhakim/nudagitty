@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addCategoryDummiesV3,
   addPointMassIndicatorV3,
+  causalGraphProjection,
   dataFrameFromSimulation,
   documentFromDataFrame,
   documentFromDataFrameV3,
@@ -53,6 +54,8 @@ describe("dataImport", () => {
     const resolution = resolveDgp(document);
     expect(document.schemaVersion).toBe(5);
     expect(document.materialization.status).toBe("current");
+    expect(document.metadata.causal.edgeAssertions).toEqual({});
+    expect(causalGraphProjection(document).edges).toEqual([]);
     expect(resolution.execution.ok).toBe(true);
     const result = runResolvedSimulation(resolution.execution, document.scenario);
     expect(result.diagnostics.filter((message) => message.includes("cannot"))).toEqual([]);

@@ -312,7 +312,7 @@ export function App() {
   }), [artifactReadinessSignature, authoringDocument.scenario.distributionSources, authoringDocument.dgp.statisticalModel, authoringDocument.scenario.generatedRows, authoringDocument.scenario.runBindings, authoringDocument.scenario.valueSources]);
   const causalAnalysisGraph = useMemo(
     () => causalGraphProjection(authoringDocument, document.graph),
-    [authoringDocument.metadata.causal.edgeAssertions, document.graph]
+    [authoringDocument.metadata.causal.edgeAssertions, authoringDocument.dgp.edgeRealizations, authoringDocument.dgp.empiricalBlocks, document.graph]
   );
   const {
     visibleGraph,
