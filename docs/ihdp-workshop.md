@@ -214,6 +214,9 @@ teaching reference, not a failed numerical comparison against +4.
 ### What to replicate in the app first
 
 1. Preserve/import **full-precision** `npci_1` values before tightening tolerances.
+   **Settings and diagnostics → Number display → Full precision in results**
+   shows stored result digits (off by default, remembered in this browser).
+   This preference changes presentation only; it cannot restore rounded inputs.
    The bundled TypeScript data rounds to four decimals: our prior app checks gave
    crude **4.021119794822036** and OLS **3.92867192683196**, differing from the
    references by about 1.22e-6 and 1.76e-7. These are input differences, not evidence

@@ -1,6 +1,7 @@
 import { calibratedMeasurementModel, measurementModelCandidate } from "@nudagitty/core";
 import type { InferenceResponse, ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
 import { GraphFactorEditor, StatisticalRelationEditor } from "../editing/StatisticalModelEditor";
+import { ResultNumber } from "../../shared/ResultNumber";
 
 export function MeasurementModelReview({ document, onChange }: {
   document: ModelDocument;
@@ -52,7 +53,7 @@ export function MeasurementLatentEstimates({ response, document }: { response: I
     <summary>Inferred latent values · {summaries.length} rows</summary>
     <p>Latent estimates for recorded occasions. These are inferred values, not observations or new population draws.{response.run.method !== "metropolis" && " The 90% intervals condition on fitted parameters and exclude their uncertainty."}</p>
     <div className="measurement-latent-table"><table className="inference-result-table"><thead><tr><th>Included row</th><th>Latent variable</th><th>Mean</th><th>90% interval</th></tr></thead><tbody>
-      {summaries.map(s => <tr key={`${s.variableId}:${s.row}`}><td>{s.row + 1}</td><td>{document.graph.nodes.find(n => n.id === s.variableId)?.label ?? s.variableId}</td><td>{s.mean.toFixed(3)}</td><td>{s.lower90.toFixed(3)} – {s.upper90.toFixed(3)}</td></tr>)}
+      {summaries.map(s => <tr key={`${s.variableId}:${s.row}`}><td>{s.row + 1}</td><td>{document.graph.nodes.find(n => n.id === s.variableId)?.label ?? s.variableId}</td><td><ResultNumber value={s.mean}>{s.mean.toFixed(3)}</ResultNumber></td><td><ResultNumber value={s.lower90}>{s.lower90.toFixed(3)}</ResultNumber> – <ResultNumber value={s.upper90}>{s.upper90.toFixed(3)}</ResultNumber></td></tr>)}
     </tbody></table></div>
   </details>;
 }

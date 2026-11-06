@@ -149,6 +149,7 @@ import {
   tikzDocument
 } from "./persistence/exportDocument";
 import { NodeNamesProvider } from "../shared/NodeNames";
+import { FullPrecisionContext } from "../shared/ResultNumber";
 import { reconcileScatterPair } from "../workbench/results/question/pairs";
 import { DistributionResults } from "../workbench/sources/DistributionResults";
 import { DistributionSourcePanel } from "../workbench/sources/DistributionSourcePanel";
@@ -160,6 +161,14 @@ import { LALONDE_CONFOUNDERS, LALONDE_OUTCOME, LALONDE_TREATMENT, LALONDE_TUTORI
 import { TutorialController } from "../workbench/tutorial/TutorialController";
 
 export function App() {
+  const [fullPrecision, setFullPrecision] = useState(() => {
+    try { return localStorage.getItem("nudagitty.fullPrecisionResults") === "true"; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("nudagitty.fullPrecisionResults", String(fullPrecision)); }
+    catch { /* Display preferences remain usable when browser storage is unavailable. */ }
+  }, [fullPrecision]);
   const authoringDocument = useWorkbenchStore((state) => state.document);
   const scatterPair = useWorkbenchStore((state) => state.scatterPair);
   const focusedPair = useMemo(
@@ -1052,6 +1061,7 @@ export function App() {
   );
 
   return (
+    <FullPrecisionContext.Provider value={fullPrecision}>
     <NodeNamesProvider nodes={document.graph.nodes}>
     <div className={`app-shell mode-${workbenchMode} ${basicResultsOpen ? "results-open" : ""}${presentationActive ? " presentation-mode" : ""}`}>
       <header className="topbar">
@@ -1314,8 +1324,12 @@ export function App() {
 
         {!isBasicMode && !presentationActive && <section className="advanced-drawer">
           <details>
-            <summary>Advanced diagnostics and artifacts</summary>
+            <summary>Settings and diagnostics</summary>
             <div className="advanced-grid">
+              <Section title="Number display">
+                <Checkbox label="Full precision in results" checked={fullPrecision} onChange={setFullPrecision} />
+                <small>Show stored digits in estimates and fit tables. Display only.</small>
+              </Section>
               <Section title="Interventions + sample filters" pending={simulationPending}>
                 <ScenarioPanel
                   document={document}
@@ -1339,7 +1353,7 @@ export function App() {
                 <Checkbox label="biasing paths" checked={showBiasing} onChange={setShowBiasing} />
                 <Checkbox label="ancestral structure" checked={showAncestors} onChange={setShowAncestors} />
               </Section>
-              <Section title="Simulation Diagnostics" pending={simulationPending}>
+              <Section title="Simulation" pending={simulationPending}>
                 <SimulationDiagnosticsPanel
                   document={document}
                   simulation={simulation}
@@ -1393,6 +1407,7 @@ export function App() {
       </>}
     </div>
     </NodeNamesProvider>
+    </FullPrecisionContext.Provider>
   );
 }
 

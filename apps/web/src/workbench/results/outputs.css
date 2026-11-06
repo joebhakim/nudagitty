@@ -309,7 +309,7 @@
   background: #ffffff;
 }
 
-.completed-metric-grid span {
+.completed-metric-grid > div > span {
   color: #3d464e;
   font-size: 11px;
   font-weight: 700;
@@ -492,6 +492,7 @@
   max-width: 62%;
 }
 .methods-primary-headline {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -500,7 +501,7 @@
   font-size: 19px;
   line-height: 22px;
 }
-.methods-primary-headline span {
+.methods-primary-headline > span {
   color: #5a6670;
   font-size: 11px;
 }
@@ -651,6 +652,7 @@
 /* The method-table card uses the standard .output-box > summary chrome. */
 
 .what-if-method-table {
+  overflow-wrap: anywhere;
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;

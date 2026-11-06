@@ -20,6 +20,7 @@ import {
   formatWeightedCount
 } from "../../../shared/formatting";
 import { HighlightNames, NodeText } from "../../../shared/NodeNames";
+import { ResultNumber } from "../../../shared/ResultNumber";
 import { OutcomeModelEditor } from "../question/OutcomeModelEditor";
 import type { CompletedOutputRenderOptions } from "../types";
 import type {
@@ -321,7 +322,7 @@ export function renderHuhOutput(output: HuhCompletedOutput, options?: CompletedO
           {metrics.map((metric) => (
             <div key={metric.label}>
               <span>{metric.label}</span>
-              <strong>{metric.value}</strong>
+              <strong><ResultNumber value={metric.numericValue} signed multiplier={metric.numericFormat === "percentagePoints" ? 100 : 1} suffix={metric.numericFormat === "percentagePoints" ? " pp" : ""}>{metric.value}</ResultNumber></strong>
               <small>{metric.detail}</small>
             </div>
           ))}
@@ -573,7 +574,7 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
     <div className="effect-facet-row">
       {facets.map((f) => (
         <div className="effect-facet" key={f.id}>
-          <div className="effect-facet-head"><strong style={{ color: f.color }} className={f.id === "truth" ? "facet-title-info" : undefined} title={f.id === "truth" ? ORACLE_EXPLANATION : undefined}>{f.title}</strong><span>{formatOutcomeDifference(f.effect, props.outcomeScale, "")}</span></div>
+          <div className="effect-facet-head"><strong style={{ color: f.color }} className={f.id === "truth" ? "facet-title-info" : undefined} title={f.id === "truth" ? ORACLE_EXPLANATION : undefined}>{f.title}</strong><span><OutcomeNumber value={f.effect} scale={props.outcomeScale} unit={""} difference /></span></div>
           <div className="effect-facet-formula"><code>{f.id === "observed" ? "E[Y | X]" : "E[Y | do(X)]"}</code></div>
           <div className="effect-facet-body">
             <CategoryOutcomePlot compact points={f.points} summaries={f.summaries} xLabel={xLabel} yLabel={comparison.outcome} yDomain={yDomain} clampToDomain seriesColor={f.color} outcomeKind={binary ? "binary" : "continuous"} />
@@ -632,7 +633,7 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
             </select>
           </div>
           <div className="methods-primary-headline">
-            <strong className={estimateToneClass(primary.estimate)}>{formatOutcomeDifference(primary.estimate, outcomeScale, outcomeUnit)}</strong>
+            <strong className={estimateToneClass(primary.estimate)}><OutcomeNumber value={primary.estimate} scale={outcomeScale} unit={outcomeUnit} difference /></strong>
             {primary.estimate === null && <span>{primary.diagnostics[0]}</span>}
             <span>{comparison.strategies[0].label} vs {comparison.strategies[1].label}{identified ? "" : " · adjusted association, not an identified causal effect"}</span>
           </div>
@@ -674,12 +675,12 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
                     <strong>{open ? "▾ " : "▸ "}{isOracle ? "Simulated truth — g-formula (oracle)" : estimate.label}{estimate.id === primary?.id ? " ◄" : ""}</strong>
                     <small className="method-row-formula">{formula ? <code>{formula}</code> : (estimate.diagnostics[0] ?? "")}</small>
                     {isOracle && comparison.imposedEffect != null && (
-                      <small className="method-imposed">DGP imposes <strong>{formatOutcomeDifference(comparison.imposedEffect, outcomeScale, "")}</strong> exactly (analytic) · this row is a Monte-Carlo estimate of it</small>
+                      <small className="method-imposed">DGP imposes <strong><OutcomeNumber value={comparison.imposedEffect} scale={outcomeScale} unit={""} difference /></strong> exactly (analytic) · this row is a Monte-Carlo estimate of it</small>
                     )}
                   </td>
-                  <td>{formatOutcomeValue(estimate.arms[0].mean, outcomeScale, "")}</td>
-                  <td>{formatOutcomeValue(estimate.arms[1].mean, outcomeScale, "")}</td>
-                  <td className={estimateToneClass(estimate.estimate)}>{formatOutcomeDifference(estimate.estimate, outcomeScale, "")}</td>
+                  <td><OutcomeNumber value={estimate.arms[0].mean} scale={outcomeScale} unit={""} /></td>
+                  <td><OutcomeNumber value={estimate.arms[1].mean} scale={outcomeScale} unit={""} /></td>
+                  <td className={estimateToneClass(estimate.estimate)}><OutcomeNumber value={estimate.estimate} scale={outcomeScale} unit={""} difference /></td>
                 </tr>
                 {open && glossary && (
                   <tr className="what-if-method-detail">
@@ -718,7 +719,7 @@ export function UnifiedAdjustmentReadout(props: { mode?: "demo" | "normal"; iden
     return primary ? (
       <section className="demo-adjusted-estimate" aria-label="Adjusted estimate">
         <span>Adjusted estimate</span>
-        <strong>{formatOutcomeDifference(primary.estimate, props.outcomeScale, props.outcomeUnit)}</strong>
+        <strong><OutcomeNumber value={primary.estimate} scale={props.outcomeScale} unit={props.outcomeUnit} difference /></strong>
         <small>{primary.label} · {props.comparison.strategies[0].label} vs {props.comparison.strategies[1].label}</small>
       </section>
     ) : null;
@@ -754,12 +755,12 @@ export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?
       <div className="completed-metric-grid what-if-metrics">
         <div>
           <span>Risk difference</span>
-          <strong className={estimateToneClass(headline)}>{formatOutcomeDifference(headline, "risk", "")}</strong>
+          <strong className={estimateToneClass(headline)}><OutcomeNumber value={headline} scale={"risk"} unit={""} difference /></strong>
           <small>{props.primary ? `${props.primary.label}` : comparison ? `${comparison.strategies[0].label} vs ${comparison.strategies[1].label}` : survival.label}</small>
         </div>
         <div>
           <span>Final survival difference</span>
-          <strong>{formatOutcomeDifference(survival.survivalDifference, "risk", "")}</strong>
+          <strong><OutcomeNumber value={survival.survivalDifference} scale={"risk"} unit={""} difference /></strong>
           <small>Kaplan-Meier style product over intervals</small>
         </div>
         <div>
@@ -775,12 +776,12 @@ export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?
       <div className="completed-metric-grid what-if-metrics">
         <div>
           <span>Failure-time contrast</span>
-          <strong>{formatOutcomeDifference(benchmark?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+          <strong><OutcomeNumber value={benchmark?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
           <small>{comparison ? `${comparison.strategies[0].label} vs ${comparison.strategies[1].label}` : "strategy contrast"}</small>
         </div>
         <div>
           <span>Observed death risk diff</span>
-          <strong>{formatOutcomeDifference(survival?.riskDifference ?? null, "risk", "")}</strong>
+          <strong><OutcomeNumber value={survival?.riskDifference ?? null} scale={"risk"} unit={""} difference /></strong>
           <small>secondary survival diagnostic</small>
         </div>
         <div>
@@ -796,7 +797,7 @@ export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?
       <div className="completed-metric-grid what-if-metrics">
         <div>
           <span>{props.mode === "demo" ? "Adjusted strategy estimate" : "Sequential g-formula"}</span>
-          <strong>{formatOutcomeDifference(benchmark?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+          <strong><OutcomeNumber value={benchmark?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
           <small>{comparison ? `${comparison.strategies[0].label} vs ${comparison.strategies[1].label}` : "strategy contrast"}</small>
         </div>
         <div>
@@ -817,17 +818,17 @@ export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?
       <div className="completed-metric-grid what-if-metrics">
         <div>
           <span>Additive g-estimation</span>
-          <strong>{formatOutcomeDifference(gEstimation?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+          <strong><OutcomeNumber value={gEstimation?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
           <small>{gEstimation?.diagnostics[0] ?? "structural nested blip read"}</small>
         </div>
         {props.mode !== "demo" && <div>
           <span>Parametric g-formula</span>
-          <strong>{formatOutcomeDifference(gFormula?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+          <strong><OutcomeNumber value={gFormula?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
           <small>strategy simulation comparison</small>
         </div>}
         <div>
           <span>Observed regimen read</span>
-          <strong>{formatOutcomeDifference(naive?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+          <strong><OutcomeNumber value={naive?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
           <small>diagnostic, not the target estimand</small>
         </div>
       </div>
@@ -838,12 +839,12 @@ export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?
       <div className="completed-metric-grid what-if-metrics">
         <div>
           <span>Stabilized IPW/IPCW</span>
-          <strong>{formatOutcomeDifference(ipw?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+          <strong><OutcomeNumber value={ipw?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
           <small>weights treatment and remaining uncensored</small>
         </div>
         {props.mode !== "demo" && <div>
           <span>Sequential g-formula</span>
-          <strong>{formatOutcomeDifference(gFormula?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+          <strong><OutcomeNumber value={gFormula?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
           <small>strategy simulation comparison</small>
         </div>}
         <div>
@@ -860,12 +861,12 @@ export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?
         <>
           <div>
             <span>Strategy contrast</span>
-            <strong>{formatOutcomeDifference(benchmark?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+            <strong><OutcomeNumber value={benchmark?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
             <small>{comparison.strategies[0].label} vs {comparison.strategies[1].label}</small>
           </div>
           <div>
             <span>Observed regimen read</span>
-            <strong>{formatOutcomeDifference(naive?.estimate ?? null, props.output.outcomeScale, props.output.outcomeUnit)}</strong>
+            <strong><OutcomeNumber value={naive?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
             <small>conditions on matching observed histories</small>
           </div>
           <div>
@@ -1136,6 +1137,18 @@ export function formatOutcomeValue(value: number | null, scale: WhatIfOutputScal
   if (value === null) return "NA";
   if (scale === "risk") return formatPercent(value);
   return `${formatValue(value)}${unit ? ` ${unit}` : ""}`;
+}
+
+function OutcomeNumber({ value, scale, unit, difference = false }: {
+  value: number | null;
+  scale: WhatIfOutputScale;
+  unit: string;
+  difference?: boolean;
+}) {
+  return <ResultNumber value={value} signed={difference} multiplier={scale === "risk" ? 100 : 1}
+    suffix={scale === "risk" ? difference ? " pp" : "%" : unit ? ` ${unit}` : ""}>
+    {difference ? formatOutcomeDifference(value, scale, unit) : formatOutcomeValue(value, scale, unit)}
+  </ResultNumber>;
 }
 
 export function formatOutcomeDifference(value: number | null, scale: WhatIfOutputScale, unit: string): string {

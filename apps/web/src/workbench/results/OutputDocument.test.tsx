@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { outputBlocksForMode, type OutputBlock } from "./OutputDocument";
 import { renderHuhOutput } from "./modules/components";
+import { FullPrecisionContext } from "../../shared/ResultNumber";
 
 const blocks: OutputBlock[] = [
   { id: "methods", role: "methods", content: "methods", modes: ["normal"] },
@@ -11,6 +12,27 @@ const blocks: OutputBlock[] = [
 ];
 
 describe("outputBlocksForMode", () => {
+  it("shows stored digits only when requested, preserving units and unavailable results", () => {
+    const output = {
+      badge: "observed",
+      conclusion: "",
+      metrics: [
+        { label: "crude contrast", value: "+4.02", numericValue: 4.021119794822036, detail: "747 rows" },
+        { label: "risk difference", value: "+13 pp", numericValue: 0.125, numericFormat: "percentagePoints" as const, detail: "" },
+        { label: "simulated do() benchmark", value: "—", detail: "Unavailable" }
+      ],
+      bullets: []
+    };
+    const compact = renderToStaticMarkup(renderHuhOutput(output));
+    const precise = renderToStaticMarkup(<FullPrecisionContext.Provider value={true}>{renderHuhOutput(output)}</FullPrecisionContext.Provider>);
+    expect(compact).toContain("+4.02</strong>");
+    expect(compact).not.toContain("4.021119794822036");
+    expect(precise).toContain("+4.021119794822036");
+    expect(precise).toContain("+12.5 pp");
+    expect(precise).toContain("—</strong>");
+    expect(output.metrics[0]!.numericValue).toBe(4.021119794822036);
+  });
+
   it("keeps demo short and evidence-first", () => {
     expect(outputBlocksForMode(blocks, "demo").map((block) => block.id)).toEqual(["evidence", "primary"]);
   });

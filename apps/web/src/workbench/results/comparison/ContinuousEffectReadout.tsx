@@ -1,4 +1,5 @@
-import { Fragment, useState } from "react";
+import { Fragment, useContext, useState } from "react";
+import { FullPrecisionContext } from "../../../shared/ResultNumber";
 import { basisLabel } from "@nudagitty/core";
 import type { ContinuousEffectComparison, EffectMethodId, GraphModel, OutcomeModelSpec } from "@nudagitty/core";
 import { OutcomeModelEditor } from "../question/OutcomeModelEditor";
@@ -16,8 +17,6 @@ const METHOD_NOTES: Record<EffectMethodId, string> = {
 
 // Direction is carried by the +/− sign, not colour — a positive dose-slope is not
 // "bias" the way the binary panel's red/green coding implies, so numbers stay neutral.
-const signed = (value: number, digits = 2): string => Number.isFinite(value) ? (value >= 0 ? "+" : "") + value.toFixed(digits) : "n/a";
-
 export function ContinuousEffectReadout(props: {
   mode?: "demo" | "normal";
   identified?: boolean;
@@ -30,6 +29,9 @@ export function ContinuousEffectReadout(props: {
   focusedPredictorId?: string;
 }) {
   const { comparison, xLabel, yLabel } = props;
+  const fullPrecision = useContext(FullPrecisionContext);
+  const signed = (value: number, digits = 2): string => Number.isFinite(value)
+    ? (value >= 0 ? "+" : "") + (fullPrecision ? String(value) : value.toFixed(digits)) : "n/a";
   const [primaryId, setPrimaryId] = useState<EffectMethodId>("g-computation");
   const [openId, setOpenId] = useState<EffectMethodId | null>(null);
   const primary = comparison.methods.find((method) => method.id === primaryId) ?? comparison.methods[1]!;

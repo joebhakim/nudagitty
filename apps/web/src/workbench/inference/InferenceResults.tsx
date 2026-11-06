@@ -1,6 +1,7 @@
 import type { InferenceResponse, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
 import { MeasurementLatentEstimates } from "./MeasurementModelReview";
 import { PredictiveHistogram } from "./PredictiveHistogram";
+import { ResultNumber } from "../../shared/ResultNumber";
 
 export function InferenceResults({ response, document, model, datasetName }: {
   response: InferenceResponse;
@@ -24,8 +25,10 @@ export function InferenceResults({ response, document, model, datasetName }: {
         const name = parameter?.label ?? estimate.label;
         return <tr key={`${estimate.parameterId}:${estimate.index}`}>
           <td title={estimate.parameterId}>{name}{parameter && (parameter.size ?? 1) > 1 ? ` [${estimate.index + 1}]` : ""}</td>
-          <td>{estimate.value.toPrecision(5)}</td>
-          <td>{parameter?.fixed !== undefined ? "Fixed" : estimate.lower90 !== undefined ? `${estimate.lower90.toPrecision(3)}–${estimate.upper90?.toPrecision(3)}` : estimate.standardDeviation?.toPrecision(3) ?? "—"}</td>
+          <td><ResultNumber value={estimate.value}>{estimate.value.toPrecision(5)}</ResultNumber></td>
+          <td>{parameter?.fixed !== undefined ? "Fixed" : estimate.lower90 !== undefined ? <>
+            <ResultNumber value={estimate.lower90}>{estimate.lower90.toPrecision(3)}</ResultNumber>–<ResultNumber value={estimate.upper90}>{estimate.upper90?.toPrecision(3)}</ResultNumber>
+          </> : <ResultNumber value={estimate.standardDeviation}>{estimate.standardDeviation?.toPrecision(3) ?? "—"}</ResultNumber>}</td>
         </tr>;
       })}
     </tbody></table>
@@ -38,7 +41,9 @@ export function InferenceResults({ response, document, model, datasetName }: {
       {response.predictive.series.map(series => <article className="graph-predictive-card" key={series.variableId}>
         <h4>{label(series.variableId)}</h4>
         <PredictiveHistogram series={series} />
-        <div className="predictive-means"><span>Observed mean <strong>{series.observedMean?.toFixed(3) ?? "—"}</strong></span><span>Replicated mean range <strong>{series.replicatedMeans.length ? `${Math.min(...series.replicatedMeans).toFixed(3)}–${Math.max(...series.replicatedMeans).toFixed(3)}` : "—"}</strong></span></div>
+        <div className="predictive-means"><span>Observed mean <strong><ResultNumber value={series.observedMean}>{series.observedMean?.toFixed(3) ?? "—"}</ResultNumber></strong></span><span>Replicated mean range <strong>{series.replicatedMeans.length ? <>
+          <ResultNumber value={Math.min(...series.replicatedMeans)}>{Math.min(...series.replicatedMeans).toFixed(3)}</ResultNumber>–<ResultNumber value={Math.max(...series.replicatedMeans)}>{Math.max(...series.replicatedMeans).toFixed(3)}</ResultNumber>
+        </> : "—"}</strong></span></div>
       </article>)}
     </details> : <p className="fit-checks-empty">No model checks saved with this run.</p>}
   </div>;

@@ -142,11 +142,10 @@ export function DrawCountControl(props: { value: number; onChange: (sampleSize: 
   return (
     <div className="draw-count-control">
       <div className="draw-count-head">
-        <strong>Empirical samples</strong>
-        <span>{props.value.toLocaleString()} per run</span>
+        <strong>Simulated draws per run</strong>
       </div>
       <input
-        aria-label="empirical samples"
+        aria-label="simulated draws per run"
         type="number"
         min={EMPIRICAL_DRAW_MIN}
         max={EMPIRICAL_DRAW_MAX}
@@ -155,7 +154,7 @@ export function DrawCountControl(props: { value: number; onChange: (sampleSize: 
         onChange={(event) => update(Number(event.target.value))}
       />
       <input
-        aria-label="empirical samples slider"
+        aria-label="simulated draws slider"
         type="range"
         min={EMPIRICAL_DRAW_MIN}
         max={EMPIRICAL_DRAW_MAX}
@@ -163,6 +162,7 @@ export function DrawCountControl(props: { value: number; onChange: (sampleSize: 
         value={clamp(props.value, EMPIRICAL_DRAW_MIN, EMPIRICAL_DRAW_MAX)}
         onChange={(event) => update(Number(event.target.value))}
       />
+      <small>Controls generated samples. Analyses of observed data use all available rows.</small>
     </div>
   );
 }

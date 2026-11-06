@@ -37,7 +37,7 @@ test("normal root: authored parameters and resampling", async ({ page }) => {
   await openMarginal(editor);
   await editor.locator(".node-distribution-details").screenshot({ path: shot("normal-root.png"), animations: "disabled" });
 
-  const advanced = page.locator("details").filter({ has: page.getByText("Advanced diagnostics and artifacts", { exact: true }) });
+  const advanced = page.locator("details").filter({ has: page.getByText("Settings and diagnostics", { exact: true }) });
   await advanced.locator("summary").click();
   const resample = advanced.getByRole("button", { name: "resample draws" });
   await resample.click();

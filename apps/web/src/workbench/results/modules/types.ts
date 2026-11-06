@@ -110,6 +110,7 @@ export type HuhMetric = {
   value: string;
   detail: string;
   numericValue?: number;
+  numericFormat?: "percentagePoints";
   lower?: number;
   upper?: number;
 };

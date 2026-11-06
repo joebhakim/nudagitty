@@ -1,14 +1,18 @@
 import type { CategoricalEffectComparison } from "@nudagitty/core";
+import { useContext } from "react";
+import { FullPrecisionContext } from "../../../shared/ResultNumber";
 
 // Per-level readout for a categorical (unordered) exposure — the multi-arm analog of
 // the binary/continuous effect panels. Rows are treatment levels; each shows the
 // crude mean, the g-computation-adjusted E[Y|do], and the re-simulated truth, with
 // contrasts against the reference level in the headline.
-const signed = (value: number, digits = 2): string => (Number.isFinite(value) ? (value >= 0 ? "+" : "") + value.toFixed(digits) : "n/a");
-const plain = (value: number, digits = 2): string => (Number.isFinite(value) ? value.toFixed(digits) : "n/a");
-
 export function CategoricalEffectReadout(props: { mode?: "demo" | "normal"; identified?: boolean; comparison: CategoricalEffectComparison; xLabel: string; yLabel: string }) {
   const { comparison, xLabel, yLabel } = props;
+  const fullPrecision = useContext(FullPrecisionContext);
+  const plain = (value: number, digits = 2): string => Number.isFinite(value)
+    ? fullPrecision ? String(value) : value.toFixed(digits) : "n/a";
+  const signed = (value: number, digits = 2): string => Number.isFinite(value)
+    ? (value >= 0 ? "+" : "") + plain(value, digits) : "n/a";
   const yUnit = comparison.yUnit || "units";
   const ref = comparison.levels.find((level) => level.level === comparison.reference) ?? comparison.levels[0]!;
   const contrasts = comparison.levels.filter((level) => level.level !== ref.level);

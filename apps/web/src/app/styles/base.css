@@ -117,3 +117,8 @@ textarea {
   color: var(--text);
 }
 
+.full-precision-number {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
