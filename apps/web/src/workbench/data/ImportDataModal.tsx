@@ -32,8 +32,8 @@ export function ImportDataModal(props: { onImport: (doc: ModelDocument) => void;
   // make the built-ins a privileged path that could silently diverge from what a user's own CSV does.
   //
   // The import lands under `<id>-imported`, NOT `<id>`. Registering it under the embedded name would put a
-  // runtime copy in front of the real dataset for the rest of the session — and the CSV round-trip rounds
-  // to 4dp — so every shipped example that reads that table would quietly shift underneath the user.
+  // runtime copy in front of the canonical dataset for the rest of the session, so shipped examples
+  // could silently read a different table after the user edits their import.
   const useBuiltIn = (id: string) => {
     try { props.onImport(builtInDatasetDocument(id)); }
     catch (error) { setError(error instanceof Error ? error.message : String(error)); }

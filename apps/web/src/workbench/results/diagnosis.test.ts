@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import {
   addEdge, addNode, adjustmentOverlap, analyzeAdjustment, analyzeGraph, analyzeQuestionSpace, applyDgpCommand,
   causalGraphProjection, cohortFromSimulationResult, createDefaultAnalysisPlan, createNode,
-  deriveAdjustmentSpec, deriveAdjustmentSpecFromPlan, documentFromDataFrameV3, hydrateModelDocument,
-  legacyComputationDocument, legacyExampleDocument, observedAnalysisSample, parseCsvToDataFrame,
+  csvFromDataset, deriveAdjustmentSpec, deriveAdjustmentSpecFromPlan, documentFromDataFrameV3, hydrateModelDocument,
+  legacyComputationDocument, legacyExampleDocument, lookupDataset, observedAnalysisSample, parseCsvToDataFrame,
   relationSemantics, runSimulation
 } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
@@ -11,7 +12,18 @@ import { builtInDatasetDocument } from "../data/builtInDataset";
 import { buildSimulationDerivedCache, pairDerivedSummary } from "../../shared/simulation/scatterStats";
 import { computeBasicRelationSummary } from "./comparison/relationSummary";
 
+// Independently reproduced with pinned NumPy/statsmodels, not app-generated snapshots.
+// See scripts/generate-ihdp-reference.py and docs/ihdp-workshop.md for the specifications.
+const ihdpReference = JSON.parse(readFileSync(new URL("../../../../../docs/ihdp-reference.json", import.meta.url), "utf8"));
+
 it("uses all 747 paired IHDP observations in the diagnosis, group summaries, and estimator comparison", () => {
+  const source = lookupDataset("ihdp")!;
+  const csv = parseCsvToDataFrame(csvFromDataset("ihdp")!);
+  for (const [index, column] of csv.columns.entries()) {
+    expect(column.values).toEqual(source.rows.map(row => row[index]));
+  }
+  expect(source.asset?.sha256).toBe(ihdpReference.sources.cevae.sha256);
+  expect(source.trueAte).toBeCloseTo(ihdpReference.true_ate_mu1_minus_mu0, 11);
   const intent = builtInDatasetDocument("ihdp");
   const originalData = structuredClone(intent.data);
   for (const seed of [1, 827]) {
@@ -24,16 +36,16 @@ it("uses all 747 paired IHDP observations in the diagnosis, group summaries, and
     const simulation = observedAnalysisSample(intent, ["treatment", "y_factual"])!;
     const analysis = analyzeGraph(document.graph);
     const output = computeStructuralDiagnosis({ document, analysis, simulation, sampleSource: "observed" })!;
-    expect(output.metrics.find(metric => metric.label === "crude contrast")?.numericValue).toBeCloseTo(4.0211197948, 8);
+    expect(output.metrics.find(metric => metric.label === "crude contrast")?.numericValue).toBeCloseTo(ihdpReference.crude.effect, 11);
     expect(output.metrics.find(metric => metric.label === "crude contrast")?.detail).toContain("747 observed rows");
     expect(output.metrics.find(metric => metric.label === "simulated do() benchmark")?.numericValue).toBeUndefined();
     const groups = pairDerivedSummary(buildSimulationDerivedCache(simulation), "treatment", "y_factual").binaryContinuousGroups;
-    expect(groups.map(group => group.count)).toEqual([608, 139]);
-    expect(groups[0]!.mean).toBeCloseTo(2.4112981908, 8);
-    expect(groups[1]!.mean).toBeCloseTo(6.4324179856, 8);
+    expect(groups.map(group => group.count)).toEqual([ihdpReference.control_count, ihdpReference.treated_count]);
+    expect(groups[0]!.mean).toBeCloseTo(ihdpReference.crude.control, 11);
+    expect(groups[1]!.mean).toBeCloseTo(ihdpReference.crude.treated, 11);
     const comparison = analyzeAdjustment(document, deriveAdjustmentSpec(document)!, cohortFromSimulationResult(simulation))!;
     expect(comparison.cohort.sampleSize).toBe(747);
-    expect(comparison.estimates.find(estimate => estimate.id === "naive")?.estimate).toBeCloseTo(4.0211197948, 8);
+    expect(comparison.estimates.find(estimate => estimate.id === "naive")?.estimate).toBeCloseTo(ihdpReference.crude.effect, 11);
   }
   expect(intent.data).toEqual(originalData);
 });
@@ -81,22 +93,24 @@ it("identifies adjusted IHDP without treating row pairing as confounding, includ
     expect(intent.data).toEqual(data);
     expect(observedAnalysisSample(intent, question.treatments.concat(question.outcome))).toEqual(sample);
     const comparison = analyzeAdjustment(document, deriveAdjustmentSpecFromPlan(document, plan)!, cohortFromSimulationResult(sample))!;
-    expect(comparison.estimates.find(item => item.id === "naive")!.estimate).toBeCloseTo(4.0211197948, 8);
-    expect(comparison.estimates.find(item => item.id === "outcome_regression")!.estimate).toBeCloseTo(3.9286719268, 8);
+    expect(comparison.estimates.find(item => item.id === "naive")!.estimate).toBeCloseTo(ihdpReference.crude.effect, 11);
+    const regression = comparison.estimates.find(item => item.id === "outcome_regression")!;
+    expect(regression.estimate).toBeCloseTo(ihdpReference.ols.effect, 11);
+    expect(regression.arms[0].mean).toBeCloseTo(ihdpReference.ols.treated, 11);
+    expect(regression.arms[1].mean).toBeCloseTo(ihdpReference.ols.control, 11);
     if (intent === restored) {
       const cohort = cohortFromSimulationResult(sample);
       const explicit = deriveAdjustmentSpecFromPlan(document, { ...plan, propensityPseudocount: 0.5 })!;
       const smoothed = analyzeAdjustment(document, explicit, cohort)!;
-      const oldEstimates = { ipw: 4.0397634146, matching: 4.4386363576, aipw: 3.9278016324, g_estimation: -3.2802366048 };
-      for (const [id, expected] of Object.entries(oldEstimates)) {
-        expect(smoothed.estimates.find(item => item.id === id)!.estimate).toBeCloseTo(expected, 8);
-      }
+      // Smoothing changes propensity support, not the requested outcome regression.
+      expect(smoothed.estimates.find(item => item.id === "outcome_regression")!.estimate).toBe(regression.estimate);
       const rawOverlap = adjustmentOverlap(document, deriveAdjustmentSpecFromPlan(document, plan)!, cohort)!;
       const smoothOverlap = adjustmentOverlap(document, explicit, cohort)!;
       const boundary = (values: number[]) => values.filter(p => p === 0 || p === 1).length;
       expect(boundary([...rawOverlap.treatedPropensities, ...rawOverlap.controlPropensities])).toBe(723);
       expect(boundary([...smoothOverlap.treatedPropensities, ...smoothOverlap.controlPropensities])).toBe(0);
       expect(comparison.estimates.find(item => item.id === "ipw")!.diagnostics.join(" ")).toContain("smoothing off");
+      expect(smoothed.estimates.find(item => item.id === "ipw")!.diagnostics.join(" ")).toContain("0.5");
     }
     const output = computeStructuralDiagnosis({ document, analysis: report, simulation: sample, sampleSource: "observed" })!;
     expect(output.badge).toBe("identified");

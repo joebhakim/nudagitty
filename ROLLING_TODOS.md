@@ -19,7 +19,7 @@ The workshop contains a suggested blurb. Further node/edge editor consistency wo
 is parked while we dogfood other examples.
 
 First finding fixed: the generic observed comparison now uses original paired rows
-(IHDP +4.0211198, n=747); empirical generation samples rows uniformly. Continue
+(IHDP +4.0211210 with restored source precision, n=747); empirical generation samples rows uniformly. Continue
 checking these in the interface; details and limits are in the workshop findings.
 
 **Continue the IHDP implementation audit before choosing changes.** Record findings
@@ -39,19 +39,22 @@ without treating them as instructions to immediately redesign or repair the app.
   rank/convergence handling and any fallback estimators. Check whether solver damping
   preserves the objective before treating it as regularization. Smoothing-off does not
   claim these other paths have been corrected.
-- [ ] Remove the implicit `ridge: 1e-6` from Gaussian outcome regression when the
-  requested model is ordinary OLS; handle singular designs explicitly. The browser
-  IHDP audit reproduced a 3.28e-8 effect difference even after uploading original
-  full-precision input. Independently reproducing the ridge calculation matches
-  the app. See [browser findings](docs/ihdp-workshop.md#browser-walkthrough-build-4193f02).
+- [x] Remove the implicit `ridge: 1e-6` from Gaussian outcome regression when the
+  requested model is ordinary OLS; singular designs now return an explicit refusal.
+  Full-precision IHDP crude, OLS and standardized arm means match the independent
+  reference within 1e-11. Other response families and legacy fitting paths remain
+  part of the hidden-corrections audit above.
 - [x] Collect IHDP numerical targets from the existing workshop sources. Berkeley's
   course CSV matches CEVAE replication 1 after row alignment; its unpenalized HT-IPW
   reference is 3.6956988430. Independent Python calculations reproduce DoWhy's
   published crude/OLS/IPW/matching/stratification results within 1e-9; retain CausalML
   split-specific targets separately. See the [target table and reproduction](docs/ihdp-workshop.md#numerical-targets-collected-and-independently-checked-2026-11-06).
-- [ ] Match the app against the external-reference set, starting with full-precision
-  IHDP (bundled values currently round to four decimals), then Berkeley logistic
-  propensity + explicit HT-IPW normalization and the DoWhy specifications. See the
+- [x] Restore full-precision IHDP from the pinned, checksummed CEVAE source; preserve
+  all numeric digits through built-in CSV import. Display precision remains optional
+  and off by default. Existing saved observations are preserved; reimport IHDP for
+  the corrected source values.
+- [ ] Continue matching the app against the external-reference set: Berkeley logistic
+  propensity + explicit HT-IPW normalization, then the DoWhy specifications. See the
   [implementation order](docs/ihdp-workshop.md#what-to-replicate-in-the-app-first).
   Expand to the exact IHDP
   tutorial methods and selected book examples already represented in the app. Pin data

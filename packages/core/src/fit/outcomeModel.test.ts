@@ -49,6 +49,22 @@ describe("compositional outcome-model compiler", () => {
     expect(fitted.model.predict(rows[20]!, new Map([["X", 1]])) - fitted.model.predict(rows[20]!, new Map([["X", 0]]))).toBeCloseTo(2, 5);
   });
 
+  it("refuses redundant Gaussian predictors instead of adding a hidden penalty", () => {
+    const rows = Array.from({ length: 40 }, (_, index) => ({
+      X: index % 2, C1: index, C2: 2 * index, Y: 1 + 3 * (index % 2) + index
+    }));
+    const fitted = fitOutcomeModelSpec(cohort(rows), spec([
+      term("X", "exposure", { kind: "categorical" }),
+      term("C1", "adjustment", { kind: "linear" }),
+      term("C2", "adjustment", { kind: "linear" })
+    ]));
+    expect(fitted.ok).toBe(false);
+    if (!fitted.ok) {
+      expect(fitted.reason).toContain("rank-deficient");
+      expect(fitted.diagnostics[0]?.kind).toBe("refusal");
+    }
+  });
+
   it("keeps nuisance shape separate from a quadratic effect modifier", () => {
     const rows = Array.from({ length: 120 }, (_, index) => {
       const x = index % 2;

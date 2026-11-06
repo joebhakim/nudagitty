@@ -26,13 +26,14 @@ def fetch(url: str) -> bytes:
 
 def emit(name: str, source: str, df: pd.DataFrame, covariates, treatment=None, outcome=None,
          potential_outcomes=None, true_ate=None, experimental_flag=None, const=None,
-         levels=None, missing_counts=None, asset=None):
+         levels=None, missing_counts=None, asset=None, digits=4):
     cols = list(df.columns)
     rows = df.to_numpy(dtype=float)
     def js_number(value):
         if not np.isfinite(value):
             return "Number.NaN"
-        return str(int(value)) if float(value).is_integer() else str(round(float(value), 4))
+        value = float(value) if digits is None else round(float(value), digits)
+        return str(int(value)) if value.is_integer() else repr(value)
     lazy_rows = len(rows) >= 5000
     if lazy_rows:
         # A large nested array is expensive for every browser/test worker to parse and instantiate even
@@ -65,7 +66,7 @@ def emit(name: str, source: str, df: pd.DataFrame, covariates, treatment=None, o
     if treatment: meta["treatment"] = treatment
     if outcome: meta["outcome"] = outcome
     if potential_outcomes: meta["potentialOutcomes"] = list(potential_outcomes)
-    if true_ate is not None: meta["trueAte"] = round(float(true_ate), 4)
+    if true_ate is not None: meta["trueAte"] = float(true_ate) if digits is None else round(float(true_ate), digits)
     if experimental_flag: meta["experimentalFlag"] = experimental_flag
     fields = "".join(f"  {k}: {json.dumps(v)},\n" for k, v in meta.items())
     ts = (f'import type {{ CovariateDataset }} from "./dataset";\n\n'
@@ -180,15 +181,24 @@ def build_card_krueger():
 
 
 def build_ihdp():
-    txt = fetch("https://raw.githubusercontent.com/AMLab-Amsterdam/CEVAE/master/datasets/IHDP/csv/ihdp_npci_1.csv").decode()
-    df = pd.read_csv(io.StringIO(txt), header=None)
+    url = "https://raw.githubusercontent.com/AMLab-Amsterdam/CEVAE/d64c8ed1474dd03524d2a770ccbbd399a3f830bb/datasets/IHDP/csv/ihdp_npci_1.csv"
+    raw = fetch(url)
+    checksum = hashlib.sha256(raw).hexdigest()
+    if checksum != "2bdc8b94fdf2f669b1d3d49325fd9359d88418566545003867841312a1653411":
+        raise RuntimeError(f"Unexpected IHDP source checksum: {checksum}")
+    df = pd.read_csv(io.BytesIO(raw), header=None, float_precision="round_trip")
+    if df.shape != (747, 30):
+        raise RuntimeError(f"Unexpected IHDP cohort: {df.shape}")
     names = ["treatment", "y_factual", "y_cfactual", "mu0", "mu1"] + [f"x{i}" for i in range(1, df.shape[1] - 4)]
     df.columns = names
     covs = [c for c in names if c.startswith("x")]
     keep = covs + ["treatment", "y_factual", "mu0", "mu1"]
     emit("ihdp", "IHDP npci-1 (Hill 2011, via CEVAE) — real covariates, simulated outcome", df[keep],
          covariates=covs, treatment="treatment", outcome="y_factual",
-         potential_outcomes=("mu0", "mu1"), true_ate=(df["mu1"] - df["mu0"]).mean(), const="IHDP_DATASET")
+         potential_outcomes=("mu0", "mu1"), true_ate=(df["mu1"] - df["mu0"]).mean(), const="IHDP_DATASET",
+         digits=None, asset={"sourceUrls": [url],
+                            "citation": "IHDP npci replication 1 (Hill 2011), distributed by CEVAE; original numeric precision retained.",
+                            "sha256": checksum, "expectedRows": 747, "expectedColumns": 29})
 
 
 def build_twins():

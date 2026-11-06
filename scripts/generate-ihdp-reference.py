@@ -77,7 +77,7 @@ def propensity(x, a, penalty, max_iter):
 
 
 def gaussian_penalty_audit(data):
-    """Diagnose the current app's hidden penalty; these are not desired OLS targets."""
+    """Reproduce build 4193f02's hidden penalty; these are not desired OLS targets."""
     x = data[:, 5:].copy()
     # The default editor uses linear terms for x1-x6/x14 and indicators for the
     # remaining binary covariates. Linear terms use sample-SD standardization.
@@ -88,7 +88,7 @@ def gaussian_penalty_audit(data):
     y = data[:, 1]
     ridge = np.linalg.solve(design.T @ design + 1e-6 * np.eye(design.shape[1]), design.T @ y)
     return {"unpenalized_ols": float(sm.OLS(y, design).fit().params[1]),
-            "current_hidden_ridge_1e_minus6": float(ridge[1])}
+            "previous_hidden_ridge_1e_minus6": float(ridge[1])}
 
 
 b, c = fetch(SOURCES["berkeley"]), fetch(SOURCES["cevae"])
@@ -139,7 +139,7 @@ reference = {
     "crude": contrast(t.mean(), u.mean()),
     "true_ate_mu1_minus_mu0": float(np.mean(c[:, 4] - c[:, 3])),
     "gaussian_penalty_audit": {
-        "note": "Hidden ridge penalizes all design columns, including intercept. Diagnostic only, not intended OLS acceptance targets.",
+        "note": "Build 4193f02's hidden ridge penalized all design columns, including intercept. Historical diagnostic only, not intended OLS acceptance targets.",
         "full_precision_input": gaussian_penalty_audit(c),
         "four_decimal_input": gaussian_penalty_audit(np.round(c, 4)),
     },

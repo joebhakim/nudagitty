@@ -445,8 +445,10 @@ export function fitOutcomeModelSpec(cohort: LongitudinalCohort, rawSpec: Outcome
 
   let predictLinear: ((row: Record<string, number>, assignment: Map<string, number> | null) => number) | null = null;
   if (spec.response.family === "gaussian") {
-    const beta = solveNormalEquations(design, response, weights, { ridge: 1e-6 });
-    if (beta) predictLinear = (row, assignment) => dot(compiled.row(row, assignment), beta);
+    const beta = solveNormalEquations(design, response, weights, { ridge: 0 });
+    if (!beta) return refusal(spec, "The Gaussian outcome model has a singular or numerically rank-deficient design. Remove redundant predictors or terms.");
+    if (!beta.every(Number.isFinite)) return refusal(spec, "The Gaussian outcome model could not produce finite coefficients.");
+    predictLinear = (row, assignment) => dot(compiled.row(row, assignment), beta);
   } else if (spec.response.family === "bernoulli" || spec.response.family === "poisson" || spec.response.family === "gamma") {
     const beta = irls(design, response, weights, spec.response.family);
     if (beta) predictLinear = (row, assignment) => {

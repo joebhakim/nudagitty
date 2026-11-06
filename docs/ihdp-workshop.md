@@ -52,7 +52,7 @@ implement every item or to match every feature of the other tools.
 | --- | --- | --- | --- |
 | D1 | Import IHDP; distinguish treatment, outcome, covariates and benchmark columns | **Available:** built-in import. All columns remain ordinary variables. | Can the practitioner understand the columns and set the question without hidden setup? Add descriptive copy if needed; no restrictions on `mu0`/`mu1`. |
 | D2 | Draw assumptions and identify an adjustment set | **Available:** causal arrows, biasing paths, adjustment-set analysis and bad-control warnings. | Does the proposed graph produce intelligible identification feedback? Does selecting many controls require excessive work? Bulk selection may be a small improvement. |
-| D3 | Compare treated and untreated outcomes | **Verified numerically:** the generic observed comparison uses original paired rows, with explicit sample counts. | IHDP: 608 controls, 139 treated; difference 4.0211198. Recheck discoverability and agreement in the live interface. |
+| D3 | Compare treated and untreated outcomes | **Verified numerically:** the generic observed comparison uses original paired rows, with explicit sample counts. | IHDP: 608 controls, 139 treated; difference 4.021121012430829 with restored source precision. |
 | D4 | Adjust using outcome regression | **Available in causal analysis:** fit the outcome, predict under both treatment settings and average. | Find the controls, record the estimating model, and compare with the canvas model. Those currently have separate specifications. |
 | D5 | Try nonlinear predictors and treatment interactions | **Available in the analysis outcome editor:** linear/quadratic/spline terms and effect modifiers. The node editor offers a different subset. | Do changes affect the expected result? Can the practitioner tell which model changed? Consistent specification/editor reuse is consolidation work. |
 | D6 | Estimate propensity scores and apply IPW | **Implemented, inconsistent paths:** logistic propensities in one path; joint covariate bins in the main methods comparison. | Identify the propensity model and clipping policy behind each number. Sharing one explicit fit across estimators and diagnostics is small-to-medium integration work. |
@@ -213,19 +213,24 @@ teaching reference, not a failed numerical comparison against +4.
 
 ### What to replicate in the app first
 
-1. Preserve/import **full-precision** `npci_1` values before tightening tolerances.
+1. **Done:** preserve/import **full-precision** `npci_1` values.
    **Settings and diagnostics → Number display → Full precision in results**
    shows stored result digits (off by default, remembered in this browser).
    This preference changes presentation only; it cannot restore rounded inputs.
-   The bundled TypeScript data rounds to four decimals: our prior app checks gave
+   The previous bundled TypeScript data rounded to four decimals: prior app checks gave
    crude **4.021119794822036** and OLS **3.92867192683196**, differing from the
    references by about 1.22e-6 and 1.76e-7. The browser audit below found **both
    input rounding and hidden ridge regularization**; the earlier claim that the
-   OLS discrepancy was only an input difference was incorrect. Regenerate only
-   IHDP when implementing the input-precision change.
-2. Match sample counts, arm means, crude, truth and OLS first. Compare OLS
-   coefficients/standardized means too, not only the treatment coefficient.
-   Remove the implicit Gaussian penalty before calling the result ordinary OLS.
+   OLS discrepancy was only an input difference was incorrect. Only IHDP was
+   regenerated, from the pinned CEVAE source with a checked SHA-256. Built-in CSV
+   import now preserves numeric precision. Existing saved observations are not
+   rewritten; start a new IHDP import to use the corrected data.
+2. **Done:** sample counts, observed arm means, crude, truth and unpenalized OLS
+   agree with the independent reference; the regression check also compares both
+   standardized arm means, with tolerance stricter than 1e-11. Gaussian outcome
+   regression no longer applies an implicit penalty. Singular designs return an
+   explicit fit refusal instead of regularized coefficients. This does not certify
+   other response families, legacy fitting paths, or the other adjustment methods.
 3. Expose logistic propensity plus explicit IPW normalization, and reproduce
    Berkeley's unpenalized/full-sample formula. The current comparison uses joint
    covariate-bin frequencies; selecting the same 25 variables is not equivalent.
@@ -256,10 +261,10 @@ were not selected as predictors.
 
 The second session uploaded the pinned CEVAE CSV through the file picker, keeping
 the same 29 columns as the built-in and preserving the source number strings.
-Thus restoring input precision is sufficient for crude, but not OLS.
-[The Gaussian outcome fitter](../packages/core/src/fit/outcomeModel.ts) explicitly
-passes `ridge: 1e-6` to [the normal-equation solver](../packages/core/src/stats/linalg.ts),
-which adds it to every diagonal, including the intercept. This changes the
+Thus restoring input precision alone was sufficient for crude, but not OLS.
+In that build, [the Gaussian outcome fitter](../packages/core/src/fit/outcomeModel.ts)
+passed `ridge: 1e-6` to [the normal-equation solver](../packages/core/src/stats/linalg.ts),
+which added it to every diagonal, including the intercept. This changed the
 objective; it is not just a convergence tolerance. The independent script now
 reproduces that penalized calculation with the editor's predictor scaling and
 matches both browser results to approximately 1e-14. The JSON marks these values

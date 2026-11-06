@@ -17,7 +17,7 @@ export function csvFromDataset(name: string): string | null {
     if (!Number.isFinite(value)) return "";
     const level = ds.levels?.[column]?.[value];
     if (level !== undefined) return cell(level);
-    return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(4)));
+    return String(value);
   };
   return [ds.columns.map(cell).join(","), ...ds.rows.map((row) => row.map((value, index) => render(value, ds.columns[index] ?? "")).join(","))].join("\n");
 }
