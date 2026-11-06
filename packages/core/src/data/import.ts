@@ -12,11 +12,11 @@ import {
   cloneDocument,
   createNode,
   edgeId,
-  normalizeNodeMechanism,
   normalizeVariableModel,
   reconcileSimulationSpec
 } from "../graph/index";
 import { createModelDocument } from "../model/document";
+import { setUniformRowSource } from "../model/sources/empirical";
 import type { ModelDocument } from "../model/types";
 import { parameterRefKey } from "../model/types";
 import { resolveDgp } from "../resolution/resolveDgp";
@@ -167,15 +167,7 @@ export function documentFromDataFrameV3(df: DataFrame, options?: { title?: strin
   for (const edge of edges) {
     document.dgp.edgeRealizations[edge.id] = { kind: "source_relation", edgeId: edge.id, blockKind: "empirical", blockId };
   }
-  document.dgp.nodeEquations[sourceId] = {
-    nodeId: sourceId,
-    template: normalizeNodeMechanism({
-      ...document.dgp.nodeEquations[sourceId]!.template,
-      distribution: { kind: "uniform", min: 0, max: dataset.rows.length },
-      intercept: 0,
-      noise: { kind: "constant", value: 0 }
-    })
-  };
+  setUniformRowSource(document, sourceId, dataset.rows.length);
   const ownableKeys = new Set(Object.values(document.dgp.edgeRealizations).flatMap((realization) =>
     realization.kind === "equation" ? [`edge:${realization.edgeId}:coefficient`] : []));
   document.dgp.parameters = document.dgp.parameters.filter((parameter) =>

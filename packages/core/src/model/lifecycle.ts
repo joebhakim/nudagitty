@@ -6,6 +6,7 @@ import type { ResolutionResult } from "../resolution/resolvedDgp";
 import { resolveDgp } from "../resolution/resolveDgp";
 import type { LegacyGraphDocument } from "../compatibility/types";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles } from "./analysisPlan";
+import { repairImportedRowSources } from "./sources/empirical";
 import type { ModelDocument } from "./types";
 
 export interface HydratedModelDocument {
@@ -44,6 +45,7 @@ export function hydrateModelDocument(raw: unknown): HydratedModelDocument | null
   }
   document.analysis = normalizeAnalysisIntent(document.analysis, document.graph);
   document.graph = stripLegacyAnalysisRoles(document.graph);
+  repairImportedRowSources(document);
   const resolution = resolveDgp(document, documentDatasetAssets(document), document.materialization, { mode: "validate" });
   document.materialization = resolution.materialization;
   return { document, resolution, migrated, notices };

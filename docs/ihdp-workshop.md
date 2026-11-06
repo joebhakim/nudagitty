@@ -52,7 +52,7 @@ implement every item or to match every feature of the other tools.
 | --- | --- | --- | --- |
 | D1 | Import IHDP; distinguish treatment, outcome, covariates and benchmark columns | **Available:** built-in import. All columns remain ordinary variables. | Can the practitioner understand the columns and set the question without hidden setup? Add descriptive copy if needed; no restrictions on `mu0`/`mu1`. |
 | D2 | Draw assumptions and identify an adjustment set | **Available:** causal arrows, biasing paths, adjustment-set analysis and bad-control warnings. | Does the proposed graph produce intelligible identification feedback? Does selecting many controls require excessive work? Bulk selection may be a small improvement. |
-| D3 | Compare treated and untreated outcomes | **Available:** crude contrasts and distributions. | What rows, sample count and weights produced the number? Compare with the attached table. Check sensitivity to the simulation seed. |
+| D3 | Compare treated and untreated outcomes | **Verified numerically:** the generic observed comparison uses original paired rows, with explicit sample counts. | IHDP: 608 controls, 139 treated; difference 4.0211198. Recheck discoverability and agreement in the live interface. |
 | D4 | Adjust using outcome regression | **Available in causal analysis:** fit the outcome, predict under both treatment settings and average. | Find the controls, record the estimating model, and compare with the canvas model. Those currently have separate specifications. |
 | D5 | Try nonlinear predictors and treatment interactions | **Available in the analysis outcome editor:** linear/quadratic/spline terms and effect modifiers. The node editor offers a different subset. | Do changes affect the expected result? Can the practitioner tell which model changed? Consistent specification/editor reuse is consolidation work. |
 | D6 | Estimate propensity scores and apply IPW | **Implemented, inconsistent paths:** logistic propensities in one path; joint covariate bins in the main methods comparison. | Identify the propensity model and clipping policy behind each number. Sharing one explicit fit across estimators and diagnostics is small-to-medium integration work. |
@@ -110,9 +110,12 @@ than prerequisites for beginning the dogfood.
 
 ## Integration questions exposed by the audit
 
-- **Which rows?** The likelihood fitter reads attached observations. Older causal
-  comparisons construct cohorts through simulation/replay. Exact observed-row
-  analysis needs an explicit execution path, not just a new label.
+- **Which rows?** The likelihood fitter reads attached observations. The generic
+  results panel now also uses original rows when the selected exposure/outcome have
+  attachments in the same table: crude summaries, estimator comparison and overlap
+  share that sample. Data-free and mixed generated questions retain simulation.
+  Separate tables are not paired by row position; selections require observed columns.
+  Estimator specifications and inference limitations below still need dogfooding.
 - **Which model?** Canvas probability factors and the causal panel's outcome
   specification are separate. Their fitting, predictions and reported results
   must be distinguishable before deciding how to connect them.
@@ -120,18 +123,19 @@ than prerequisites for beginning the dogfood.
   balance and estimates need to identify and consistently use the intended fit,
   target population and clipping policy.
 
-Provisional priorities after practitioner feedback: exact observed-row analysis;
-consistent propensity/weighting/diagnostics; then paired effect evaluation. These
+Provisional priorities after practitioner feedback: continue verifying observed-row
+analysis; consistent propensity/weighting/diagnostics; then paired effect evaluation. These
 are hypotheses about useful next work, not pre-approved fixes to implement before
 the walk. Further node/edge editor consistency work is parked for now.
 
 ## Findings
 
-No practitioner findings recorded yet. Append observations as they arrive; do not
-mark a capability verified merely because its implementation exists.
+Append practitioner observations and distinguish focused numerical checks from
+live-interface verification.
 
 | Date / build | Step | Actual action and controls | Result / sample / model | Confusion or inconsistency | Follow-up |
 | --- | --- | --- | --- | --- | --- |
+| 2026-11-06 / baseline `71178a1` | D3 | Import IHDP; treatment versus y_factual; no authored arrows | Crude +2.03; simulated do benchmark +0.00 | Crude used 320 replays selecting only eight distinct rows because the imported row selector retained a Normal response. Outcome replay made do() identically zero. | Fixed: original-row analysis gives +4.0211198 (608/139); replay benchmark is unavailable; empirical generation uses uniform row selection. Existing untouched imported row selectors are repaired on load. Focused numerical and saved-document checks pass; practitioner should verify the updated interface. |
 
 ## References and implementation anchors
 

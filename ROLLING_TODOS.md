@@ -18,7 +18,11 @@ meaning in descriptive copy; do not hide, disable or automatically exclude them.
 The workshop contains a suggested blurb. Further node/edge editor consistency work
 is parked while we dogfood other examples.
 
-Potential work to assess during IHDP: exact observed-row analysis; connecting canvas
+First finding fixed: the generic observed comparison now uses original paired rows
+(IHDP +4.0211198, n=747); empirical generation samples rows uniformly. Continue
+checking these in the interface; details and limits are in the workshop findings.
+
+Potential work to assess during IHDP: connecting canvas
 models with causal-analysis models; consistent propensity estimates, weights and
 diagnostics; paired per-row effect evaluation. These are provisional priorities,
 not a mandate to implement the whole capability table before the practitioner tries it.

@@ -5,6 +5,8 @@ import {
   dataFrameFromSimulation,
   documentFromDataFrame,
   documentFromDataFrameV3,
+  hydrateModelDocument,
+  legacyComputationDocument,
   parseCsvToDataFrame,
   resolveDgp
 } from "../index";
@@ -68,5 +70,43 @@ describe("dataImport", () => {
     const withDummies = addCategoryDummiesV3(categories, "group");
     expect(withDummies.data.derivations.filter((item) => item.kind === "category_indicator")).toHaveLength(2);
     expect(resolveDgp(withDummies).execution.ok).toBe(true);
+  });
+
+  it("replays rows uniformly and jointly, including saved imports made before the response-law fix", () => {
+    const document = documentFromDataFrameV3(parseCsvToDataFrame(
+      ["row,value", ...Array.from({ length: 100 }, (_, index) => `${index},${index * 7}`)].join("\n")
+    ));
+    for (const view of Object.values(document.scenario.nodeViews)) view.sampleSize = 10000;
+    const observations = structuredClone(document.data);
+    const old = structuredClone(document);
+    old.dgp.nodeEquations.Data_rows!.template.response = { kind: "normal", sd: 1 };
+    old.dgp.nodeEquations.Data_rows!.template.intercept = 0;
+    old.dgp.parameters = old.dgp.parameters.filter(parameter => !("nodeId" in parameter.ref && parameter.ref.nodeId === "Data_rows"));
+    old.dgp.parameters.push(
+      { ref: { kind: "node_intercept", nodeId: "Data_rows" }, authority: { kind: "authored", value: 0 } },
+      { ref: { kind: "node_response", nodeId: "Data_rows", parameter: "sd" }, authority: { kind: "authored", value: 1 } }
+    );
+    old.materialization = resolveDgp(old).materialization;
+    const restored = hydrateModelDocument(old)!;
+    expect(restored.resolution.execution.ok).toBe(true);
+    expect(hydrateModelDocument(restored.document)!.document).toEqual(restored.document);
+    for (const intent of [document, restored.document]) {
+      const projected = legacyComputationDocument(intent);
+      const native = runResolvedSimulation(resolveDgp(intent).execution, intent.scenario);
+      const legacy = runSimulation(projected.graph, projected.simulation);
+      for (const result of [native, legacy]) {
+        const rows = result.nodeStates.row!.empirical.samples;
+        const values = result.nodeStates.value!.empirical.samples;
+        expect(new Set(rows).size).toBe(100);
+        const bins = Array.from({ length: 10 }, () => 0);
+        rows.forEach((row, index) => {
+          expect(values[index]).toBe(row * 7);
+          bins[Math.floor(row / 10)]! += 1;
+        });
+        for (const count of bins) expect(count).toBeGreaterThan(800);
+        for (const count of bins) expect(count).toBeLessThan(1200);
+      }
+      expect(intent.data).toEqual(observations);
+    }
   });
 });
