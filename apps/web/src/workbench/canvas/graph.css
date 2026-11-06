@@ -60,7 +60,7 @@
 
 /* Multi-select marquee box (Shift+drag) + the group-action bar. */
 .react-flow__selection { background: rgba(107, 64, 176, 0.09); border: 1px solid rgba(107, 64, 176, 0.55); }
-/* Ctrl+drag rubber-band select. */
+/* Shift/Ctrl/Cmd+drag rubber-band select. */
 .canvas-marquee { position: absolute; z-index: 5; border: 1px solid rgba(107, 64, 176, 0.6); background: rgba(107, 64, 176, 0.09); pointer-events: none; border-radius: 2px; }
 
 /* Provenance overlay (toggle): a NODE reports observed-column ATTACHMENT; an EDGE reports parameter authority.

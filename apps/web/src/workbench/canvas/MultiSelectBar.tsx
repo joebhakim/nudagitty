@@ -1,5 +1,5 @@
-// Floating action bar shown when ≥2 nodes are multi-selected (Shift+drag marquee / Shift-click, or a
-// mobile long-press). Move-together and delete come from react-flow; the causal group actions —
+// Floating action bar shown when ≥2 nodes are selected (Shift/Ctrl/Cmd+drag or modifier-click).
+// Move-together comes from react-flow; the group actions —
 // wire→target, mark-adjusted, group-into-a-cloud — are the point.
 export function MultiSelectBar(props: {
   count: number;

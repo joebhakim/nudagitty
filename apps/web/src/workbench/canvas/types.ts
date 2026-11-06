@@ -87,7 +87,7 @@ export interface GraphCanvasProps {
   onOpenJointLab?: (source?: { id: string; kind: "copula" | "plasmode" | "distribution" }) => void;
   /** Select a coupling arc (single click) so it can be deleted / highlighted. */
   onSelectCoupling?: (id: string) => void;
-  /** Multi-select group actions (Shift+drag / Shift-click selects ≥2 nodes → the action bar). */
+  /** Multi-select group actions (Shift/Ctrl/Cmd+drag or modifier-click selects ≥2 nodes). */
   onWireMany?: (sourceIds: string[], targetId: string) => void;
   onAdjustMany?: (ids: string[]) => void;
   onCoupleMany?: (ids: string[]) => void;

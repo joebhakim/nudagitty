@@ -96,9 +96,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   const viewportSignature = useMemo(() => graphViewportSignature(props.graph), [props.graph]);
   // Structural "this could be an IV!" hint — advisory; never assigns the role.
   const candidateInstrumentIds = useMemo(() => new Set(candidateInstruments(props.graph)), [props.graph]);
-  // Selection is a SINGLE source of truth: `selectedIds`, fed by react-flow's node-change events
-  // (single-click, shift-click, marquee) and read straight into each node's `selected`. No fighting
-  // between react-flow's own selection and the model-data sync. `wireArmed` = the pick-a-target step.
+  // Selection is owned by our click/marquee handlers and read into each node's `selected`.
+  // React Flow selection changes are ignored below. `wireArmed` = the pick-a-target step.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [wireArmed, setWireArmed] = useState(false);
   const selectedRef = useRef<Set<string>>(selectedIds);
@@ -339,43 +338,54 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     props.onAddNode(point);
   }, [flow, props]);
 
-  // Ctrl+drag on empty canvas = rubber-band multi-select (screen-space hit test — no react-flow
-  // selection dependency). Ctrl held ⇒ we stop the pane's pointerdown so react-flow doesn't pan.
+  // Modifier+drag selects visible node bodies. Keep the release click out of the pane/node
+  // handlers, which would otherwise immediately clear or replace the completed selection.
   const [marquee, setMarquee] = useState<{ sx: number; sy: number; cx: number; cy: number } | null>(null);
   const marqueeRef = useRef(marquee);
+  const suppressMarqueeClick = useRef(false);
   marqueeRef.current = marquee;
   const onFramePointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (!event.ctrlKey || event.button !== 0) return;
+    suppressMarqueeClick.current = false;
+    if (!(event.shiftKey || event.ctrlKey || event.metaKey) || event.button !== 0) return;
     const target = event.target as Element;
-    if (target.closest(".react-flow__node, .react-flow__edge, .react-flow__controls, .multiselect-bar, button, .canvas-legend-toggle, input, select, .react-flow__handle")) return;
+    if (target.closest(".react-flow__edge, .react-flow__controls, .multiselect-bar, button, .canvas-legend-toggle, input, select, .react-flow__handle")) return;
+    // The SVG has generous transparent space around the glyph and histogram. That space is
+    // available for starting a box; actual node content still receives modifier-click/drag.
+    if (target.closest(".react-flow__node") && !target.matches(".react-flow__node, .flow-graph-node, .flow-node-svg")) return;
+    event.preventDefault();
     event.stopPropagation();
+    setWireArmed(false);
     setMarquee({ sx: event.clientX, sy: event.clientY, cx: event.clientX, cy: event.clientY });
   }, []);
   useEffect(() => {
     if (!marquee) return undefined;
     const move = (e: PointerEvent) => setMarquee((m) => (m ? { ...m, cx: e.clientX, cy: e.clientY } : m));
-    const up = () => {
+    const up = (event: PointerEvent) => {
       const m = marqueeRef.current;
       setMarquee(null);
       if (!m) return;
-      const left = Math.min(m.sx, m.cx), right = Math.max(m.sx, m.cx), top = Math.min(m.sy, m.cy), bottom = Math.max(m.sy, m.cy);
+      const left = Math.min(m.sx, event.clientX), right = Math.max(m.sx, event.clientX), top = Math.min(m.sy, event.clientY), bottom = Math.max(m.sy, event.clientY);
       if (right - left < 4 && bottom - top < 4) return;
+      suppressMarqueeClick.current = true;
       const ids: string[] = [];
       frameRef.current?.querySelectorAll(".react-flow__node").forEach((el) => {
         const id = el.getAttribute("data-id");
         if (!id || id.startsWith("cloud:")) return;
-        const b = el.getBoundingClientRect();
+        const b = el.querySelector(".node-base")?.getBoundingClientRect();
+        if (!b) return;
         const x = b.left + b.width / 2, y = b.top + b.height / 2;
         if (x >= left && x <= right && y >= top && y <= bottom) ids.push(id);
       });
       setSelectedIds(new Set(ids));
       props.onMultiSelectionChange?.(ids);
-      if (ids.length === 1) props.onNodeClick(ids[0]!);
+      props.onSelect(ids.length === 1 ? { kind: "node", id: ids[0]! } : null);
     };
+    const cancel = () => setMarquee(null);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up, { once: true });
-    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
-  }, [marquee, props.onMultiSelectionChange, props.onNodeClick]);
+    window.addEventListener("pointercancel", cancel, { once: true });
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel); };
+  }, [marquee, props.onMultiSelectionChange, props.onSelect]);
   const marqueeBox = marquee && frameRef.current ? (() => {
     const r = frameRef.current.getBoundingClientRect();
     return { left: Math.min(marquee.sx, marquee.cx) - r.left, top: Math.min(marquee.sy, marquee.cy) - r.top, width: Math.abs(marquee.cx - marquee.sx), height: Math.abs(marquee.cy - marquee.sy) };
@@ -388,7 +398,13 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
           <option value="reference">Reference inputs</option><option value="scenario">Current scenario</option>
         </select></label>
       </div>
-      <div ref={frameRef} className="flow-canvas-frame" role="application" aria-label="Editable causal graph" onDoubleClick={onCanvasDoubleClick} onPointerDownCapture={onFramePointerDown}>
+      <div ref={frameRef} className="flow-canvas-frame" role="application" aria-label="Editable causal graph" onDoubleClick={onCanvasDoubleClick} onPointerDownCapture={onFramePointerDown}
+        onClickCapture={event => {
+          if (!suppressMarqueeClick.current || event.detail === 0) return;
+          suppressMarqueeClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}>
         {marqueeBox && <div className="canvas-marquee" style={{ left: marqueeBox.left, top: marqueeBox.top, width: marqueeBox.width, height: marqueeBox.height }} />}
         <ReactFlow<AnyFlowNode, FlowGraphEdge>
           className={`graph-canvas flow-graph-canvas ${denseEdges ? "dense-edges" : ""} ${props.showProvenance ? "show-provenance" : ""}`}

@@ -1,6 +1,61 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+test("multi-selects IHDP node bodies with modifier-drag and keeps the selection for group actions", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/workbench");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "Import data (CSV → nodes)" }).click();
+  await page.locator(".import-builtin-row").filter({ hasText: "IHDP" }).click();
+  const node = (id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
+  await node("x1").locator(".node-label").click();
+  const viewport = page.locator(".react-flow__viewport");
+  const frame = (await page.locator(".flow-canvas-frame").boundingBox())!;
+  const blank = { x: frame.x + frame.width - 8, y: frame.y + 8 };
+  const modifiers = ["Shift", "Control", "Meta"] as const;
+  for (const modifier of modifiers) {
+    await page.mouse.click(blank.x, blank.y);
+    await expect(page.locator(".react-flow__node.selected")).toHaveCount(0);
+    const before = await viewport.getAttribute("style");
+    const a = (await node("x1").locator(".node-base").boundingBox())!;
+    const b = (await node("x2").locator(".node-base").boundingBox())!;
+    // Enclose just the circles, excluding their histograms. Start in the SVG's transparent padding.
+    const corners = [{ x: a.x - 4, y: a.y - 4 }, { x: b.x + b.width + 4, y: b.y + b.height + 4 }];
+    if (modifier === "Control") corners.reverse();
+    await page.keyboard.down(modifier);
+    await page.mouse.move(corners[0]!.x, corners[0]!.y);
+    await page.mouse.down();
+    await page.mouse.move(corners[1]!.x, corners[1]!.y, { steps: 12 });
+    await expect(page.locator(".canvas-marquee")).toBeVisible();
+    await page.mouse.up();
+    await page.keyboard.up(modifier);
+    await expect(page.locator(".canvas-marquee")).toHaveCount(0);
+    await expect(node("x1")).toHaveClass(/selected/);
+    await expect(node("x2")).toHaveClass(/selected/);
+    await expect(page.locator(".react-flow__node.selected")).toHaveCount(2);
+    await expect(page.getByRole("toolbar", { name: "Selected variables" })).toContainText("2 selected");
+    await expect(viewport).toHaveAttribute("style", before!);
+    // The release-click suppression must not eat the next real click or break modifier toggling.
+    await node("x1").locator(".node-label").click({ modifiers: [modifier] });
+    await expect(page.locator(".react-flow__node.selected")).toHaveCount(1);
+    await node("x1").locator(".node-label").click({ modifiers: [modifier] });
+    await expect(page.locator(".react-flow__node.selected")).toHaveCount(2);
+  }
+  await page.getByRole("button", { name: "→ Wire to a target…" }).click();
+  await node("x3").locator(".node-label").click();
+  await expect(page.locator('.react-flow__edge[data-id="directed:x1->x3"]')).toHaveCount(1);
+  await expect(page.locator('.react-flow__edge[data-id="directed:x2->x3"]')).toHaveCount(1);
+  await expect(page.getByRole("toolbar", { name: "Selected variables" })).toHaveCount(0);
+  // Unmodified dragging still pans the canvas.
+  const beforePan = await viewport.getAttribute("style");
+  await page.mouse.move(blank.x, blank.y);
+  await page.mouse.down();
+  await page.mouse.move(blank.x - 40, blank.y + 30, { steps: 8 });
+  await page.mouse.up();
+  await expect(viewport).not.toHaveAttribute("style", beforePan!);
+});
+
 test("imports a readable grid and opens observed data without moving the canvas", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/workbench");

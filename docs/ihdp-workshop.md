@@ -136,6 +136,7 @@ live-interface verification.
 | Date / build | Step | Actual action and controls | Result / sample / model | Confusion or inconsistency | Follow-up |
 | --- | --- | --- | --- | --- | --- |
 | 2026-11-06 / baseline `71178a1` | D3 | Import IHDP; treatment versus y_factual; no authored arrows | Crude +2.03; simulated do benchmark +0.00 | Crude used 320 replays selecting only eight distinct rows because the imported row selector retained a Normal response. Outcome replay made do() identically zero. | Fixed: original-row analysis gives +4.0211198 (608/139); replay benchmark is unavailable; empirical generation uses uniform row selection. Existing untouched imported row selectors are repaired on load. Focused numerical and saved-document checks pass; practitioner should verify the updated interface. |
+| 2026-11-06 / baseline `ad2f9ec` | D2 | Multi-select imported IHDP variables | Modifier-click worked; Shift-drag panned; Ctrl-drag selected then immediately cleared | Release click reached the pane-clear handler; box hit-testing used node-plus-histogram centers. | Fixed Shift/Ctrl/Cmd-drag, suppressed the release click, and hit-tested visible node bodies. Focused browser regression verifies selection, reverse drag, modifier toggling, wiring both selected nodes to a target, and ordinary panning. |
 
 ## References and implementation anchors
 
