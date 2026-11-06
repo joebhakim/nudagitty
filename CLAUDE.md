@@ -28,6 +28,11 @@ Choose the smallest check that answers a concrete question about the change.
   specific unresolved concern, a major refactor, or an agreed release checkpoint.
 - Once the relevant check passes, move on. Avoid repeated builds, throwaway probes,
   and broader test runs without new evidence that they are needed.
+- For statistical correctness, prefer a small set of independently reproduced tutorial/book
+  results. Record exact data, versions, model/estimand, preprocessing, penalties, smoothing,
+  clipping, exclusions and weight normalization; compare intermediate quantities as well as
+  the final estimate. App-generated snapshots alone do not establish correctness. Reference
+  methods' nondefault choices must be explicit in the replication, not silently adopted as defaults.
 - Documentation-only changes: `git diff --check` is enough.
 
 Briefly report what was checked and any known failures. When testing behavior, check

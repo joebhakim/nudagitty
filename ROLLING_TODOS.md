@@ -39,6 +39,15 @@ without treating them as instructions to immediately redesign or repair the app.
   rank/convergence handling and any fallback estimators. Check whether solver damping
   preserves the objective before treating it as regularization. Smoothing-off does not
   claim these other paths have been corrected.
+- [ ] Build a small external-reference replication set, starting with the exact IHDP
+  tutorial methods and selected book examples already represented in the app. Pin data
+  precision/checksum, dependency versions, model, estimand and all statistical options.
+  Verify coefficients/propensities, retained rows, weights and arm means as well as the
+  effect. Keep expected results independent of our implementation. See the
+  [IHDP reference audit](docs/ihdp-workshop.md#external-reference-replication): DoWhy does
+  not add our pseudocounts, but does use regularized logistic propensities, probability
+  clipping for weighting and explicit small-stratum exclusions. Those are reference
+  specifications to reproduce explicitly, not new app defaults.
 - [ ] Fix the terminology in the **Output sidebar / causal-analysis results** after
   the audit: distinguish causal assumptions and graphical identification from
   adjustment-variable selection, the fitted estimating model, and estimator reliability.
@@ -54,8 +63,8 @@ without treating them as instructions to immediately redesign or repair the app.
   unavailable, but the chart and method table still show replay means 3.04 / 3.04.
 - [ ] Audit **estimator support and shared propensity calculations** with all 25
   controls. Joint stratification retains only 24 of 747 rows in both-arm strata;
-  binned propensities also feed IPW, matching, AIPW and g-estimation (which reports
-  −3.28). Check target populations, reported arm means and diagnostics before
+  binned propensities also feed IPW, matching, AIPW and g-estimation (which reported
+  −3.28 under the old 0.5 pseudocount). Check target populations, reported arm means and diagnostics before
   deciding on implementation changes. Matching regression's +3.92867 to the tutorial
   does not validate the other methods or the causal assumptions.
 

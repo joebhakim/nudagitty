@@ -128,6 +128,36 @@ analysis; consistent propensity/weighting/diagnostics; then paired effect evalua
 are hypotheses about useful next work, not pre-approved fixes to implement before
 the walk. Further node/edge editor consistency work is parked for now.
 
+## External-reference replication
+
+Agreed direction, 2026-11-06: use a small set of independently reproduced tutorial
+and book results to detect hidden analysis choices. Matching a method name or a
+rounded final effect is insufficient. For each reference, record the dataset hash,
+full precision and row order; software versions; outcome and treatment models;
+target population; coding/scaling; penalties, pseudocounts, clipping and exclusions;
+matching/tie rules; and weight normalization. Compare intermediate fitted values,
+retained rows, weights and arm means as well as the final effect. Expected values
+must come from an independent reference run, not our own output snapshots.
+
+The [published IHDP notebook](https://www.pywhy.org/dowhy/v0.9.1/example_notebooks/dowhy_ihdp_data_example.html)
+and DoWhy's **v0.9.1 source** give the following specification audit. This is source
+inspection, not a claim that the stored notebook outputs have been rerun under a
+pinned environment; the notebook does not state its full dependency versions.
+
+| Component | What the reference implementation does |
+| --- | --- |
+| Outcome regression | Calls statsmodels `OLS(...).fit()`; no propensity pseudocounts or outcome penalty. [Source](https://raw.githubusercontent.com/py-why/dowhy/v0.9.1/dowhy/causal_estimators/linear_regression_estimator.py) |
+| Propensity fitting | Calls scikit-learn `LogisticRegression()` on covariates, not a joint-cell frequency table. No added pseudocounts; it inherits L2 regularization with `C=1`. [DoWhy source](https://raw.githubusercontent.com/py-why/dowhy/v0.9.1/dowhy/causal_estimators/propensity_score_estimator.py), [historical sklearn defaults](https://scikit-learn.org/1.1/modules/generated/sklearn.linear_model.LogisticRegression.html) |
+| Weighting | Clips propensities to [0.05, 0.95] by default. The inspected code subtracts arm means normalized by each arm's sum of weights. [Source](https://raw.githubusercontent.com/py-why/dowhy/v0.9.1/dowhy/causal_estimators/propensity_score_weighting_estimator.py) |
+| Stratification | The notebook explicitly requests 50 propensity-score strata and `clipping_threshold=5`. The inspected implementation retains a stratum only when **both arm counts exceed 5**, then averages over retained rows. These are propensity-score strata, not bins of all 25 covariates. [Source](https://raw.githubusercontent.com/py-why/dowhy/v0.9.1/dowhy/causal_estimators/propensity_score_stratification_estimator.py) |
+| Matching | One nearest neighbour in propensity score, with reuse of matches; ATE weights ATT and ATC by the actual treated/control sample sizes, not 50/50. [Source](https://raw.githubusercontent.com/py-why/dowhy/v0.9.1/dowhy/causal_estimators/propensity_score_matching_estimator.py) |
+
+Reproduce these choices explicitly when testing this reference. They do not change
+the app's agreed unsmoothed/unpenalized defaults. Audit other tutorial/book examples
+individually rather than assuming they share either set of defaults. The bundled
+IHDP values are rounded to four decimals, which must be distinguished from the
+original full-precision input when choosing numerical tolerances.
+
 ## Findings
 
 Append practitioner observations and distinguish focused numerical checks from
