@@ -22,6 +22,28 @@ First finding fixed: the generic observed comparison now uses original paired ro
 (IHDP +4.0211198, n=747); empirical generation samples rows uniformly. Continue
 checking these in the interface; details and limits are in the workshop findings.
 
+**Continue the IHDP implementation audit before choosing changes.** Record findings
+without treating them as instructions to immediately redesign or repair the app.
+
+- [ ] Fix the terminology in the **Output sidebar / causal-analysis results** after
+  the audit: distinguish causal assumptions and graphical identification from
+  adjustment-variable selection, the fitted estimating model, and estimator reliability.
+  Explain why adding covariate → treatment arrows can change the causal interpretation
+  without changing numerical estimates. Defer copy/layout changes for now.
+- [ ] Audit the **`Data_rows` causal-graph bug**. Confirmed: imported row-pairing edges
+  create the spurious path `treatment ← Data_rows → y_factual`. In a diagnostic run,
+  excluding these internal edges leaves zero open paths after adjusting for x1–x25;
+  with covariates pointing to both treatment and outcome, removing adjustment leaves
+  25 real backdoor paths. No fix applied yet.
+- [ ] Audit **unavailable oracle output** across panels: the effect is correctly
+  unavailable, but the chart and method table still show replay means 3.04 / 3.04.
+- [ ] Audit **estimator support and shared propensity calculations** with all 25
+  controls. Joint stratification retains only 24 of 747 rows in both-arm strata;
+  binned propensities also feed IPW, matching, AIPW and g-estimation (which reports
+  −3.28). Check target populations, reported arm means and diagnostics before
+  deciding on implementation changes. Matching regression's +3.92867 to the tutorial
+  does not validate the other methods or the causal assumptions.
+
 Potential work to assess during IHDP: connecting canvas
 models with causal-analysis models; consistent propensity estimates, weights and
 diagnostics; paired per-row effect evaluation. These are provisional priorities,
