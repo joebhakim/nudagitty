@@ -7,20 +7,29 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
-Use [Two thermometers — latent model workshop](docs/two-thermometers-workshop.md)
-as the active dogfooding fixture. Start from **New → Import data → Two thermometers**
-for sidebar marginal fitting: choose a law, fit and activate in one undoable step;
-replacement drafts preserve the active model and all observations. The next checkpoint
-adds one proposed latent and unestimated arrows. The bounded fitting flow now reviews explicit calibration and
-Normal laws, fits both readings jointly by marginal MLE, retains row-latent
-summaries, and activates model output without replacing observations.
+**Active dogfood: [IHDP](docs/ihdp-workshop.md), agreed 2026-11-06.** Start from
+**New → Import data → IHDP**. The practitioner will test the capability claims,
+find the actual controls and compare results. The workshop records the full audit,
+first walk and findings; “available” claims are source-inspection claims awaiting
+that exercise. Prioritize reported confusion and inconsistency over adding methods.
 
-**TODO: return to [Synthetic cars](docs/synthetic-cars-workshop.md)** after walking
-and refining the smaller example. Keep the cars fixture accessible, but defer its
-joint parent law, unrestricted loadings, and multi-outcome inference workflow.
-Next checks should connect the new marginal flow to conditional fitting, then exercise drawing/deleting
-arrows, changing latent roles, missing rows, and constraints that approach zero
-variance. General latent marginalization and identification checks remain deferred.
+Keep `mu0` and `mu1` as ordinary, selectable columns/nodes. Explain their benchmark
+meaning in descriptive copy; do not hide, disable or automatically exclude them.
+The workshop contains a suggested blurb. Further node/edge editor consistency work
+is parked while we dogfood other examples.
+
+Potential work to assess during IHDP: exact observed-row analysis; connecting canvas
+models with causal-analysis models; consistent propensity estimates, weights and
+diagnostics; paired per-row effect evaluation. These are provisional priorities,
+not a mandate to implement the whole capability table before the practitioner tries it.
+
+[Two thermometers](docs/two-thermometers-workshop.md) remains the smaller marginal
+and calibrated latent-fitting fixture. [Synthetic cars](docs/synthetic-cars-workshop.md)
+remains deferred, including its joint parent law, unrestricted loadings and
+multi-outcome workflow. General latent marginalization and identification checks
+also remain deferred.
+
+Other retained work:
 
 1. Enforce the agreed joint-source arrow rule: reject new generative arrows into active source members,
    including between members; continue allowing outgoing arrows into downstream SEM variables.
@@ -29,8 +38,8 @@ variance. General latent marginalization and identification checks remain deferr
    report generated samples, without presenting equation-only causal estimators as supported.
 3. Investigate bundle splitting separately: the existing 13.2 MB main bundle warning remains.
 
-Keep broader factor/inference expansion parked while the thermometer workflow is
-refined. Existing [distribution sources](docs/distribution-sources.md) remain supported.
+Keep broader factor/inference expansion parked during the IHDP walk. Existing
+[distribution sources](docs/distribution-sources.md) remain supported.
 
 ## Deferred ideas retained from historical notes
 

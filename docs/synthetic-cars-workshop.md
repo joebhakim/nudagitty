@@ -1,6 +1,7 @@
 # Synthetic cars: walking the model states
 
-**Deferred:** first refine [the two-thermometer workflow](two-thermometers-workshop.md).
+**Deferred:** [IHDP](ihdp-workshop.md) is the active dogfood; retain
+[two thermometers](two-thermometers-workshop.md) for smaller latent-model exercises.
 This larger fixture stays available, but its general latent fitting and joint-parent
 model workflow are TODO. The thermometer marginal MLE path does not fit this graph.
 

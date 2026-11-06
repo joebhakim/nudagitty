@@ -1,8 +1,10 @@
 # Two thermometers: from imported data to a latent model
 
 Open **Examples → ML / data science → Two thermometers — latent model workshop**,
-or `/examples/two-thermometers`. This is the active dogfooding example; the
-[larger cars example](synthetic-cars-workshop.md) is deferred.
+or `/examples/two-thermometers`. This remains the marginal and latent-model fixture;
+[IHDP](ihdp-workshop.md) is the active dogfood as of 2026-11-06. The
+[larger cars example](synthetic-cars-workshop.md) is deferred. The walkthrough below
+records the earlier workflow; some control labels and activation steps have since changed.
 
 ```text
           room temperature (latent)

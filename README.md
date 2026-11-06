@@ -52,6 +52,7 @@ To deploy the committed local checkout, run
 
 ## Current work
 
+- [IHDP dogfood: capability claims, steps and findings](docs/ihdp-workshop.md)
 - [Cleanup sequence and active backlog](ROLLING_TODOS.md)
 - [Distribution-source behavior and remaining product work](docs/distribution-sources.md)
 - [Current architecture and verification](docs/architecture.md)
