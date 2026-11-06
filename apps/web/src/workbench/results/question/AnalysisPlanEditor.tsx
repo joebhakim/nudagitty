@@ -188,6 +188,19 @@ export function AnalysisPlanEditor(props: {
         </div>
       )}
 
+      {props.plan.view.kind !== "instrumental" && normalizeVariableModel(props.graph.nodes.find(node => node.id === props.plan.treatments[0])?.variable).valueType === "binary" && (
+        <label className="analysis-instrument-picker analysis-propensity-setting">
+          <span>Propensity smoothing</span>
+          <input type="number" min="0" step="0.5" aria-label="Propensity smoothing pseudocount"
+            value={props.plan.propensityPseudocount ?? 0}
+            onChange={event => {
+              const value = Number(event.target.value);
+              if (Number.isFinite(value) && value >= 0) props.onChange({ ...props.plan, propensityPseudocount: value });
+            }} />
+          <small>Added count per arm in each covariate group. 0 = off.</small>
+        </label>
+      )}
+
       {props.plan.view.kind === "instrumental" && (
         <label className="analysis-instrument-picker">
           <span>Instrument</span>

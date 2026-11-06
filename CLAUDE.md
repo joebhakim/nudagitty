@@ -4,6 +4,17 @@ Keep iterations small enough for the user to dogfood quickly. Reuse existing edi
 model representations, and fitting paths. Avoid adding another abstraction or fixing
 adjacent issues unless the requested change needs it. Commit coherent checkpoints.
 
+## Statistical intent
+
+Run the analysis the practitioner specified. Smoothing, penalties/priors, clipping,
+trimming and changes of estimator or target population must be explicit choices;
+do not silently enable them to avoid an inconvenient result. Default smoothing
+and regularization to off unless they define the explicitly chosen method.
+Report nonidentifiability, separation, inadequate support and nonconvergence honestly.
+Numerically stable algorithms and convergence tolerances are fine when they preserve
+the specified objective; distinguish them from changes to the statistical analysis.
+Existing hidden defaults are audit items, not precedents to copy.
+
 ## Checks
 
 Choose the smallest check that answers a concrete question about the change.

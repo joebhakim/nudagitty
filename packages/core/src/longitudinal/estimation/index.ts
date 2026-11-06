@@ -3,7 +3,7 @@ import { predictLinear } from "../../stats/linalg";
 import type { LegacyGraphDocument } from "../../compatibility/types";
 import type { TreatmentStrategy } from "../metadata";
 import { simulateLongitudinalCohort, validateLongitudinalMetadata } from "../extract";
-import { assignedTreatmentValue, effectiveSampleSize, isUncensored } from "../internal";
+import { assignedTreatmentValue, binaryProbabilityTable, effectiveSampleSize, isUncensored, probabilityFromTable, treatmentHistory } from "../internal";
 import { evaluateTreatmentStrategy, summarizeStrategySupport } from "../survival";
 import type { GMethodEstimate, GMethodsComparison, GMethodsComparisonConfig, LongitudinalCohort, StrategyEvaluation } from "../types";
 import { aipwEstimate } from "./estimators/aipw";
@@ -42,6 +42,21 @@ export function compareLongitudinalGMethods(document: LegacyGraphDocument, confi
     matchingEstimate(cohort, config, leftStrategy, rightStrategy),
     aipwEstimate(cohort, config, leftStrategy, rightStrategy)
   ];
+  const propensityDiagnostics = config.treatmentVariables.flatMap((treatment, index) => {
+    const table = binaryProbabilityTable(cohort, treatment, 1,
+      treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates), config.propensityPseudocount);
+    const boundaryRows = cohort.rows.filter(row => {
+      const p = probabilityFromTable(table, row);
+      return p === 0 || p === 1;
+    }).length;
+    return [
+      `${treatment} propensity: joint covariate bins; added count ${config.propensityPseudocount ?? 0} per arm (${(config.propensityPseudocount ?? 0) === 0 ? "smoothing off" : "smoothing on"}).`,
+      ...(boundaryRows ? [`${boundaryRows} of ${cohort.rows.length} rows have estimated treatment probability 0 or 1. Their covariate groups lack both-arm support.`] : [])
+    ];
+  });
+  for (const estimate of estimates) {
+    if (["ipw", "matching", "aipw", "g_estimation"].includes(estimate.id)) estimate.diagnostics.push(...propensityDiagnostics);
+  }
   return {
     treatmentVariables: config.treatmentVariables,
     timeVaryingCovariates: config.timeVaryingCovariates,

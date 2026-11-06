@@ -31,7 +31,7 @@ export function aipwEstimate(cohort: LongitudinalCohort, config: GMethodsCompari
   const model = fitted.model;
   const propensityTables = config.treatmentVariables.map((treatment, index) => ({
     treatment,
-    table: binaryProbabilityTable(cohort, treatment, 1, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates))
+    table: binaryProbabilityTable(cohort, treatment, 1, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates), config.propensityPseudocount)
   }));
   const armEvaluation = (strategy: TreatmentStrategy): { mean: number | null; points: ArmPoint[] } => {
     let sum = 0;

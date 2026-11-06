@@ -37,6 +37,8 @@ export type AnalysisView =
 
 export interface AnalysisPlan extends AnalysisQuestion {
   outcomeModelSpec: OutcomeModelSpec;
+  /** Added count per binary probability-table outcome. Omitted/zero means no smoothing. */
+  propensityPseudocount?: number;
   view: AnalysisView;
 }
 
@@ -317,6 +319,8 @@ function normalizePlan(raw: unknown, graph: GraphModel): AnalysisPlan | null {
   return {
     ...question,
     outcomeModelSpec: reconcileAnalysisOutcomeModel(input.outcomeModelSpec ?? legacyEstimator, graph, question, covariates),
+    propensityPseudocount: typeof input.propensityPseudocount === "number" && Number.isFinite(input.propensityPseudocount) && input.propensityPseudocount >= 0
+      ? input.propensityPseudocount : 0,
     view
   };
 }
@@ -392,6 +396,7 @@ export function createDefaultAnalysisPlan(graph: GraphModel, question: AnalysisQ
   return {
     ...question,
     treatments: [...question.treatments],
+    propensityPseudocount: 0,
     outcomeModelSpec: createDefaultOutcomeModelSpec(graph, {
       exposure: question.treatments[0]!,
       outcome: question.outcome,

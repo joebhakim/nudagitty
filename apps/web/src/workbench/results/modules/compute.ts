@@ -31,7 +31,7 @@ export function computeWhatIfAdvancedOutput(context: OutputContext, moduleId: st
   // operations, then run the shared engine.
   const derivedSpec = deriveAdjustmentSpec(context.document);
   if (!derivedSpec) return null;
-  const spec = { ...derivedSpec, outcomeModelSpec: context.outcomeModelSpec };
+  const spec = { ...derivedSpec, outcomeModelSpec: context.outcomeModelSpec, propensityPseudocount: context.propensityPseudocount };
   const outcomeScale: WhatIfOutputScale = spec.outcomeScale;
   const outcomeNode = context.document.graph.nodes.find((node) => node.id === spec.outcome);
   const outcomeUnit = outcomeNode?.variable.unit ?? "";
@@ -95,6 +95,7 @@ export function summarizeSurvival(context: OutputContext, specId: string, compar
       timeVaryingCovariates: adjustmentSpec.covariates,
       outcome: adjustmentSpec.outcome,
       censoringVariables: adjustmentSpec.censoring,
+      propensityPseudocount: adjustmentSpec.propensityPseudocount,
       strategies: adjustmentSpec.strategies
     }, adjustmentSpec.strategies);
     curvesByMethod.naive = observed.naive.map(wrap);

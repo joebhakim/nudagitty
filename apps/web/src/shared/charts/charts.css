@@ -203,6 +203,9 @@
 .analysis-control-picker button { padding: 3px 7px; background: #fff; color: #52606a; font-size: 11px; }
 .analysis-control-picker button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .analysis-instrument-picker select { min-height: 28px; font-size: 11px; }
+.analysis-propensity-setting { display: grid; grid-template-columns: minmax(0, 1fr) 64px; }
+.analysis-propensity-setting input { min-width: 0; width: 100%; min-height: 28px; font-size: 11px; }
+.analysis-propensity-setting small { grid-column: 1 / -1; font-weight: 400; }
 .analysis-plan-warning { margin: 0; color: #9c3a2e; font-size: 11px; line-height: 15px; }
 
 .analysis-covariate-representation {

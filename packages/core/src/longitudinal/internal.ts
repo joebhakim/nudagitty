@@ -15,15 +15,16 @@ interface BinaryProbabilityTable {
   fallback: number;
 }
 
-export function binaryProbabilityTable(cohort: LongitudinalCohort, treatment: string, value: number, history: string[]): BinaryProbabilityTable {
+export function binaryProbabilityTable(cohort: LongitudinalCohort, treatment: string, value: number, history: string[], pseudocount = 0): BinaryProbabilityTable {
+  if (!Number.isFinite(pseudocount) || pseudocount < 0) throw new Error("Probability pseudocount must be finite and nonnegative.");
   const binners = buildBinners(cohort, history);
   const counts = new Map<string, { numerator: number; denominator: number }>();
-  let fallbackNumerator = 0.5;
-  let fallbackDenominator = 1;
+  let fallbackNumerator = pseudocount;
+  let fallbackDenominator = 2 * pseudocount;
   const target = asBinary(value);
   for (const row of cohort.rows) {
     const key = keyFromBinners(row, history, binners);
-    const count = counts.get(key) ?? { numerator: 0.5, denominator: 1 };
+    const count = counts.get(key) ?? { numerator: pseudocount, denominator: 2 * pseudocount };
     count.denominator += 1;
     fallbackDenominator += 1;
     if (asBinary(row[treatment]) === target) {

@@ -25,6 +25,20 @@ checking these in the interface; details and limits are in the workshop findings
 **Continue the IHDP implementation audit before choosing changes.** Record findings
 without treating them as instructions to immediately redesign or repair the app.
 
+- **Statistical design principle:** preserve the practitioner's specified analysis.
+  Smoothing, regularization, probability/weight clipping, trimming, dropping unsupported
+  groups and estimator substitution must be explicit; no automatic repairs that change
+  the analysis. Ordinary numerical stabilization that preserves the objective is distinct.
+- [x] Make propensity-table smoothing explicit and default off. The pair-level added
+  count is persisted, used by the comparison and overlap diagnostics, and defaults to 0
+  for new and previously implicit settings. An explicit 0.5 reproduces the prior smoothing.
+  Undefined g-estimation reports unavailable rather than returning zero; method details
+  expose the actual diagnostics and a selected unavailable method is not silently replaced.
+- [ ] Audit remaining hidden corrections: IPW/survival weight caps (50), probability
+  floors (including AIPW's 0.02), dropped strata, unmatched/matching targets, numerical
+  rank/convergence handling and any fallback estimators. Check whether solver damping
+  preserves the objective before treating it as regularization. Smoothing-off does not
+  claim these other paths have been corrected.
 - [ ] Fix the terminology in the **Output sidebar / causal-analysis results** after
   the audit: distinguish causal assumptions and graphical identification from
   adjustment-variable selection, the fitted estimating model, and estimator reliability.

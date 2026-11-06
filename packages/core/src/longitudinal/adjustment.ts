@@ -90,6 +90,7 @@ export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan
     outcome: plan.outcome,
     covariates: covariateIds,
     standardize: plan.view.kind === "adjusted",
+    propensityPseudocount: plan.propensityPseudocount ?? 0,
     outcomeModelSpec: reconcileAnalysisOutcomeModel(plan.outcomeModelSpec, document.graph, plan, covariates)
   };
 }
@@ -104,6 +105,7 @@ export function analyzeAdjustment(document: LegacyGraphDocument, spec: Adjustmen
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
     outcomeModel: spec.outcomeModel,
+    propensityPseudocount: spec.propensityPseudocount,
     outcomeModelSpec: spec.outcomeModelSpec
   }, cohort);
 }
@@ -114,7 +116,7 @@ export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: 
   if (observedCohort && [treatment, ...config.timeVaryingCovariates].some(id => !observedCohort.result.nodeStates[id])) return null;
   const cohort = observedCohort ?? simulateLongitudinalCohort(document);
   const [left, right] = config.strategies;
-  const table = binaryProbabilityTable(cohort, treatment, 1, config.timeVaryingCovariates);
+  const table = binaryProbabilityTable(cohort, treatment, 1, config.timeVaryingCovariates, config.propensityPseudocount);
   const treated: number[] = [];
   const control: number[] = [];
   for (const row of cohort.rows) {
@@ -137,7 +139,7 @@ export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: 
     minPropensity: Math.min(...all),
     maxControlWeight: Math.max(...controlWeights),
     commonSupportShare: inSupport / all.length,
-    propensityModel: `bin-based stratification on ${config.timeVaryingCovariates.length} covariate${config.timeVaryingCovariates.length === 1 ? "" : "s"} (the matching/IPW estimators' own model)`
+    propensityModel: `bin-based stratification on ${config.timeVaryingCovariates.length} covariate${config.timeVaryingCovariates.length === 1 ? "" : "s"}; pseudocount ${config.propensityPseudocount ?? 0} per arm (the matching/IPW estimators' own model)`
   };
 }
 
@@ -151,6 +153,7 @@ export function adjustmentOverlap(document: LegacyGraphDocument, spec: Adjustmen
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
     outcomeModel: spec.outcomeModel,
+    propensityPseudocount: spec.propensityPseudocount,
     outcomeModelSpec: spec.outcomeModelSpec
   }, cohort);
 }

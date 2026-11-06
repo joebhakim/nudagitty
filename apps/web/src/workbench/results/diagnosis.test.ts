@@ -1,5 +1,5 @@
 import {
-  addEdge, addNode, analyzeAdjustment, analyzeGraph, analyzeQuestionSpace, applyDgpCommand,
+  addEdge, addNode, adjustmentOverlap, analyzeAdjustment, analyzeGraph, analyzeQuestionSpace, applyDgpCommand,
   causalGraphProjection, cohortFromSimulationResult, createDefaultAnalysisPlan, createNode,
   deriveAdjustmentSpec, deriveAdjustmentSpecFromPlan, documentFromDataFrameV3, hydrateModelDocument,
   legacyComputationDocument, legacyExampleDocument, observedAnalysisSample, parseCsvToDataFrame,
@@ -83,6 +83,21 @@ it("identifies adjusted IHDP without treating row pairing as confounding, includ
     const comparison = analyzeAdjustment(document, deriveAdjustmentSpecFromPlan(document, plan)!, cohortFromSimulationResult(sample))!;
     expect(comparison.estimates.find(item => item.id === "naive")!.estimate).toBeCloseTo(4.0211197948, 8);
     expect(comparison.estimates.find(item => item.id === "outcome_regression")!.estimate).toBeCloseTo(3.9286719268, 8);
+    if (intent === restored) {
+      const cohort = cohortFromSimulationResult(sample);
+      const explicit = deriveAdjustmentSpecFromPlan(document, { ...plan, propensityPseudocount: 0.5 })!;
+      const smoothed = analyzeAdjustment(document, explicit, cohort)!;
+      const oldEstimates = { ipw: 4.0397634146, matching: 4.4386363576, aipw: 3.9278016324, g_estimation: -3.2802366048 };
+      for (const [id, expected] of Object.entries(oldEstimates)) {
+        expect(smoothed.estimates.find(item => item.id === id)!.estimate).toBeCloseTo(expected, 8);
+      }
+      const rawOverlap = adjustmentOverlap(document, deriveAdjustmentSpecFromPlan(document, plan)!, cohort)!;
+      const smoothOverlap = adjustmentOverlap(document, explicit, cohort)!;
+      const boundary = (values: number[]) => values.filter(p => p === 0 || p === 1).length;
+      expect(boundary([...rawOverlap.treatedPropensities, ...rawOverlap.controlPropensities])).toBe(723);
+      expect(boundary([...smoothOverlap.treatedPropensities, ...smoothOverlap.controlPropensities])).toBe(0);
+      expect(comparison.estimates.find(item => item.id === "ipw")!.diagnostics.join(" ")).toContain("smoothing off");
+    }
     const output = computeStructuralDiagnosis({ document, analysis: report, simulation: sample, sampleSource: "observed" })!;
     expect(output.badge).toBe("identified");
   }

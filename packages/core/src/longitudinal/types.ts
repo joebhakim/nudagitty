@@ -72,6 +72,8 @@ export interface GMethodsComparisonConfig {
   strategyIds?: [string, string];
   strategies?: [TreatmentStrategy, TreatmentStrategy];
   stabilizedWeights?: boolean;
+  /** Explicit pseudocount per binary outcome; default 0 (unsmoothed proportions). */
+  propensityPseudocount?: number;
   censoringVariables?: string[];
   outcomeScale?: "risk" | "mean";
   covariateBasis?: CovariateBasis;
@@ -152,6 +154,7 @@ export interface MethodSurvivalCurve {
 // from the graph's roles + longitudinal metadata (NOT from hard-coded per-example
 // config), and analyzeAdjustment runs the same g-methods engine for all of them.
 export interface AdjustmentSpec {
+  propensityPseudocount?: number;
   treatments: string[];
   covariates: string[];
   outcome: string;

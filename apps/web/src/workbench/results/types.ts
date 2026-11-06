@@ -13,6 +13,7 @@ export interface OutputContext {
   sampleSource?: "observed" | "simulated";
   unselectedObservations?: SimulationResult;
   outcomeModelSpec?: OutcomeModelSpec;
+  propensityPseudocount?: number;
 }
 
 export interface CompletedOutputModule<Result> {

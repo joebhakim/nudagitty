@@ -357,8 +357,9 @@ export function App() {
     simulation: analysisSample,
     sampleSource: observedSample ? "observed" : "simulated",
     unselectedObservations,
-    outcomeModelSpec
-  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec]);
+    outcomeModelSpec,
+    propensityPseudocount: focusedPlan.propensityPseudocount
+  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec, focusedPlan.propensityPseudocount]);
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
   const distributions = useMemo(() => nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext), [simulationAuthoringDocument, simulation, simulationPending, distributionContext]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);

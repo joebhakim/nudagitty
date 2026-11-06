@@ -8,7 +8,7 @@ export function matchingEstimate(cohort: LongitudinalCohort, config: GMethodsCom
   if (covariates.length === 0 || config.treatmentVariables.length === 0) {
     return emptyEstimate("matching", "Propensity-score matching", left, right, "Needs a treatment and at least one covariate.");
   }
-  const tables = config.treatmentVariables.map((treatment) => binaryProbabilityTable(cohort, treatment, 1, covariates));
+  const tables = config.treatmentVariables.map((treatment) => binaryProbabilityTable(cohort, treatment, 1, covariates, config.propensityPseudocount));
   const score = (row: Record<string, number>): number => {
     let probability = 1;
     for (let i = 0; i < config.treatmentVariables.length; i += 1) {

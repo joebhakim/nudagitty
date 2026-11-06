@@ -30,16 +30,16 @@ import type {
 function strategyIpwRowWeights(cohort: LongitudinalCohort, config: GMethodsComparisonConfig, strategy: TreatmentStrategy): number[] {
   const treatmentTables = config.treatmentVariables.map((treatment, index) => ({
     denominatorByValue: {
-      0: binaryProbabilityTable(cohort, treatment, 0, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates)),
-      1: binaryProbabilityTable(cohort, treatment, 1, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates))
+      0: binaryProbabilityTable(cohort, treatment, 0, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates), config.propensityPseudocount),
+      1: binaryProbabilityTable(cohort, treatment, 1, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates), config.propensityPseudocount)
     },
     numeratorByValue: {
-      0: binaryProbabilityTable(cohort, treatment, 0, config.treatmentVariables.slice(0, index)),
-      1: binaryProbabilityTable(cohort, treatment, 1, config.treatmentVariables.slice(0, index))
+      0: binaryProbabilityTable(cohort, treatment, 0, config.treatmentVariables.slice(0, index), config.propensityPseudocount),
+      1: binaryProbabilityTable(cohort, treatment, 1, config.treatmentVariables.slice(0, index), config.propensityPseudocount)
     },
     treatment
   }));
-  const censoringTables = (config.censoringVariables ?? []).map((censoring, index) => binaryProbabilityTable(cohort, censoring, 0, [...config.treatmentVariables.slice(0, Math.min(index + 1, config.treatmentVariables.length)), ...config.timeVaryingCovariates]));
+  const censoringTables = (config.censoringVariables ?? []).map((censoring, index) => binaryProbabilityTable(cohort, censoring, 0, [...config.treatmentVariables.slice(0, Math.min(index + 1, config.treatmentVariables.length)), ...config.timeVaryingCovariates], config.propensityPseudocount));
   const weights = new Array<number>(cohort.rows.length).fill(0);
   for (let i = 0; i < cohort.rows.length; i += 1) {
     const row = cohort.rows[i]!;

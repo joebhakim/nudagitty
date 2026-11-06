@@ -1,7 +1,7 @@
 import type { TreatmentStrategy } from "../../metadata";
 import type { GMethodEstimate, GMethodsComparisonConfig, LongitudinalCohort } from "../../types";
 import { asBinary, assignedTreatmentValue, binaryProbabilityTable, probabilityFromTable, treatmentHistory } from "../../internal";
-import { armSummary, emptyArms, roundForDiagnostic, weightedOutcomeMean } from "../shared";
+import { armSummary, emptyArms, emptyEstimate, roundForDiagnostic, weightedOutcomeMean } from "../shared";
 
 export function gEstimationEstimate(cohort: LongitudinalCohort, config: GMethodsComparisonConfig, left: TreatmentStrategy, right: TreatmentStrategy): GMethodEstimate {
   if (config.treatmentVariables.length === 0) {
@@ -20,7 +20,9 @@ export function gEstimationEstimate(cohort: LongitudinalCohort, config: GMethods
   for (let index = config.treatmentVariables.length - 1; index >= 0; index -= 1) {
     const treatment = config.treatmentVariables[index]!;
     const history = treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates);
-    const psi = residualizedTreatmentCoefficient(currentCohort, blippedOutcome, treatment, history);
+    const psi = residualizedTreatmentCoefficient(currentCohort, blippedOutcome, treatment, history, config.propensityPseudocount);
+    if (psi === null) return emptyEstimate("g_estimation", "Additive g-estimation", left, right,
+      `G-estimation is undefined: no residual treatment variation for ${treatment} under the selected propensity model.`);
     psis.set(treatment, psi);
     const nextOutcome = `__blipped_${treatment}`;
     currentCohort = {
@@ -49,11 +51,11 @@ export function gEstimationEstimate(cohort: LongitudinalCohort, config: GMethods
   };
 }
 
-function residualizedTreatmentCoefficient(cohort: LongitudinalCohort, outcome: string, treatment: string, history: string[]): number {
+function residualizedTreatmentCoefficient(cohort: LongitudinalCohort, outcome: string, treatment: string, history: string[], pseudocount = 0): number | null {
   const residuals: number[] = [];
   const outcomes: number[] = [];
   const treatments: number[] = [];
-  const probabilities = binaryProbabilityTable(cohort, treatment, 1, history);
+  const probabilities = binaryProbabilityTable(cohort, treatment, 1, history, pseudocount);
   for (const row of cohort.rows) {
     const treatmentValue = asBinary(row[treatment]);
     const predicted = probabilityFromTable(probabilities, row);
@@ -70,7 +72,7 @@ function residualizedTreatmentCoefficient(cohort: LongitudinalCohort, outcome: s
     numerator += residual * (outcomes[index] ?? 0);
     denominator += residual * (treatments[index] ?? 0);
   }
-  return Math.abs(denominator) > 1e-9 ? numerator / denominator : 0;
+  return Math.abs(denominator) > 1e-9 ? numerator / denominator : null;
 }
 
 function weightedStrategyAssignmentDifference(cohort: LongitudinalCohort, treatmentVariables: string[], left: TreatmentStrategy, right: TreatmentStrategy, psis: Map<string, number>): number {

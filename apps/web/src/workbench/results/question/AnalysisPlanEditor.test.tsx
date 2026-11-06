@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createDefaultAnalysisPlan, createNode } from "@nudagitty/core";
+import { createDefaultAnalysisPlan, createNode, normalizeVariableModel } from "@nudagitty/core";
 import { AnalysisPlanEditor, AnalysisQuestionEditor } from "./AnalysisPlanEditor";
 
 const graph = {
@@ -16,8 +16,10 @@ const graph = {
 
 describe("AnalysisPlanEditor", () => {
   it("puts pair-level analysis modes beside the output and excludes endpoints and latent controls", () => {
+    const binaryGraph = { ...graph, nodes: graph.nodes.map(node => node.id === "X"
+      ? { ...node, variable: normalizeVariableModel({ ...node.variable, valueType: "binary" }) } : node) };
     const html = renderToStaticMarkup(<AnalysisPlanEditor
-      graph={graph}
+      graph={binaryGraph}
       plan={createDefaultAnalysisPlan(graph, { treatments: ["X"], outcome: "Y" }, {
           kind: "adjusted",
           covariates: [{ nodeId: "C", encoding: { kind: "native" } }]
@@ -31,6 +33,8 @@ describe("AnalysisPlanEditor", () => {
     expect(html).not.toContain(">X</button>");
     expect(html).not.toContain(">Y</button>");
     expect(html).not.toContain(">U</button>");
+    expect(html).toContain('aria-label="Propensity smoothing pseudocount" value="0"');
+    expect(html).toContain("0 = off.");
   });
 
   it("renders the active exposure-outcome pair and its plan as one output-level control", () => {

@@ -23,17 +23,17 @@ function weightedIpwArm(cohort: LongitudinalCohort, config: GMethodsComparisonCo
   })).map((spec) => ({
     ...spec,
     denominatorByValue: {
-      0: binaryProbabilityTable(cohort, spec.treatment, 0, spec.denominatorHistory),
-      1: binaryProbabilityTable(cohort, spec.treatment, 1, spec.denominatorHistory)
+      0: binaryProbabilityTable(cohort, spec.treatment, 0, spec.denominatorHistory, config.propensityPseudocount),
+      1: binaryProbabilityTable(cohort, spec.treatment, 1, spec.denominatorHistory, config.propensityPseudocount)
     },
     numeratorByValue: {
-      0: binaryProbabilityTable(cohort, spec.treatment, 0, spec.priorTreatments),
-      1: binaryProbabilityTable(cohort, spec.treatment, 1, spec.priorTreatments)
+      0: binaryProbabilityTable(cohort, spec.treatment, 0, spec.priorTreatments, config.propensityPseudocount),
+      1: binaryProbabilityTable(cohort, spec.treatment, 1, spec.priorTreatments, config.propensityPseudocount)
     }
   }));
   const censoringTables = (config.censoringVariables ?? []).map((censoring, index) => ({
     censoring,
-    denominator: binaryProbabilityTable(cohort, censoring, 0, [...config.treatmentVariables.slice(0, Math.min(index + 1, config.treatmentVariables.length)), ...config.timeVaryingCovariates])
+    denominator: binaryProbabilityTable(cohort, censoring, 0, [...config.treatmentVariables.slice(0, Math.min(index + 1, config.treatmentVariables.length)), ...config.timeVaryingCovariates], config.propensityPseudocount)
   }));
   const useStabilized = config.stabilizedWeights !== false;
   let numerator = 0;

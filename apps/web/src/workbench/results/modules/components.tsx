@@ -589,19 +589,18 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
   // Units go in the column headers, not redundantly in every cell (risk shows % inline, so no
   // suffix there).
   const unitSuffix = outcomeScale === "mean" && outcomeUnit ? ` (${outcomeUnit})` : "";
-  const available = comparison.estimates.filter((estimate) => estimate.estimate !== null);
   // Controlled (parent owns the selection, so the metric tile + curve stay in sync) or
   // self-managed (classic examples that render the panel standalone).
   const [internalPrimary, setInternalPrimary] = useState<GMethodEstimate["id"]>(() => defaultPrimaryMethod(comparison));
   const primaryId = props.primaryId ?? internalPrimary;
   const setPrimaryId = props.onPrimaryChange ?? setInternalPrimary;
-  const primary = comparison.estimates.find((estimate) => estimate.id === primaryId && estimate.estimate !== null) ?? available[0] ?? null;
+  const primary = comparison.estimates.find((estimate) => estimate.id === primaryId) ?? null;
   // Per-method expandable detail (the redesign): each row opens to its plain explanation, the
   // variables it uses, its formula, and a slot for the prediction/performance viz (step 3).
   const [openId, setOpenId] = useState<GMethodEstimate["id"] | null>(null);
   // The chosen method's own graph belongs in this panel — but only when it's a from-data estimator;
   // when the chosen method IS the naive/oracle, that graph already lives in the observed/re-simulated panel.
-  const showChosenGraph = primary !== null && primary.id !== "naive" && primary.id !== "g_formula";
+  const showChosenGraph = primary !== null && primary.estimate !== null && primary.id !== "naive" && primary.id !== "g_formula";
   const treatmentId = props.treatmentId ?? comparison.treatmentVariables[0] ?? "X";
   const identified = props.identified !== false;
   return (
@@ -634,6 +633,7 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
           </div>
           <div className="methods-primary-headline">
             <strong className={estimateToneClass(primary.estimate)}>{formatOutcomeDifference(primary.estimate, outcomeScale, outcomeUnit)}</strong>
+            {primary.estimate === null && <span>{primary.diagnostics[0]}</span>}
             <span>{comparison.strategies[0].label} vs {comparison.strategies[1].label}{identified ? "" : " · adjusted association, not an identified causal effect"}</span>
           </div>
         </div>
@@ -685,6 +685,7 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
                   <tr className="what-if-method-detail">
                     <td colSpan={4}>
                       <p>{glossary.plain}</p>
+                      {estimate.diagnostics.map((message, index) => <p key={index}>{message}</p>)}
                       <dl>
                         <div><dt>uses</dt><dd>{uses}</dd></div>
                         <div><dt>formula</dt><dd><code>{glossary.formula}</code></dd></div>

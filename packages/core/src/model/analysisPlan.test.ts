@@ -62,6 +62,12 @@ describe("analysis intent", () => {
     const crude = withAnalysisPlan(adjusted, createDefaultAnalysisPlan(model, question));
     expect(crude.plans).toHaveLength(1);
     expect(crude.plans[0]?.view.kind).toBe("crude");
+    expect(crude.plans[0]?.propensityPseudocount).toBe(0);
+    const explicit = withAnalysisPlan(intent, { ...adjustedPlan, propensityPseudocount: 0.5 });
+    expect(normalizeAnalysisIntent(JSON.parse(JSON.stringify(explicit)), model).plans[0]?.propensityPseudocount).toBe(0.5);
+    const implicit = { ...adjustedPlan };
+    delete implicit.propensityPseudocount;
+    expect(normalizeAnalysisIntent(withAnalysisPlan(intent, implicit), model).plans[0]?.propensityPseudocount).toBe(0);
   });
 
   it("rejects endpoints and latent nodes as empirical controls", () => {
