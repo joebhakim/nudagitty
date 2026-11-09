@@ -10,6 +10,7 @@ export const VERIFIED_EXAMPLE_IDS: readonly string[] = [
   // once Severity is adjusted. The canonical confounding example, with a single right answer.
   "simpson-severity",
   "two-thermometers",
+  "friedman-1",
   "synthetic-cars",
   // Collider hook (restaurant food vs service): independent in the population, a manufactured
   // negative correlation among the "worth visiting" sample. The launch-anchor demo — toggle the

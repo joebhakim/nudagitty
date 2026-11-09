@@ -34,6 +34,7 @@ export function evaluateExpression(expression: Expression, context: EvaluationCo
     case "log1p": return Math.log1p(evaluateExpression(expression.value, context));
     case "sqrt": return Math.sqrt(evaluateExpression(expression.value, context));
     case "abs": return Math.abs(evaluateExpression(expression.value, context));
+    case "sin": return Math.sin(evaluateExpression(expression.value, context));
     case "sigmoid": return sigmoid(evaluateExpression(expression.value, context));
     case "softplus": return softplus(evaluateExpression(expression.value, context));
   }

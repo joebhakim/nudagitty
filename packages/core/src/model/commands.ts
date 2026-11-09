@@ -693,6 +693,10 @@ function replaceGraphIntent(document: ModelDocument, graph: GraphModel): void {
     model.relations = Object.fromEntries(Object.entries(model.relations ?? {})
       .filter(([edgeId, relation]) => nextEdges.has(edgeId) && factorIds.has(relation.factorId) &&
         nextNodes.has(relation.sourceNodeId) && nextNodes.has(relation.targetNodeId)));
+    for (const factor of Object.values(model.factors)) {
+      if (factor.jointTerms) factor.jointTerms = factor.jointTerms.filter(term => term.sourceNodeIds.every(source =>
+        nextNodes.has(source) && nextEdges.has(edgeId(source, factor.nodeId, "directed"))));
+    }
     installStatisticalModel(document, materializeStatisticalModel(model), previousStatisticalModel);
   }
   if (previousNodes.size !== nextNodes.size || previousEdges.size !== nextEdges.size ||

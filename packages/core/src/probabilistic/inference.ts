@@ -1,4 +1,5 @@
 import { gaussianMeasurementLikelihood } from "./gaussianMeasurement";
+import { gaussianRegressionMle } from "./gaussianRegression";
 import { compileProbabilisticModel } from "./compiler";
 import type { CompiledProbabilisticModel } from "./compiler";
 import { createRandomSource, fingerprint, mean, quantile, sampleVariance } from "./math";
@@ -470,7 +471,10 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
     const includePrior = request.plan.method === "map";
     const optimizerModel = marginal ? { ...compiled, logLikelihood: marginal.logLikelihood,
       logJoint: (parameters: Record<string, number[]>) => marginal.logLikelihood(parameters) + compiled.logPrior(parameters) } : compiled;
-    const optimized = optimize(optimizerModel, request.plan, includePrior);
+    const exact = !includePrior && !marginal ? gaussianRegressionMle(request.model, request.data) : null;
+    const optimized = exact
+      ? { point: compiled.unconstrain(exact), value: -compiled.logLikelihood(exact), iterations: 0, converged: true }
+      : optimize(optimizerModel, request.plan, includePrior);
     point = compiled.constrain(optimized.point);
     estimates = optimizerEstimates(optimizerModel, optimized, includePrior);
     if (marginal) {

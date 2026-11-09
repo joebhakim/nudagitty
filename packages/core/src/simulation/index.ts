@@ -11,3 +11,4 @@ export { empiricalDistribution, emptyEmpiricalDistribution, simulateEmpiricalDis
 export type { EmpiricalSimulation } from "./empirical";
 export * from "./interpreter";
 export * from "./math";
+export * from "./referenceDgp";

@@ -1,10 +1,12 @@
 import type { DistributionSpec, Expression, ParameterSpec } from "../probabilistic/types";
 import type { GraphModel } from "../graph/types";
+import { edgeId } from "../graph/index";
 import type {
   LinearResponseFactorIntent,
   NormalMixtureFactorIntent,
   StatisticalFactorIntent,
   StatisticalModelIntent,
+  StatisticalJointTermIntent,
   StatisticalRelationIntent,
   StatisticalResponseFamily
 } from "./types";
@@ -25,6 +27,9 @@ function centeredVariable(sourceNodeId: string, center: number): Expression {
 
 function relationExpression(relation: StatisticalRelationIntent): Expression {
   const centered = centeredVariable(relation.sourceNodeId, relation.basis.center);
+  if (relation.basis.kind === "square") return {
+    kind: "multiply", values: [parameter(relation.coefficientParameterIds[0]!), { kind: "power", left: centered, right: constant(2) }]
+  };
   if (relation.basis.kind === "quadratic") {
     return {
       kind: "add",
@@ -41,6 +46,29 @@ function relationExpression(relation: StatisticalRelationIntent): Expression {
     };
   }
   return { kind: "multiply", values: [parameter(relation.coefficientParameterIds[0]!), centered] };
+}
+
+export function jointTermExpression(term: StatisticalJointTermIntent): Expression {
+  const product: Expression = { kind: "multiply", values: term.sourceNodeIds.map(variable) };
+  const value: Expression = term.form === "sine_product"
+    ? { kind: "sin", value: { kind: "multiply", values: [constant(Math.PI), product] } }
+    : product;
+  return { kind: "multiply", values: [parameter(term.coefficientParameterId), value] };
+}
+
+export function setStatisticalJointTerm(input: StatisticalModelIntent, factorId: string, term: StatisticalJointTermIntent): StatisticalModelIntent {
+  if (term.sourceNodeIds.length < 2 || new Set(term.sourceNodeIds).size !== term.sourceNodeIds.length) {
+    throw new Error("A joint contribution needs at least two different parents.");
+  }
+  const model = structuredClone(input);
+  const factor = model.factors[factorId];
+  if (factor?.form?.kind !== "linear_response") throw new Error("Choose a response model before adding a joint contribution.");
+  if (term.sourceNodeIds.includes(factor.nodeId)) throw new Error("A variable cannot be its own parent.");
+  factor.jointTerms = [...(factor.jointTerms ?? []).filter(t => t.id !== term.id), term];
+  if (!model.parameters.some(p => p.id === term.coefficientParameterId)) model.parameters.push({
+    id: term.coefficientParameterId, label: `${term.sourceNodeIds.join(" × ")} coefficient`, domain: { kind: "real" }, initial: 0
+  });
+  return materializeStatisticalModel(model);
 }
 
 function factorRelations(model: StatisticalModelIntent, factor: StatisticalFactorIntent): StatisticalRelationIntent[] {
@@ -114,13 +142,14 @@ export function materializeStatisticalModel(input: StatisticalModelIntent): Stat
   for (const factor of Object.values(model.factors)) {
     if (!factor.form) continue;
     const relations = factorRelations(model, factor);
-    factor.relationIds = relations.map((relation) => relation.edgeId);
-    factor.conditionalOn = relations.map((relation) => relation.sourceNodeId);
+    const jointTerms = factor.jointTerms ?? [];
+    factor.conditionalOn = [...new Set([...relations.map(r => r.sourceNodeId), ...jointTerms.flatMap(t => t.sourceNodeIds)])];
+    factor.relationIds = [...new Set([...relations.map(r => r.edgeId), ...jointTerms.flatMap(t => t.sourceNodeIds.map(id => edgeId(id, factor.nodeId, "directed")))])];
     if (factor.form.kind === "normal_mixture") {
       factor.distribution = mixtureDistribution(factor.form);
       continue;
     }
-    const etaTerms: Expression[] = [parameter(factor.form.interceptParameterId), ...relations.map(relationExpression)];
+    const etaTerms: Expression[] = [parameter(factor.form.interceptParameterId), ...relations.map(relationExpression), ...jointTerms.map(jointTermExpression)];
     const eta: Expression = etaTerms.length === 1 ? etaTerms[0]! : { kind: "add", values: etaTerms };
     factor.distribution = responseDistribution(factor.form, eta);
   }
@@ -308,7 +337,7 @@ export function replaceStatisticalFactorFamily(
   if (!factor) throw new Error(`Variable ${nodeId} has no probability factor.`);
   const relations = factorRelations(model, factor);
   if (family === "normal_mixture") {
-    if (relations.length > 0) throw new Error("A marginal Normal mixture cannot retain incoming predictor terms.");
+    if (relations.length > 0 || factor.jointTerms?.length) throw new Error("A marginal Normal mixture cannot retain incoming predictor terms.");
     const mean = defaults.mean ?? 0;
     const sd = Math.max(0.001, defaults.sd ?? 1);
     const weightParameterId = `factor:${nodeId}:mixture-weight`;

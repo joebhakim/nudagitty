@@ -25,7 +25,7 @@ export type Expression =
   | { kind: "variable"; variableId: string }
   | { kind: "add" | "multiply"; values: Expression[] }
   | { kind: "subtract" | "divide" | "power"; left: Expression; right: Expression }
-  | { kind: "negate" | "exp" | "log" | "log1p" | "sqrt" | "abs" | "sigmoid" | "softplus"; value: Expression };
+  | { kind: "negate" | "exp" | "log" | "log1p" | "sqrt" | "abs" | "sin" | "sigmoid" | "softplus"; value: Expression };
 
 export type DistributionSpec =
   | { family: "normal"; location: Expression; scale: Expression }
