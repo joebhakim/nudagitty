@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 test("fresh IHDP import shows the question prompt, then the observed comparison", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/workbench");
   await page.getByRole("button", { name: "New", exact: true }).click();
@@ -16,6 +17,58 @@ test("fresh IHDP import shows the question prompt, then the observed comparison"
   await expect(page.locator(".completed-metric-grid")).toContainText("+4.02");
   await expect(page.locator(".completed-metric-grid")).toContainText("747 observed rows");
   await expect(page.getByText("crude contrast", { exact: true })).toBeInViewport();
+
+  // The fully adjusted state must fit the sidebar, including at a generous desktop size.
+  const { addEdge, applyDgpCommand, createDefaultAnalysisPlan } = await import("../../../packages/core/src/index");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!));
+  const controls = Array.from({ length: 25 }, (_, index) => `x${index + 1}`);
+  let graph = addEdge(saved.document.graph, "treatment", "y_factual", "directed");
+  for (const id of controls) graph = addEdge(addEdge(graph, id, "treatment", "directed"), id, "y_factual", "directed");
+  const updated = applyDgpCommand(saved.document, { kind: "replace_graph", graph });
+  if (!updated.ok) throw new Error(updated.conflict.message);
+  updated.document.analysis.plans = [createDefaultAnalysisPlan(graph, { treatments: ["treatment"], outcome: "y_factual" }, {
+    kind: "adjusted", covariates: controls.map(nodeId => ({ nodeId, encoding: { kind: "native" } }))
+  })];
+  saved.document = updated.document;
+  await page.evaluate(value => localStorage.setItem("nudagitty.workspace.v1", JSON.stringify(value)), saved);
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.reload();
+  const choices = page.locator(".analysis-covariate-grid");
+  await expect(choices.getByRole("button", { pressed: true })).toHaveCount(25);
+  await expect(page.locator(".analysis-control-heading")).toContainText("25 selected");
+  const picker = page.locator(".analysis-control-picker");
+  const sidebar = page.locator(".outputs-panel");
+  const bounds = (await sidebar.boundingBox())!;
+  const question = (await page.locator(".analysis-question-editor").boundingBox())!;
+  expect(question.x + question.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+  expect((await picker.boundingBox())!.height).toBeLessThan(300);
+  await sidebar.screenshot({ path: test.info().outputPath("ihdp-sidebar-compact.png") });
+
+  // Retain both selection and representation editing without an inner scroll area.
+  await choices.getByRole("button", { name: "x25", exact: true }).click();
+  await expect(page.locator(".analysis-control-heading")).toContainText("24 selected");
+  await choices.getByRole("button", { name: "x25", exact: true }).click();
+  await page.getByLabel("x1 representation", { exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Bins", exact: true })).toBeInViewport();
+  await page.getByLabel("x1 representation", { exact: true }).first().click();
+  await page.getByLabel("Primary method", { exact: true }).selectOption("outcome_regression");
+  await expect(page.locator(".methods-primary-headline")).toContainText("+3.93");
+
+  // Full, ordinary variable names must wrap instead of being abbreviated or overflowing.
+  const labels = ["baseline blood pressure", "number of prior admissions", "household income", "years of education"];
+  saved.document.graph.nodes.forEach((node: { id: string; label: string }) => {
+    const index = controls.indexOf(node.id);
+    if (index >= 0 && index < labels.length) node.label = labels[index]!;
+  });
+  await page.evaluate(value => localStorage.setItem("nudagitty.workspace.v1", JSON.stringify(value)), saved);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.reload();
+  for (const label of labels) await expect(choices.getByRole("button", { name: label, exact: true })).toBeInViewport();
+  const narrowBounds = (await sidebar.boundingBox())!;
+  const narrowQuestion = (await page.locator(".analysis-question-editor").boundingBox())!;
+  expect(narrowQuestion.x + narrowQuestion.width).toBeLessThanOrEqual(narrowBounds.x + narrowBounds.width);
+  expect(await picker.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await sidebar.screenshot({ path: test.info().outputPath("ihdp-sidebar-long-names.png") });
 });
 
 test("multi-selects IHDP node bodies with modifier-drag and keeps the selection for group actions", async ({ page }) => {

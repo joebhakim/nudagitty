@@ -3,6 +3,7 @@ import type { AnalysisCovariateSpec, AnalysisIntent, AnalysisPlan, GraphModel } 
 import { shortNodeLabel } from "../comparison/relationSummary";
 import { defaultQuantileCuts } from "../adjustment/conditioning";
 import { formatValue } from "../../../shared/formatting";
+import { nodeDisplayName } from "../../../shared/labels";
 import { scatterPairOptions } from "./pairs";
 import type { ScatterPair } from "./pairs";
 import { badControlWarning } from "../estimand";
@@ -118,14 +119,18 @@ export function AnalysisPlanEditor(props: {
 
       {(props.plan.view.kind === "stratified" || props.plan.view.kind === "adjusted") && (
         <div className="analysis-control-picker">
-          <span>{props.plan.view.kind === "stratified" ? "Stratify by" : "Adjust for"}</span>
-          <div>
+          <div className="analysis-control-heading">
+            <span>{props.plan.view.kind === "stratified" ? "Stratify by" : "Adjust for"}</span>
+            <small>{covariates.length} selected</small>
+          </div>
+          <div className="analysis-covariate-grid">
             {controls.map((node) => {
               const selected = covariates.some((item) => item.nodeId === node.id);
-              return <button type="button" className={selected ? "active" : ""} aria-pressed={selected} onClick={() => toggleCovariate(node.id)} key={node.id}>{shortNodeLabel(node)}</button>;
+              return <button type="button" className={`node-name${selected ? " active" : ""}`} aria-pressed={selected} onClick={() => toggleCovariate(node.id)} key={node.id}>{nodeDisplayName(node)}</button>;
             })}
             {controls.length === 0 && <small>No observed non-endpoint variables are available.</small>}
           </div>
+          <div className="analysis-representation-grid" role="group" aria-label="Variable representations">
           {covariates.map((covariate) => {
             const node = props.graph.nodes.find((candidate) => candidate.id === covariate.nodeId);
             if (!node || !canBin(node)) return null;
@@ -145,7 +150,7 @@ export function AnalysisPlanEditor(props: {
             const cutpoints = covariate.encoding.kind === "bins" ? covariate.encoding.cutpoints : [];
             return (
               <details className="analysis-covariate-representation" key={covariate.nodeId}>
-                <summary><span>{shortNodeLabel(node)} representation</span><strong>{covariate.encoding.kind === "bins" ? `${cutpoints.length + 1} bins` : "native"}</strong></summary>
+                <summary aria-label={`${nodeDisplayName(node)} representation`}><span className="node-name">{nodeDisplayName(node)}</span><strong>{covariate.encoding.kind === "bins" ? `${cutpoints.length + 1} bins` : "native"}</strong></summary>
                 <div className="analysis-representation-body">
                   <div className="analysis-representation-mode" role="group" aria-label={`${node.id} representation`}>
                     <button type="button" className={covariate.encoding.kind === "native" ? "active" : ""} aria-pressed={covariate.encoding.kind === "native"} onClick={() => setEncoding("native")}>Native</button>
@@ -185,6 +190,7 @@ export function AnalysisPlanEditor(props: {
               </details>
             );
           })}
+          </div>
         </div>
       )}
 

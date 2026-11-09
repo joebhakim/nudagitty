@@ -125,6 +125,7 @@
 
 .analysis-plan-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   padding: 7px 9px;
   border-bottom: 1px solid var(--line, #e2e8e6);
@@ -189,7 +190,6 @@
 .analysis-plan-mode button + button { border-left: 1px solid var(--border, #d8e0de); }
 .analysis-plan-mode button.active { background: var(--accent-soft, #e8f4f1); color: var(--accent, #087c72); }
 
-.analysis-control-picker,
 .analysis-instrument-picker {
   display: flex;
   align-items: center;
@@ -199,9 +199,39 @@
   font-weight: 700;
 }
 
-.analysis-control-picker > div { display: flex; flex-wrap: wrap; gap: 5px; }
-.analysis-control-picker button { padding: 3px 7px; background: #fff; color: #52606a; font-size: 11px; }
-.analysis-control-picker button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.analysis-control-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted, #637078);
+  font-size: 12px;
+  font-weight: 700;
+}
+.analysis-control-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.analysis-control-heading small { font-size: 10px; font-weight: 400; }
+.analysis-covariate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: 4px;
+}
+.analysis-covariate-grid > button.node-name {
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 16px;
+}
+/* Retain the shared name-chip styling, with the existing pressed-state colors. */
+.analysis-covariate-grid > button.active { border-color: var(--accent) !important; background: var(--accent-soft) !important; }
+.analysis-representation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-items: start;
+  gap: 4px;
+}
+.analysis-representation-grid:empty { display: none; }
 .analysis-instrument-picker select { min-height: 28px; font-size: 11px; }
 .analysis-propensity-setting { display: grid; grid-template-columns: minmax(0, 1fr) 64px; }
 .analysis-propensity-setting input { min-width: 0; width: 100%; min-height: 28px; font-size: 11px; }
@@ -209,6 +239,7 @@
 .analysis-plan-warning { margin: 0; color: #9c3a2e; font-size: 11px; line-height: 15px; }
 
 .analysis-covariate-representation {
+  min-width: 0;
   border: 1px solid var(--line, #e2e8e6);
   border-radius: 6px;
   background: #fff;
@@ -217,13 +248,16 @@
 .analysis-covariate-representation summary {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding: 5px 7px;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
   cursor: pointer;
   color: var(--muted, #637078);
   font-size: 10px;
 }
 
+.analysis-covariate-representation summary .node-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.analysis-covariate-representation[open] { grid-column: 1 / -1; }
 .analysis-covariate-representation summary strong { color: var(--ink, #26343b); }
 .analysis-representation-body { display: grid; gap: 7px; padding: 0 7px 7px; }
 .analysis-representation-mode { display: flex; gap: 5px; }
