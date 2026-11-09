@@ -3,6 +3,7 @@ import type { GraphModel } from "../graph/types";
 import { edgeId } from "../graph/index";
 import type {
   LinearResponseFactorIntent,
+  ModelDocument,
   NormalMixtureFactorIntent,
   StatisticalFactorIntent,
   StatisticalModelIntent,
@@ -10,6 +11,13 @@ import type {
   StatisticalRelationIntent,
   StatisticalResponseFamily
 } from "./types";
+
+/** Dependency arrows without a numerical contribution remain unspecified, not zero. */
+export function unspecifiedFactorParents(document: ModelDocument, factor: StatisticalFactorIntent): string[] {
+  return document.graph.edges.filter(edge => edge.kind === "directed" && edge.target === factor.nodeId
+    && document.dgp.edgeRealizations[edge.id]?.kind !== "source_relation"
+    && !factor.conditionalOn.includes(edge.source)).map(edge => edge.source);
+}
 
 const constant = (value: number): Expression => ({ kind: "constant", value });
 const parameter = (parameterId: string, index?: number): Expression => ({

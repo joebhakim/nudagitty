@@ -83,6 +83,26 @@ export type DgpCommandResult =
   | { ok: true; document: ModelDocument; resolution: ResolutionResult; changed: boolean }
   | { ok: false; document: ModelDocument; conflict: DgpCommandConflict };
 
+/** In-place transaction helper: a paired-input change invalidates the whole affected joint fit. */
+export function invalidateFitsUsingObservations(document: ModelDocument, nodeIds: Set<string>): void {
+  const factors = document.dgp.statisticalModel?.factors ?? {};
+  const removed = new Set<string>();
+  document.scenario.runBindings = (document.scenario.runBindings ?? []).filter(binding => {
+    const affected = binding.factorIds.some(id => {
+      const factor = factors[id];
+      return factor && [factor.nodeId, ...factor.conditionalOn].some(nodeId => nodeIds.has(nodeId));
+    });
+    if (affected) binding.factorIds.forEach(id => removed.add(id));
+    return !affected;
+  });
+  for (const [nodeId, source] of Object.entries(document.scenario.valueSources ?? {})) {
+    if (source.kind !== "fitted_model" || !removed.has(source.factorId)) continue;
+    const attachment = document.data.attachments.find(a => a.nodeId === nodeId);
+    document.scenario.valueSources![nodeId] = attachment
+      ? { kind: "preserve_rows", attachmentId: attachment.id } : { kind: "unassigned" };
+  }
+}
+
 /**
  * One authoring command is one scientific transaction and therefore one history entry. Internal resolver
  * iterations are contained inside this call. Ownership-invalid commands leave the document untouched.
@@ -464,6 +484,7 @@ function editIntent(document: ModelDocument, command: DgpAuthoringCommand): DgpC
     }
     case "attach_observed_data": {
       const current = document.data.datasets[command.dataset.id];
+      const previousAttachment = document.data.attachments.find(item => item.nodeId === command.attachment.nodeId);
       if (current?.fingerprint && command.dataset.fingerprint && current.fingerprint !== command.dataset.fingerprint && !command.rebind) {
         return {
           code: "asset_rebind_required",
@@ -475,11 +496,18 @@ function editIntent(document: ModelDocument, command: DgpAuthoringCommand): DgpC
         ...document.data.attachments.filter((item) => item.id !== command.attachment.id && item.nodeId !== command.attachment.nodeId),
         clone(command.attachment)
       ];
+      if (current?.fingerprint !== command.dataset.fingerprint || JSON.stringify(previousAttachment) !== JSON.stringify(command.attachment)) invalidateFitsUsingObservations(document, new Set([
+        command.attachment.nodeId,
+        ...(current?.fingerprint !== command.dataset.fingerprint ? document.data.attachments.filter(a => a.datasetId === command.dataset.id).map(a => a.nodeId) : [])
+      ]));
       return null;
     }
-    case "detach_observed_data":
+    case "detach_observed_data": {
+      const removed = document.data.attachments.find(item => item.id === command.attachmentId);
       document.data.attachments = document.data.attachments.filter((item) => item.id !== command.attachmentId);
+      if (removed) invalidateFitsUsingObservations(document, new Set([removed.nodeId]));
       return null;
+    }
     case "use_observed_rows": {
       for (const member of command.block.members) {
         const copula = document.dgp.copulaBlocks.find((block) => block.nodes.includes(member.nodeId));

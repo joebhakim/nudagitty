@@ -1,6 +1,8 @@
 import { describeDatasetAsset } from "../data/assets";
 import type { CovariateDataset } from "../data/dataset";
+import { invalidateFitsUsingObservations } from "../model/commands";
 import { modelFacetDocument, referenceDgpSignature } from "../model/modelFacets";
+import { unspecifiedFactorParents } from "../model/statisticalModel";
 import type { ModelDocument } from "../model/types";
 import { compileProbabilisticModel } from "../probabilistic/compiler";
 import { distributionExpressions } from "../probabilistic/distributions";
@@ -27,6 +29,15 @@ export function generateReferenceSample(document: ModelDocument, rows: number, s
   if (!Number.isInteger(rows) || rows < 1 || rows > 100_000) throw new Error("Choose between 1 and 100,000 rows.");
   if (!Number.isSafeInteger(seed)) throw new Error("The seed must be an integer.");
   const generator = modelFacetDocument(document, "dgp");
+  if (generator.dgp.copulaBlocks.length || generator.graph.edges.some(edge => edge.kind !== "directed")) {
+    throw new Error("Generating comparison observations with copulas or non-directed dependencies is not implemented. Use directed probability factors here.");
+  }
+  if (Object.keys(generator.scenario.overrides).length || Object.keys(generator.scenario.selections).length) {
+    throw new Error("Interventions and selection conditions are not implemented for comparison sample generation.");
+  }
+  if (Object.values(generator.scenario.valueSources ?? {}).some(source => source.kind !== "statistical_model" && source.kind !== "fitted_model")) {
+    throw new Error("Comparison sample generation requires probability factors for every variable; row replay and other source modes are not implemented here.");
+  }
   const factors = Object.values(generator.dgp.statisticalModel?.factors ?? {});
   const point = suppliedModelParameters(generator);
   const used = new Set(factors.flatMap(f => distributionExpressions(f.distribution).flatMap(e => [...expressionParameterIds(e)])));
@@ -34,6 +45,8 @@ export function generateReferenceSample(document: ModelDocument, rows: number, s
   const variables = generator.graph.nodes.map(node => {
     const factor = factors.find(f => f.nodeId === node.id);
     if (!factor) throw new Error(`Define a generator distribution for ${node.label || node.id}.`);
+    const unspecified = unspecifiedFactorParents(generator, factor);
+    if (unspecified.length) throw new Error(`${node.id}: specify generator contributions for ${unspecified.join(", ")} or remove their arrows.`);
     return { id: node.id, role: "generated" as const, distribution: factor.distribution, conditionalOn: factor.conditionalOn };
   });
   const model: ProbabilisticModel = {
@@ -57,12 +70,16 @@ export function regenerateReferenceObservations(input: ModelDocument, rows: numb
   const asset = describeDatasetAsset(datasetId, dataset);
   document.data.datasets[datasetId] = { ...asset, id: datasetId, name: dataset.name, storage: "carried", data: dataset };
   const columns = new Set(dataset.columns);
+  const affected = new Set([...columns, ...document.data.attachments.filter(a => a.datasetId === datasetId).map(a => a.nodeId)]);
   document.data.attachments = document.data.attachments.filter(a => a.datasetId !== datasetId && !columns.has(a.nodeId));
   for (const column of dataset.columns) {
     document.data.attachments.push({ id: `attachment:${datasetId}:${column}`, datasetId, nodeId: column, column });
   }
-  document.scenario.runBindings = [];
+  invalidateFitsUsingObservations(document, affected);
   document.scenario.valueSources ??= {};
+  for (const nodeId of affected) {
+    if (!columns.has(nodeId) && document.scenario.valueSources[nodeId]?.kind === "preserve_rows") document.scenario.valueSources[nodeId] = { kind: "unassigned" };
+  }
   for (const a of document.data.attachments.filter(a => a.datasetId === datasetId)) {
     document.scenario.valueSources[a.nodeId] = { kind: "preserve_rows", attachmentId: a.id };
   }

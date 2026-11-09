@@ -44,7 +44,7 @@ Removing a dependency arrow removes joint contributions requiring that parent.
 
 ## Dogfood
 
-1. New → Examples → Friedman #1. Select Y and fit the blue analyst model.
+1. Examples → Friedman #1 — generator vs analyst. Select Y and fit the blue analyst model.
 2. Add X5 → Y; remove X6 → Y. Refit and compare error.
 3. Change X3 to Square and center it at 0.5. Refit.
 4. Add the joint sin(π × product) contribution for X1 and X2 at Y's input junction.
@@ -57,3 +57,34 @@ Removing a dependency arrow removes joint contributions requiring that parent.
 
 The one-click **Copy generator form** is a teaching shortcut for step 2–4. It copies
 topology and functions; coefficients become unknown, not copied truth values.
+
+## Interface and current boundaries
+
+Amber denotes the supplied generator and blue denotes the analyst specification throughout
+arrows, compact parameter labels, input junctions, editors, density curves and results.
+Neutral histograms always represent the attached observations. Selecting an arrow, node,
+or junction opens the same target model editor. The junction separates the sum/joint
+contributions, transform of that combined predictor, and response distribution/dispersion.
+Only the selected target expands its two model pipelines; other junctions stay small.
+
+Existing models with a probability factor for every variable can enter this view through **Data-generating process →
+Compare with a separate generator**. This explicitly copies the specification; it does
+not declare an estimated model to be known truth. Native snapshots and autosave retain
+both specifications. Undo restores the model, sample, and active fit together.
+
+Comparison sample generation currently supports directed probability factors with supplied
+parameters. Copula/replay sources, intervention/selection scenarios and posterior-draw
+comparisons are refused explicitly. Conditional-mean comparison requires paired observed
+inputs; integrating over latent inputs is not implemented. Causal intervention comparisons
+are also not connected to this view yet. Existing single-specification causal workflows
+remain available. Uniform roots have editable fixed bounds; bound estimation is not exposed
+in the compact editor.
+
+Replacing attached input/output data invalidates the affected joint fit, not unrelated fits.
+Editing the generator changes its curve and prediction comparison but preserves the recorded
+rows and analyst fit. An earlier-generator label records that distinction. Regeneration is
+an explicit action, with its row count and seed shown next to the button.
+
+A dependency arrow without a separate or joint contribution is unspecified. Fitting or
+generating such a comparison model is refused until the contribution is specified or the
+arrow removed; deleting a contribution does not silently fix its coefficient at zero.

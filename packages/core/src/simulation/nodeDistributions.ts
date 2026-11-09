@@ -27,6 +27,9 @@ export interface NodeDistributionView {
   observation: string;
   model: NodeModelDistribution | null;
   modelUnavailable: string;
+  /** Explicit generator curve, when a separate generator specification exists. */
+  referenceModel?: NodeModelDistribution | null;
+  analystRole?: "input" | "modeled";
 }
 
 /**

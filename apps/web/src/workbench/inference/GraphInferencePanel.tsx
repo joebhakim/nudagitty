@@ -103,10 +103,10 @@ export function GraphInferencePanel(props: {
     }
   };
 
-  return <div className="explanation-overlay graph-inference-overlay" role="dialog" aria-modal="true" aria-label="Fit selected graph factors" onClick={props.onClose}>
+  return <div className={`explanation-overlay graph-inference-overlay${props.document.referenceDgp ? " facet-analyst comparison-inference" : ""}`} role="dialog" aria-modal="true" aria-label="Fit selected graph factors" onClick={props.onClose}>
     <div className="explanation-modal graph-inference-modal" onClick={event => event.stopPropagation()}>
       <div className="explanation-modal-header">
-        <strong><FlaskConical size={16} /> Fit {title}</strong>
+        <strong><FlaskConical size={16} />{props.document.referenceDgp ? "Analyst · " : ""}Fit {title}</strong>
         <button type="button" aria-label="Close inference" onClick={props.onClose}><X size={16} /></button>
       </div>
       <div className="graph-inference-body">

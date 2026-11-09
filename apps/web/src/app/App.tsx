@@ -5,6 +5,7 @@ import type {
   GraphModel,
   InferenceRunArtifact,
   ModelDocument,
+  ModelFacet,
   NodeRoleFlags,
   OutcomeModelSpec,
   SimulationResult,
@@ -29,6 +30,8 @@ import {
   findNode,
   legacyComputationDocument,
   measurementModelCandidate,
+  modelFacetDocument,
+  modelFacetGraph,
   normalizeVariableModel,
   orphanDataColumns,
   observedAnalysisSample,
@@ -80,9 +83,13 @@ import { CUSTOM_DENOUEMENT } from "../workbench/examples/constants";
 import { exampleRoutePath, WORKBENCH_ROUTE_PATH } from "./routes";
 import { useMediaQuery } from "../shared/useMediaQuery";
 import { useModelCommands } from "./useModelCommands";
+import { captureDgp } from "@nudagitty/core";
 import { useScenarioActions } from "../workbench/editing/scenario/useScenarioActions";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { FlowGraphCanvas } from "../workbench/canvas/FlowGraphCanvas";
+import { ModelComparisonEditor } from "../workbench/modeling/ModelComparisonEditor";
+import type { ModelFocus, ModelPart } from "../workbench/modeling/ModelComparisonEditor";
+import { ModelComparisonResults } from "../workbench/modeling/ModelComparisonResults";
 import { statisticalEdgeDisplays } from "../workbench/canvas/statisticalEdgeDisplay";
 import type { DatasetReference, JointSourceCloud } from "../workbench/canvas/types";
 import { useCanvasEditing } from "../workbench/canvas/useCanvasEditing";
@@ -170,6 +177,12 @@ export function App() {
     catch { /* Display preferences remain usable when browser storage is unavailable. */ }
   }, [fullPrecision]);
   const authoringDocument = useWorkbenchStore((state) => state.document);
+  const modelFacet = useWorkbenchStore(state => state.modelFacet);
+  const setModelFacet = useWorkbenchStore(state => state.setModelFacet);
+  const [modelFocus, setModelFocus] = useState<ModelFocus | null>(null);
+  const unionGraph = useMemo(() => modelFacetGraph(authoringDocument), [authoringDocument]);
+  const editingDocument = useMemo(() => modelFacetDocument(authoringDocument, modelFacet), [authoringDocument, modelFacet]);
+  const editingLegacy = useMemo(() => legacyComputationDocument(editingDocument), [editingDocument]);
   const scatterPair = useWorkbenchStore((state) => state.scatterPair);
   const focusedPair = useMemo(
     () => reconcileScatterPair(authoringDocument.graph, scatterPair, authoringDocument.analysis),
@@ -221,6 +234,7 @@ export function App() {
   const modelDirty = useWorkbenchStore((state) => state.modelDirty);
   const commitAuthoring = useWorkbenchStore((state) => state.commit);
   const { commitCommands, commitCopulaBlock } = useModelCommands();
+  const { commitCommands: commitSelectedModelCommands } = useModelCommands(modelFacet);
 
   const focusedPlan = useMemo(
     () => analysisPlanForQuestion(authoringDocument.analysis, focusedQuestion, authoringDocument.graph),
@@ -370,10 +384,20 @@ export function App() {
     propensityPseudocount: focusedPlan.propensityPseudocount
   }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec, focusedPlan.propensityPseudocount]);
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
-  const distributions = useMemo(() => nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext), [simulationAuthoringDocument, simulation, simulationPending, distributionContext]);
+  const distributions = useMemo(() => {
+    const views = nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext);
+    if (authoringDocument.referenceDgp) {
+      const generatorViews = nodeDistributionViews(modelFacetDocument(authoringDocument, "dgp"));
+      for (const [id, view] of Object.entries(views)) {
+        view.referenceModel = generatorViews[id]?.model ?? null;
+        view.analystRole = Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === id) ? "modeled" : "input";
+      }
+    }
+    return views;
+  }, [simulationAuthoringDocument, authoringDocument.referenceDgp, simulation, simulationPending, distributionContext]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);
   const selectedNode = selection?.kind === "node" ? findNode(document.graph, selection.id) : undefined;
-  const selectedEdge = selection?.kind === "edge" ? findEdge(document.graph, selection.id) : undefined;
+  const selectedEdge = selection?.kind === "edge" ? findEdge(unionGraph, selection.id) : undefined;
   const activeExample = EXAMPLES.find((example) => example.id === activeExampleId) ?? null;
   const activeDenouement = activeExample ? exampleDenouement(activeExample.id) : null;
   // TEMP per-example "surprising finding" card (see insights/exampleInsights.ts) — its own top-bar button,
@@ -456,7 +480,19 @@ export function App() {
     setRelationSemantics,
     couplingHint,
     setCouplingHint
-  } = useCanvasEditing(authoringDocument, document, focusedPlan, focusedQuestion, updateFocusedPlan);
+  } = useCanvasEditing(editingDocument, editingLegacy, focusedPlan, focusedQuestion, updateFocusedPlan);
+
+  const openModelPart = (nodeId: string, facet: ModelFacet, part: ModelPart) => {
+    setModelFacet(facet);
+    selectNode(nodeId);
+    setModelFocus(previous => ({ nodeId, part, nonce: (previous?.nonce ?? 0) + 1 }));
+  };
+  const fitComparisonNode = (nodeId: string) => {
+    setModelFacet("analyst");
+    setInferencePanelNodeIds([nodeId]);
+    setInferenceResult(undefined);
+    setShowInference(true);
+  };
 
   // Shared source descriptors. Observed row sources use local dataset references on the canvas;
   // parametric sources retain their joint cloud. Both keep the underlying model wiring.
@@ -547,6 +583,9 @@ export function App() {
   const [diagnosticsRunNonce, setDiagnosticsRunNonce] = useState(0);
   const residualDiagnosticsMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof residualDiagnostics>>();
+    // These tests inspect legacy equation parameters, not graph-native fitted factors.
+    // The model comparison computes residuals from the actual selected probability law.
+    if (authoringDocument.referenceDgp) return map;
     for (const node of document.graph.nodes) {
       const d = residualDiagnostics(authoringDocument, node.id, undefined, undefined, diagnosticsRunNonce);
       if (d.available) map.set(node.id, d);
@@ -734,7 +773,7 @@ export function App() {
 
   const renderEditorPane = (order: number) => (
     <Panel id="editor" defaultSize={compactWorkspace ? 30 : isBasicMode ? 22 : 28} minSize={compactWorkspace ? 22 : 18} className="workspace-panel editor-pane" key="editor">
-      <aside className={`side-panel module-pane editor-column${diagnosticsEntries.length > 0 ? " with-diagnostics" : ""}`} aria-label="Editor">
+      <aside className={`side-panel module-pane editor-column${diagnosticsEntries.length > 0 ? " with-diagnostics" : ""}${authoringDocument.referenceDgp ? ` model-facet-panel facet-${modelFacet}` : ""}`} aria-label="Editor">
         {diagnosticsEntries.length > 0 && (
           <ChecksPanel entries={diagnosticsEntries} onRun={() => setDiagnosticsRunNonce((n) => n + 1)} onOpen={selectNoiseNode} />
         )}
@@ -749,7 +788,8 @@ export function App() {
               Show result
             </button>
           )}
-          <SelectionEditor
+          {authoringDocument.referenceDgp ? <ModelComparisonEditor document={authoringDocument} facet={modelFacet} onFacet={setModelFacet}
+            selection={selection} onCommit={commitAuthoring} onFit={fitComparisonNode} focus={modelFocus} /> : <SelectionEditor
             mode={workbenchMode}
             node={selectedNode}
             edge={selectedEdge}
@@ -794,7 +834,7 @@ export function App() {
             onRelationSemantics={setRelationSemantics}
             // A DERIVED gate coefficient is changed by moving the STORY, on the effect's pad.
             onSelectEdge={selectEdge}
-          />
+          />}
         </ModuleFrame>
       </aside>
     </Panel>
@@ -815,9 +855,10 @@ export function App() {
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
       <FlowGraphCanvas
+        comparison={authoringDocument.referenceDgp ? { document: authoringDocument, facet: modelFacet, onFacet: setModelFacet, onOpen: openModelPart } : undefined}
         documentId={authoringDocument.id}
         mode={workbenchMode}
-        graph={visibleGraph}
+        graph={authoringDocument.referenceDgp ? { ...visibleGraph, edges: unionGraph.edges.filter(e => visibleGraph.nodes.some(n => n.id === e.source) && visibleGraph.nodes.some(n => n.id === e.target)) } : visibleGraph}
         sourceGraph={document.graph}
         selection={selection}
         tool={tool}
@@ -856,7 +897,7 @@ export function App() {
         onNodeClick={(id) => tool === "edge" ? createOrSelectEdge(id) : tool === "couple" ? createOrSelectCoupling(id) : selectNode(id)}
         onNoiseClick={selectNoiseNode}
         onEdgeClick={selectEdge}
-        onEdgeControl={(edge) => replaceGraph(upsertEdge(document.graph, edge))}
+        onEdgeControl={(edge) => commitSelectedModelCommands([{ kind: "replace_graph", graph: upsertEdge(editingDocument.graph, edge) }])}
         onResample={resample}
         onOpenJointLab={(source) => source?.kind === "distribution" ? setShowDistributionSources(true) : openJointLab(source?.kind)}
         onSelectCoupling={selectCoupling}
@@ -1028,16 +1069,23 @@ export function App() {
       </div>
   );
 
+  const renderGraphFitDetails = () => <GraphFitResults document={authoringDocument} results={savedGraphFits}
+    selectedNodeId={selectedEdge?.target ?? selectedNode?.id}
+    focusRunId={completedFitId} onCommit={commitAuthoring}
+    onOpenFit={(nodeIds, result) => { setInferencePanelNodeIds(nodeIds); setInferenceResult(result); setShowInference(true); }} />;
+
   const renderFitResultsPane = () => (
     <Panel id="model-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel">
       <aside className="fit-results-pane">
-        <GraphFitResults document={authoringDocument} results={savedGraphFits}
-          selectedNodeId={selectedEdge?.target ?? selectedNode?.id}
-          focusRunId={completedFitId} onCommit={commitAuthoring}
-          onOpenFit={(nodeIds, result) => { setInferencePanelNodeIds(nodeIds); setInferenceResult(result); setShowInference(true); }} />
+        {authoringDocument.referenceDgp && <ModelComparisonResults document={authoringDocument} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} />}
+        {authoringDocument.referenceDgp
+          ? <details className="facet-analyst comparison-fit-details"><summary>Fit parameters and checks</summary>{renderGraphFitDetails()}</details>
+          : renderGraphFitDetails()}
         {distributionSourcesActive && <details className="fit-other-results"><summary>Joint distributions</summary><DistributionResults document={authoringDocument} simulation={simulation} /></details>}
         <details className="fit-other-results"><summary>Causal analysis</summary>
-          <div className="fit-legacy-results">{renderProResultsContent()}</div>
+          <div className="fit-legacy-results">{authoringDocument.referenceDgp
+            ? <p>Causal intervention comparisons between these two specifications are not implemented yet. The results above compare predictions on the same observed rows.</p>
+            : renderProResultsContent()}</div>
         </details>
       </aside>
     </Panel>
@@ -1091,7 +1139,12 @@ export function App() {
             <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
             {activeInsight && <IconButton label="What's surprising here" pressed={showInsight} onClick={() => setShowInsight((open) => !open)}><Lightbulb size={18} /></IconButton>}
-            <IconButton label="Data-generating process" pressed={showDgp} onClick={() => setShowDgp((open) => !open)}><Sigma size={18} /></IconButton>
+            <IconButton label="Data-generating process" pressed={authoringDocument.referenceDgp ? modelFacet === "dgp" : showDgp}
+              onClick={() => {
+                const nodeId = selectedEdge?.target ?? selectedNode?.id ?? Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {})[0]?.nodeId ?? authoringDocument.graph.nodes[0]?.id;
+                if (authoringDocument.referenceDgp && nodeId) openModelPart(nodeId, "dgp", "response");
+                else setShowDgp((open) => !open);
+              }}><Sigma size={18} /></IconButton>
             <IconButton label="Glossary" pressed={showGlossary} onClick={() => setShowGlossary((open) => !open)}><BookOpen size={18} /></IconButton>
             <IconButton label="Overlap / positivity" pressed={showOverlap} badge={positivity === "ok" ? null : positivity} onClick={() => setShowOverlap((open) => !open)}><Blend size={18} /></IconButton>
             <IconButton label="Data — the current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => { setDataSource(null); setShowData((open) => !open); }}><Table size={18} /></IconButton>
@@ -1195,6 +1248,20 @@ export function App() {
                 Replay{hasPlasmodeSource ? <span className="jointdgm-dot jointdgm-dot--plasmode" aria-hidden="true" /> : null}
               </button>
             </div>
+            {!authoringDocument.referenceDgp && authoringDocument.graph.nodes.length > 0 && !authoringDocument.dgp.copulaBlocks.length && !distributionSourcesActive
+              && authoringDocument.graph.nodes.every(node => Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).some(factor => factor.nodeId === node.id)) && <section className="comparison-start">
+              <button type="button" onClick={() => {
+                const reference = captureDgp(authoringDocument);
+                reference.scenario.valueSources = { ...reference.scenario.valueSources,
+                  ...Object.fromEntries(Object.values(reference.dgp.statisticalModel?.factors ?? {}).map(factor => [factor.nodeId, {
+                    kind: reference.scenario.runBindings?.some(binding => binding.factorIds.includes(factor.id)) ? "fitted_model" as const : "statistical_model" as const,
+                    factorId: factor.id
+                  }])) };
+                commitAuthoring({ ...authoringDocument, referenceDgp: reference });
+                setShowDgp(false); setModelFacet("dgp");
+              }}>Compare with a separate generator</button>
+              <p>Starts with a copy of this specification. Both remain editable; observations stay attached. This supplies a generator assumption, not evidence of the true process.</p>
+            </section>}
             {dgpTab === "structural" && <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="structural" pair={activeOutputPair} />}
             {dgpTab === "joint" && (distributionSourcesActive ? <div className="distribution-results"><p>Fitted sources generate these columns jointly. This grouping does not assert a causal relationship.</p>{activeDistributionSources(authoringDocument).map(source => <DistributionSummary key={source.id} source={source}/>)}</div> :
               <>

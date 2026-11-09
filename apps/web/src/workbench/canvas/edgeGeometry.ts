@@ -6,7 +6,8 @@ import { EDGE_ARROW_NODE_OVERLAP, EDGE_ARROW_TIP_EXTENSION_FACTOR, EDGE_CROWDED_
 export function flowEdgeClassName(data: FlowGraphEdgeData, selected?: boolean): string {
   const edgeStrength = edgeMechanismDisplayStrength(data.mechanism);
   const coefficientClass = edgeStrength > 0 ? "coefficient-positive" : edgeStrength < 0 ? "coefficient-negative" : "coefficient-zero";
-  return `edge ${coefficientClass} ${selected ? "selected" : ""} ${data.semantic ?? ""} ${data.enabled ? "" : "disabled"} ${data.inert ? "inert" : ""} ${data.statisticalDisplay?.unestimated ? "unestimated" : ""}`;
+  const facets = data.modelFacets;
+  return `edge ${coefficientClass} ${selected ? "selected" : ""} ${data.semantic ?? ""} ${data.enabled ? "" : "disabled"} ${data.inert ? "inert" : ""} ${data.statisticalDisplay?.unestimated ? "unestimated" : ""}${facets ? ` model-edge ${facets.dgp && facets.analyst ? "both-models" : facets.dgp ? "dgp-only" : "analyst-only"}` : ""}`;
 }
 
 export function graphPointToFlowPoint(point: Point): Point {

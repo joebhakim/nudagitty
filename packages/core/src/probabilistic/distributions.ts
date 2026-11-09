@@ -128,6 +128,24 @@ function sampleGamma(shape: number, rate: number, random: RandomSource): number 
 }
 
 export function sampleDistribution(distribution: DistributionSpec, context: EvaluationContext, random: RandomSource): number {
+  const values = distributionExpressions(distribution).map(expression => evaluateExpression(expression, context));
+  let valid = values.every(Number.isFinite);
+  switch (distribution.family) {
+    case "normal": case "laplace": case "lognormal": valid &&= values[1]! > 0; break;
+    case "student_t": valid &&= values[0]! > 0 && values[2]! > 0; break;
+    case "uniform": valid &&= values[1]! > values[0]!; break;
+    case "gamma": case "beta": valid &&= values.every(value => value > 0); break;
+    case "exponential": valid &&= values[0]! > 0; break;
+    case "poisson": valid &&= values[0]! >= 0; break;
+    case "bernoulli": valid &&= values[0]! >= 0 && values[0]! <= 1; break;
+    case "categorical": valid &&= values.every(value => value >= 0) && values.some(value => value > 0); break;
+    case "mixture": {
+      const weights = values.slice(0, distribution.weights.length);
+      valid &&= weights.length === distribution.components.length && weights.every(value => value >= 0) && weights.some(value => value > 0);
+      break;
+    }
+  }
+  if (!valid) throw new Error(`Invalid ${distribution.family} parameters: check finite values, positive scales/shapes, probabilities, and ordered bounds.`);
   switch (distribution.family) {
     case "normal": return evaluateExpression(distribution.location, context) + evaluateExpression(distribution.scale, context) * random.normal();
     case "student_t": {

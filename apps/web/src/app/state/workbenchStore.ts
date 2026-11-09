@@ -1,5 +1,5 @@
-import type { EffectKind, GraphModel, ModelDocument, ViewMode } from "@nudagitty/core";
-import { applyDgpCommand, projectQuestionSpaceToGraph, resolveDgp, serializeModel } from "@nudagitty/core";
+import type { EffectKind, GraphModel, ModelDocument, ModelFacet, ViewMode } from "@nudagitty/core";
+import { applyModelFacetCommand, projectQuestionSpaceToGraph, resolveDgp, serializeModel } from "@nudagitty/core";
 import { create } from "zustand";
 import type { BibliographyTopic } from "../../workbench/results/diagnostics/designTypes";
 import type { Selection, ToolMode } from "../../workbench/canvas/types";
@@ -14,6 +14,8 @@ type ScatterPairUpdater = ScatterPair | ((pair: ScatterPair) => ScatterPair);
 
 type WorkbenchStore = {
   document: ModelDocument;
+  modelFacet: ModelFacet;
+  setModelFacet: (facet: ModelFacet) => void;
   history: ModelDocument[];
   future: ModelDocument[];
   selection: Selection;
@@ -114,6 +116,8 @@ export async function hydrateWorkbenchState(): Promise<void> {
 
 export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   document: initialDocument,
+  modelFacet: "analyst",
+  setModelFacet: modelFacet => set({ modelFacet }),
   history: [],
   future: [],
   selection: null,
@@ -179,7 +183,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   }),
   replaceGraph: (graph) => {
     const current = get().document;
-    const result = applyDgpCommand(current, { kind: "replace_graph", graph });
+    const result = applyModelFacetCommand(current, "analyst", { kind: "replace_graph", graph });
     if (result.ok && result.changed) get().commit(result.document);
   },
   setSelection: (selection) => set((state) => ({
@@ -198,6 +202,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   setBasicResultsOpen: (basicResultsOpen) => set({ basicResultsOpen }),
   setActiveExampleId: (activeExampleId) => set({ activeExampleId }),
   openDocument: (document, activeExampleId, workspaceModified, restoredWorkspace = false) => set({
+    modelFacet: "analyst",
     modelEditorViews: {},
     document: structuredClone(document),
     activeExampleId,

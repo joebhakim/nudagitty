@@ -36,6 +36,12 @@ export interface JointSourceCloud {
 // Prop shape for the canvas surface. Extracted verbatim from the (now-deleted) legacy
 // GraphCanvas so FlowGraphCanvas/FlowGraphCanvasInner keep their exact prop type.
 export interface GraphCanvasProps {
+  comparison?: {
+    document: import("@nudagitty/core").ModelDocument;
+    facet: import("@nudagitty/core").ModelFacet;
+    onFacet: (facet: import("@nudagitty/core").ModelFacet) => void;
+    onOpen: (nodeId: string, facet: import("@nudagitty/core").ModelFacet, part: import("../modeling/ModelComparisonEditor").ModelPart) => void;
+  };
   documentId: string;
   mode: WorkbenchMode;
   graph: GraphModel;
@@ -125,6 +131,8 @@ export type FlowGraphNodeData = Record<string, unknown> & {
 };
 
 export type FlowGraphEdgeData = Record<string, unknown> & {
+  modelFacets?: { dgp: boolean; analyst: boolean };
+  modelLabels?: { dgp: string; analyst: string };
   statisticalDisplay?: import("./statisticalEdgeDisplay").StatisticalEdgeDisplay;
   edge: GraphEdge;
   source: GraphNode;

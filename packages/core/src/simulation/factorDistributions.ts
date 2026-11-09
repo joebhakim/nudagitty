@@ -51,6 +51,10 @@ function summarize(d: DistributionSpec, context: EvaluationContext): Summary {
   }
 }
 
+export function distributionMoments(distribution: DistributionSpec, context: EvaluationContext): Moments | null {
+  return summarize(distribution, context).moments ?? null;
+}
+
 function combine(parts: Summary[], weights = parts.map(() => 1)): Summary {
   const total = weights.reduce((a, b) => a + b, 0);
   const mean = parts.reduce((sum, s, i) => sum + weights[i]! * (s.moments?.mean ?? 0) / total, 0);

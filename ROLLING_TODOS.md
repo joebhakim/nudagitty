@@ -7,6 +7,14 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Friedman comparison workshop:** [steps and numerical targets](docs/friedman-workshop.md).
+The dual specification editor, topology, joint contributions, curves, point fitting,
+sample regeneration and persistence are implemented. The next explicit extensions are
+causal intervention comparisons, latent-input predictive integration and posterior-draw
+comparisons. Copula/replay sources are not supported by comparison sample generation;
+the existing single-model workflows remain available. Do not silently substitute the
+legacy equation simulator for the supplied probability-factor generator.
+
 **Active dogfood: [IHDP](docs/ihdp-workshop.md), agreed 2026-11-06.** Start from
 **New → Import data → IHDP**. The practitioner will test the capability claims,
 find the actual controls and compare results. The workshop records the full audit,

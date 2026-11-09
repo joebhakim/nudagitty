@@ -104,3 +104,23 @@ See [chart contracts](chart-layout-invariants.md) and [causal operations](causal
 There is one all-catalogue smoke pass. Golden fixtures cover representative mechanisms; numerical
 reference changes require an explanation. Research notes retain scientific provenance, not current
 implementation instructions. [ROLLING_TODOS.md](../ROLLING_TODOS.md) is the only active backlog.
+
+## Generator/analyst comparisons
+
+`ModelDocument.referenceDgp` is an optional independent specification made from the same
+graph, DGP intent, scenario and materialization types as the main analyst document.
+`model/modelFacets.ts` routes scientific edits to one specification, synchronizes shared
+variable identity/layout, and provides the union graph for display. Observations have one
+owner in `document.data`; only explicit sample generation changes them.
+
+`StatisticalFactorIntent.jointTerms` owns multi-parent contributions, so an interaction
+is evaluated once at the response input junction. Single-parent contributions remain
+relations. Both lower through the same expression/likelihood kernel and existing fitting
+pipeline; Gaussian models affine in free coefficients use unpenalized OLS with SSE/n.
+
+`simulation/referenceDgp.ts` generates explicit paired samples; `modelComparison.ts`
+compares conditional means on the attached complete rows. Neither uses the legacy
+scalar-equation simulator as a fallback. The web `workbench/modeling/` module owns the
+shared facet editor, junction controls, color vocabulary, and comparison results.
+The [Friedman workshop](friedman-workshop.md) records numerical references and current
+capability boundaries.

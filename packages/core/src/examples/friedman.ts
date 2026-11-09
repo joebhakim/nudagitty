@@ -12,13 +12,13 @@ export const FRIEDMAN_EXAMPLE: ExampleModel = {
   id: "friedman-1", title: "Friedman #1 — generator vs analyst", domain: "ml",
   summary: "A known nonlinear generator, a linear analyst model, and 500 fixed observations. Compare missing arrows, an irrelevant predictor, curvature, and a two-parent interaction.",
   code: `dag {
-  X1 [pos="-3,2"]
-  X2 [pos="0,2"]
-  X3 [pos="3,2"]
-  X4 [pos="-3,-1"]
-  X5 [pos="0,-1"]
-  X6 [pos="3,-1"]
-  Y [pos="0,-5"]
+  X1 [pos="-2.3,1.5"]
+  X2 [pos="-0.8,2.8"]
+  X3 [pos="0.8,2.8"]
+  X4 [pos="2.3,1.5"]
+  X5 [pos="-2.3,-0.5"]
+  X6 [pos="2.3,-0.5"]
+  Y [pos="0,-1.9"]
   X1 -> Y
   X2 -> Y
   X3 -> Y

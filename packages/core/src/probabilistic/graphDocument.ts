@@ -2,7 +2,7 @@ import { describeDatasetAsset } from "../data/assets";
 import { lookupDataset } from "../data/registry";
 import { createNode, edgeId, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import { createModelDocument } from "../model/document";
-import { materializeStatisticalModel, migrateStatisticalModelToV2 } from "../model/statisticalModel";
+import { materializeStatisticalModel, migrateStatisticalModelToV2, unspecifiedFactorParents } from "../model/statisticalModel";
 import type {
   ModelDocument,
   ParameterRealizationPolicy,
@@ -330,6 +330,8 @@ export function compileGraphInference(
   const include = (nodeId: string, explicitlySelected: boolean) => {
     const factor = factorByNode.get(nodeId);
     if (!factor) throw new Error(`Variable ${nodeId} has no probability factor to fit.`);
+    const unspecified = document.referenceDgp ? unspecifiedFactorParents(document, factor) : [];
+    if (unspecified.length) throw new Error(`${nodeId}: specify contributions for ${unspecified.join(", ")} or remove their arrows before fitting.`);
     if (explicitlySelected && !attachments.has(nodeId)) {
       throw new Error(`Selected variable ${nodeId} has no observed column; select an observed descendant whose likelihood identifies it.`);
     }

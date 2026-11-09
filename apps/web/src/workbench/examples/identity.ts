@@ -6,7 +6,9 @@ function comparableDocument(document: ModelDocument): string {
     graph: document.graph,
     data: document.data,
     dgp: document.dgp,
-    scenario: document.scenario
+    scenario: document.scenario,
+    referenceDgp: document.referenceDgp,
+    ...(document.referenceDgp ? { analysis: document.analysis, causal: document.metadata.causal } : {})
   });
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
 import { displayNodeName } from "../../shared/labels";
@@ -20,6 +20,10 @@ import {
   replaceStatisticalRelationBasis,
   updateStatisticalParameter,
   updateStatisticalRelation,
+  setStatisticalJointTerm,
+  removeStatisticalRelation,
+  materializeStatisticalModel,
+  suppliedModelParameters,
   relationSemantics
 } from "@nudagitty/core";
 
@@ -195,6 +199,7 @@ export function StatisticalEquationEditor(props: {
   nodes?: GraphNode[];
   familyControl?: ReactNode;
   selectedEdgeId?: string;
+  parentIds?: string[];
   arrowControls?: (relation: StatisticalRelationIntent) => ReactNode;
   onChange: (model: StatisticalModelIntent) => void;
 }) {
@@ -207,7 +212,11 @@ export function StatisticalEquationEditor(props: {
   const revealed = useRef<string | undefined>(undefined);
   const label = (id: string) => displayNodeName(props.nodes?.find(node => node.id === id)?.label ?? id);
   const relations = Object.values(model.relations ?? {}).filter(relation => relation.factorId === factor.id);
-  const coefficientIds = relations.flatMap(relation => relation.coefficientParameterIds);
+  const jointTerms = factor.jointTerms ?? [];
+  const coefficientIds = [...relations.flatMap(relation => relation.coefficientParameterIds), ...jointTerms.map(t => t.coefficientParameterId)];
+  const [jointParents, setJointParents] = useState<string[]>([]);
+  const [jointForm, setJointForm] = useState<"product" | "sine_product">("product");
+  useEffect(() => { setJointParents([]); }, [key]);
   const beta = (id: string) => coefficientIds.length === 1 ? "β" : `β${subscript(coefficientIds.indexOf(id) + 1)}`;
   useEffect(() => {
     if (!props.selectedEdgeId) return;
@@ -237,19 +246,22 @@ export function StatisticalEquationEditor(props: {
     const state = parameterState(id);
     if (!state) return null;
     return <details className="sem-row sem-parameter" key={id} data-parameter-id={id}
+      data-model-part={factor.form?.kind === "linear_response" && id !== factor.form.interceptParameterId && parameterIds(factor).includes(id) ? "noise" : undefined}
       open={view.expanded.includes(id)} onToggle={event => toggle(id, event.currentTarget.open)}>
       <summary><span>{name}</span><span>{state.value} <small>· {state.status}</small></span></summary>
       <ParameterEditor compact parameter={state.parameter} model={model} showPrior={props.showPrior} onChange={props.onChange} />
     </details>;
   };
   const form = factor.form;
-  const conditional = relations.length > 0;
+  const conditional = factor.conditionalOn.length > 0;
   const interceptSymbol = form?.kind === "linear_response" && ["normal", "student_t", "laplace"].includes(form.family) && !conditional ? "μ" : "α";
   const term = (relation: StatisticalRelationIntent) => {
     const x = relation.basis.center ? `(${label(relation.sourceNodeId)} − ${relation.basis.center})` : label(relation.sourceNodeId);
-    return relation.coefficientParameterIds.map((id, index) => `${beta(id)}·${x}${index === 1 ? "²" : ""}`).join(" + ");
+    return relation.coefficientParameterIds.map((id, index) => `${beta(id)}·${x}${index === 1 || relation.basis.kind === "square" ? "²" : ""}`).join(" + ");
   };
-  const fullPredictor = [interceptSymbol, ...relations.map(term)].join(" + ");
+  const jointLabel = (term: typeof jointTerms[number]) => term.form === "sine_product"
+    ? `sin(π·${term.sourceNodeIds.map(label).join("·")})` : term.sourceNodeIds.map(label).join("·");
+  const fullPredictor = [interceptSymbol, ...relations.map(term), ...jointTerms.map(t => `${beta(t.coefficientParameterId)}·${jointLabel(t)}`)].join(" + ");
   const predictor = relations.length > 3 ? `${interceptSymbol} + parent contributions` : fullPredictor;
   const equation = form?.kind === "normal_mixture" ? "w Normal(μ₁, σ₁) + (1 − w) Normal(μ₂, σ₂)"
     : form?.kind !== "linear_response" ? "Custom expression"
@@ -265,14 +277,14 @@ export function StatisticalEquationEditor(props: {
   const filtered = relations.filter(relation => label(relation.sourceNodeId).toLowerCase().includes(view.query.trim().toLowerCase()));
   return <div className="shared-model-editor" aria-label={`Model for ${label(factor.nodeId)}`}>
     <div className="shared-model-heading"><strong>Model for {label(factor.nodeId)}</strong>{!conditional && <small>No parents</small>}</div>
-    <div className="shared-model-equation" aria-label={`${factor.nodeId} model equation`}>
+    <div className="shared-model-equation" data-model-part="response" aria-label={`${factor.nodeId} model equation`}>
       <div className="shared-model-family"><span>{label(factor.nodeId)} ~</span>{props.familyControl ?? <span>{form?.kind === "normal_mixture" ? FAMILY_LABELS.normal_mixture : form ? FAMILY_LABELS[form.family] : factor.distribution.family}</span>}</div>
       <code>{equation}</code>
       {relations.length > 3 && <details className="full-model-equation"><summary>Full predictor</summary><code>{fullPredictor}</code></details>}
     </div>
     {form?.kind === "linear_response" && parameterRow(form.interceptParameterId, interceptName)}
-    {conditional && <section className="model-parents" aria-label="Parent contributions">
-      <div className="model-parents-heading"><strong>Parents · {relations.length}</strong>
+    {relations.length > 0 && <section className="model-parents" data-model-part="contributions" aria-label="Parent contributions">
+      <div className="model-parents-heading"><strong>{jointTerms.length ? "Separate contributions" : "Parent contributions"} · {relations.length}</strong>
         {relations.length > 6 && <input type="search" aria-label="Find parent" placeholder="Find parent…" value={view.query}
           onChange={event => setView(key, { ...view, query: event.target.value })} />}
       </div>
@@ -284,13 +296,14 @@ export function StatisticalEquationEditor(props: {
             className={`sem-row model-parent${focused ? " focused-contribution" : ""}`}
             open={view.expanded.includes(relation.edgeId)} onToggle={event => toggle(relation.edgeId, event.currentTarget.open)}>
             <summary><span className="model-parent-name" title={label(relation.sourceNodeId)}>{label(relation.sourceNodeId)}</span>
-              <span>{relation.basis.kind === "linear" ? "Linear" : "Quadratic"}</span>
+              <span>{relation.basis.kind === "linear" ? "Linear" : relation.basis.kind === "square" ? "Square" : "Quadratic"}</span>
               <span>{relation.coefficientParameterIds.length > 1 ? `${relation.coefficientParameterIds.length} coefficients` : <>{state?.value ?? "?"} <small>· {state?.status ?? "estimate"}</small></>}</span>
             </summary>
             <div className="sem-row-content">
               <label className="field"><span>Form</span><select aria-label={`${relation.edgeId} contribution form`} value={relation.basis.kind}
-                onChange={event => props.onChange(replaceStatisticalRelationBasis(model, relation.edgeId, event.target.value as "linear" | "quadratic"))}>
+                onChange={event => props.onChange(replaceStatisticalRelationBasis(model, relation.edgeId, event.target.value as StatisticalRelationIntent["basis"]["kind"]))}>
                 <option value="linear">Linear</option><option value="quadratic">Quadratic</option>
+                <option value="square">Square · β(x − center)²</option>
                 <option value="saturating" disabled>Saturating · not implemented</option><option value="threshold" disabled>Threshold · not implemented</option>
               </select></label>
               <label className="field"><span>Center {label(relation.sourceNodeId)}</span>
@@ -298,12 +311,44 @@ export function StatisticalEquationEditor(props: {
                   onChange={event => props.onChange(updateStatisticalRelation(model, { ...relation, basis: { ...relation.basis, center: Number(event.target.value) } }))} />
               </label>
               {relation.coefficientParameterIds.map(id => parameterRow(id, `Coefficient ${beta(id)}`))}
+              {jointTerms.some(t => t.sourceNodeIds.includes(relation.sourceNodeId)) && <button type="button"
+                onClick={() => props.onChange(removeStatisticalRelation(model, relation.edgeId))}>Remove separate contribution</button>}
               {props.arrowControls?.(relation)}
             </div>
           </details>;
         })}
         {!filtered.length && <p className="muted">No matching parents. All {relations.length} remain in the model.</p>}
       </div>
+    </section>}
+    {form?.kind === "linear_response" && ((props.parentIds?.length ?? 0) > 1 || jointTerms.length > 0) && <section className="model-joint-terms" data-model-part="joint" aria-label="Joint contributions">
+      <div className="model-parents-heading"><strong>Joint contributions</strong></div>
+      {jointTerms.map(term => <details className="sem-row model-joint-term" key={term.id} open={view.expanded.includes(term.id)} onToggle={event => toggle(term.id, event.currentTarget.open)}>
+        <summary><code>{jointLabel(term)}</code><span>{parameterState(term.coefficientParameterId)?.value ?? "?"}</span></summary>
+        <div className="sem-row-content">
+          <label className="field"><span>Form</span><select aria-label={`${term.id} joint form`} value={term.form}
+            onChange={event => props.onChange(setStatisticalJointTerm(model, factor.id, { ...term, form: event.target.value as typeof jointForm }))}>
+            <option value="product">Product</option><option value="sine_product">sin(π × product)</option>
+          </select></label>
+          {parameterRow(term.coefficientParameterId, `Coefficient ${beta(term.coefficientParameterId)}`)}
+          <button type="button" onClick={() => props.onChange(materializeStatisticalModel({ ...model, factors: {
+            ...model.factors, [factor.id]: { ...factor, jointTerms: jointTerms.filter(t => t.id !== term.id) }
+          } }))}>Remove joint contribution</button>
+        </div>
+      </details>)}
+      {(props.parentIds?.length ?? 0) > 1 && <details className="sem-row add-joint-contribution"><summary>Add joint contribution</summary>
+        <div className="sem-row-content">
+          <div className="joint-parent-options">{props.parentIds!.map(id => <label key={id}><input type="checkbox" checked={jointParents.includes(id)}
+            onChange={event => setJointParents(event.target.checked ? [...jointParents, id] : jointParents.filter(p => p !== id))} /><code>{label(id)}</code></label>)}</div>
+          <label className="field"><span>Form</span><select aria-label="New joint contribution form" value={jointForm} onChange={event => setJointForm(event.target.value as typeof jointForm)}>
+            <option value="product">Product</option><option value="sine_product">sin(π × product)</option>
+          </select></label>
+          <button type="button" disabled={jointParents.length < 2} onClick={() => {
+            const id = `${factor.nodeId}:joint:${jointParents.slice().sort().join(":")}`;
+            props.onChange(setStatisticalJointTerm(model, factor.id, { id, sourceNodeIds: jointParents, form: jointForm, coefficientParameterId: `${id}:coefficient` }));
+            setJointParents([]);
+          }}>Add contribution</button>
+        </div>
+      </details>}
     </section>}
     {parameterIds(factor).filter(id => form?.kind !== "linear_response" || id !== form.interceptParameterId).map(id => {
       const name = form?.kind === "normal_mixture" ? id === form.weightParameterId ? "Mixture weight w" : id === form.meansParameterId ? "Means μ₁, μ₂" : "SDs σ₁, σ₂"
@@ -322,6 +367,7 @@ export function GraphFactorEditor(props: {
   defaultSd?: number;
   onAdd?: (nodeId: string) => void;
   selectedEdgeId?: string;
+  viewKey?: string;
   onFit?: () => void;
   onRelationSemantics?: (edgeId: string, statistical: boolean, causal: boolean) => void;
   onDeleteEdge?: (edgeId: string) => void;
@@ -334,12 +380,39 @@ export function GraphFactorEditor(props: {
     <strong>Model for {label}</strong><p className="muted">No distribution specified.</p>
     {props.onAdd && <button type="button" onClick={() => props.onAdd!(props.node.id)}>Specify model…</button>}
   </div>;
+  const familyControl = <select aria-label={`${props.node.id} distribution`}
+    value={factor.form?.kind === "normal_mixture" ? "normal_mixture" : factor.form?.family ?? factor.distribution.family}
+    onChange={event => {
+      if (event.target.value === "uniform") {
+        const next = structuredClone(model), changed = next.factors[factor.id]!;
+        delete changed.form;
+        changed.distribution = { family: "uniform", lower: { kind: "constant", value: 0 }, upper: { kind: "constant", value: 1 } };
+        props.onChange(next);
+      } else props.onChange(replaceStatisticalFactorFamily(model, props.node.id, event.target.value as EditableStatisticalFamily, {
+        mean: props.defaultMean, sd: props.defaultSd
+      }));
+    }}>
+    {!factor.form && factor.distribution.family !== "uniform" && <option value={factor.distribution.family}>Custom {factor.distribution.family}</option>}
+    {allowedFamilies(props.node, factor.conditionalOn.length > 0).map(family => <option value={family} key={family}>{FAMILY_LABELS[family]}</option>)}
+    {!factor.conditionalOn.length && props.node.variable.valueType === "continuous" && <option value="uniform">Uniform · fixed bounds</option>}
+  </select>;
+  const uniform = factor.distribution.family === "uniform" ? factor.distribution : null;
+  if (uniform && uniform.lower.kind === "constant" && uniform.upper.kind === "constant") return <section className="shared-model-editor" data-model-part="response">
+    <div className="shared-model-family"><span>{label} ~</span>{familyControl}</div>
+    {(["lower", "upper"] as const).map(bound => <label className="field" key={bound}><span>{bound}</span>
+      <input type="number" step="any" aria-label={`${props.node.id} ${bound}`} value={uniform[bound].kind === "constant" ? uniform[bound].value : 0}
+        onChange={event => props.onChange({ ...model, factors: { ...model.factors, [factor.id]: {
+          ...factor, distribution: { ...uniform, [bound]: { kind: "constant", value: Number(event.target.value) } }
+        } } })} /></label>)}
+    <small>Fixed bounds; estimating Uniform bounds is not implemented in this editor.</small>
+  </section>;
   const relations = Object.values(model.relations ?? {}).filter(relation => relation.factorId === factor.id);
   const missingRelation = props.selectedEdgeId && !model.relations?.[props.selectedEdgeId]
     ? props.document.graph.edges.find(edge => edge.id === props.selectedEdgeId) : undefined;
   return <div className="graph-factor-editor">
     <StatisticalEquationEditor model={model} factor={factor} nodes={props.document.graph.nodes}
-      viewKey={`${props.document.id}:${props.node.id}`} selectedEdgeId={props.selectedEdgeId}
+      viewKey={props.viewKey ?? `${props.document.id}:${props.node.id}`} selectedEdgeId={props.selectedEdgeId}
+      parentIds={props.document.graph.edges.filter(e => e.kind === "directed" && e.target === props.node.id && props.document.dgp.edgeRealizations[e.id]?.kind !== "source_relation").map(e => e.source)}
       arrowControls={props.onRelationSemantics || props.onDeleteEdge ? relation => {
         const semantics = relationSemantics(props.document, relation.edgeId);
         const assertion = props.document.metadata.causal.edgeAssertions[relation.edgeId];
@@ -355,14 +428,8 @@ export function GraphFactorEditor(props: {
           {props.onDeleteEdge && <button type="button" onClick={() => props.onDeleteEdge!(relation.edgeId)}>Delete arrow</button>}
         </details>;
       } : undefined}
-      point={Object.assign({}, ...(props.document.scenario.runBindings ?? []).map(binding => binding.point ?? {}))}
-      onChange={props.onChange} familyControl={factor.form && <select aria-label={`${props.node.id} distribution`}
-        value={factor.form.kind === "normal_mixture" ? "normal_mixture" : factor.form.family}
-        onChange={event => props.onChange(replaceStatisticalFactorFamily(model, props.node.id, event.target.value as EditableStatisticalFamily, {
-          mean: props.defaultMean, sd: props.defaultSd
-        }))}>
-        {allowedFamilies(props.node, relations.length > 0).map(family => <option value={family} key={family}>{FAMILY_LABELS[family]}</option>)}
-      </select>} />
+      point={suppliedModelParameters(props.document)}
+      onChange={props.onChange} familyControl={familyControl} />
     {!factor.form && <p className="muted">Custom expression. Edit it in Fit model → Settings.</p>}
     {missingRelation && factor.form?.kind === "linear_response" && <button type="button" onClick={() => props.onChange(addStatisticalRelation(model, missingRelation))}>Add contribution from {displayNodeName(missingRelation.source)}</button>}
     {props.onFit && props.document.data.attachments.some(attachment => attachment.nodeId === props.node.id) &&

@@ -54,18 +54,18 @@ export function statisticalEdgeDisplays(
       });
       const available = Boolean(relation && coefficients?.length && coefficients.every((value) => value !== undefined && Number.isFinite(value)));
       if (relation && !available) {
-        result[edgeId] = unknownCoefficient(relation.basis.kind === "linear" ? "β" : "β₁, β₂",
+        result[edgeId] = unknownCoefficient(relation.basis.kind === "quadratic" ? "β₁, β₂" : "β",
           fitted ? "The fitted coefficient is unavailable or out of date. Refit the target’s probability law."
             : "Coefficient not estimated. Starting values are used by the optimizer; fit the target’s probability law to estimate its parent coefficients together.");
         continue;
       }
       const mechanism = normalizeEdgeMechanism({
-        kind: available && relation?.basis.kind === "quadratic" ? "quadratic" : "linear",
+        kind: available && relation?.basis.kind !== "linear" ? "quadratic" : "linear",
         coefficient: available ? coefficients![0]! : 0,
-        beta1: available ? coefficients![0]! : 0,
-        beta2: available ? coefficients![1] ?? 0 : 0
+        beta1: available && relation?.basis.kind !== "square" ? coefficients![0]! : 0,
+        beta2: available ? relation?.basis.kind === "square" ? coefficients![0]! : coefficients![1] ?? 0 : 0
       });
-      const context = available ? `${relationPrefix} ${relation!.basis.kind === "linear" ? "β" : "β₁, β₂"}` : `${relationPrefix} term`;
+      const context = available ? `${relationPrefix} ${relation!.basis.kind === "quadratic" ? "β₁, β₂" : "β"}` : `${relationPrefix} term`;
       const value = available
         ? coefficients!.map((coefficient) => `${coefficient! >= 0 ? "+" : ""}${formatInputNumber(coefficient!)}`).join(", ")
         : fitted && !point ? "unavailable" : "expression";

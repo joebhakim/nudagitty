@@ -1,0 +1,42 @@
+import { suppliedModelParameters } from "@nudagitty/core";
+import type { ModelDocument, StatisticalJointTermIntent } from "@nudagitty/core";
+
+export const jointFunctionLabel = (term: StatisticalJointTermIntent) => term.form === "sine_product"
+  ? `sin(π·${term.sourceNodeIds.join("·")})` : term.sourceNodeIds.join("·");
+
+export function modelSummary(document: ModelDocument, nodeId: string) {
+  const model = document.dgp.statisticalModel;
+  const factor = Object.values(model?.factors ?? {}).find(f => f.nodeId === nodeId);
+  if (!model || !factor) return null;
+  const point = suppliedModelParameters(document);
+  const value = (id: string | undefined) => id && point[id]?.length === 1 ? Number(point[id]![0]!.toPrecision(4)).toString() : "?";
+  const form = factor.form;
+  const family = factor.distribution.family.replaceAll("_", " ");
+  const link = form?.kind !== "linear_response" ? "—" : ["bernoulli_logit", "beta_logit_mean"].includes(form.family) ? "logistic"
+    : ["poisson_log", "gamma_log_mean", "exponential_log_mean"].includes(form.family) ? "exp"
+    : form.family === "lognormal" ? "log location" : "identity";
+  const relations = Object.values(model.relations ?? {}).filter(r => r.factorId === factor.id);
+  const terms = relations.map(r => {
+    const x = r.basis.center === 0 ? r.sourceNodeId : `(${r.sourceNodeId} − ${r.basis.center})`;
+    const expression = r.coefficientParameterIds.map((id, i) => `${value(id)}·${x}${r.basis.kind === "square" || i === 1 ? "²" : ""}`).join(" + ");
+    return { id: r.edgeId, expression };
+  });
+  const joints = (factor.jointTerms ?? []).map(t => ({ id: t.id, expression: `${value(t.coefficientParameterId)}·${jointFunctionLabel(t)}` }));
+  const noise = form?.kind !== "linear_response" ? family === "uniform" ? "range" : "distribution"
+    : form.scaleParameterId ? `σ ${value(form.scaleParameterId)}`
+    : form.shapeParameterId ? `shape ${value(form.shapeParameterId)}`
+    : form.precisionParameterId ? `precision ${value(form.precisionParameterId)}` : family;
+  return { factor, form, family, link, noise, terms, joints, intercept: form?.kind === "linear_response" ? value(form.interceptParameterId) : null,
+    expression: [form?.kind === "linear_response" ? value(form.interceptParameterId) : null, ...terms.map(t => t.expression), ...joints.map(t => t.expression)].filter(Boolean).join(" + ").replaceAll("+ -", "− ") };
+}
+
+export function modelEdgeLabel(document: ModelDocument, edgeId: string): string {
+  const edge = document.graph.edges.find(e => e.id === edgeId);
+  if (!edge) return "";
+  const summary = modelSummary(document, edge.target);
+  const term = document.dgp.statisticalModel?.relations?.[edgeId];
+  const joint = summary?.factor.jointTerms?.find(t => t.sourceNodeIds.includes(edge.source));
+  const point = suppliedModelParameters(document);
+  if (term) return `${term.coefficientParameterIds.map(id => point[id] ? Number(point[id]![0]!.toPrecision(3)) : "?").join(", ")}${term.basis.kind === "square" ? " · x²" : term.basis.kind === "quadratic" ? " · x,x²" : ""}`;
+  return joint ? "joint ↳" : "?";
+}

@@ -37,12 +37,13 @@ export function useCanvasEditing(
   focusedQuestion: { treatments: string[]; outcome: string },
   updateFocusedPlan: (plan: AnalysisPlan) => void
 ) {
-  const { commitCommands, commitCopulaBlock } = useModelCommands();
+  const facet = useWorkbenchStore(state => state.modelFacet);
+  const { commitCommands, commitCopulaBlock } = useModelCommands(facet);
   const selection = useWorkbenchStore(state => state.selection);
   const edgeSource = useWorkbenchStore(state => state.edgeSource);
   const setEdgeSource = useWorkbenchStore(state => state.setEdgeSource);
   const setSelection = useWorkbenchStore(state => state.setSelection);
-  const replaceGraph = useWorkbenchStore(state => state.replaceGraph);
+  const replaceGraph = useCallback((graph: typeof document.graph) => commitCommands([{ kind: "replace_graph", graph }]), [commitCommands]);
   const focusResidualPanel = useWorkbenchStore(state => state.focusResidualPanel);
 
   const [couplingHint, setCouplingHint] = useState<string | null>(null);

@@ -50,6 +50,12 @@ export function referenceDgpSignature(reference: ReferenceDgp): string {
 export function applyModelFacetCommand(document: ModelDocument, facet: ModelFacet, command: DgpAuthoringCommand): DgpCommandResult {
   if (!document.referenceDgp) return applyDgpCommand(document, command);
   const view = modelFacetDocument(document, facet);
+  if (command.kind === "replace_graph") {
+    const added = command.graph.edges.find(edge => edge.kind === "directed" && !view.graph.edges.some(previous => previous.id === edge.id)
+      && Object.values(view.dgp.statisticalModel?.factors ?? {}).some(factor => factor.nodeId === edge.target && factor.form?.kind !== "linear_response"));
+    if (added) return { ok: false, document, conflict: { code: "invalid_command",
+      message: `Choose an editable response family for ${added.target} before adding a parent. Its current distribution has no parent contribution editor.` } };
+  }
   const result = applyDgpCommand(view, command);
   if (!result.ok || !result.changed) return { ...result, document };
   let next = facet === "analyst" ? result.document : {

@@ -23,7 +23,8 @@ export function copyReferenceModelForm(input: ModelDocument, nodeId: string): Mo
   const ids = new Set(distributionExpressions(factor.distribution).flatMap(e => [...expressionParameterIds(e)]));
   model.parameters = [...model.parameters.filter(p => !ids.has(p.id)), ...source.parameters.filter(p => ids.has(p.id)).map(p => ({
     ...p, fixed: undefined, prior: undefined,
-    initial: p.domain.kind === "real" ? 0 : p.domain.kind === "positive" ? (p.domain.lower ?? 0) + 1 : 0.5
+    initial: p.size ? Array.from({ length: p.size }, (_, i) => p.domain.kind === "ordered" ? i : p.domain.kind === "simplex" ? 1 / p.size! : p.domain.kind === "real" ? 0 : 1)
+      : p.domain.kind === "real" ? 0 : p.domain.kind === "positive" ? (p.domain.lower ?? 0) + 1 : 0.5
   }))];
   const result = applyModelFacetCommand(topology.document, "analyst", { kind: "set_statistical_model", model: materializeStatisticalModel(model) });
   if (!result.ok) throw new Error(result.conflict.message);

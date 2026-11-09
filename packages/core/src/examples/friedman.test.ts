@@ -8,6 +8,9 @@ import { bindInferenceRun, compileGraphInference } from "../probabilistic/graphD
 import { runInference } from "../probabilistic/inference";
 import { evaluateExpression } from "../probabilistic/expression";
 import { regenerateReferenceObservations, suppliedModelParameters } from "../simulation/referenceDgp";
+import { generateReferenceSample } from "../simulation/referenceDgp";
+import { modelPredictionComparison } from "../simulation/modelComparison";
+import { describeDatasetAsset } from "../data/assets";
 
 function fit(document: ReturnType<typeof friedmanDocument>) {
   const request = compileGraphInference(document, ["Y"]);
@@ -70,5 +73,41 @@ describe("Friedman model comparison", () => {
     if (!result.ok) throw new Error(result.conflict.message);
     expect(result.document.dgp.statisticalModel!.factors["factor:Y"]!.jointTerms).toEqual([]);
     expect(result.document.referenceDgp).toEqual(document.referenceDgp);
+  });
+
+  it("scores the paired rows and invalidates a fit when an observed input is rebound", () => {
+    const document = friedmanDocument();
+    const { run, request } = fit(document);
+    const bound = bindInferenceRun(document, run, request.selection, request.compatibilitySignature, "artifact:test").document;
+    const comparison = modelPredictionComparison(bound, "Y");
+    expect(comparison.rows).toBe(500);
+    expect(comparison.models.analyst.rmse).toBeCloseTo(3.108547996884021, 10);
+    expect(comparison.models.analyst.rSquared).toBeCloseTo(.5737731441021652, 10);
+    const attachment = bound.data.attachments.find(a => a.nodeId === "X1")!;
+    const descriptor = structuredClone(bound.data.datasets[attachment.datasetId]!);
+    descriptor.data!.rows[0]![0] = .9;
+    Object.assign(descriptor, describeDatasetAsset(descriptor.id, descriptor.data!));
+    const result = applyModelFacetCommand(bound, "analyst", { kind: "attach_observed_data", dataset: descriptor, attachment, rebind: true });
+    if (!result.ok) throw new Error(result.conflict.message);
+    expect(result.document.scenario.runBindings).toEqual([]);
+    expect(result.document.referenceDgp).toEqual(bound.referenceDgp);
+    expect(modelPredictionComparison(result.document, "Y").models.analyst.reason).toMatch(/Fit this specification/);
+  });
+
+  it("refuses unidentified coefficients, invalid generator parameters, and unsupported generator sources", () => {
+    const singular = friedmanDocument();
+    Object.values(singular.data.datasets)[0]!.data!.rows.forEach(row => { row[1] = row[0]!; });
+    expect(() => fit(singular)).toThrow(/rank deficient/);
+    const invalid = friedmanDocument();
+    const factor = invalid.referenceDgp!.dgp.statisticalModel!.factors["factor:X1"]!;
+    factor.distribution = { family: "uniform", lower: { kind: "constant", value: 2 }, upper: { kind: "constant", value: 1 } };
+    expect(() => generateReferenceSample(invalid, 5, 1)).toThrow(/Invalid uniform/);
+    const replay = friedmanDocument();
+    replay.referenceDgp!.scenario.valueSources!.X1 = { kind: "preserve_rows", attachmentId: replay.data.attachments[0]!.id };
+    expect(() => generateReferenceSample(replay, 5, 1)).toThrow(/row replay/);
+    const missing = copyReferenceModelForm(friedmanDocument(), "Y");
+    missing.dgp.statisticalModel!.factors["factor:Y"]!.conditionalOn = ["X3", "X4", "X5"];
+    missing.dgp.statisticalModel!.factors["factor:Y"]!.jointTerms = [];
+    expect(() => fit(missing)).toThrow(/specify contributions/);
   });
 });

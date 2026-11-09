@@ -42,6 +42,10 @@ export function gaussianRegressionMle(model: ProbabilisticModel, data: ModelData
   if (columns.some(c => c.index < 0)) return null;
   const targetColumn = dataset.columns.indexOf(target.observation.column);
   const point = Object.fromEntries(model.parameters.map(p => [p.id, Array.isArray(p.fixed) ? p.fixed : [p.fixed ?? 0]]));
+  if (!freeScale) {
+    const scale = evaluateExpression(d.scale, { parameters: point, variables: {} });
+    if (!(scale > 0) || !Number.isFinite(scale)) throw new Error("Gaussian SD must be positive and finite.");
+  }
   const design: number[][] = [], response: number[] = [];
   for (const row of dataset.rows) {
     if (columns.some(c => !Number.isFinite(row[c.index]))) throw new Error("Gaussian MLE requires finite paired rows.");
