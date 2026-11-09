@@ -117,10 +117,11 @@ test("loads the What If treatment feedback g-method output", async ({ page }) =>
   await expect(page.locator("text.node-label").filter({ hasText: "risk L1" })).toBeVisible();
   const output = page.locator(".adjusted-output-column");
   await expect(output).toContainText("G-method comparison");
-  await expect(output).toContainText("Adjustment methods");
+  await expect(output.getByRole("table", { name: "Method estimates", exact: true })).toBeVisible();
+  await output.getByRole("button", { name: "Simulated do() benchmark", exact: true }).click();
   await expect(output).toContainText("always treat");
   await expect(output).toContainText("never treat");
-  await expect(output).toContainText("Parametric g-formula");
+  await expect(output).toContainText("Simulated do() benchmark");
   await expect(output).toContainText("Additive g-estimation");
 });
 
@@ -344,8 +345,9 @@ test("Simpson output renders the raw reversal and adjusted estimates", async ({ 
   await question.getByRole("button", { name: "Severity", exact: true }).click();
   const output = page.locator(".adjusted-output-column");
   await expect(output.getByRole("row").filter({ hasText: "Observed regimen contrast" })).toContainText("-47.2 pp");
-  await expect(output.getByRole("row").filter({ hasText: "Simulated truth" })).toContainText("+10.0 pp");
+  await expect(output.getByRole("row").filter({ hasText: "Simulated do() benchmark" })).toContainText("+10.0 pp");
   await expect(output.getByRole("row").filter({ hasText: "Standardized by Severity" })).toContainText("+3.67 pp");
+  await output.getByRole("button", { name: "Observed regimen contrast", exact: true }).click();
   await expect(output.locator(".category-outcome-observation").first()).toBeVisible();
   await expect(output.locator(".category-outcome-ci").first()).toBeVisible();
 });
@@ -366,7 +368,7 @@ test("a pair plan can bin one continuous control without changing the variable m
   const document = JSON.parse(await fs.readFile(downloadPath!, "utf8")).document;
   expect(document.graph.nodes.find((node: { id: string }) => node.id === "Severity").variable.valueType).toBe("continuous");
   expect(JSON.stringify(document.analysis)).toContain('"cutpoints"');
-  await expect(page.locator(".adjusted-output-column")).toContainText("Compare all methods");
+  await expect(page.getByRole("table", { name: "Method estimates", exact: true })).toBeVisible();
 });
 
 test("canvas background drag pans the desktop viewport", async ({ page }) => {

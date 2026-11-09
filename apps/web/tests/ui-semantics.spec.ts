@@ -14,9 +14,10 @@ test("fresh IHDP import shows the question prompt, then the observed comparison"
   await page.getByRole("checkbox", { name: "exposure", exact: true }).check();
   await page.locator('.react-flow__node[data-id="y_factual"] .node-label').click();
   await page.getByRole("checkbox", { name: "outcome", exact: true }).check();
-  await expect(page.locator(".completed-metric-grid")).toContainText("+4.02");
-  await expect(page.locator(".completed-metric-grid")).toContainText("747 observed rows");
-  await expect(page.getByText("crude contrast", { exact: true })).toBeInViewport();
+  const methods = page.getByRole("table", { name: "Method estimates", exact: true });
+  await expect(methods.locator('[data-method="naive"]')).toContainText("+4.02");
+  await expect(page.locator(".adjustment-methods-panel > header")).toContainText("747 rows");
+  await expect(methods.locator('[data-method="naive"]')).toBeInViewport();
 
   // The fully adjusted state must fit the sidebar, including at a generous desktop size.
   const { addEdge, applyDgpCommand, createDefaultAnalysisPlan } = await import("../../../packages/core/src/index");
@@ -43,6 +44,10 @@ test("fresh IHDP import shows the question prompt, then the observed comparison"
   expect(question.x + question.width).toBeLessThanOrEqual(bounds.x + bounds.width);
   expect((await picker.boundingBox())!.height).toBeLessThan(300);
   await sidebar.screenshot({ path: test.info().outputPath("ihdp-sidebar-compact.png") });
+  await expect(methods.locator("[data-method]")).toHaveCount(8);
+  for (const row of await methods.locator("[data-method]").all()) await expect(row).toBeInViewport();
+  await expect(page.getByLabel("Primary method", { exact: true })).toHaveCount(0);
+  await expect(methods.locator('[data-method="outcome_regression"]')).toContainText("+3.93");
 
   // Retain both selection and representation editing without an inner scroll area.
   await choices.getByRole("button", { name: "x25", exact: true }).click();
@@ -51,8 +56,26 @@ test("fresh IHDP import shows the question prompt, then the observed comparison"
   await page.getByLabel("x1 representation", { exact: true }).first().click();
   await expect(page.getByRole("button", { name: "Bins", exact: true })).toBeInViewport();
   await page.getByLabel("x1 representation", { exact: true }).first().click();
-  await page.getByLabel("Primary method", { exact: true }).selectOption("outcome_regression");
-  await expect(page.locator(".methods-primary-headline")).toContainText("+3.93");
+  const ols = methods.getByRole("button", { name: "Outcome regression · OLS", exact: true });
+  await ols.click();
+  await expect(ols).toHaveAttribute("aria-expanded", "true");
+  const editor = methods.locator(".outcome-model-editor");
+  if ((await editor.getAttribute("open")) === null) await editor.locator("summary").click();
+  await expect(editor.getByLabel("Response model for y_factual", { exact: true })).toHaveValue("gaussian_identity");
+  await expect(methods.locator(".method-arm-means")).toContainText("Treated");
+  await ols.click();
+
+  // An unavailable oracle remains discoverable but must not show fake arm means or a plot.
+  const oracle = methods.locator('[data-method="g_formula"]');
+  await expect(oracle).toContainText("Unavailable");
+  await oracle.getByRole("button").click();
+  const detail = methods.locator(".method-detail-body");
+  await expect(detail).toContainText("outcome is REPLAYING its data column");
+  await expect(detail.locator(".method-arm-means, .effect-facet")).toHaveCount(0);
+  await oracle.getByRole("button").click();
+  await page.locator(".output-assessment > summary").click();
+  await expect(page.locator(".output-assessment")).toContainText("Estimand");
+  await page.locator(".output-assessment > summary").click();
 
   // Full, ordinary variable names must wrap instead of being abbreviated or overflowing.
   const labels = ["baseline blood pressure", "number of prior admissions", "household income", "years of education"];

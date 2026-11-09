@@ -76,8 +76,10 @@ without treating them as instructions to immediately redesign or repair the app.
   with covariates pointing to treatment and outcome has zero open paths after adjusting
   for x1–x25 and 25 without adjustment. Focused checks preserve genuine latent confounding,
   the 747 observed rows, crude +4.02112 and outcome regression +3.92867.
-- [ ] Audit **unavailable oracle output** across panels: the effect is correctly
-  unavailable, but the chart and method table still show replay means 3.04 / 3.04.
+- [ ] Finish the **unavailable oracle output** audit across panels. The shared
+  binary-results table and arm plots now suppress replay means (3.04 / 3.04 for
+  IHDP) when the oracle is unavailable; its row expands to explain why. Other
+  specialized outputs remain to be checked.
 - [ ] Audit **estimator support and shared propensity calculations** with all 25
   controls. Joint stratification retains only 24 of 747 rows in both-arm strata;
   binned propensities also feed IPW, matching, AIPW and g-estimation (which reported

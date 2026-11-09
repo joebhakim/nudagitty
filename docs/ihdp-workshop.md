@@ -89,8 +89,10 @@ the actual path, including controls that cannot be found or actions that are blo
 
    Select the controls and inspect identification feedback. Omitting controls
    for a simpler first pass changes the working assumptions; record that choice.
-4. **Outcome model (D4–D5).** Find outcome regression, fit/inspect the adjusted
-   comparison, then change one predictor shape or add one effect modifier.
+4. **Outcome model (D4–D5).** Read **Results → Outcome regression · OLS**;
+   all method differences are visible together, with no primary-method selector.
+   Expand the row for diagnostics, arm means, its plot and **Outcome model**
+   settings, then change one predictor shape or add one effect modifier.
    Compare what is editable on the canvas with the analysis outcome-model editor.
    Do not assume a node fit automatically becomes the causal estimator's fit.
 5. **Weighting and diagnostics (D6–D10).** Try IPW, overlap, matching,

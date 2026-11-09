@@ -410,7 +410,7 @@ export function App() {
           : "Structural diagnosis");
   const adjustedFrameDetail = outputFrame?.detail
     ?? (focusedPairUnidentified ? "The current adjustment operations leave a biasing path open for this pair"
-    : frameOperation === "adjust" ? "Stratify on every level of the adjustment set, then standardize to the population"
+    : frameOperation === "adjust" ? "Compare estimates for the selected adjustment variables"
       : frameOperation === "condition" ? "Each stratum shown separately — not combined or standardized"
         : frameOperation === "select" ? "Restricted to the selected sub-population; the complement is unobserved"
           : "Derived from the DAG structure — set an operation on a variable to refine the estimand");

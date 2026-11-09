@@ -1,6 +1,6 @@
 import type { GMethodEstimate, GMethodsComparison, LegacyGraphDocument, OutcomeModelSpec } from "@nudagitty/core";
 import type React from "react";
-import { Fragment, memo, useState } from "react";
+import { Fragment, memo, useId, useState } from "react";
 import type { CategoryOutcomeSummary, ScatterPoint } from "../../../shared/charts/CategoryOutcomePlot";
 import {
   binaryOutcomeSummaries,
@@ -356,42 +356,32 @@ export function renderWhatIfAdvancedOutput(output: WhatIfAdvancedOutput, options
 export function WhatIfAdvancedOutputView({ output, mode = "normal" }: { output: WhatIfAdvancedOutput; mode?: "demo" | "normal" }) {
   const comparison = output.comparison;
   const demo = mode === "demo";
-  const methodsOpen = output.view === "g_estimation" || output.view === "ipcw";
-  // The primary-method selection is owned here so the metric tile, the survival curve,
-  // and the methods table all reflect the SAME chosen estimator.
-  const [primaryId, setPrimaryId] = useState<GMethodEstimate["id"]>(() => comparison ? defaultPrimaryMethod(comparison) : "naive");
-  const primary = comparison?.estimates.find((estimate) => estimate.id === primaryId && estimate.estimate !== null)
-    ?? comparison?.estimates.find((estimate) => estimate.estimate !== null)
-    ?? null;
+  const primary = comparison?.estimates.find(estimate => estimate.id === defaultPrimaryMethod(comparison)) ?? null;
+  const survivalView = output.survival && (output.view === "survival" || output.view === "survival_time");
   return (
     <CompletedOutputShell badge={output.badge} title={output.title} verdict={output.conclusion} mode={mode}>
-      {comparison && (
-        <details className="output-box" open>
-          <summary><strong>Observed vs re-simulated</strong><span>the crude data and the re-simulated oracle, by arm</span></summary>
-          <div className="what-if-effect-graph">
-            <EffectByArmGraph comparison={comparison} outcomeScale={output.outcomeScale} selectedId={primaryId} show={demo ? ["observed"] : ["observed", "truth"]} />
+      {!demo && comparison && <MethodsComparisonPanel comparison={comparison} outcomeScale={output.outcomeScale} outcomeUnit={output.outcomeUnit}
+        renderMethodDetails={survivalView ? estimate => <WhatIfStrategySurvivalCurve summary={output.survival!} survivalTime={output.view === "survival_time"} denominatorsOpen={output.denominatorsOpen} methodId={estimate.id} methodLabel={estimate.label} /> : undefined} />}
+      {demo && comparison && <div className="what-if-effect-graph">
+        <EffectByArmGraph comparison={comparison} outcomeScale={output.outcomeScale} selectedId={primary?.id ?? "naive"} show={["observed"]} />
+      </div>}
+      {demo || !comparison ? <>
+        <WhatIfMetricGrid output={output} primary={primary} mode={mode} />
+        {survivalView && <WhatIfStrategySurvivalCurve summary={output.survival!} survivalTime={output.view === "survival_time"} denominatorsOpen={output.denominatorsOpen} methodId={primary?.id} methodLabel={primary?.label} />}
+      </> : <details className="output-box output-assessment">
+        <summary><strong>Scenario diagnostics</strong><span>Support and benchmarks</span></summary>
+        <div className="output-section-body">
+          <WhatIfMetricGrid output={output} primary={primary} mode={mode} />
+          {output.view === "dynamic" && <WhatIfDynamicSupport comparison={comparison} />}
+          <div className="what-if-strategy-grid">
+            {comparison.strategies.map(strategy => <div key={strategy.id}><strong>{strategy.label}</strong><span>{strategy.description}</span></div>)}
           </div>
-        </details>
-      )}
-      <WhatIfMetricGrid output={output} primary={primary} mode={mode} />
-      {output.survival && (output.view === "survival" || output.view === "survival_time") && (
-        <WhatIfStrategySurvivalCurve summary={output.survival} survivalTime={output.view === "survival_time"} denominatorsOpen={output.denominatorsOpen} methodId={primary?.id} methodLabel={primary?.label} />
-      )}
-      {comparison && output.view === "dynamic" && <WhatIfDynamicSupport comparison={comparison} />}
-      {!demo && comparison && <MethodsComparisonPanel comparison={comparison} outcomeScale={output.outcomeScale} outcomeUnit={output.outcomeUnit} defaultOpen={methodsOpen} primaryId={primaryId} onPrimaryChange={setPrimaryId} />}
-      {!demo && comparison && (
-        <div className="what-if-strategy-grid">
-          {comparison.strategies.map((strategy) => (
-            <div key={strategy.id}>
-              <strong>{strategy.label}</strong>
-              <span>{strategy.description}</span>
-            </div>
-          ))}
         </div>
-      )}
-      {!demo && <details className="what-if-info">
-        <summary>Source and diagnostics</summary>
-        <div>
+      </details>}
+      {demo && comparison && output.view === "dynamic" && <WhatIfDynamicSupport comparison={comparison} />}
+      {!demo && <details className="output-box">
+        <summary><strong>Source and diagnostics</strong></summary>
+        <div className="output-section-body">
           <p>{output.source} {output.sourceDetail} This app uses rewritten explanations and a simulated DGP, not the book tables.</p>
           {output.sourceUrl && <a href={output.sourceUrl} target="_blank" rel="noreferrer">Open source page</a>}
           <ul>
@@ -415,7 +405,7 @@ const ORACLE_EXPLANATION =
 
 export const METHOD_GLOSSARY: Record<GMethodEstimate["id"], { plain: string; formula: string }> = {
   naive: {
-    plain: "The raw crude contrast — the outcome by the treatment people actually took. This is exactly the observed-relation plot above; it ignores both confounding and censoring.",
+    plain: "The raw crude contrast — the outcome by the treatment people actually took. It ignores both confounding and censoring.",
     formula: "E[ Y | A = a ]"
   },
   stratified: {
@@ -563,7 +553,7 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   };
   const facets: Facet[] = [
     { id: "observed", title: "observed", color: SERIES_COLORS.observed, effect: naive.estimate, points, summaries },
-    ...(oracle ? [facetFor("truth", "re-simulated oracle", SERIES_COLORS.truth, oracle)] : []),
+    ...(oracle && oracle.estimate !== null ? [facetFor("truth", "re-simulated oracle", SERIES_COLORS.truth, oracle)] : []),
     ...(selected && selected.id !== "g_formula" && selected.id !== "naive" ? [facetFor("selected", selected.label, SERIES_COLORS.chosen, selected)] : [])
   ].filter((facet) => !props.show || props.show.includes(facet.id as "observed" | "truth" | "selected"));
   if (facets.length === 0) return null;
@@ -585,137 +575,96 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   );
 }
 
-export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props: { identified?: boolean; comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; defaultOpen?: boolean; primaryId?: GMethodEstimate["id"]; onPrimaryChange?: (id: GMethodEstimate["id"]) => void; outcomeModelSpec?: OutcomeModelSpec; onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void; document?: LegacyGraphDocument; points?: ScatterPoint[]; treatmentId?: string; focusedPredictorId?: string }) {
+export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props: {
+  identified?: boolean;
+  comparison: GMethodsComparison;
+  outcomeScale: "risk" | "mean";
+  outcomeUnit: string;
+  outcomeModelSpec?: OutcomeModelSpec;
+  onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void;
+  document?: LegacyGraphDocument;
+  points?: ScatterPoint[];
+  treatmentId?: string;
+  focusedPredictorId?: string;
+  renderMethodDetails?: (estimate: GMethodEstimate) => React.ReactNode;
+}) {
   const { comparison, outcomeScale, outcomeUnit } = props;
-  // Units go in the column headers, not redundantly in every cell (risk shows % inline, so no
-  // suffix there).
   const unitSuffix = outcomeScale === "mean" && outcomeUnit ? ` (${outcomeUnit})` : "";
-  // Controlled (parent owns the selection, so the metric tile + curve stay in sync) or
-  // self-managed (classic examples that render the panel standalone).
-  const [internalPrimary, setInternalPrimary] = useState<GMethodEstimate["id"]>(() => defaultPrimaryMethod(comparison));
-  const primaryId = props.primaryId ?? internalPrimary;
-  const setPrimaryId = props.onPrimaryChange ?? setInternalPrimary;
-  const primary = comparison.estimates.find((estimate) => estimate.id === primaryId) ?? null;
-  // Per-method expandable detail (the redesign): each row opens to its plain explanation, the
-  // variables it uses, its formula, and a slot for the prediction/performance viz (step 3).
   const [openId, setOpenId] = useState<GMethodEstimate["id"] | null>(null);
-  // The chosen method's own graph belongs in this panel — but only when it's a from-data estimator;
-  // when the chosen method IS the naive/oracle, that graph already lives in the observed/re-simulated panel.
-  const showChosenGraph = primary !== null && primary.estimate !== null && primary.id !== "naive" && primary.id !== "g_formula";
-  const treatmentId = props.treatmentId ?? comparison.treatmentVariables[0] ?? "X";
-  const identified = props.identified !== false;
+  const panelId = useId();
+  const isOls = props.outcomeModelSpec?.response.family === "gaussian"
+    && comparison.cohort.effectiveSampleSize === comparison.cohort.sampleSize;
   return (
-    <details className="output-box adjustment-methods-panel" open>
-      <summary>
-        <strong>{identified ? "Adjustment methods" : "Adjustment methods — effect not identified"}</strong>
-        <span>{identified ? "the chosen estimator's adjusted effect, and how every method gets there" : "measured adjustment estimates; an open biasing path remains"}</span>
-      </summary>
-      {showChosenGraph && (
-        <div className="what-if-effect-graph">
-          <EffectByArmGraph comparison={comparison} outcomeScale={outcomeScale} selectedId={primary!.id} points={props.points} treatmentId={props.treatmentId} show={["selected"]} />
-        </div>
-      )}
-      {primary && (
-        <div className="methods-primary">
-          <div className="methods-primary-controls">
-            <label htmlFor="primary-method-select">Primary method</label>
-            <select
-              id="primary-method-select"
-              className="methods-primary-select"
-              value={primary.id}
-              onChange={(event) => setPrimaryId(event.target.value as GMethodEstimate["id"])}
-            >
-              {comparison.estimates.map((estimate) => (
-                <option key={estimate.id} value={estimate.id} disabled={estimate.estimate === null}>
-                  {estimate.label}{estimate.estimate === null ? " — n/a" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="methods-primary-headline">
-            <strong className={estimateToneClass(primary.estimate)}><OutcomeNumber value={primary.estimate} scale={outcomeScale} unit={outcomeUnit} difference /></strong>
-            {primary.estimate === null && <span>{primary.diagnostics[0]}</span>}
-            <span>{comparison.strategies[0].label} vs {comparison.strategies[1].label}{identified ? "" : " · adjusted association, not an identified causal effect"}</span>
-          </div>
-        </div>
-      )}
-      <details className="output-box what-if-method-table-card nested-method-table" open={props.defaultOpen}>
-        <summary>
-          <strong>Compare all methods</strong>
-          <span>every estimator + how it gets there · {formatWeightedCount(comparison.cohort.sampleSize)} rows</span>
-        </summary>
-        <table className="what-if-method-table">
-          <thead>
-            <tr>
-              <th>Method</th>
-              <th>{comparison.strategies[0].label}{unitSuffix}</th>
-              <th>{comparison.strategies[1].label}{unitSuffix}</th>
-              <th>Difference{unitSuffix}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {comparison.estimates.map((estimate) => {
-              // g_formula here is the re-simulation of the model we built — the constructed TRUTH
-              // (oracle), not a from-data estimator. Set it apart so it's never read as "the one
-              // estimator that happened to work."
-              const isOracle = estimate.id === "g_formula";
-              const open = openId === estimate.id;
-              const glossary = METHOD_GLOSSARY[estimate.id];
-              // Default subtitle is the estimand FORMULA; the prose explanation lives in the row's
-              // expansion below (open the row to read it).
-              const formula = glossary?.formula ?? null;
-              const uses = estimate.id === "naive" ? "nothing — the crude contrast"
-                : comparison.timeVaryingCovariates.length > 0 ? comparison.timeVaryingCovariates.join(", ")
-                : "—";
-              const rowClass = [isOracle ? "method-row-oracle" : "", estimate.id === primary?.id ? "method-row-primary" : "", "what-if-method-row", open ? "is-open" : ""].filter(Boolean).join(" ");
-              return (
+    <section className="output-box adjustment-methods-panel" aria-label="Results by method">
+      <header className="output-section-header">
+        <strong>Results</strong>
+        <span>{formatWeightedCount(comparison.cohort.sampleSize)} rows · {comparison.strategies[0].label} − {comparison.strategies[1].label}{props.identified === false ? " · effect not identified" : ""}</span>
+      </header>
+      <table className="what-if-method-table" aria-label="Method estimates">
+        <thead><tr><th scope="col">Method</th><th scope="col">Difference{unitSuffix}</th></tr></thead>
+        <tbody>
+          {comparison.estimates.map((estimate) => {
+            const isOracle = estimate.id === "g_formula";
+            const available = estimate.estimate !== null && Number.isFinite(estimate.estimate);
+            const open = openId === estimate.id;
+            const glossary = METHOD_GLOSSARY[estimate.id];
+            const detailId = `${panelId}-${estimate.id}`;
+            const label = isOracle ? "Simulated do() benchmark"
+              : estimate.id === "outcome_regression" && isOls ? "Outcome regression · OLS"
+                : estimate.label;
+            const uses = estimate.id === "naive" ? "No adjustment"
+              : comparison.timeVaryingCovariates.length > 0 ? comparison.timeVaryingCovariates.join(", ") : "No adjustment variables";
+            const hasOutcomeModel = estimate.id === "outcome_regression" || estimate.id === "aipw";
+            return (
               <Fragment key={estimate.id}>
-                <tr className={rowClass} onClick={() => setOpenId(open ? null : estimate.id)}>
-                  <td>
-                    <strong>{open ? "▾ " : "▸ "}{isOracle ? "Simulated truth — g-formula (oracle)" : estimate.label}{estimate.id === primary?.id ? " ◄" : ""}</strong>
-                    <small className="method-row-formula">{formula ? <code>{formula}</code> : (estimate.diagnostics[0] ?? "")}</small>
-                    {isOracle && comparison.imposedEffect != null && (
-                      <small className="method-imposed">DGP imposes <strong><OutcomeNumber value={comparison.imposedEffect} scale={outcomeScale} unit={""} difference /></strong> exactly (analytic) · this row is a Monte-Carlo estimate of it</small>
-                    )}
+                <tr data-method={estimate.id} className={`what-if-method-row${isOracle ? " method-row-oracle" : ""}${open ? " is-open" : ""}`}>
+                  <th scope="row">
+                    <button type="button" className="method-detail-toggle" aria-expanded={open} aria-controls={detailId} onClick={() => setOpenId(open ? null : estimate.id)}>
+                      <span aria-hidden="true">{open ? "▾" : "▸"}</span><span>{label}</span>
+                    </button>
+                  </th>
+                  <td className={available ? estimateToneClass(estimate.estimate) : "method-unavailable"}>
+                    {available ? <OutcomeNumber value={estimate.estimate} scale={outcomeScale} unit="" difference /> : "Unavailable"}
                   </td>
-                  <td><OutcomeNumber value={estimate.arms[0].mean} scale={outcomeScale} unit={""} /></td>
-                  <td><OutcomeNumber value={estimate.arms[1].mean} scale={outcomeScale} unit={""} /></td>
-                  <td className={estimateToneClass(estimate.estimate)}><OutcomeNumber value={estimate.estimate} scale={outcomeScale} unit={""} difference /></td>
                 </tr>
-                {open && glossary && (
-                  <tr className="what-if-method-detail">
-                    <td colSpan={4}>
-                      <p>{glossary.plain}</p>
-                      {estimate.diagnostics.map((message, index) => <p key={index}>{message}</p>)}
-                      <dl>
-                        <div><dt>uses</dt><dd>{uses}</dd></div>
-                        <div><dt>formula</dt><dd><code>{glossary.formula}</code></dd></div>
-                      </dl>
+                {open && (
+                  <tr className="what-if-method-detail" id={detailId}>
+                    <td colSpan={2}>
+                      <div className="method-detail-body">
+                        <p>{glossary.plain}</p>
+                        {estimate.diagnostics.map((message, index) => <p key={index}>{message}</p>)}
+                        <dl>
+                          <div><dt>Adjusts for</dt><dd><NodeText>{uses}</NodeText></dd></div>
+                          <div><dt>Formula</dt><dd><code>{glossary.formula}</code></dd></div>
+                        </dl>
+                        {available && <dl className="method-arm-means">
+                          {estimate.arms.map(arm => <div key={arm.strategyId}><dt>{arm.label}{unitSuffix}</dt><dd><OutcomeNumber value={arm.mean} scale={outcomeScale} unit="" /></dd></div>)}
+                        </dl>}
+                        {isOracle && comparison.imposedEffect != null && <p className="method-imposed">DGP imposes <OutcomeNumber value={comparison.imposedEffect} scale={outcomeScale} unit="" difference /> analytically.</p>}
+                        {hasOutcomeModel && props.document && props.outcomeModelSpec && props.onOutcomeModelSpecChange && <>
+                          <p className="method-shared-setting">Outcome regression and AIPW share this outcome model.</p>
+                          <OutcomeModelEditor graph={props.document.graph} spec={props.outcomeModelSpec} onChange={props.onOutcomeModelSpecChange} focusedPredictorId={props.focusedPredictorId} />
+                        </>}
+                        {available && <EffectByArmGraph comparison={comparison} outcomeScale={outcomeScale} selectedId={estimate.id} points={props.points} treatmentId={props.treatmentId}
+                          show={[estimate.id === "naive" ? "observed" : isOracle ? "truth" : "selected"]} />}
+                        {available && props.renderMethodDetails?.(estimate)}
+                      </div>
                     </td>
                   </tr>
                 )}
               </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </details>
-      {props.document && props.outcomeModelSpec && props.onOutcomeModelSpecChange && (
-        <OutcomeModelEditor graph={props.document.graph} spec={props.outcomeModelSpec} onChange={props.onOutcomeModelSpecChange} focusedPredictorId={props.focusedPredictorId} />
-      )}
-    </details>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
   );
 });
 
-// Shared readout used by the classic (non-what-if) adjustment output: the effect graph + the
-// methods table, with one selected method linking the two. (The what-if path composes the same
-// pieces inline.) This is how the redesign reaches every adjustment example, not just what-if.
+// The normal workbench exposes every estimate together; plots and settings belong to its rows.
 export function UnifiedAdjustmentReadout(props: { mode?: "demo" | "normal"; identified?: boolean; comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; points?: ScatterPoint[]; treatmentId?: string; outcomeModelSpec?: OutcomeModelSpec; onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void; document?: LegacyGraphDocument; focusedPredictorId?: string }) {
-  const [primaryId, setPrimaryId] = useState<GMethodEstimate["id"]>(() => defaultPrimaryMethod(props.comparison));
-  const primary = props.comparison.estimates.find((estimate) => estimate.id === primaryId && estimate.estimate !== null)
-    ?? props.comparison.estimates.find((estimate) => estimate.id !== "g_formula" && estimate.estimate !== null)
-    ?? null;
   if (props.mode === "demo") {
+    const primary = props.comparison.estimates.find(estimate => estimate.id === defaultPrimaryMethod(props.comparison));
     return primary ? (
       <section className="demo-adjusted-estimate" aria-label="Adjusted estimate">
         <span>Adjusted estimate</span>
@@ -724,17 +673,7 @@ export function UnifiedAdjustmentReadout(props: { mode?: "demo" | "normal"; iden
       </section>
     ) : null;
   }
-  return (
-    <>
-      <details className="output-box" open>
-        <summary><strong>Observed vs re-simulated</strong><span>the crude data and the re-simulated oracle, by treatment arm</span></summary>
-        <div className="what-if-effect-graph">
-          <EffectByArmGraph comparison={props.comparison} outcomeScale={props.outcomeScale} selectedId={primaryId} points={props.points} treatmentId={props.treatmentId} show={["observed", "truth"]} />
-        </div>
-      </details>
-      <MethodsComparisonPanel identified={props.identified} comparison={props.comparison} outcomeScale={props.outcomeScale} outcomeUnit={props.outcomeUnit} defaultOpen primaryId={primaryId} onPrimaryChange={setPrimaryId} outcomeModelSpec={props.outcomeModelSpec} onOutcomeModelSpecChange={props.onOutcomeModelSpecChange} document={props.document} points={props.points} treatmentId={props.treatmentId} focusedPredictorId={props.focusedPredictorId} />
-    </>
-  );
+  return <MethodsComparisonPanel {...props} />;
 }
 
 export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?: GMethodEstimate | null; mode?: "demo" | "normal" }) {
@@ -747,8 +686,7 @@ export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?
   const support = comparison ? minimumObservedSupport(comparison) : null;
   const benchmark = props.mode === "demo" ? props.primary : gFormula;
   if (!comparison && !survival) return null;
-  // The headline tile shows the SELECTED primary method's final-interval risk difference,
-  // so it always matches the table row + curve. Falls back to the survival summary.
+  // The demo/diagnostic summary uses the default method; per-method curves live in the result rows.
   const headline = props.primary?.estimate ?? survival?.riskDifference ?? null;
   if (props.output.view === "survival" && survival) {
     return (

@@ -459,28 +459,7 @@
   background: #fff;
 }
 
-/* Primary-method selector + headline (choose which estimator leads). */
-.methods-primary {
-  display: grid;
-  gap: 5px;
-  padding: 8px 9px;
-  border: 1px solid #cfe3df;
-  border-radius: 6px;
-  background: #f4faf8;
-}
-.methods-primary-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.methods-primary-controls label {
-  color: #3d464e;
-  font-size: 11px;
-  line-height: 15px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
+/* Continuous/categorical comparison headlines. */
 .methods-primary-select {
   font: inherit;
   font-size: 12px;
@@ -505,12 +484,6 @@
   color: #5a6670;
   font-size: 11px;
 }
-.methods-primary-plain {
-  margin: 0;
-  color: #43505a;
-  font-size: 11.5px;
-  line-height: 16px;
-}
 .what-if-method-table tr.method-row-primary {
   background: #eaf6f2;
 }
@@ -530,14 +503,17 @@
 }
 /* Collapsible top-level output boxes (redesign): each section its own titled + subtitled box. */
 .output-box { border: 1px solid var(--line, #d7dde2); border-radius: 10px; background: #fff; margin-bottom: 10px; overflow: hidden; }
-.output-box > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 9px 13px; background: #f7faf9; }
+.output-box > summary,
+.output-box > .output-section-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 9px 13px; background: #f7faf9; }
+.output-box > summary { list-style: none; cursor: pointer; }
 .output-box > summary::-webkit-details-marker { display: none; }
 .output-box > summary::before { content: "▸"; color: var(--accent); font-size: 11px; }
 .output-box[open] > summary::before { content: "▾"; }
-.output-box > summary strong { font-size: 13px; color: #0f172a; }
-.output-box > summary span { font-size: 11.5px; color: #6b7782; }
+.output-box > summary strong,
+.output-box > .output-section-header strong { font-size: 13px; color: #0f172a; }
+.output-box > summary span,
+.output-box > .output-section-header span { font-size: 11.5px; color: #6b7782; }
 .output-box > .what-if-effect-graph,
-.output-box > .methods-primary,
 .output-box > .what-if-method-table { padding: 10px 13px; margin: 0; }
 .output-box.what-if-method-table-card > summary { background: #f7faf9; }
 /* Effect-by-treatment graph (redesign): faceted by series (observed / truth / selected). */
@@ -613,19 +589,39 @@
 .effect-facet-body .category-outcome-plot-wrap { height: 190px; min-height: 190px; }
 .what-if-effect-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 2px 0 4px; font-size: 11px; color: #475d63; }
 .what-if-effect-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-/* Per-method expandable detail rows (the redesign). */
-.what-if-method-table tr.what-if-method-row { cursor: pointer; }
+/* Results stay visible; expansion adds detail beneath a method, without another card shell. */
+.adjustment-methods-panel { min-width: 0; margin-bottom: 0; }
+.adjustment-methods-panel .what-if-method-table { table-layout: fixed; margin: 0; }
+.adjustment-methods-panel .what-if-method-table thead th:last-child { width: 29%; }
+.adjustment-methods-panel .what-if-method-table th,
+.adjustment-methods-panel .what-if-method-table td { padding: 7px 10px; }
+.what-if-method-table .what-if-method-row th { text-transform: none; font-size: 12px; font-weight: 600; }
+.method-detail-toggle { display: flex; align-items: baseline; justify-content: flex-start; gap: 6px; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; line-height: 17px; }
+.method-detail-toggle > span:first-child { flex: 0 0 auto; color: var(--accent); }
+.method-detail-toggle > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.method-detail-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.what-if-method-row > td { font-variant-numeric: tabular-nums; }
+.method-unavailable { color: var(--muted); font-size: 11px; }
 .what-if-method-table tr.what-if-method-row:hover { background: #f3f8f7; }
 .what-if-method-table tr.what-if-method-row.is-open { background: #eef5f3; }
 .what-if-method-table tr.what-if-method-row.is-open strong { color: var(--accent); }
 .what-if-method-detail td { padding: 4px 12px 12px; background: #f8fbfa; border-top: none; }
+.method-detail-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; text-align: left; }
+.method-detail-body > .outcome-model-editor { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.method-detail-body .effect-facet { max-width: none; border: 0; border-radius: 0; padding: 0; background: transparent; }
+.method-detail-body .method-shared-setting { margin: 0; font-size: 11px; color: var(--muted); }
 .what-if-method-detail p { margin: 0 0 8px; color: #475d63; font-size: 12px; line-height: 1.5; }
 .what-if-method-detail dl { display: grid; gap: 4px; margin: 0; }
-.what-if-method-detail dl > div { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: baseline; }
+.what-if-method-detail dl > div { display: grid; grid-template-columns: 75px minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .what-if-method-detail dt { color: #94a3b8; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; }
 .what-if-method-detail dd { margin: 0; font-size: 12px; }
 .what-if-method-detail code { font-size: 11.5px; color: #2b3640; }
 .what-if-method-detail-pending { font-style: italic; color: #94a3b8; font-size: 11px; margin: 8px 0 0 !important; }
+.method-arm-means { padding-top: 8px; border-top: 1px solid var(--line); }
+.output-section-body,
+.output-assessment > .completed-output { display: grid; gap: 10px; padding: 10px 13px; }
+.output-assessment > .completed-output > .completed-output-heading { display: none; }
+.output-assessment > .completed-output > * { border: 0; border-radius: 0; padding: 0; background: transparent; }
 
 .what-if-method-table-card > .module-card-header strong,
 .what-if-support-card > .module-card-header strong {
@@ -2037,17 +2033,6 @@
 }
 
 
-/* "Adjustment methods" panel: the chosen-method graph + toggle + nested method table + basis row. */
-.adjustment-methods-panel > .nested-method-table {
-  border: 0;
-  border-top: 1px solid var(--line, #d7dde2);
-  border-radius: 0;
-  margin: 0;
-}
-.adjustment-methods-panel > .nested-method-table > summary { background: #fbfcfc; }
-
-/* Per-method estimand formula shown by default in the compare-all rows (prose moves to expansion). */
-.method-row-formula code { font-family: var(--font-mono, ui-monospace, monospace); color: #6b7681; }
 /* Imposed-truth benchmark under the oracle row (analytic value vs the MC-noisy simulated do). */
 .method-imposed { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted, #65717d); }
 .method-imposed strong { color: var(--accent, #23716f); }
