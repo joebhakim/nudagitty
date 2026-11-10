@@ -9,7 +9,8 @@ export function NodeDistributionGraphic({ view, variable, width, height, compact
   view: NodeDistributionView; variable: VariableModel;
   width: number; height: number; compact?: boolean;
 }) {
-  const plot = useMemo(() => nodeDistributionPlot(view, variable), [view, variable]);
+  // Labels, units and a freshly projected variable object do not change the density.
+  const plot = useMemo(() => nodeDistributionPlot(view, variable), [view, variable.valueType, variable.responseFamily.levels]);
   const moments = useMemo(() => modelMoments(view.model), [view.model]);
   const observed = view.observed.length > 0;
   const model = Boolean(view.model);

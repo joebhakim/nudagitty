@@ -506,7 +506,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
   const { node, selected, edgeSource, ancestor, changed, distribution, datasetReference, onOpenDataset, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
   const showInstrumentHint = candidateInstrument && !node.roles.instrument;
-  const variable = normalizeVariableModel(node.variable);
+  const variable = useMemo(() => normalizeVariableModel(node.variable), [node.variable]);
   const labelLines = nodeLabelLines(node.label);
   const labelY = labelLines.length === 1 ? 4 : -((labelLines.length - 1) * 6);
   const className = [

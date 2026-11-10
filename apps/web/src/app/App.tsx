@@ -44,7 +44,6 @@ import {
   runGraphDocumentSimulation,
   serializeModel,
   sourceFamilyLabel,
-  updateNode,
   upsertEdge,
   withAnalysisPlan
 } from "@nudagitty/core";
@@ -118,6 +117,7 @@ import { useCanvasOverlays } from "../workbench/canvas/useCanvasOverlays";
 import { useComputationWorkers } from "./workers/useComputationWorkers";
 import { useContinuousEffect } from "../workbench/results/comparison/useContinuousEffect";
 import { useDerivedGraphs } from "./workers/useDerivedGraphs";
+import { modelComputationInputs, withGraphLayout } from "./workers/graphSignatures";
 import { useOutputComputations } from "../workbench/results/useOutputComputations";
 import { useOverlapDiagnostic } from "../workbench/results/diagnostics/useOverlapDiagnostic";
 import { useUnifiedAdjustment } from "../workbench/results/adjustment/useUnifiedAdjustment";
@@ -179,6 +179,9 @@ export function App() {
     catch { /* Display preferences remain usable when browser storage is unavailable. */ }
   }, [fullPrecision]);
   const authoringDocument = useWorkbenchStore((state) => state.document);
+  // Read-only computations retain their inputs across layout-only transactions.
+  // Editors and commits always use the current authoring document.
+  const computationalModel = useMemo(() => authoringDocument, modelComputationInputs(authoringDocument));
   const modelFacet = useWorkbenchStore(state => state.modelFacet);
   const setModelFacet = useWorkbenchStore(state => state.setModelFacet);
   const [modelFocus, setModelFocus] = useState<ModelFocus | null>(null);
@@ -208,10 +211,13 @@ export function App() {
     : "partial" as const;
   // Temporary public-type bridge for estimator/output modules. It contains resolved execution, never v2
   // pins/authored authority; all live authoring and provenance queries read authoringDocument directly.
-  const document = useMemo(
-    () => legacyComputationDocument(authoringDocument, hasFocusedQuestion ? focusedQuestion : undefined),
-    [authoringDocument, focusedQuestion, hasFocusedQuestion]
+  const projectedDocument = useMemo(
+    () => legacyComputationDocument(computationalModel, hasFocusedQuestion ? focusedQuestion : undefined),
+    [computationalModel, focusedQuestion, hasFocusedQuestion]
   );
+  const document = useMemo(() => ({ ...projectedDocument, updatedAt: authoringDocument.updatedAt,
+    graph: withGraphLayout(projectedDocument.graph, authoringDocument.graph)
+  }), [projectedDocument, authoringDocument.graph, authoringDocument.updatedAt]);
   const history = useWorkbenchStore((state) => state.history);
   const future = useWorkbenchStore((state) => state.future);
   const selection = useWorkbenchStore((state) => state.selection);
@@ -239,8 +245,8 @@ export function App() {
   const { commitCommands: commitSelectedModelCommands } = useModelCommands(modelFacet);
 
   const focusedPlan = useMemo(
-    () => analysisPlanForQuestion(authoringDocument.analysis, focusedQuestion, authoringDocument.graph),
-    [authoringDocument.analysis, authoringDocument.graph, focusedQuestion]
+    () => analysisPlanForQuestion(computationalModel.analysis, focusedQuestion, computationalModel.graph),
+    [computationalModel, focusedQuestion]
   );
   const updateFocusedPlan = useCallback((plan: AnalysisPlan) => {
     commitCommands([{
@@ -268,6 +274,7 @@ export function App() {
   const undo = useWorkbenchStore((state) => state.undo);
   const redo = useWorkbenchStore((state) => state.redo);
   const replaceGraph = useWorkbenchStore((state) => state.replaceGraph);
+  const moveNode = useWorkbenchStore((state) => state.moveNode);
   const setSelection = useWorkbenchStore((state) => state.setSelection);
   const setTool = useWorkbenchStore((state) => state.setTool);
   const setEdgeSource = useWorkbenchStore((state) => state.setEdgeSource);
@@ -298,7 +305,9 @@ export function App() {
   const [completedFitId, setCompletedFitId] = useState<string>();
   const [inferenceResult, setInferenceResult] = useState<StoredInferenceResult | undefined>();
   const [inferenceArtifacts, setInferenceArtifacts] = useState<Record<string, InferenceRunArtifact>>({});
-  const savedGraphFits = useGraphFitResults(authoringDocument);
+  const savedGraphFits = useGraphFitResults(computationalModel);
+  const [predictionDiagnosticsOpen, setPredictionDiagnosticsOpen] = useState(false);
+  const [fitDetailsOpen, setFitDetailsOpen] = useState(false);
   const [showInsight, setShowInsight] = useState(false);
   // The DGP module is now tabbed: structural equations · the confounder joint (copula) · replay (plasmode).
   // This merges the former separate "Joint / DGM" modal — same object, so they belong under one roof.
@@ -367,13 +376,13 @@ export function App() {
   const setOutcomeModelSpec = useCallback((model: OutcomeModelSpec) => {
     updateFocusedPlan({ ...focusedPlan, outcomeModelSpec: model });
   }, [focusedPlan, updateFocusedPlan]);
-  const observedSample = useMemo(() => observedAnalysisSample(authoringDocument, [estimatorPair.x, estimatorPair.y]),
-    [authoringDocument, estimatorPair.x, estimatorPair.y]);
+  const observedSample = useMemo(() => observedAnalysisSample(computationalModel, [estimatorPair.x, estimatorPair.y]),
+    [computationalModel, estimatorPair.x, estimatorPair.y]);
   const analysisSample = observedSample ?? simulation;
-  const unselectedObservations = useMemo(() => observedSample && Object.keys(authoringDocument.scenario.selections).length
-    ? observedAnalysisSample({ ...authoringDocument, scenario: { ...authoringDocument.scenario, selections: {} } }, [estimatorPair.x, estimatorPair.y]) ?? undefined
+  const unselectedObservations = useMemo(() => observedSample && Object.keys(computationalModel.scenario.selections).length
+    ? observedAnalysisSample({ ...computationalModel, scenario: { ...computationalModel.scenario, selections: {} } }, [estimatorPair.x, estimatorPair.y]) ?? undefined
     : observedSample ?? undefined,
-  [authoringDocument, estimatorPair.x, estimatorPair.y, observedSample]);
+  [computationalModel, estimatorPair.x, estimatorPair.y, observedSample]);
   const observedCohort = useMemo(() => observedSample ? cohortFromSimulationResult(observedSample) : undefined, [observedSample]);
   const analysisDerived = useMemo(() => buildSimulationDerivedCache(analysisSample), [analysisSample]);
   const outputContext = useMemo<OutputContext>(() => ({
@@ -388,16 +397,16 @@ export function App() {
   }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec, focusedPlan.propensityPseudocount, focusedPlan.modelSource]);
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
   const distributions = useMemo(() => {
-    const views = nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext);
-    if (authoringDocument.referenceDgp) {
-      const generatorViews = nodeDistributionViews(modelFacetDocument(authoringDocument, "dgp"));
+    const views = nodeDistributionViews(computationalModel, simulationPending ? undefined : simulation, distributionContext);
+    if (computationalModel.referenceDgp) {
+      const generatorViews = nodeDistributionViews(modelFacetDocument(computationalModel, "dgp"));
       for (const [id, view] of Object.entries(views)) {
         view.referenceModel = generatorViews[id]?.model ?? null;
-        view.analystRole = Object.values(authoringDocument.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === id) ? "modeled" : "input";
+        view.analystRole = Object.values(computationalModel.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === id) ? "modeled" : "input";
       }
     }
     return views;
-  }, [simulationAuthoringDocument, authoringDocument.referenceDgp, simulation, simulationPending, distributionContext]);
+  }, [computationalModel, simulation, simulationPending, distributionContext]);
   const simulationDerived = useMemo(() => buildSimulationDerivedCache(simulation), [simulation]);
   const selectedNode = selection?.kind === "node" ? findNode(document.graph, selection.id) : undefined;
   const selectedEdge = selection?.kind === "edge" ? findEdge(unionGraph, selection.id) : undefined;
@@ -453,15 +462,15 @@ export function App() {
   const { unifiedAdjustment, demoUnifiedAdjustment } = useUnifiedAdjustment(
     activeExample,
     computationDocument,
-    authoringDocument.analysis,
-    authoringDocument.graph,
+    computationalModel.analysis,
+    computationalModel.graph,
     analysisDerived,
     activeOutputPair,
     defaultOutputPair,
     observedCohort,
-    authoringDocument
+    computationalModel
   );
-  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, analysisSample, activeOutputPair, outcomeModelSpec);
+  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, computationDocument.graph, computationDocument.simulation, analysisSample, activeOutputPair, outcomeModelSpec);
   const {
     copulaCouplings,
     createOrSelectCoupling,
@@ -606,7 +615,7 @@ export function App() {
     return [...residualDiagnosticsMap.entries()].map(([id, d]) => ({ id, label: labelOf.get(id) ?? id, d }));
   }, [residualDiagnosticsMap, document.graph.nodes]);
   const dataOrphans = useMemo(() => orphanDataColumns(document), [document]);
-  const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument, observedCohort, authoringDocument, focusedPlan);
+  const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument, observedCohort, computationalModel, focusedPlan);
   const basicRecommendedAdjustmentId = basicDemoRecommendedAdjustmentId(activeExample?.outputModule ?? null, document.graph);
 
   useAppTelemetry(activeExample, focusedAnalysis, completedOutput, document, selection, simulation, activeOutputPair, focusedPlan);
@@ -855,11 +864,11 @@ export function App() {
     return edge.kind === "directed" && readsRows;
   }).map((edge) => edge.id)), [authoringDocument]);
 
-  const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(authoringDocument, inferenceArtifacts), [authoringDocument, inferenceArtifacts]);
+  const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(computationalModel, inferenceArtifacts), [computationalModel, inferenceArtifacts]);
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
       <FlowGraphCanvas
-        comparison={authoringDocument.referenceDgp ? { document: authoringDocument, facet: modelFacet, onFacet: setModelFacet, onOpen: openModelPart } : undefined}
+        comparison={authoringDocument.referenceDgp ? { document: computationalModel, facet: modelFacet, onFacet: setModelFacet, onOpen: openModelPart } : undefined}
         documentId={authoringDocument.id}
         mode={workbenchMode}
         graph={authoringDocument.referenceDgp ? { ...visibleGraph, edges: unionGraph.edges.filter(e => visibleGraph.nodes.some(n => n.id === e.source) && visibleGraph.nodes.some(n => n.id === e.target)) } : visibleGraph}
@@ -897,7 +906,7 @@ export function App() {
         onSelect={setSelection}
         onMultiSelectionChange={setInferenceSelectionIds}
         onAddNode={addNodeAt}
-        onMoveNode={(id, position) => replaceGraph(updateNode(document.graph, id, { position }))}
+        onMoveNode={moveNode}
         onNodeClick={(id) => tool === "edge" ? createOrSelectEdge(id) : tool === "couple" ? createOrSelectCoupling(id) : selectNode(id)}
         onNoiseClick={selectNoiseNode}
         onEdgeClick={selectEdge}
@@ -1097,10 +1106,12 @@ export function App() {
       <aside className="fit-results-pane">
         {canvasCausalResults && renderCanvasCausalResults()}
         {authoringDocument.referenceDgp && (canvasCausalResults
-          ? <details className="fit-other-results"><summary>Prediction diagnostics</summary><ModelComparisonResults document={authoringDocument} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} /></details>
-          : <ModelComparisonResults document={authoringDocument} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} />)}
+          ? <details className="fit-other-results" open={predictionDiagnosticsOpen} onToggle={event => setPredictionDiagnosticsOpen(event.currentTarget.open)}>
+            <summary>Prediction diagnostics</summary>{predictionDiagnosticsOpen && <ModelComparisonResults document={computationalModel} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} />}</details>
+          : <ModelComparisonResults document={computationalModel} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} />)}
         {authoringDocument.referenceDgp
-          ? <details className="facet-analyst comparison-fit-details"><summary>Fit parameters and checks</summary>{renderGraphFitDetails()}</details>
+          ? <details className="facet-analyst comparison-fit-details" open={fitDetailsOpen} onToggle={event => setFitDetailsOpen(event.currentTarget.open)}>
+            <summary>Fit parameters and checks</summary>{fitDetailsOpen && renderGraphFitDetails()}</details>
           : renderGraphFitDetails()}
         {distributionSourcesActive && <details className="fit-other-results"><summary>Joint distributions</summary><DistributionResults document={authoringDocument} simulation={simulation} /></details>}
         {!canvasCausalResults && <details className="fit-other-results"><summary>Causal analysis</summary>

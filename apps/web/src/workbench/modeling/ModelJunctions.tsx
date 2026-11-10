@@ -1,4 +1,5 @@
 import { ViewportPortal } from "@xyflow/react";
+import { useMemo } from "react";
 import { modelFacetDocument } from "@nudagitty/core";
 import type { GraphNode, ModelDocument, ModelFacet } from "@nudagitty/core";
 import { modelSummary } from "./modelSummary";
@@ -11,17 +12,20 @@ export function ModelJunctions({ document, nodes, selection, onOpen }: {
   document: ModelDocument; nodes: Map<string, GraphNode>; selection: Selection;
   onOpen: (nodeId: string, facet: ModelFacet, part: ModelPart) => void;
 }) {
-  const dgp = modelFacetDocument(document, "dgp");
+  const dgp = useMemo(() => modelFacetDocument(document, "dgp"), [document]);
   const selectedId = selection?.kind === "node" ? selection.id : selection?.kind === "edge"
     ? [...document.graph.edges, ...dgp.graph.edges].find(e => e.id === selection.id)?.target : null;
-  const targets = [...new Set([...document.graph.edges, ...dgp.graph.edges].filter(e => e.kind === "directed").map(e => e.target))];
+  // Only placement follows the pointer. Parameter summaries belong to the model revision.
+  const targets = useMemo(() => [...new Set([...document.graph.edges, ...dgp.graph.edges]
+    .filter(e => e.kind === "directed").map(e => e.target))].map(id => ({ id,
+      summaries: (["dgp", "analyst"] as const).map(facet => ({ facet, summary: modelSummary(facet === "dgp" ? dgp : document, id) }))
+    })), [document, dgp]);
   return <ViewportPortal>
-    {targets.map(id => {
+    {targets.map(({ id, summaries }) => {
       const node = nodes.get(id);
       if (!node) return null;
       const point = modelJunctionPoint(node);
       const selected = id === selectedId;
-      const summaries = (["dgp", "analyst"] as const).map(facet => ({ facet, summary: modelSummary(facet === "dgp" ? dgp : document, id) }));
       return <div key={id} className={`model-junction nodrag nopan${selected ? " expanded" : ""}`} style={{ left: point.x, top: point.y }}
         onPointerDown={event => event.stopPropagation()}>
         <svg className="junction-connector" width="30" height="48" viewBox="0 0 30 48" aria-hidden="true">

@@ -1,4 +1,4 @@
-import type { EffectKind, GraphModel, ModelDocument, ModelFacet, ViewMode } from "@nudagitty/core";
+import type { EffectKind, GraphModel, ModelDocument, ModelFacet, Point, ViewMode } from "@nudagitty/core";
 import { applyModelFacetCommand, projectQuestionSpaceToGraph, resolveDgp, serializeModel } from "@nudagitty/core";
 import { create } from "zustand";
 import type { BibliographyTopic } from "../../workbench/results/diagnostics/designTypes";
@@ -49,6 +49,7 @@ type WorkbenchStore = {
   undo: () => void;
   redo: () => void;
   replaceGraph: (graph: GraphModel) => void;
+  moveNode: (id: string, position: Point) => void;
   setSelection: (selection: Selection | ((selection: Selection) => Selection)) => void;
   setTool: (tool: ToolMode) => void;
   setEdgeSource: (nodeId: string | null) => void;
@@ -75,7 +76,7 @@ function commitState(state: WorkbenchStore, next: ModelDocument): Partial<Workbe
   // their recomputed materialization; ordinary commits and history navigation never estimate.
   document.materialization = resolveDgp(document, undefined, document.materialization, { mode: "validate" }).materialization;
   return {
-    history: [...state.history.slice(-80), structuredClone(state.document)],
+    history: [...state.history.slice(-80), state.document],
     future: [],
     document,
     modelText: serializeModel(projectQuestionSpaceToGraph(document.graph, document.analysis)),
@@ -158,7 +159,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     if (!previous) return {};
     return {
       history: state.history.slice(0, -1),
-      future: [structuredClone(state.document), ...state.future],
+      future: [state.document, ...state.future],
       document: previous,
       modelText: serializeModel(projectQuestionSpaceToGraph(previous.graph, previous.analysis)),
       modelDirty: false,
@@ -171,7 +172,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     const next = state.future[0];
     if (!next) return {};
     return {
-      history: [...state.history, structuredClone(state.document)],
+      history: [...state.history, state.document],
       future: state.future.slice(1),
       document: next,
       modelText: serializeModel(projectQuestionSpaceToGraph(next.graph, next.analysis)),
@@ -186,6 +187,22 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     const result = applyModelFacetCommand(current, "analyst", { kind: "replace_graph", graph });
     if (result.ok && result.changed) get().commit(result.document);
   },
+  moveNode: (id, position) => set(state => {
+    const current = state.document;
+    const node = current.graph.nodes.find(node => node.id === id);
+    if (!node || !Number.isFinite(position.x) || !Number.isFinite(position.y)
+      || node.position.x === position.x && node.position.y === position.y) return {};
+    // Layout is shared by the two model facets. It needs history and autosave, but no
+    // resolver transaction, dataset clone, fit invalidation, or new analysis inputs.
+    const document = { ...current, updatedAt: new Date().toISOString(), graph: { ...current.graph,
+      nodes: current.graph.nodes.map(node => node.id === id ? { ...node, position: { ...position } } : node)
+    } };
+    return {
+      document, history: [...state.history.slice(-80), current], future: [],
+      modelText: serializeModel(projectQuestionSpaceToGraph(document.graph, document.analysis)),
+      modelDirty: false, workspaceModified: !documentMatchesExample(document, state.activeExampleId), restoredWorkspace: false
+    };
+  }),
   setSelection: (selection) => set((state) => ({
     selection: typeof selection === "function" ? selection(state.selection) : selection
   })),

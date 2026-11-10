@@ -1,5 +1,5 @@
 import { normalizeVariableModel } from "@nudagitty/core";
-import type { GraphModel } from "@nudagitty/core";
+import type { GraphModel, ModelDocument } from "@nudagitty/core";
 import { clamp } from "../../shared/formatting";
 import type { WorkbenchMode } from "../workbenchMode";
 import { BASE_VIEWBOX, BASIC_NODE_VIEW_MARGIN, BASIC_VIEWPORT_ZOOM_BONUS, DEFAULT_VIEWPORT, NODE_VIEW_MARGIN } from "../../workbench/canvas/constants";
@@ -33,6 +33,23 @@ export function graphOutputSignature(graph: GraphModel): string {
     .join("|");
   const edges = graph.edges.map((edge) => `${edge.id}:${edge.source}:${edge.kind}:${edge.target}`).join("|");
   return `${graph.kind}::${nodes}::${edges}`;
+}
+
+/** Immutable scientific inputs. Layout and the save timestamp cannot change an analysis. */
+export function modelComputationInputs(document: ModelDocument) {
+  return [document.schemaVersion, document.id, document.title, graphOutputSignature(document.graph),
+    document.data, document.dgp, document.scenario, document.analysis, document.materialization,
+    document.metadata, document.referenceDgp] as const;
+}
+
+/** Retain projected roles/variables while displaying the current authored layout. */
+export function withGraphLayout(graph: GraphModel, layout: GraphModel): GraphModel {
+  const nodes = new Map(layout.nodes.map(node => [node.id, node]));
+  const edges = new Map(layout.edges.map(edge => [edge.id, edge]));
+  return { ...graph,
+    nodes: graph.nodes.map(node => ({ ...node, position: nodes.get(node.id)?.position ?? node.position })),
+    edges: graph.edges.map(edge => ({ ...edge, control: edges.get(edge.id)?.control }))
+  };
 }
 
 export function fitViewportToGraph(graph: GraphModel, mode: WorkbenchMode = "pro"): CanvasViewport {

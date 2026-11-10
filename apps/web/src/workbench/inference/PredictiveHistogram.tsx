@@ -1,6 +1,7 @@
 import type { PredictiveSeries } from "@nudagitty/core";
+import { memo } from "react";
 
-export function PredictiveHistogram({ series }: { series: PredictiveSeries }) {
+export const PredictiveHistogram = memo(function PredictiveHistogram({ series }: { series: PredictiveSeries }) {
   const observed = series.observed.filter(Number.isFinite);
   const replicated = series.replicated.flat().filter(Number.isFinite);
   if (observed.length === 0 || replicated.length === 0) return <p className="modeling-empty">No comparable values were generated.</p>;
@@ -43,4 +44,4 @@ export function PredictiveHistogram({ series }: { series: PredictiveSeries }) {
       <figcaption><span className="observed-key" /> observed <span className="replicated-key" /> model replications</figcaption>
     </figure>
   );
-}
+});
