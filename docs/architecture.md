@@ -79,10 +79,18 @@ policy: live fitting/simulation allow carried data then the runtime registry; sa
 allows carried data then built-ins, unless a caller explicitly supplies a different resolver. Do not
 collapse that policy difference when consolidating the mechanics.
 
-Built-in fixture loading also differs intentionally from saved-file hydration: `examples/documents.ts`
-preserves older curated response laws and rebuilds their materialization, while the schema-v3 file
-migration resets ambiguous old defaults and reports it. Unifying these requires converting and checking
-the fixture catalogue first, not routing examples through the saved-file reset.
+Canvas commands edit the selected facet's canonical graph directly. They do not round-trip through
+`legacyComputationDocument`; copula values alone are read from resolution when a copula exists.
+The canvas and joint editor share the same eligibility rule. `data/queries.ts` reads current attachments
+and empirical blocks directly, adapting lookup edges only for actual v2 callers.
+
+Stored built-in examples in `examples/documents.json` are current schema-5 authoring documents,
+including fitted/derived materialization. The loader only clones them. The old runtime law upgrade,
+parameter-reference rewrite, refit and v3 fixture generator have been removed. Change stored examples
+in that document source, or add a native builder beside the existing Friedman/thermometer/car/DR
+builders. Do not regenerate them through the v3 saved-file migration: that migration deliberately resets
+ambiguous defaults. Old-format example builders remain for compatibility callers and regression fixtures;
+they are not the source of current workbench examples.
 
 ## Observations, sources and execution
 

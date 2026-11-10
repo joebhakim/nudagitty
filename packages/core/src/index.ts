@@ -6,7 +6,7 @@ export * from "./analysis/instrument";
 export * from "./analysis/literature";
 export * from "./analysis/runtime";
 export * from "./analysis/observedSample";
-export * from "./compatibility/dataQueries";
+export * from "./data/queries";
 export * from "./compatibility/documentV2";
 export { fitDgpFromData, pinNumber, setNodeDataMode } from "./fit/commands";
 export { fittableDgp, nodeColumn } from "./fit/dataBinding";

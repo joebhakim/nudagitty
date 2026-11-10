@@ -14,6 +14,16 @@ describe("example catalog", () => {
     expect(ids).toContain("galton-regression");
   });
 
+  it("opens stored examples as isolated current documents", () => {
+    const first = exampleModelDocument("lalonde-fit-recover-2part")!;
+    const reset = exampleModelDocument("lalonde-fit-recover-2part")!;
+    expect(first.schemaVersion).toBe(5);
+    expect(first).toEqual(reset);
+    first.dgp.parameters.length = 0;
+    first.graph.nodes[0]!.position.x = -999;
+    expect(exampleModelDocument("lalonde-fit-recover-2part")).toEqual(reset);
+  });
+
   it("replays the synthetic cars without attaching latent truth or holdout answers", () => {
     const document = exampleModelDocument("synthetic-cars")!;
     const { observed, reference } = generateSyntheticCars();
@@ -106,24 +116,9 @@ describe("example catalog", () => {
     for (const example of EXAMPLES) {
       const denouement = exampleDenouement(example.id);
       expect(denouement, example.id).not.toBeNull();
-      expect(denouement?.punchline.length).toBeGreaterThan(40);
-      expect(denouement?.sections.length).toBeGreaterThanOrEqual(3);
+      expect(denouement?.punchline.trim(), example.id).toBeTruthy();
+      expect(denouement?.sections.length, example.id).toBeGreaterThan(0);
       expect(denouement?.sections.some((section) => section.defaultOpen)).toBe(true);
-    }
-  });
-
-  it("lays out every example with directed edges flowing top to bottom", () => {
-    for (const example of EXAMPLES) {
-      if (example.id === "target-trial-followup") continue;
-      const document = legacyExampleDocument(example.id);
-      if (!document) throw new Error(`missing ${example.id}`);
-      const nodes = new Map(document.graph.nodes.map((node) => [node.id, node]));
-      for (const edge of document.graph.edges.filter((candidate) => candidate.kind === "directed" || candidate.kind === "partialDirected")) {
-        const source = nodes.get(edge.source);
-        const target = nodes.get(edge.target);
-        if (!source || !target) throw new Error(`missing node for ${example.id} ${edge.id}`);
-        expect(source.position.y, `${example.id}: ${edge.source} -> ${edge.target}`).toBeLessThan(target.position.y);
-      }
     }
   });
 

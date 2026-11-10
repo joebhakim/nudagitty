@@ -6,6 +6,9 @@ import {
   dataFrameFromSimulation,
   documentFromDataFrame,
   documentFromDataFrameV3,
+  documentDatasets,
+  orphanDataColumns,
+  plasmodeSources,
   hydrateModelDocument,
   legacyComputationDocument,
   parseCsvToDataFrame,
@@ -60,6 +63,40 @@ describe("dataImport", () => {
     const result = runResolvedSimulation(resolution.execution, document.scenario);
     expect(result.diagnostics.filter((message) => message.includes("cannot"))).toEqual([]);
     expect(result.nodeStates.age?.empirical.samples.length).toBeGreaterThan(0);
+  });
+
+  it("queries attached columns independently of the generated model and legacy lookup edges", () => {
+    const frame = parseCsvToDataFrame(csv);
+    const document = documentFromDataFrameV3(frame, { datasetName: "query-import" });
+    const legacy = documentFromDataFrame(frame, { datasetName: "query-import" });
+    expect(documentDatasets(document)).toEqual(documentDatasets(legacy));
+    expect(plasmodeSources(document).map(source => source.covariates))
+      .toEqual(plasmodeSources(legacy).map(source => source.covariates));
+
+    document.data.attachments = document.data.attachments.filter(attachment => attachment.nodeId !== "city");
+    document.graph.edges = [];
+    document.dgp.empiricalBlocks = {};
+    document.dgp.nodeSources = {};
+    // Observation inventory survives switching to an equation/fitted source, or an unresolved model.
+    expect(documentDatasets(document)).toEqual([{
+      dataset: "query-import", allColumns: ["age", "sex", "city"],
+      wiredColumns: ["age", "sex"], orphanColumns: ["city"]
+    }]);
+    expect(orphanDataColumns(document)).toEqual(["city"]);
+  });
+
+  it("distinguishes shared and independent replay without needing an executable model", () => {
+    const document = documentFromDataFrameV3(parseCsvToDataFrame(csv), { datasetName: "query-missing" });
+    const block = Object.values(document.dgp.empiricalBlocks)[0]!;
+    expect(plasmodeSources(document).map(source => source.covariates.length)).toEqual([3]);
+    block.sampling = "independent_rows";
+    expect(plasmodeSources(document).map(source => source.covariates.length)).toEqual([1, 1, 1]);
+    delete document.data.datasets[block.datasetId]!.data;
+    expect(documentDatasets(document)).toEqual([{
+      dataset: "query-missing", allColumns: [], wiredColumns: [], orphanColumns: []
+    }]);
+    expect(plasmodeSources(document).flatMap(source => source.covariates).map(member => member.nodeId))
+      .toEqual(["age", "sex", "city"]);
   });
 
   it("authors point-mass and categorical derivations directly in schema v3", () => {

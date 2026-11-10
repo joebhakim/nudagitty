@@ -1,4 +1,4 @@
-import { plasmodeSources } from "../compatibility/dataQueries";
+import { plasmodeSources } from "../data/queries";
 import type { CopulaBlock } from "../stats/copula/types";
 import type { LegacyGraphDocument } from "../compatibility/types";
 

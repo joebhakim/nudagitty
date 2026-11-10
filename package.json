@@ -16,7 +16,6 @@
     "test:watch": "vitest",
     "test:e2e": "npm --workspace @nudagitty/web run test:e2e --",
     "screenshots:examples": "npm --workspace @nudagitty/web run screenshots:examples",
-    "generate:example-v3": "node scripts/generate-example-v3-fixtures.mjs",
     "typecheck": "tsc -b",
     "test:all": "NUDAGITTY_TEST_SUITE=all vitest run",
     "test:scientific": "NUDAGITTY_TEST_SUITE=scientific vitest run",

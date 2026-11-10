@@ -187,7 +187,6 @@ export function App() {
   const [modelFocus, setModelFocus] = useState<ModelFocus | null>(null);
   const unionGraph = useMemo(() => modelFacetGraph(authoringDocument), [authoringDocument]);
   const editingDocument = useMemo(() => modelFacetDocument(authoringDocument, modelFacet), [authoringDocument, modelFacet]);
-  const editingLegacy = useMemo(() => legacyComputationDocument(editingDocument), [editingDocument]);
   const scatterPair = useWorkbenchStore((state) => state.scatterPair);
   const focusedPair = useMemo(
     () => reconcileScatterPair(authoringDocument.graph, scatterPair, authoringDocument.analysis),
@@ -493,7 +492,7 @@ export function App() {
     setRelationSemantics,
     couplingHint,
     setCouplingHint
-  } = useCanvasEditing(editingDocument, editingLegacy, focusedPlan, focusedQuestion, updateFocusedPlan);
+  } = useCanvasEditing(editingDocument, focusedPlan, focusedQuestion, updateFocusedPlan);
 
   const openModelPart = (nodeId: string, facet: ModelFacet, part: ModelPart) => {
     setModelFacet(facet);
@@ -511,7 +510,7 @@ export function App() {
   // parametric sources retain their joint cloud. Both keep the underlying model wiring.
   const jointSources = useMemo<JointSourceCloud[]>(() => {
     const clouds: JointSourceCloud[] = [];
-    for (const block of document.simulation.copulaBlocks ?? []) {
+    for (const block of projectedDocument.simulation.copulaBlocks ?? []) {
       const coupled = new Set<string>();
       const moderators = new Set<string>();
       for (let t = 0; t < block.edges.length; t += 1) {
@@ -530,18 +529,18 @@ export function App() {
       // exactly as it does for a plasmode row-index source. The cloud now depicts a node that exists.
       if (coupled.size > 0) clouds.push({ id: block.id, kind: "copula", nodeIds: [...coupled], moderatorIds: [...moderators].filter((m) => !coupled.has(m)), label: "shared hidden causes", sublabel: "copula", ...(block.source ? { sourceId: block.source } : {}) });
     }
-    for (const source of plasmodeSources(document)) {
+    for (const source of plasmodeSources(computationalModel)) {
       // A cloud represents a SHARED joint — needs ≥2 coupled covariates. A single-target source (e.g. the
       // independent variant's per-covariate `Src_*` nodes) has no joint to show, so it stays a plain node.
       if (source.covariates.length < 2) continue;
       clouds.push({ id: `plasmode:${source.sourceId}`, kind: "plasmode", nodeIds: source.covariates.map((c) => c.nodeId), moderatorIds: [], label: "shared hidden causes", sublabel: "real rows", sourceId: source.sourceId });
     }
-    const active = activeDistributionSources(authoringDocument);
+    const active = activeDistributionSources(computationalModel);
     const generated = new Set(active.flatMap(s => s.members.map(m => m.nodeId)));
     const remaining = clouds.map(cloud => ({ ...cloud, nodeIds: cloud.nodeIds.filter(id => !generated.has(id)) })).filter(cloud => cloud.nodeIds.length);
     for (const source of active) remaining.push({ id: source.id, kind: "distribution", nodeIds: source.members.map(m => m.nodeId), moderatorIds: [], label: "fitted distribution", sublabel: sourceFamilyLabel(source.fit.family) });
     return remaining;
-  }, [document, authoringDocument.scenario.distributionSources, authoringDocument.scenario.valueSources]);
+  }, [projectedDocument, computationalModel]);
   const hasCopulaSource = jointSources.some((cloud) => cloud.kind === "copula");
   const datasetReferences = useMemo<Record<string, DatasetReference>>(() => {
     const ids = Object.keys(authoringDocument.data.datasets);
@@ -568,7 +567,7 @@ export function App() {
   // roughest step). Adds each confounder → treatment and → outcome, then commits once.
   const runTutorialAction = useCallback((stepId: string) => {
     if (stepId !== "wire") return;
-    let graph = document.graph;
+    let graph = authoringDocument.graph;
     const has = (id: string) => graph.nodes.some((node) => node.id === id);
     for (const confounder of LALONDE_CONFOUNDERS) {
       if (!has(confounder)) continue;
@@ -577,7 +576,7 @@ export function App() {
       }
     }
     replaceGraph(graph);
-  }, [document.graph, replaceGraph]);
+  }, [authoringDocument.graph, replaceGraph]);
 
   // Provenance overlay: each node/edge's origin (authored / read-from-data / pinned-by-fit) + the
   // elements whose pinned numbers just moved (for the change flash).
@@ -614,7 +613,7 @@ export function App() {
     const labelOf = new Map(document.graph.nodes.map((n) => [n.id, n.label]));
     return [...residualDiagnosticsMap.entries()].map(([id, d]) => ({ id, label: labelOf.get(id) ?? id, d }));
   }, [residualDiagnosticsMap, document.graph.nodes]);
-  const dataOrphans = useMemo(() => orphanDataColumns(document), [document]);
+  const dataOrphans = useMemo(() => orphanDataColumns(authoringDocument), [authoringDocument.data]);
   const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument, observedCohort, computationalModel, focusedPlan);
   const basicRecommendedAdjustmentId = basicDemoRecommendedAdjustmentId(activeExample?.outputModule ?? null, document.graph);
 

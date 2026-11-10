@@ -1,4 +1,4 @@
-import type { AnalysisPlan, LegacyGraphDocument, ModelDocument, NodeRoleFlags, Point } from "@nudagitty/core";
+import type { AnalysisPlan, ModelDocument, NodeRoleFlags, Point } from "@nudagitty/core";
 import {
   addEdge,
   addNode,
@@ -8,7 +8,9 @@ import {
   deleteNode,
   edgeId,
   findNode,
-  isExogenous,
+  copulaCovariateNodes,
+  defaultAnalysisQuestion,
+  resolveDgp,
   reconcileAnalysisOutcomeModel,
   renameAnalysisNode,
   renameNode,
@@ -24,6 +26,7 @@ import { trackAnalyticsEvent } from "../../app/telemetry/analytics";
 import { useModelCommands } from "../../app/useModelCommands";
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
 import type { CopulaCoupling } from "./types";
+import { modelComputationInputs } from "../../app/workers/graphSignatures";
 
 // Order-independent id for a coupling arc, so canvas selection matches regardless of vine direction.
 function couplingId(blockId: string, a: string, b: string): string {
@@ -31,8 +34,7 @@ function couplingId(blockId: string, a: string, b: string): string {
 }
 /** Canvas selection and graph edits share one command boundary and one pending-edge state. */
 export function useCanvasEditing(
-  authoringDocument: ModelDocument,
-  document: LegacyGraphDocument,
+  document: ModelDocument,
   focusedPlan: AnalysisPlan,
   focusedQuestion: { treatments: string[]; outcome: string },
   updateFocusedPlan: (plan: AnalysisPlan) => void
@@ -48,10 +50,17 @@ export function useCanvasEditing(
 
   const [couplingHint, setCouplingHint] = useState<string | null>(null);
 
+  const computationalModel = useMemo(() => document, modelComputationInputs(document));
+  const copulaBlocks = useMemo(() => {
+    if (!computationalModel.dgp.copulaBlocks.length) return [];
+    const resolution = resolveDgp(computationalModel);
+    return resolution.execution.ok ? resolution.execution.dgp.copulaBlocks : [];
+  }, [computationalModel]);
+
   // Copula couplings (Tree-1 direct pairs) surfaced as bidirected arcs on the canvas.
   const copulaCouplings = useMemo<CopulaCoupling[]>(() => {
     const out: CopulaCoupling[] = [];
-    for (const block of document.simulation.copulaBlocks ?? []) {
+    for (const block of copulaBlocks) {
       const t1 = block.edges[0] ?? [];
       for (let e = 0; e < t1.length; e += 1) {
         const c0 = t1[e]?.components[0];
@@ -64,16 +73,14 @@ export function useCanvasEditing(
       }
     }
     return out;
-  }, [document.simulation.copulaBlocks]);
+  }, [copulaBlocks]);
 
-  // Root covariates (confounders) — the nodes a copula block may couple: roots that aren't the
-  // exposure/outcome/latent. Mirrors CopulaBlockEditor.rootCovariates so canvas + Joint Lab agree.
-  // EXOGENOUS, not "parentless": a coupled variable now has a parent — its own joint source — and is still
-  // exogenous. Using the naive test here would drop every coupled variable out of the Couple tool and the
-  // joint editor the moment its block gained a latent. See isExogenous.
-  const rootCovariateIds = useMemo(() => document.graph.nodes
-    .filter((node) => isExogenous(document.graph, document.simulation, node.id) && !node.roles.exposure && !node.roles.outcome && !node.roles.latent)
-    .map((node) => node.id), [document]);
+  const rootCovariateIds = useMemo(() => {
+    const question = defaultAnalysisQuestion(document.analysis);
+    const excluded = question ? [...question.treatments, question.outcome]
+      : [...document.analysis.questionSpace.exposureCandidates, ...document.analysis.questionSpace.outcomeCandidates];
+    return copulaCovariateNodes(document.graph, { copulaBlocks }, excluded).map(node => node.id);
+  }, [document.graph, document.analysis, copulaBlocks]);
 
   const createOrSelectCoupling = useCallback((target: string) => {
     if (!rootCovariateIds.includes(target)) {
@@ -83,7 +90,7 @@ export function useCanvasEditing(
     }
     if (!edgeSource) { setEdgeSource(target); setCouplingHint(null); return; }
     if (edgeSource === target) { setEdgeSource(null); return; }
-    const block = document.simulation.copulaBlocks?.[0] ?? null;
+    const block = copulaBlocks[0] ?? null;
     const result = withCoupling(block, rootCovariateIds, edgeSource, target, simpleEdge("gaussian", 0.4));
     setEdgeSource(null);
     if (!result.ok) { setCouplingHint(result.reason); return; }
@@ -91,17 +98,17 @@ export function useCanvasEditing(
     trackAnalyticsEvent("graph_action", { action: "add_coupling" });
     commitCopulaBlock(result.block);
     setSelection({ kind: "coupling", id: couplingId(result.block.id, edgeSource, target) });
-  }, [commitCopulaBlock, document, edgeSource, rootCovariateIds, setEdgeSource, setSelection]);
+  }, [commitCopulaBlock, copulaBlocks, edgeSource, rootCovariateIds, setEdgeSource, setSelection]);
 
   const selectCoupling = useCallback((id: string) => setSelection({ kind: "coupling", id }), [setSelection]);
 
   const deleteCouplingById = useCallback((id: string) => {
-    const block = document.simulation.copulaBlocks?.[0];
+    const block = copulaBlocks[0];
     const coupling = copulaCouplings.find((c) => c.id === id);
     if (!block || !coupling) return;
     commitCopulaBlock(withoutCoupling(block, rootCovariateIds, coupling.aId, coupling.bId));
     setSelection(null);
-  }, [commitCopulaBlock, copulaCouplings, document, rootCovariateIds, setSelection]);
+  }, [commitCopulaBlock, copulaCouplings, copulaBlocks, rootCovariateIds, setSelection]);
 
   // Multi-select group actions (from the canvas action bar). Each folds into ONE commit.
   const wireManyToTarget = useCallback((sourceIds: string[], targetId: string) => {
@@ -123,7 +130,7 @@ export function useCanvasEditing(
 
   const adjustMany = useCallback((ids: string[]) => {
     const eligible = ids.filter((id) => {
-      const node = authoringDocument.graph.nodes.find((candidate) => candidate.id === id);
+      const node = document.graph.nodes.find((candidate) => candidate.id === id);
       return node && !node.roles.latent && !focusedQuestion.treatments.includes(id) && focusedQuestion.outcome !== id;
     });
     if (eligible.length === 0) return;
@@ -140,13 +147,13 @@ export function useCanvasEditing(
       ...focusedPlan,
       outcomeModelSpec: reconcileAnalysisOutcomeModel(
         focusedPlan.outcomeModelSpec,
-        authoringDocument.graph,
+        document.graph,
         focusedQuestion,
         covariates
       ),
       view: { kind: "adjusted", covariates }
     });
-  }, [authoringDocument.graph.nodes, focusedPlan, focusedQuestion, updateFocusedPlan]);
+  }, [document.graph.nodes, focusedPlan, focusedQuestion, updateFocusedPlan]);
 
   const deleteMany = useCallback((ids: string[]) => {
     let graph = document.graph;
@@ -157,13 +164,13 @@ export function useCanvasEditing(
   const coupleMany = useCallback((ids: string[]) => {
     const couplable = ids.filter((id) => rootCovariateIds.includes(id));
     if (couplable.length < 2) { setCouplingHint("Grouping into a shared cloud needs ≥2 root covariates (not the exposure/outcome)."); return; }
-    let block = document.simulation.copulaBlocks?.[0] ?? null;
+    let block = copulaBlocks[0] ?? null;
     for (let i = 0; i < couplable.length - 1; i += 1) {
       const result = withCoupling(block, rootCovariateIds, couplable[i]!, couplable[i + 1]!, simpleEdge("gaussian", 0.4));
       if (result.ok) block = result.block;
     }
     if (block) commitCopulaBlock(block);
-  }, [commitCopulaBlock, document, rootCovariateIds, setCouplingHint]);
+  }, [commitCopulaBlock, copulaBlocks, rootCovariateIds, setCouplingHint]);
 
   const deleteNodeById = useCallback((nodeId: string) => {
     const graph = deleteNode(document.graph, nodeId);
@@ -190,14 +197,14 @@ export function useCanvasEditing(
   }, [deleteCouplingById, deleteEdgeById, deleteNodeById, selection]);
 
   const toggleRole = useCallback((nodeId: string, role: keyof NodeRoleFlags) => {
-    const node = findNode(authoringDocument.graph, nodeId);
+    const node = findNode(document.graph, nodeId);
     if (!node) return;
     if (role === "exposure" || role === "outcome") {
       const field = role === "exposure" ? "exposureCandidates" : "outcomeCandidates";
-      const included = authoringDocument.analysis.questionSpace[field].includes(nodeId);
+      const included = document.analysis.questionSpace[field].includes(nodeId);
       commitCommands([{
         kind: "update_analysis",
-        analysis: withQuestionMembership(authoringDocument.analysis, nodeId, role, !included)
+        analysis: withQuestionMembership(document.analysis, nodeId, role, !included)
       }]);
       return;
     }
@@ -217,7 +224,7 @@ export function useCanvasEditing(
         ...focusedPlan,
         outcomeModelSpec: reconcileAnalysisOutcomeModel(
           focusedPlan.outcomeModelSpec,
-          authoringDocument.graph,
+          document.graph,
           focusedQuestion,
           covariates
         ),
@@ -236,8 +243,8 @@ export function useCanvasEditing(
       });
       return;
     }
-    replaceGraph(setNodeRole(authoringDocument.graph, nodeId, role, !node.roles[role]));
-  }, [authoringDocument.analysis, authoringDocument.graph, commitCommands, focusedPlan, focusedQuestion, replaceGraph, updateFocusedPlan]);
+    replaceGraph(setNodeRole(document.graph, nodeId, role, !node.roles[role]));
+  }, [document.analysis, document.graph, commitCommands, focusedPlan, focusedQuestion, replaceGraph, updateFocusedPlan]);
 
   const renameNodeById = useCallback((nodeId: string) => {
     const nextId = window.prompt("Rename variable", nodeId);
@@ -249,9 +256,9 @@ export function useCanvasEditing(
     if (!nextIdResolved) return;
     commitCommands([
       { kind: "replace_graph", graph },
-      { kind: "update_analysis", analysis: renameAnalysisNode(authoringDocument.analysis, nodeId, nextIdResolved) }
+      { kind: "update_analysis", analysis: renameAnalysisNode(document.analysis, nodeId, nextIdResolved) }
     ]);
-  }, [authoringDocument.analysis, commitCommands, document.graph]);
+  }, [document.analysis, commitCommands, document.graph]);
 
   const renameSelectedNode = useCallback(() => {
     if (selection?.kind !== "node") return;

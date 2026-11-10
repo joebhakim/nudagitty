@@ -11,16 +11,12 @@ completed plans and the old diary remain recoverable in Git.
 removed the export-only `compatibility/fitDgp.ts` facade while retaining its public exports, and
 consolidated versioned document shape checks and hydration sequencing. The saved-file/session-data
 policy distinction is explicit. See [compatibility boundaries](docs/architecture.md#compatibility-boundaries).
-Remaining consolidation candidates, with behavior to preserve:
-
-- [ ] Replace the workbench's `plasmodeSources` / `orphanDataColumns` legacy round trips with queries
-  against canonical attachments and source policies. Check replay, fitted sources, missing tables,
-  orphan columns and shared versus independent row sources before retiring their adapters.
-- [ ] Move canvas graph edits off the `editingLegacy` projection; retain the resolved copula values
-  and question-role exclusions currently supplied by it. This can remove a second per-edit projection.
-- [ ] Convert built-in fixtures to the current schema offline, then remove their runtime upgrade/rebuild
-  logic. Preserve each example's laws, fitted/derived authority, imposed targets and numerical outputs;
-  the ordinary saved-file migration is intentionally not a substitute.
+The larger follow-up removed the canvas's `editingLegacy` projection and moved live source/data
+queries to canonical attachments and blocks. Copula eligibility is shared by the canvas and joint editor.
+The 110 stored examples are now current documents loaded by cloning; runtime migration/refitting and
+the v3 fixture generator are gone. All 110 documents and complete seeded simulation results were
+compared exactly before/after conversion. Compatibility builders remain for old callers; the remaining
+estimator/output projection is still needed by existing SEM and simulation features.
 
 **Friedman comparison workshop:** [steps and numerical targets](docs/friedman-workshop.md).
 The dual specification editor, topology, joint contributions, curves, point fitting,

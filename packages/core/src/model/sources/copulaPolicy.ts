@@ -39,7 +39,7 @@ export interface CopulaBlockStatus {
   degenerate: boolean;
 }
 
-export function copulaBlockStatuses(graph: GraphModel, spec: SimulationSpec): CopulaBlockStatus[] {
+export function copulaBlockStatuses(graph: GraphModel, spec: Pick<SimulationSpec, "copulaBlocks">): CopulaBlockStatus[] {
   return (spec.copulaBlocks ?? []).map((block) => {
     // "Exogenous" now means: no parents EXCEPT the block's own joint source. That source is the latent common
     // cause the copula has always been — it is in the graph so identification can see it, and it does not
@@ -55,7 +55,7 @@ export function copulaBlockStatuses(graph: GraphModel, spec: SimulationSpec): Co
 }
 
 /** The joint-source node of every block that has one — the latent common causes, as real graph nodes. */
-export function jointSourceIds(spec: SimulationSpec): Set<string> {
+export function jointSourceIds(spec: Pick<SimulationSpec, "copulaBlocks">): Set<string> {
   return new Set((spec.copulaBlocks ?? []).map((b) => b.source).filter((id): id is string => Boolean(id)));
 }
 
@@ -72,18 +72,28 @@ export function jointSourceIds(spec: SimulationSpec): Set<string> {
  * so the editor would have silently seeded a DEFAULT vine (every τ = 0) and the first slider touch would have
  * WIPED the couplings.
  */
-export function isExogenous(graph: GraphModel, spec: SimulationSpec, nodeId: string): boolean {
+export function isExogenous(graph: GraphModel, spec: Pick<SimulationSpec, "copulaBlocks">, nodeId: string): boolean {
   const sources = jointSourceIds(spec);
   return directedParents(graph, nodeId).every((parent) => sources.has(parent));
 }
 
+/** Eligible editor variables; a block's own latent source does not make its members endogenous. */
+export function copulaCovariateNodes(
+  graph: GraphModel,
+  spec: Pick<SimulationSpec, "copulaBlocks">,
+  excluded: readonly string[] = graph.nodes.filter(node => node.roles.exposure || node.roles.outcome).map(node => node.id)
+) {
+  const excludedIds = new Set(excluded);
+  return graph.nodes.filter(node => !node.roles.latent && !excludedIds.has(node.id) && isExogenous(graph, spec, node.id));
+}
+
 /** The blocks the engine will actually draw from. The ONLY definition — do not re-derive it inline. */
-export function activeCopulaBlocks(graph: GraphModel, spec: SimulationSpec): CopulaBlock[] {
+export function activeCopulaBlocks(graph: GraphModel, spec: Pick<SimulationSpec, "copulaBlocks">): CopulaBlock[] {
   return copulaBlockStatuses(graph, spec).filter((s) => s.active).map((s) => s.block);
 }
 
 /** The blocks that are authored, drawn on the canvas, and doing NOTHING. */
-export function inertCopulaBlocks(graph: GraphModel, spec: SimulationSpec): CopulaBlockStatus[] {
+export function inertCopulaBlocks(graph: GraphModel, spec: Pick<SimulationSpec, "copulaBlocks">): CopulaBlockStatus[] {
   return copulaBlockStatuses(graph, spec).filter((s) => !s.active && !s.degenerate);
 }
 
