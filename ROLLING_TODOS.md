@@ -30,21 +30,40 @@ are accumulated work items; the color/editor proposal remains a design decision,
 - [ ] **Consistent node/model editing across both entry points.** Thermometer A currently exposes
   the older `source: Observed rows · attached column` control. `App.tsx` selects the newer
   `ModelComparisonEditor` only when `referenceDgp` exists. Inventory and reconcile these controls
-  without requiring a second specification just to get the newer editor. Keep observed attachments,
+  without requiring a second specification just to get the newer editor; consider retiring the old
+  editor entirely once its capabilities are covered. Keep observed attachments,
   specified/fitted laws, and generation/resampling choices distinguishable; fitting must not erase data.
 - [ ] **New unobserved/latent variable walkthrough.** Add V to the imported A/B data, mark it latent,
   connect V to both thermometers, specify its measurement model, and attempt inference. Preserve
   partial specification: no attached column does not supply a probability law, and a chosen law does
-  not supply inferred row-level values. Data-backed node creation already sets its value source to
-  `unassigned`; retain that behavior while removing misleading default-law UI. Also check the supplied
+  not supply inferred row-level values. Data-backed node creation currently sets its value source to
+  `unassigned`. Decide whether visible, editable working defaults would improve this; distinguish a
+  default law or optimizer start from fixed assumptions, fitted parameters and inferred values rather
+  than forbidding useful defaults. Also check the supplied
   latent-temperature example, so new and imported model fragments use consistent controls and states.
-- [ ] **Decide how the two colored specifications extend to ordinary workspaces.** Current colors
-  identify generator versus analyst specification, not observed versus modeled values. Proposal to
-  evaluate: reuse the same model editor everywhere, keep observations neutral and attached, and expose
-  two colored specifications when the user actually supplies or requests a second specification.
-  Do not create a reference generator merely because a variable is latent or has a supplied law.
-  Check a latent introduced in only one specification: node identity is currently shared and graph edits
-  synchronize nodes across both; this must not silently assert or require a generative law in the other.
+- [ ] **Evaluate grey observations alongside generator and analyst colors, including nodes.** Grey
+  would mean recorded values in an attached dataset, whether imported or sampled from a generator;
+  provenance distinguishes their origins. Generator/analyst colors indicate membership in those
+  specifications. These memberships can coexist on a variable, not three mutually exclusive modes.
+  Show an analyst-only latent even when absent from both generator and data, a generator-only latent,
+  observed variables shared by both models, and observed columns unused by either. Node identity is
+  currently shared and graph edits synchronize nodes across both; shared identity must not force
+  membership or require a law in the other specification. Candidate display remains to be designed.
+- [ ] **Make the fitting dataset explicit and unify imported/generated observations.** Fit the chosen
+  analyst specification to a named dataset/version with a visible row scope. If no fitting data exist,
+  a supplied executable generator can create an explicit sample (row count and seed), then the fit
+  uses that stored sample. Refit reuses those rows unless regeneration is requested. Existing compatible
+  observations take precedence over silently generated replacements; multiple datasets require an
+  explicit target and alignment. Prediction draws or inferred latent values must not silently become
+  observations used for fitting. Keep population/analytic fitting distinct from finite sampled-data fits.
+- [ ] **Represent the relationship between data and generator.** Distinguish data generated from a
+  model version (app-recorded provenance), a generator estimated from data (fit provenance), and an
+  externally asserted data-source model. Neither fitting nor an assertion proves the model is the true
+  source. Generated samples already store dataset ID, generator signature, seed and row count; make
+  this relationship legible and retain it when the generator changes without regenerating the rows.
+  Table replay/resampling is an empirical generator option, preserving joint rows; it does not supply
+  causal intervention mechanisms. Use these relationships to replace the ambiguous per-node source
+  choice without losing explicit simulation and resampling controls.
 - [ ] **Extend the paired-data dogfood beyond fitting.** Start with inspection/association, then
   agreement via paired B minus A, conditional prediction B given A without a fitted A marginal, and
   finally the latent measurement model. Keep these questions distinct; agreement and association do
