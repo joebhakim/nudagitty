@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import type { ModelDocument } from "@nudagitty/core";
+
+test("causal estimators consume the displayed models and refit only invalidated factors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  await page.goto("/examples/doubly-robust-quadratic");
+  const snapshot = () => page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document as ModelDocument);
+  const results = page.getByRole("table", { name: "Method estimates", exact: true });
+  const value = (id: string) => results.locator(`tr[data-method="${id}"]`).locator("td");
+  const fit = async () => {
+    await page.getByRole("button", { name: "Fit analysis models", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Fit", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden({ timeout: 20000 });
+  };
+  await expect(value("aipw")).toContainText("Unavailable");
+  await fit();
+  await expect(value("aipw")).toContainText("1.75");
+  expect(errors).toEqual([]);
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem("nudagitty.workspace.v1"))).toBe(true);
+  const before = await snapshot();
+  await expect(value("aipw")).toContainText("1.75");
+  await expect(value("g_formula")).toContainText("2.00");
+  expect((await snapshot()).scenario.runBindings).toHaveLength(2);
+  await page.getByRole("button", { name: "treatment model", exact: true }).click();
+  const editor = page.locator(".model-comparison-editor");
+  const relation = editor.locator('[data-edge-id="directed:severity->treatment"]');
+  await relation.locator(":scope > summary").click();
+  await relation.getByLabel("directed:severity->treatment contribution form", { exact: true }).selectOption("quadratic");
+  await expect(value("aipw")).toContainText("Unavailable");
+  await expect(value("outcome_regression")).toContainText("1.65");
+  await expect(value("ipw")).toContainText("Unavailable");
+  await fit();
+  await expect(value("aipw")).toContainText("1.95");
+  await expect(value("ipw")).toContainText("1.96");
+  const after = await snapshot();
+  expect(after.data).toEqual(before.data);
+  expect(after.referenceDgp).toEqual(before.referenceDgp);
+  await page.screenshot({ path: "/tmp/nudagitty-doubly-robust.png", fullPage: true });
+  await page.goto("/workbench");
+  await expect(value("aipw")).toContainText("1.95");
+  expect(errors).toEqual([]);
+});

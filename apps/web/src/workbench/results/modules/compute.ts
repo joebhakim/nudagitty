@@ -31,7 +31,7 @@ export function computeWhatIfAdvancedOutput(context: OutputContext, moduleId: st
   // operations, then run the shared engine.
   const derivedSpec = deriveAdjustmentSpec(context.document);
   if (!derivedSpec) return null;
-  const spec = { ...derivedSpec, outcomeModelSpec: context.outcomeModelSpec, propensityPseudocount: context.propensityPseudocount };
+  const spec = { ...derivedSpec, modelSource: context.analysisModelSource, outcomeModelSpec: context.outcomeModelSpec, propensityPseudocount: context.propensityPseudocount };
   const outcomeScale: WhatIfOutputScale = spec.outcomeScale;
   const outcomeNode = context.document.graph.nodes.find((node) => node.id === spec.outcome);
   const outcomeUnit = outcomeNode?.variable.unit ?? "";
@@ -89,8 +89,10 @@ export function summarizeSurvival(context: OutputContext, specId: string, compar
   const curvesByMethod: WhatIfSurvivalSummary["curvesByMethod"] = { g_formula: strategies };
   if (comparison && adjustmentSpec) {
     const labelOf = (id: string) => comparison.strategies.find((strategy) => strategy.id === id)?.label ?? id;
-    const wrap = (curve: MethodSurvivalCurve) => survivalSummaryFromPoints(curve.strategyId, labelOf(curve.strategyId), curve.points);
+    const wrap = (curve: MethodSurvivalCurve) => ({ ...survivalSummaryFromPoints(curve.strategyId, labelOf(curve.strategyId), curve.points), reason: curve.reason });
     const observed = observedMethodSurvivalCurves(cohortFromSimulationResult(context.simulation), spec, {
+      modelSource: adjustmentSpec.modelSource,
+      models: adjustmentSpec.models,
       treatmentVariables: adjustmentSpec.treatments,
       timeVaryingCovariates: adjustmentSpec.covariates,
       outcome: adjustmentSpec.outcome,

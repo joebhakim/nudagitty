@@ -194,7 +194,7 @@ export function AnalysisPlanEditor(props: {
         </div>
       )}
 
-      {props.plan.view.kind !== "instrumental" && normalizeVariableModel(props.graph.nodes.find(node => node.id === props.plan.treatments[0])?.variable).valueType === "binary" && (
+      {props.plan.modelSource !== "canvas" && props.plan.view.kind !== "instrumental" && normalizeVariableModel(props.graph.nodes.find(node => node.id === props.plan.treatments[0])?.variable).valueType === "binary" && (
         <label className="analysis-instrument-picker analysis-propensity-setting">
           <span>Propensity smoothing</span>
           <input type="number" min="0" step="0.5" aria-label="Propensity smoothing pseudocount"

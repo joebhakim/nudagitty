@@ -4,9 +4,10 @@ export function PredictiveHistogram({ series }: { series: PredictiveSeries }) {
   const observed = series.observed.filter(Number.isFinite);
   const replicated = series.replicated.flat().filter(Number.isFinite);
   if (observed.length === 0 || replicated.length === 0) return <p className="modeling-empty">No comparable values were generated.</p>;
-  const all = [...observed, ...replicated];
-  let minimum = Math.min(...all);
-  let maximum = Math.max(...all);
+  let minimum = Infinity, maximum = -Infinity;
+  for (const values of [observed, replicated]) for (const value of values) {
+    minimum = Math.min(minimum, value); maximum = Math.max(maximum, value);
+  }
   if (maximum === minimum) { minimum -= 0.5; maximum += 0.5; }
   const integerRange = Number.isInteger(minimum) && Number.isInteger(maximum) && maximum - minimum <= 12;
   const bins = integerRange ? Math.round(maximum - minimum + 1) : 18;

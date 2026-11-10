@@ -11,7 +11,7 @@ const METHOD_NOTES: Record<EffectMethodId, string> = {
   crude: "Regresses the outcome on the dose alone, ignoring the confounders — so it inherits their bias (here it flips the sign).",
   "g-computation": "Fits an outcome model on dose + confounders, then averages the predicted dose-response over the population. The outcome-model workhorse.",
   "gps-ipw": "Reweights each row by f(X)/f(X|C) so dose becomes independent of the confounders, then regresses outcome on dose. Fragile: when a dose is implausible given the confounders the weights explode.",
-  aipw: "Combines the outcome model with the propensity weights. Doubly robust — correct if EITHER model is right, so it can recover the truth even when the weights are broken.",
+  aipw: "A continuous-treatment AIPW estimator is not implemented.",
   oracle: "Re-simulates the structural model forcing the dose to each value — the constructed truth E[Y | do(X = x)], not a from-data estimator."
 };
 
@@ -50,7 +50,7 @@ export function ContinuousEffectReadout(props: {
           <label htmlFor="cont-effect-primary">{props.identified === false ? "Adjusted association" : "Adjusted effect"} of {xLabel} on {yLabel}</label>
           <select id="cont-effect-primary" className="methods-primary-select" value={primaryId} onChange={(event) => setPrimaryId(event.target.value as EffectMethodId)}>
             {comparison.methods.filter((method) => method.id !== "oracle").map((method) => (
-              <option key={method.id} value={method.id}>{method.label}</option>
+              <option key={method.id} value={method.id} disabled={!!method.reason}>{method.label}</option>
             ))}
           </select>
         </div>
@@ -112,13 +112,13 @@ export function ContinuousEffectReadout(props: {
                 <Fragment key={method.id}>
                   <tr className={rowClass} onClick={() => setOpenId(open ? null : method.id)}>
                     <td><strong>{open ? "▾ " : "▸ "}{isOracle ? "Simulated truth — oracle" : method.label}{method.id === primaryId ? " ◄" : ""}</strong></td>
-                    <td>{signed(method.slope)}</td>
+                    <td>{method.reason ? "Unavailable" : signed(method.slope)}</td>
                     <td>{signed(method.standardized, 1)}</td>
                     <td>{method.ess === null ? "—" : `${Math.round(method.ess * 100)}%`}</td>
                   </tr>
                   {open && (
                     <tr className="what-if-method-detail">
-                      <td colSpan={4}><p>{METHOD_NOTES[method.id]}</p></td>
+                      <td colSpan={4}><p>{method.reason ?? METHOD_NOTES[method.id]}</p></td>
                     </tr>
                   )}
                 </Fragment>

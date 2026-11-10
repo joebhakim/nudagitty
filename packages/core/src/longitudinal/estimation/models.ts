@@ -12,6 +12,10 @@ export interface EstimationModels {
 /** Resolve once per analysis. Estimators consume these predictions; none fits a private model. */
 export function resolveEstimationModels(cohort: LongitudinalCohort, config: GMethodsComparisonConfig): EstimationModels {
   if (config.models) return config.models;
+  if (config.modelSource === "canvas") {
+    const unavailable = { ok: false as const, reason: "This output has not received the selected canvas models. No legacy nuisance model was substituted." };
+    return { source: "canvas", outcome: unavailable, propensity: unavailable };
+  }
   const spec = config.outcomeModelSpec ?? legacyOutcomeModelSpec({ outcomeModel: config.outcomeModel,
     covariateBasis: config.covariateBasis, binaryOutcome: (config.outcomeScale ?? "risk") === "risk",
     treatments: config.treatmentVariables, covariates: config.timeVaryingCovariates, outcome: config.outcome });

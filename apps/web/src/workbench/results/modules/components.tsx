@@ -418,10 +418,10 @@ export const METHOD_GLOSSARY: Record<GMethodEstimate["id"], { plain: string; for
   },
   ipw: {
     plain: "Re-weights each person by the inverse probability of their own treatment (and of staying uncensored), building a pseudo-population where treatment is independent of the measured confounders.",
-    formula: "E[ Y · 1(A = a) / P(A = a | L) ]   (stabilized; × censoring weights for IPCW)"
+    formula: "HT: Σ w_i I(A_i=a) Y_i / e_a(L_i) ÷ Σ w_i; Hájek: divide the same numerator by Σ w_i I(A_i=a) / e_a(L_i)"
   },
   g_estimation: {
-    plain: "Backs out the additive per-step treatment effect (the 'blip') by finding the value that makes the treatment-removed outcome independent of treatment given history.",
+    plain: "Solves a weighted moment equation for a constant additive treatment effect. It supplies a contrast, not separate counterfactual arm means.",
     formula: "U(ψ) = Y − ψ·A ;  solve  E[ (A − E[A | L]) · U(ψ) ] = 0"
   },
   outcome_regression: {
@@ -429,8 +429,8 @@ export const METHOD_GLOSSARY: Record<GMethodEstimate["id"], { plain: string; for
     formula: "Σ_i  m̂(a, L_i) / n,   m̂ = fitted E[ Y | A, L ]"
   },
   matching: {
-    plain: "Pairs each treated unit with the nearest untreated unit on the estimated propensity score, then averages the within-pair outcome gap. Approximates a randomized comparison among comparable units.",
-    formula: "1:1 NN on ê(L) = P(A = 1 | L);  mean over matched pairs of  Y_treated − Y_control"
+    plain: "Uses nearest-neighbour matching with replacement on the declared treatment probabilities to impute each unit’s missing potential outcome. All equally close donors are averaged; the contrast targets the full empirical population.",
+    formula: "Σ_i w_i (Ŷ_i(1) − Ŷ_i(0)) / Σ_i w_i"
   },
   aipw: {
     plain: "Combines the outcome model with inverse-propensity weighting so it stays correct if EITHER model is right (doubly robust).",
@@ -607,9 +607,11 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
             const isOracle = estimate.id === "g_formula";
             const available = estimate.estimate !== null && Number.isFinite(estimate.estimate);
             const open = openId === estimate.id;
-            const glossary = METHOD_GLOSSARY[estimate.id];
+            const glossary = isOracle && comparison.benchmarkKind === "conditional_mean"
+              ? { plain: "Evaluates the supplied generator’s exact conditional means under both treatments at the same observed baseline inputs. These parameters are not used by the estimators.", formula: "Σ_i [m_generator(1, L_i) − m_generator(0, L_i)] / n" }
+              : METHOD_GLOSSARY[estimate.id];
             const detailId = `${panelId}-${estimate.id}`;
-            const label = isOracle ? "Simulated do() benchmark"
+            const label = isOracle ? (comparison.benchmarkKind === "conditional_mean" ? "Generator mean contrast" : "Simulated do() benchmark")
               : estimate.id === "outcome_regression" && isOls ? "Outcome regression · OLS"
                 : estimate.label;
             const uses = estimate.id === "naive" ? "No adjustment"
@@ -634,10 +636,10 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
                         <p>{glossary.plain}</p>
                         {estimate.diagnostics.map((message, index) => <p key={index}>{message}</p>)}
                         <dl>
-                          <div><dt>Adjusts for</dt><dd><NodeText>{uses}</NodeText></dd></div>
+                          {comparison.modelSource !== "canvas" && <div><dt>Adjusts for</dt><dd><NodeText>{uses}</NodeText></dd></div>}
                           <div><dt>Formula</dt><dd><code>{glossary.formula}</code></dd></div>
                         </dl>
-                        {available && <dl className="method-arm-means">
+                        {available && estimate.arms.some(arm => arm.mean !== null) && <dl className="method-arm-means">
                           {estimate.arms.map(arm => <div key={arm.strategyId}><dt>{arm.label}{unitSuffix}</dt><dd><OutcomeNumber value={arm.mean} scale={outcomeScale} unit="" /></dd></div>)}
                         </dl>}
                         {isOracle && comparison.imposedEffect != null && <p className="method-imposed">DGP imposes <OutcomeNumber value={comparison.imposedEffect} scale={outcomeScale} unit="" difference /> analytically.</p>}
@@ -645,7 +647,7 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
                           <p className="method-shared-setting">Outcome regression and AIPW share this outcome model.</p>
                           <OutcomeModelEditor graph={props.document.graph} spec={props.outcomeModelSpec} onChange={props.onOutcomeModelSpecChange} focusedPredictorId={props.focusedPredictorId} />
                         </>}
-                        {available && <EffectByArmGraph comparison={comparison} outcomeScale={outcomeScale} selectedId={estimate.id} points={props.points} treatmentId={props.treatmentId}
+                        {available && estimate.arms.some(arm => arm.mean !== null) && <EffectByArmGraph comparison={comparison} outcomeScale={outcomeScale} selectedId={estimate.id} points={props.points} treatmentId={props.treatmentId}
                           show={[estimate.id === "naive" ? "observed" : isOracle ? "truth" : "selected"]} />}
                         {available && props.renderMethodDetails?.(estimate)}
                       </div>
@@ -837,15 +839,11 @@ export function observedSurvivalView(completedOutput: ComputedCompletedOutput | 
 export const WhatIfStrategySurvivalCurve = memo(function WhatIfStrategySurvivalCurve(props: { summary: WhatIfSurvivalSummary; survivalTime: boolean; denominatorsOpen: boolean; methodId?: GMethodEstimate["id"]; methodLabel?: string }) {
   const width = 340;
   const methodCurves = props.methodId ? props.summary.curvesByMethod[props.methodId] : undefined;
-  const usingFallback = Boolean(props.methodId) && !methodCurves;
+  if (props.methodId && (!methodCurves || methodCurves.every(curve => !curve.points.length))) return <p className="muted">{methodCurves?.find(curve => curve.reason)?.reason ?? `A survival curve for ${props.methodLabel ?? props.methodId} is not implemented. No substitute curve is shown.`}</p>;
   const baseSeries = methodCurves ?? props.summary.strategies;
   const series = baseSeries.length > 0 ? baseSeries : props.summary.natural ? [props.summary.natural] : [];
   if (series.length === 0) return null;
-  const note = (props.methodId && SURVIVAL_CURVE_NOTE[props.methodId])
-    ? SURVIVAL_CURVE_NOTE[props.methodId]!
-    : usingFallback
-      ? `${props.methodLabel ?? "This method"} is a point estimate; the trajectory shown is the g-formula counterfactual.`
-      : SURVIVAL_CURVE_NOTE.g_formula!;
+  const note = (props.methodId && SURVIVAL_CURVE_NOTE[props.methodId]) || SURVIVAL_CURVE_NOTE.g_formula!;
   const pointCount = Math.max(...series.map((entry) => entry.points.length));
   const frame = chartFrame({ width, height: 162, x: { ticks: true, title: true }, y: { ticks: true, title: true }, yDomain: [0, 1], insetX: 12, insetY: 6 });
   const { plot, anchors } = frame;
@@ -865,14 +863,14 @@ export const WhatIfStrategySurvivalCurve = memo(function WhatIfStrategySurvivalC
         <strong>{props.survivalTime ? "Observed-death survival by strategy" : "Survival curves by strategy"}</strong>
         <span>{props.methodLabel ?? props.summary.label}</span>
       </div>
-      <p className="what-if-survival-method">{note} Shaded band: pointwise 95% CI (Greenwood) — tight here because the simulated cohort is large. The natural-course line below is the observed cohort for reference.</p>
+      <p className="what-if-survival-method">{note} {props.methodId === "ipw" ? "Uncertainty intervals accounting for estimated weights are not implemented." : "Shaded band: pointwise Greenwood interval, assuming independent unweighted observations."} The natural-course line is the observed cohort for reference.</p>
       <svg className="what-if-survival-plot" viewBox={`0 0 ${width} ${frame.height}`} role="img" aria-label={`${props.summary.label} survival curves by strategy`}>
         <line className="huh-shift-axis" x1={plot.x} y1={plot.bottom} x2={plot.right} y2={plot.bottom} />
         <line className="huh-shift-axis" x1={plot.x} y1={plot.y} x2={plot.x} y2={plot.bottom} />
         {yTicks.map((tick) => (
           <text key={tick} className="huh-shift-axis-label" x={anchors.ticks.yX} y={y(tick) + 4} style={{ textAnchor: "end" }}>{formatPercent(tick)}</text>
         ))}
-        {series.map((entry, seriesIndex) => (
+        {props.methodId !== "ipw" && series.map((entry, seriesIndex) => (
           <path key={`band-${entry.strategyId}`} className={`what-if-survival-band series-${seriesIndex}`} d={bandPath(entry)} />
         ))}
         {series.map((entry, seriesIndex) => (

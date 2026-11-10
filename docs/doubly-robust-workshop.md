@@ -11,7 +11,7 @@ Generator:
 - Y ~ Normal(5 + 8S² − 2A, 1).
 - ATE = −2. True treatment probabilities range from approximately .119 to .881.
 
-Under **Causal analysis → Analysis models**, choose **Fit analysis models** and run
+In the right column, under **Analysis models**, choose **Fit analysis models** and run
 MLE. This fits the blue Bernoulli/logit treatment and Normal outcome factors. It does
 not fit the generator or change observed rows. There are no private nuisance models
 inside OR, IPW, or AIPW. Unfitted terms and invalidated fits give unavailable results.

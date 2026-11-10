@@ -30,6 +30,9 @@ it("fits an unpenalized logistic likelihood and refuses separation and singular 
 
 it("uses probabilities below the former floors and refuses support loss without trimming", () => {
   const data = cohort("A,Y,L\n1,100,0.001\n" + Array(9).fill("0,2,0.5").join("\n"));
+  const missing = aipwEstimate(data, { ...config, models: undefined, modelSource: "canvas" }, left, right);
+  expect(missing.estimate).toBeNull();
+  expect(missing.diagnostics.join(" ")).toContain("No legacy nuisance model was substituted");
   for (const fn of [aipwEstimate, ipwEstimate]) expect(fn(data, config, left, right).estimate).toBeCloseTo(9996.4, 8);
   data.rows[0]!.L = 0;
   for (const fn of [aipwEstimate, ipwEstimate, matchingEstimate]) expect(fn(data, config, left, right).estimate).toBeNull();

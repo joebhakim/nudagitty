@@ -12,6 +12,7 @@ export interface OutputContext {
   /** Observation summaries use original rows; model intervention runs remain separate. */
   sampleSource?: "observed" | "simulated";
   unselectedObservations?: SimulationResult;
+  analysisModelSource?: "canvas" | "legacy";
   outcomeModelSpec?: OutcomeModelSpec;
   propensityPseudocount?: number;
 }

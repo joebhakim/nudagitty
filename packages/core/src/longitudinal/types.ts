@@ -67,6 +67,7 @@ import type { OutcomeLearnerId } from "./estimation/learners";
 export type { OutcomeLearnerId };
 
 export interface GMethodsComparisonConfig {
+  modelSource?: "canvas" | "legacy";
   models?: EstimationModels;
   benchmarkModels?: EstimationModels;
   ipwNormalization?: "hajek" | "horvitz_thompson";
@@ -162,6 +163,7 @@ export interface MethodSurvivalCurve {
 // from the graph's roles + longitudinal metadata (NOT from hard-coded per-example
 // config), and analyzeAdjustment runs the same g-methods engine for all of them.
 export interface AdjustmentSpec {
+  modelSource?: "canvas" | "legacy";
   models?: EstimationModels;
   benchmarkModels?: EstimationModels;
   ipwNormalization?: "hajek" | "horvitz_thompson";

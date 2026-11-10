@@ -64,19 +64,37 @@ export function GraphInferencePanel(props: {
       selection: compilation.value.selection, compatibilitySignature: compilation.value.compatibilitySignature
     };
     try {
-      const response = await runInferenceTask(request, controller.signal);
+      // Independent observed factors get separate bindings, so editing one does not
+      // invalidate another. Shared parameters and latent likelihoods remain joint.
+      const parts = props.selectedNodeIds.length > 1 && latents.length === 0 && method === "mle"
+        ? props.selectedNodeIds.map(id => compileGraphInference(props.document, [id])) : [];
+      const seen = new Set<string>();
+      const disjoint = parts.every(part => part.selection.parameterIds.every(id => {
+        if (seen.has(id)) return false; seen.add(id); return true;
+      }));
+      const existingJoint = props.document.scenario.runBindings?.some(binding => binding.factorIds.length > 1 && binding.factorIds.some(id => compilation.value!.selection.factorIds.includes(id)));
+      const requests: InferenceRequest[] = parts.length && disjoint && !existingJoint
+        ? parts.map((part, i) => ({ ...part, plan: { ...plan, id: `${plan.id}:${i}`, predictive: { variableIds: part.selection.nodeIds, draws: 50 } } }))
+        : [request];
+      const results: StoredInferenceResult[] = [];
+      for (const task of requests) {
+        const response = await runInferenceTask(task, controller.signal);
+        controller.signal.throwIfAborted();
+        if (response.run.status === "failed") throw new Error(response.run.error ?? "Fitting failed. Check the model and try again.");
+        if (response.run.diagnostics.converged === false) throw new Error("The fit did not converge; parameters were not activated.");
+        const artifact = createInferenceRunArtifact(response.run, response.latentTrajectories);
+        const result: StoredInferenceResult = {
+          id: response.run.id, modelTitle: props.document.title, response, artifact,
+          model: fitResultModel(props.document, task.model), datasetName: props.document.data.datasets[task.model.defaultDatasetId!]?.name
+        };
+        results.push(result);
+      }
+      let next = latestDocument.current;
+      for (const result of results) next = applyFit(next, result);
+      for (const result of results) await saveInferenceResult(result);
       controller.signal.throwIfAborted();
-      if (response.run.status === "failed") throw new Error(response.run.error ?? "Fitting failed. Check the model and try again.");
-      const artifact = createInferenceRunArtifact(response.run, response.latentTrajectories);
-      const result = {
-        id: response.run.id, modelTitle: props.document.title, response, artifact,
-        model: model!, datasetName: props.document.data.datasets[compilation.value.model.defaultDatasetId!]?.name
-      };
-      applyFit(latestDocument.current, result);
-      await saveInferenceResult(result);
-      controller.signal.throwIfAborted();
-      props.onCommit(applyFit(latestDocument.current, result));
-      props.onComplete(result);
+      props.onCommit(next);
+      props.onComplete(results.at(-1)!);
     } catch (caught) {
       if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
     } finally {

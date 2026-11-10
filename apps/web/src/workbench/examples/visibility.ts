@@ -11,6 +11,7 @@ export const VERIFIED_EXAMPLE_IDS: readonly string[] = [
   "simpson-severity",
   "two-thermometers",
   "friedman-1",
+  "doubly-robust-quadratic",
   "synthetic-cars",
   // Collider hook (restaurant food vs service): independent in the population, a manufactured
   // negative correlation among the "worth visiting" sample. The launch-anchor demo — toggle the

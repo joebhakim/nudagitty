@@ -1,3 +1,5 @@
+import { AnalysisModelsControls } from "../workbench/modeling/AnalysisModelsControls";
+import { UnifiedAdjustmentReadout } from "../workbench/results/modules/components";
 import type {
   AnalysisPlan,
   AnalysisReport,
@@ -381,8 +383,9 @@ export function App() {
     sampleSource: observedSample ? "observed" : "simulated",
     unselectedObservations,
     outcomeModelSpec,
+    analysisModelSource: focusedPlan.modelSource,
     propensityPseudocount: focusedPlan.propensityPseudocount
-  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec, focusedPlan.propensityPseudocount]);
+  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec, focusedPlan.propensityPseudocount, focusedPlan.modelSource]);
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
   const distributions = useMemo(() => {
     const views = nodeDistributionViews(simulationAuthoringDocument, simulationPending ? undefined : simulation, distributionContext);
@@ -455,7 +458,8 @@ export function App() {
     analysisDerived,
     activeOutputPair,
     defaultOutputPair,
-    observedCohort
+    observedCohort,
+    authoringDocument
   );
   const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, document.graph, document.simulation, analysisSample, activeOutputPair, outcomeModelSpec);
   const {
@@ -602,7 +606,7 @@ export function App() {
     return [...residualDiagnosticsMap.entries()].map(([id, d]) => ({ id, label: labelOf.get(id) ?? id, d }));
   }, [residualDiagnosticsMap, document.graph.nodes]);
   const dataOrphans = useMemo(() => orphanDataColumns(document), [document]);
-  const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument, observedCohort);
+  const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument, observedCohort, authoringDocument, focusedPlan);
   const basicRecommendedAdjustmentId = basicDemoRecommendedAdjustmentId(activeExample?.outputModule ?? null, document.graph);
 
   useAppTelemetry(activeExample, focusedAnalysis, completedOutput, document, selection, simulation, activeOutputPair, focusedPlan);
@@ -963,6 +967,10 @@ export function App() {
     </Panel>
   );
 
+  const renderAnalysisModels = () => <AnalysisModelsControls document={authoringDocument} plan={focusedPlan} onChange={updateFocusedPlan}
+    onOpen={id => openModelPart(id, "analyst", "response")}
+    onFit={ids => { setModelFacet("analyst"); setInferencePanelNodeIds(ids); setInferenceResult(undefined); setShowInference(true); }} />;
+
   const renderProResultsContent = () => (
       <div className="question-space-output-shell">
       <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={analysisDerived} observedCohort={observedCohort} pair={estimatorPair} onPair={setScatterPair} />
@@ -992,6 +1000,7 @@ export function App() {
                       onPlanChange={updateFocusedPlan}
                     />
                   )}
+                  {unifiedAdjustment && renderAnalysisModels()}
                   <AdjustedOutputPanel
                     moduleId={activeExample?.outputModule ?? null}
                     computedOutput={completedOutput}
@@ -1010,7 +1019,7 @@ export function App() {
                       yLabel: document.graph.nodes.find((node) => node.id === categoricalEffect.yId)?.label ?? categoricalEffect.yId
                     } : null}
                     outcomeModelSpec={outcomeModelSpec}
-                    onOutcomeModelSpecChange={setOutcomeModelSpec}
+                    onOutcomeModelSpecChange={focusedPlan.modelSource === "canvas" ? undefined : setOutcomeModelSpec}
                     document={document}
                     pending={resultsPending}
                     mode="normal"
@@ -1074,19 +1083,31 @@ export function App() {
     focusRunId={completedFitId} onCommit={commitAuthoring}
     onOpenFit={(nodeIds, result) => { setInferencePanelNodeIds(nodeIds); setInferenceResult(result); setShowInference(true); }} />;
 
+  const canvasCausalResults = authoringDocument.referenceDgp && unifiedAdjustment;
+  const renderCanvasCausalResults = () => unifiedAdjustment && <>
+    <AnalysisQuestionEditor graph={document.graph} analysis={authoringDocument.analysis} plan={focusedPlan} pair={activeOutputPair} simulation={analysisSample} onPair={setScatterPair} onPlanChange={updateFocusedPlan} />
+    {renderAnalysisModels()}
+    <UnifiedAdjustmentReadout {...unifiedAdjustment} identified={focusedAnalysis.totalEffect.valid} document={document}
+      outcomeModelSpec={focusedPlan.modelSource === "canvas" ? undefined : outcomeModelSpec}
+      onOutcomeModelSpecChange={focusedPlan.modelSource === "canvas" ? undefined : setOutcomeModelSpec} />
+  </>;
+
   const renderFitResultsPane = () => (
     <Panel id="model-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel">
       <aside className="fit-results-pane">
-        {authoringDocument.referenceDgp && <ModelComparisonResults document={authoringDocument} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} />}
+        {canvasCausalResults && renderCanvasCausalResults()}
+        {authoringDocument.referenceDgp && (canvasCausalResults
+          ? <details className="fit-other-results"><summary>Prediction diagnostics</summary><ModelComparisonResults document={authoringDocument} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} /></details>
+          : <ModelComparisonResults document={authoringDocument} nodeId={selectedEdge?.target ?? selectedNode?.id} onFit={fitComparisonNode} />)}
         {authoringDocument.referenceDgp
           ? <details className="facet-analyst comparison-fit-details"><summary>Fit parameters and checks</summary>{renderGraphFitDetails()}</details>
           : renderGraphFitDetails()}
         {distributionSourcesActive && <details className="fit-other-results"><summary>Joint distributions</summary><DistributionResults document={authoringDocument} simulation={simulation} /></details>}
-        <details className="fit-other-results"><summary>Causal analysis</summary>
+        {!canvasCausalResults && <details className="fit-other-results"><summary>Causal analysis</summary>
           <div className="fit-legacy-results">{authoringDocument.referenceDgp
-            ? <p>Causal intervention comparisons between these two specifications are not implemented yet. The results above compare predictions on the same observed rows.</p>
+            ? unifiedAdjustment ? renderCanvasCausalResults() : <p>Select a binary-treatment question to compare causal estimators. Continuous-treatment comparisons between generator and analyst are not implemented.</p>
             : renderProResultsContent()}</div>
-        </details>
+        </details>}
       </aside>
     </Panel>
   );

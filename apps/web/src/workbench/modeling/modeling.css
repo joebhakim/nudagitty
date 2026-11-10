@@ -90,3 +90,10 @@
 .comparison-start { padding: 10px; border-left: 3px solid var(--model-dgp); background: var(--model-dgp-soft); font-size: 12px; }
 .model-variable-settings label:not(.field) { display: flex; align-items: center; gap: 6px; }
 .model-variable-settings label:not(.field) input { width: 14px; }
+
+.analysis-model-controls { display: grid; gap: .45rem; }
+.analysis-model-controls select { max-width: 100%; min-width: 0; }
+.analysis-model-actions { display: flex; gap: .3rem; flex-wrap: wrap; }
+.analysis-model-actions button { padding: .25rem .45rem; font-size: .78rem; }
+.analysis-ipw-normalization { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; font-size: .75rem; }
+.analysis-model-controls small { color: var(--text-muted); }

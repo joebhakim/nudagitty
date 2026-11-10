@@ -87,6 +87,7 @@ export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan
   const covariates = covariateIds.map((nodeId) => ({ nodeId, encoding: { kind: "native" as const } }));
   return {
     ...base,
+    modelSource: plan.modelSource,
     treatments: [...plan.treatments],
     outcome: plan.outcome,
     covariates: covariateIds,
@@ -99,6 +100,7 @@ export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan
 
 export function analyzeAdjustment(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): GMethodsComparison | null {
   return compareLongitudinalGMethods(document, {
+    modelSource: spec.modelSource,
     models: spec.models,
     benchmarkModels: spec.benchmarkModels,
     ipwNormalization: spec.ipwNormalization,
@@ -155,6 +157,7 @@ export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: 
 
 export function adjustmentOverlap(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): OverlapDiagnostic | null {
   return computeOverlapDiagnostic(document, {
+    modelSource: spec.modelSource,
     models: spec.models,
     benchmarkModels: spec.benchmarkModels,
     ipwNormalization: spec.ipwNormalization,

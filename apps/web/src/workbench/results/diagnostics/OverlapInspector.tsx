@@ -2,7 +2,7 @@ import type { OverlapDiagnostic } from "@nudagitty/core";
 import { ARM_COLORS } from "../../../shared/charts/chartColors";
 
 // Overlap / positivity diagnostic for the current adjustment: the per-arm propensity-score
-// distribution (the estimators' OWN bin-based model), the inverse-probability-weight summary, and
+// distribution (the selected treatment model), the inverse-probability-weight summary, and
 // the common-support share. Positivity is the one identification assumption checkable from data —
 // a control pile near 0 the treated never reach is the violation that makes propensity-based
 // adjustment (IPW, matching) fail. Derived live from the document; null unless the example has a
@@ -70,10 +70,10 @@ export function OverlapInspector(props: { overlap: OverlapDiagnostic | null }) {
         <div className="overlap-tiles">
           <div><span>control ESS</span><strong>{Math.round(overlap.controlEffectiveSampleSize)}</strong><small>of {overlap.controlSampleSize} ({Math.round((100 * overlap.controlEffectiveSampleSize) / Math.max(1, overlap.controlSampleSize))}%)</small></div>
           <div><span>min propensity</span><strong>{overlap.minPropensity.toFixed(3)}</strong><small>≈0 ⇒ off support</small></div>
-          <div><span>max ctrl weight</span><strong>{overlap.maxControlWeight.toFixed(1)}</strong><small>w = p/(1−p)</small></div>
+          <div><span>max ctrl weight</span><strong>{overlap.maxControlWeight.toFixed(1)}</strong><small>w = base weight / P(arm | inputs)</small></div>
           <div><span>common support</span><strong>{Math.round(overlap.commonSupportShare * 100)}%</strong><small>rows in overlap</small></div>
         </div>
-        <p className="muted overlap-prov">ESS = (Σw)²/Σw² over control IP weights w = p/(1−p), from {overlap.propensityModel}. A control pile near 0 the treated never reach is a positivity violation — IPW/matching break there, so a biased number can hide as a confident one.</p>
+        <p className="muted overlap-prov">ESS = (Σw)²/Σw² over control IP weights w = base weight / P(arm | inputs), from {overlap.propensityModel}. A control pile near 0 the treated never reach is a positivity violation — IPW/matching break there, so a biased number can hide as a confident one.</p>
       </section>
     </div>
   );

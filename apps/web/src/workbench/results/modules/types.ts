@@ -140,6 +140,7 @@ export type WhatIfOutputScale = "risk" | "mean";
 export type WhatIfOutputView = "generic" | "survival" | "dynamic" | "g_estimation" | "ipcw" | "survival_time";
 
 export type WhatIfStrategySurvivalSummary = {
+  reason?: string;
   strategyId: string;
   label: string;
   points: SurvivalCurvePoint[];
@@ -158,7 +159,7 @@ export type WhatIfSurvivalSummary = {
   riskDifference: number | null;
   survivalDifference: number | null;
   // Per-method strategy curves (g_formula = re-sim, naive = crude KM, ipw = IPCW KM).
-  // The dropdown picks one; methods without a distinct curve fall back to g_formula.
+  // A missing curve remains unavailable; never substitute the generator.
   curvesByMethod: Partial<Record<GMethodEstimate["id"], WhatIfStrategySurvivalSummary[]>>;
 };
 
