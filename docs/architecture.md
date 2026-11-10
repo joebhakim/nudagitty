@@ -60,6 +60,30 @@ recomputes it. Dragging nodes changes layout without changing simulation signatu
 It derives legacy roles and resolved values from current intent. It does not accept live authoring
 writes. Versioned compatibility names remain on actual serialized formats and migration functions.
 
+### Compatibility boundaries
+
+There are three separate reasons old-format code remains:
+
+- **Saved files and links.** Hydration accepts document schemas 2–5; the web decoder also retains
+  old snapshot envelopes and compressed/uncompressed compact links. Migrations validate persisted
+  materialization rather than silently fitting. The v3 response-law reset and its notice are deliberate.
+- **Existing SEM and examples.** Equation fitting, imposed effects, two-part responses, copulas and
+  replay still have callers using `LegacyGraphDocument`. The package exports these operations directly
+  from their owners; an additional compatibility re-export facade is unnecessary.
+- **Current read projections.** Some workbench controls and estimators still consume
+  `legacyComputationDocument`. These are migration targets, not evidence that the underlying features
+  can be deleted. Graph edits should use canonical intent, not write the projection back as authority.
+
+Named dataset access shares `data/identity.ts:createDatasetAccess`. Each caller supplies its lookup
+policy: live fitting/simulation allow carried data then the runtime registry; saved-file migration
+allows carried data then built-ins, unless a caller explicitly supplies a different resolver. Do not
+collapse that policy difference when consolidating the mechanics.
+
+Built-in fixture loading also differs intentionally from saved-file hydration: `examples/documents.ts`
+preserves older curated response laws and rebuilds their materialization, while the schema-v3 file
+migration resets ambiguous old defaults and reports it. Unifying these requires converting and checking
+the fixture catalogue first, not routing examples through the saved-file reset.
+
 ## Observations, sources and execution
 
 Attached rows remain observations regardless of generation mode. Importing or fitting a candidate

@@ -1,5 +1,4 @@
-import type { CovariateDataset } from "../data/dataset";
-import { datasetFingerprint, type DatasetAccess } from "../data/identity";
+import { createDatasetAccess, type DatasetAccess } from "../data/identity";
 import { DATASETS } from "../data/registry";
 import { edgeKey, interceptKey, noiseKey } from "../fit/keys";
 import {
@@ -75,13 +74,13 @@ const FITTABLE_EDGE_KINDS = new Set<EdgeMechanism["kind"]>(["linear", "log_linea
 /**
  * Deterministically reconstruct schema-v3 authoring intent from one schema-v2 document.
  *
- * This is a shadow migration: no current caller consumes its result, no solver runs, and the input document
- * is never mutated. Dataset access is explicit so tests and future hydration can freeze the migration's
- * external assets instead of depending on later registry changes.
+ * Hydration and fixture generation share this structural conversion. No solver runs and the input is
+ * never mutated. By default only carried/built-in assets are allowed; session assets require an explicit
+ * resolver so loading a saved model does not silently pick up unrelated runtime data.
  */
 export function migrateGraphDocumentV2(
   input: LegacyGraphDocument,
-  access: DatasetAccess = persistedDatasetAccess(input)
+  access: DatasetAccess = createDatasetAccess(name => input.simulation.datasets?.[name] ?? DATASETS[name])
 ): V2MigrationResult {
   const projectedData = projectLegacyData(input.graph, input.simulation, access);
   const warnings: V2MigrationWarning[] = [...projectedData.warnings];
@@ -167,21 +166,6 @@ export function migrateGraphDocumentV2(
     warnings
   );
   return { document, warnings };
-}
-
-/** The deterministic persisted-data boundary; callers may explicitly supply session assets when desired. */
-function persistedDatasetAccess(document: LegacyGraphDocument): DatasetAccess {
-  const cache = new Map<string, { dataset: CovariateDataset; fingerprint: string } | null>();
-  return {
-    resolve(name) {
-      if (!name) return null;
-      if (cache.has(name)) return cache.get(name) ?? null;
-      const dataset = document.simulation.datasets?.[name] ?? DATASETS[name];
-      const resolved = dataset ? { dataset, fingerprint: datasetFingerprint(dataset) } : null;
-      cache.set(name, resolved);
-      return resolved;
-    }
-  };
 }
 
 interface LegacyCopulaArtifact {

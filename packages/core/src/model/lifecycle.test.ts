@@ -5,8 +5,22 @@ import { legacyExampleDocument } from "../examples/index";
 import { resolveDgp } from "../resolution/resolveDgp";
 import { runResolvedSimulation } from "../simulation/core";
 import { hydrateModelDocument } from "./lifecycle";
+import { createModelDocument } from "./document";
 
 describe("canonical document lifecycle", () => {
+  it.each([3, 4, 5] as const)("keeps schema-%i hydration pure and reports only the applicable migrations", schemaVersion => {
+    const document = { ...createModelDocument({ kind: "dag", nodes: [], edges: [] }), schemaVersion };
+    const before = structuredClone(document);
+    const hydrated = hydrateModelDocument(document)!;
+    expect(hydrated.document.schemaVersion).toBe(5);
+    expect(hydrated.migrated).toBe(schemaVersion !== 5);
+    expect(hydrated.notices).toHaveLength(5 - schemaVersion);
+    expect(document).toEqual(before);
+    expect(hydrated.document).not.toBe(document);
+    expect(hydrated.document.updatedAt).toBe(document.updatedAt);
+    expect(hydrateModelDocument(hydrated.document)?.document).toEqual(hydrated.document);
+  });
+
   it("resets legacy node equations and reports the migration", () => {
     const legacy = legacyExampleDocument("lalonde-fit-recover")!;
     const migrated = migrateGraphDocumentV2(legacy).document;

@@ -7,6 +7,21 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Compatibility cleanup (2026-11-10):** shared the three named-dataset resolver implementations,
+removed the export-only `compatibility/fitDgp.ts` facade while retaining its public exports, and
+consolidated versioned document shape checks and hydration sequencing. The saved-file/session-data
+policy distinction is explicit. See [compatibility boundaries](docs/architecture.md#compatibility-boundaries).
+Remaining consolidation candidates, with behavior to preserve:
+
+- [ ] Replace the workbench's `plasmodeSources` / `orphanDataColumns` legacy round trips with queries
+  against canonical attachments and source policies. Check replay, fitted sources, missing tables,
+  orphan columns and shared versus independent row sources before retiring their adapters.
+- [ ] Move canvas graph edits off the `editingLegacy` projection; retain the resolved copula values
+  and question-role exclusions currently supplied by it. This can remove a second per-edit projection.
+- [ ] Convert built-in fixtures to the current schema offline, then remove their runtime upgrade/rebuild
+  logic. Preserve each example's laws, fitted/derived authority, imposed targets and numerical outputs;
+  the ordinary saved-file migration is intentionally not a substitute.
+
 **Friedman comparison workshop:** [steps and numerical targets](docs/friedman-workshop.md).
 The dual specification editor, topology, joint contributions, curves, point fitting,
 sample regeneration and persistence are implemented. The next explicit extensions are

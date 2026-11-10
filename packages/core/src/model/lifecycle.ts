@@ -19,23 +19,18 @@ export interface HydratedModelDocument {
 /** Hydration migrates and validates persisted materialization. It never estimates or repairs fits. */
 export function hydrateModelDocument(raw: unknown): HydratedModelDocument | null {
   let document: ModelDocument;
-  let migrated = false;
   const notices: string[] = [];
-  if (isGraphDocumentV5(raw)) {
-    document = migrateGraphDocumentV4ToV5(raw);
-  } else if (isGraphDocumentV4(raw)) {
-    document = migrateGraphDocumentV4ToV5(raw);
-    migrated = true;
-    notices.push(STATISTICAL_MODEL_MIGRATION_NOTICE);
-  } else if (isGraphDocumentV3(raw)) {
-    document = migrateGraphDocumentV4ToV5(migrateGraphDocumentV3ToV4(raw));
-    migrated = true;
-    notices.push(RESPONSE_LAW_MIGRATION_NOTICE, STATISTICAL_MODEL_MIGRATION_NOTICE);
-  } else if (isGraphDocumentV2(raw)) {
-    document = migrateGraphDocumentV4ToV5(migrateGraphDocumentV3ToV4(migrateGraphDocumentV2(raw).document));
-    migrated = true;
-    notices.push(RESPONSE_LAW_MIGRATION_NOTICE, STATISTICAL_MODEL_MIGRATION_NOTICE);
-  } else return null;
+  if (isGraphDocumentV2(raw)) document = migrateGraphDocumentV2(raw).document;
+  else if (isGraphDocumentV3(raw) || isGraphDocumentV4(raw) || isGraphDocumentV5(raw)) document = raw;
+  else return null;
+  const migrated = document.schemaVersion !== 5;
+  if (document.schemaVersion === 3) {
+    document = migrateGraphDocumentV3ToV4(document);
+    notices.push(RESPONSE_LAW_MIGRATION_NOTICE);
+  }
+  if (document.schemaVersion === 4) notices.push(STATISTICAL_MODEL_MIGRATION_NOTICE);
+  // This normalization also clones current-schema inputs before the validation below.
+  document = migrateGraphDocumentV4ToV5(document);
   // JSON represents NaN dataset cells as null. Restore missingness before validating fingerprints;
   // treating null as a numeric zero would both change the observations and invalidate carried data.
   for (const descriptor of Object.values(document.data.datasets)) {
@@ -52,25 +47,21 @@ export function hydrateModelDocument(raw: unknown): HydratedModelDocument | null
 }
 
 export function isGraphDocumentV3(value: unknown): value is ModelDocument {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Partial<ModelDocument>;
-  return item.schemaVersion === 3 && typeof item.id === "string" && typeof item.title === "string" &&
-    Boolean(item.graph && item.data && item.dgp && item.scenario && item.materialization && item.metadata) &&
-    typeof item.updatedAt === "string";
+  return isVersionedModelDocument(value, 3);
 }
 
 export function isGraphDocumentV4(value: unknown): value is ModelDocument {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Partial<ModelDocument>;
-  return item.schemaVersion === 4 && typeof item.id === "string" && typeof item.title === "string" &&
-    Boolean(item.graph && item.data && item.dgp && item.scenario && item.materialization && item.metadata) &&
-    typeof item.updatedAt === "string";
+  return isVersionedModelDocument(value, 4);
 }
 
 export function isGraphDocumentV5(value: unknown): value is ModelDocument {
+  return isVersionedModelDocument(value, 5);
+}
+
+function isVersionedModelDocument(value: unknown, version: ModelDocument["schemaVersion"]): value is ModelDocument {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<ModelDocument>;
-  return item.schemaVersion === 5 && typeof item.id === "string" && typeof item.title === "string" &&
+  return item.schemaVersion === version && typeof item.id === "string" && typeof item.title === "string" &&
     Boolean(item.graph && item.data && item.dgp && item.scenario && item.materialization && item.metadata) &&
     typeof item.updatedAt === "string";
 }

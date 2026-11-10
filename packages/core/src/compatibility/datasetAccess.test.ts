@@ -1,13 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { datasetFingerprint } from "../data/identity";
+import { parseCsvToDataFrame } from "../data/frame";
+import { documentFromDataFrame } from "../data/import";
 import { lookupDataset, registerRuntimeDataset } from "../data/registry";
 import { exampleModelDocument } from "../examples/documents";
 import { legacyExampleDocument } from "../examples/index";
 import { residualDiagnostics } from "../fit/diagnostics";
 import { imposedEffectContext, imposedEffectContextWithDatasets } from "../imposedEffect/solver";
 import { documentDatasetAccess } from "./datasetAccess";
+import { migrateGraphDocumentV2 } from "./migrateV2";
+import { prepareLegacyEmpiricalSources } from "../simulation/empiricalSources";
 
 describe("explicit fit dataset access", () => {
+  it("shares lookup mechanics while preserving live-session versus persisted-migration policy", () => {
+    const document = documentFromDataFrame(parseCsvToDataFrame("x,y\n1,10\n2,20\n3,30"), { datasetName: "compat-session-policy" });
+    const dataset = document.simulation.datasets!["compat-session-policy"]!;
+    delete document.simulation.datasets;
+    const live = documentDatasetAccess(document);
+    expect(live.resolve("compat-session-policy")?.dataset).toBe(dataset);
+    expect(prepareLegacyEmpiricalSources(document.graph, document.simulation).blocks[0]?.rows).toBe(dataset.rows);
+    const persisted = migrateGraphDocumentV2(document);
+    expect(persisted.warnings.some(warning => warning.code === "missing_dataset_asset")).toBe(true);
+    const explicit = migrateGraphDocumentV2(document, live);
+    expect(explicit.warnings.some(warning => warning.code === "missing_dataset_asset")).toBe(false);
+    expect(Object.values(explicit.document.data.datasets)[0]?.fingerprint).toBe(datasetFingerprint(dataset));
+    expect(live.resolve("compat-session-policy")).toBe(live.resolve("compat-session-policy"));
+    expect(live.resolve(undefined)).toBeNull();
+    expect(live.resolve("compat-missing")).toBeNull();
+  });
+
   it("fingerprints every row value, not only dataset shape or sampled cells", () => {
     const original = lookupDataset("lalonde-obs")!;
     const edited = structuredClone(original);

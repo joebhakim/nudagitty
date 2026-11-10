@@ -11,7 +11,7 @@ export interface LoweredResolvedExecution {
 
 /**
  * Compatibility read projection. Canonical simulation preparation consumes `ResolvedDgp` directly; this
- * lowers concrete v3 facts only for schema-v2 UI/query modules awaiting B2g deletion.
+ * lowers current resolved facts for UI/query modules that still consume the legacy shape.
  */
 export function lowerResolvedDgp(resolved: ResolvedDgp, scenario: ScenarioSpec): LoweredResolvedExecution {
   const graph: GraphModel = {

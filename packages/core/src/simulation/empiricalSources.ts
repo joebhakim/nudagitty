@@ -1,6 +1,5 @@
 import { projectLegacyData } from "../compatibility/dataProjection";
-import type { CovariateDataset } from "../data/dataset";
-import { datasetFingerprint, type DatasetAccess } from "../data/identity";
+import { createDatasetAccess } from "../data/identity";
 import { lookupDataset } from "../data/registry";
 import type { EmpiricalSourceBlock } from "../model/types";
 import type { ResolvedDgp } from "../resolution/resolvedDgp";
@@ -57,7 +56,7 @@ export function prepareLegacyEmpiricalSources(
   spec: SimulationSpec,
   excludedNodeIds: ReadonlySet<string> = new Set()
 ): PreparedEmpiricalSources {
-  const datasets = simulationDatasetAccess(spec);
+  const datasets = createDatasetAccess(name => spec.datasets?.[name] ?? lookupDataset(name));
   const projection = projectLegacyData(graph, spec, datasets);
   const diagnostics = projection.warnings.map((warning) => warning.message);
   const blocks: PreparedEmpiricalBlock[] = [];
@@ -158,18 +157,4 @@ export function composeRootProviders(
 
 function wrapRow(value: number, length: number): number {
   return ((Math.floor(value) % length) + length) % length;
-}
-
-function simulationDatasetAccess(spec: SimulationSpec): DatasetAccess {
-  const cache = new Map<string, { dataset: CovariateDataset; fingerprint: string } | null>();
-  return {
-    resolve(name) {
-      if (!name) return null;
-      if (cache.has(name)) return cache.get(name) ?? null;
-      const dataset = spec.datasets?.[name] ?? lookupDataset(name);
-      const resolved = dataset ? { dataset, fingerprint: datasetFingerprint(dataset) } : null;
-      cache.set(name, resolved);
-      return resolved;
-    }
-  };
 }

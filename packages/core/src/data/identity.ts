@@ -12,6 +12,21 @@ export interface DatasetAccess {
   resolve(name: string | undefined): ResolvedDataset | null;
 }
 
+/** Cache assets and their full fingerprints for one operation. The caller owns lookup precedence. */
+export function createDatasetAccess(lookup: (name: string) => CovariateDataset | undefined): DatasetAccess {
+  const cache = new Map<string, ResolvedDataset | null>();
+  return {
+    resolve(name) {
+      if (!name) return null;
+      if (cache.has(name)) return cache.get(name) ?? null;
+      const dataset = lookup(name);
+      const resolved = dataset ? { dataset, fingerprint: datasetFingerprint(dataset) } : null;
+      cache.set(name, resolved);
+      return resolved;
+    }
+  };
+}
+
 
 const numberBytes = new DataView(new ArrayBuffer(8));
 

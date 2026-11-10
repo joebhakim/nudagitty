@@ -10,7 +10,7 @@ import type { LegacyGraphDocument } from "./types";
 import { addCategoryDummies, addPointMassIndicator } from "./derivedNodes";
 import { migrateGraphDocumentV2 } from "./migrateV2";
 
-describe("schema-v2 to schema-v3 shadow migration", () => {
+describe("schema-v2 migration", () => {
   it("is pure, deterministic, and keeps the public v2 document untouched", () => {
     const input = legacyExampleDocument("lalonde-fit-recover")!;
     const before = JSON.stringify(input);
