@@ -50,12 +50,13 @@ are accumulated work items; the color/editor proposal remains a design decision,
   currently shared and graph edits synchronize nodes across both; shared identity must not force
   membership or require a law in the other specification. Candidate display remains to be designed.
 - [ ] **Make the fitting dataset explicit and unify imported/generated observations.** Fit the chosen
-  analyst specification to a named dataset/version with a visible row scope. If no fitting data exist,
-  a supplied executable generator can create an explicit sample (row count and seed), then the fit
-  uses that stored sample. Refit reuses those rows unless regeneration is requested. Existing compatible
-  observations take precedence over silently generated replacements; multiple datasets require an
-  explicit target and alignment. Prediction draws or inferred latent values must not silently become
-  observations used for fitting. Keep population/analytic fitting distinct from finite sampled-data fits.
+  analyst specification to a named dataset/version with a visible row scope. **Agreed rule: fitting
+  accepts recorded data only, never a DGP.** With no fitting data, direct the user to Generate observations
+  (explicit row count and seed); sampling creates the grey dataset, which can then be selected for Fit.
+  Do not sample implicitly inside Fit or add a direct population/DGP fitting path. Refit reuses those
+  rows unless regeneration is requested. Multiple datasets require an explicit target and alignment.
+  Prediction draws or inferred latent values must not silently become observations used for fitting.
+  Known-generator calculations and benchmarks remain possible as evaluations, separate from fitting.
 - [ ] **Represent the relationship between data and generator.** Distinguish data generated from a
   model version (app-recorded provenance), a generator estimated from data (fit provenance), and an
   externally asserted data-source model. Neither fitting nor an assertion proves the model is the true
