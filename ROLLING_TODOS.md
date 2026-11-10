@@ -51,17 +51,23 @@ are accumulated work items; the color/editor proposal remains a design decision,
   membership or require a law in the other specification. Candidate display remains to be designed.
 - [ ] **Make the fitting dataset explicit and unify imported/generated observations.** Fit the chosen
   analyst specification to a named dataset/version with a visible row scope. **Agreed rule: fitting
-  accepts recorded data only, never a DGP.** With no fitting data, direct the user to Generate observations
-  (explicit row count and seed); sampling creates the grey dataset, which can then be selected for Fit.
+  accepts recorded data only, never a DGP.** With no fitting data, Fit is unavailable; it does not
+  redirect to generation. Generate observations is a separate action (explicit row count and seed);
+  sampling creates the grey dataset, which can then be selected for Fit.
   Do not sample implicitly inside Fit or add a direct population/DGP fitting path. Refit reuses those
   rows unless regeneration is requested. Multiple datasets require an explicit target and alignment.
   Prediction draws or inferred latent values must not silently become observations used for fitting.
   Known-generator calculations and benchmarks remain possible as evaluations, separate from fitting.
-- [ ] **Represent the relationship between data and generator.** Distinguish data generated from a
-  model version (app-recorded provenance), a generator estimated from data (fit provenance), and an
-  externally asserted data-source model. Neither fitting nor an assertion proves the model is the true
-  source. Generated samples already store dataset ID, generator signature, seed and row count; make
-  this relationship legible and retain it when the generator changes without regenerating the rows.
+- [ ] **Restrict the known-DGP claim to recorded generation provenance.** Ordinary CSV imports have
+  observations and optional analyst specifications; an authored model, fixed parameters or a fit do
+  not establish their generating process. Revised proposal: do not offer a known-DGP assignment for
+  arbitrary imported rows. Analyst models may still be generative and may be manually specified rather
+  than fitted. Sampling from one creates a new dataset with that model version as its known generator;
+  it does not retroactively make the model the source of its training data. Reopening a saved generated
+  dataset with its generator provenance should preserve the relationship. Model/sample lineage belongs
+  to the particular dataset, not an unconditional truth claim about every table in the workspace.
+  Generated samples already store dataset ID, generator signature, seed and row count; make this
+  relationship legible and retain it when the generator changes without regenerating the rows.
   Table replay/resampling is an empirical generator option, preserving joint rows; it does not supply
   causal intervention mechanisms. Use these relationships to replace the ambiguous per-node source
   choice without losing explicit simulation and resampling controls.
