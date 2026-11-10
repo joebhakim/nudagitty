@@ -34,20 +34,14 @@ describe("analyzeContinuousEffect", () => {
     expect(Math.abs(gcomp.slope - oracle.slope)).toBeLessThan(0.1);
   });
 
-  it("AIPW is doubly robust: it recovers the truth even though the GPS weights are broken", () => {
-    const oracle = comparison!.methods.find((m) => m.id === "oracle")!;
-    const aipw = comparison!.methods.find((m) => m.id === "aipw")!;
-    expect(Math.abs(aipw.slope - oracle.slope)).toBeLessThan(0.1);
-  });
-
-  it("GPS-IPW visibly degrades under the strained overlap (the positivity lesson)", () => {
-    const oracle = comparison!.methods.find((m) => m.id === "oracle")!;
-    const ipw = comparison!.methods.find((m) => m.id === "gps-ipw")!;
-    // The stabilized density weights have (near-)infinite variance here, so IPW stays
-    // badly confounded — far from the oracle, unlike g-comp/AIPW.
-    expect(Math.abs(ipw.slope - oracle.slope)).toBeGreaterThan(0.3);
-    expect(comparison!.overlap!.essFraction).toBeLessThan(0.1); // ≈ 3% — severe strain
-    expect(comparison!.overlap!.maxWeight).toBeGreaterThan(50); // ≈ 247×
+  it("refuses unsupported continuous weighting and augmentation instead of substituting another estimator", () => {
+    for (const id of ["gps-ipw", "aipw"]) {
+      const method = comparison!.methods.find(m => m.id === id)!;
+      expect(method.slope).toBeNaN();
+      expect(method.curve).toEqual([]);
+      expect(method.reason).toContain("not implemented");
+    }
+    expect(comparison!.overlap).toBeNull();
   });
 
   it("the standardized p10→p90 contrast is the slope times the dose swing", () => {
@@ -127,13 +121,12 @@ describe("analyzeContinuousEffect — selected dose shape", () => {
     return Math.sqrt(estimate.reduce((sum, value, index) => sum + (value - oracle[index]!) ** 2, 0) / estimate.length);
   };
 
-  it("records the selected term shape and changes both g-computation and AIPW", () => {
+  it("records the selected term shape and changes g-computation", () => {
     expect(linear.outcomeModelSpec.terms.find((term) => term.predictor.id === "Dose")?.basis.kind).toBe("linear");
     expect(quadratic.outcomeModelSpec.terms.find((term) => term.predictor.id === "Dose")?.basis.kind).toBe("quadratic");
     expect(quadratic.methods.find((method) => method.id === "g-computation")!.curve)
       .not.toEqual(linear.methods.find((method) => method.id === "g-computation")!.curve);
-    expect(quadratic.methods.find((method) => method.id === "aipw")!.curve)
-      .not.toEqual(linear.methods.find((method) => method.id === "aipw")!.curve);
+    expect(quadratic.methods.find((method) => method.id === "aipw")!.reason).toContain("not implemented");
   });
 
   it("lets the quadratic model recover a genuinely curved dose-response", () => {

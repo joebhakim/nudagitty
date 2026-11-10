@@ -467,6 +467,7 @@ export function bindInferenceRun(
   artifactHash: string,
   realization: ParameterRealizationPolicy = run.draws.length > 0 ? "posterior_draw_per_dataset" : "point"
 ): BindRunResult {
+  if (run.status !== "completed" || run.diagnostics.converged === false) return { ok: false, document: input, conflict: "Only a completed, converged fit can supply parameters." };
   if (selection.factorIds.some(id => {
     const nodeId = factorMap(input)[id]?.nodeId;
     return nodeId && input.scenario.valueSources?.[nodeId]?.kind === "distribution_source";

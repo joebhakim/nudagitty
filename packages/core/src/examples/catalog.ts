@@ -1,3 +1,4 @@
+import { DOUBLY_ROBUST_EXAMPLE, DOUBLY_ROBUST_DENOUEMENT, legacyDoublyRobustDocument } from "./doublyRobust";
 import { analyzeGraph } from "../analysis/graph";
 import { parseModel } from "../graph/parser";
 import type { GraphModel, VariableModel } from "../graph/types";
@@ -275,6 +276,7 @@ export const EXAMPLES: ExampleModel[] = [
 }`
   },
   THERMOMETERS_EXAMPLE,
+  DOUBLY_ROBUST_EXAMPLE,
   FRIEDMAN_EXAMPLE,
   SYNTHETIC_CARS_EXAMPLE,
   {
@@ -3203,6 +3205,7 @@ const EXAMPLE_DENOUEMENTS: Record<string, ExampleDenouement> = {
 };
 
 export function exampleDenouement(id: string): ExampleDenouement | null {
+  if (id === DOUBLY_ROBUST_EXAMPLE.id) return DOUBLY_ROBUST_DENOUEMENT;
   if (id === FRIEDMAN_EXAMPLE.id) return FRIEDMAN_DENOUEMENT;
   if (id === THERMOMETERS_EXAMPLE.id) return THERMOMETERS_DENOUEMENT;
   if (id === SYNTHETIC_CARS_EXAMPLE.id) return SYNTHETIC_CARS_DENOUEMENT;
@@ -3337,6 +3340,7 @@ function whatIfDenouement(id: string): ExampleDenouement | null {
 }
 
 export function legacyExampleDocument(id: string): LegacyGraphDocument | null {
+  if (id === DOUBLY_ROBUST_EXAMPLE.id) return legacyDoublyRobustDocument();
   if (id === FRIEDMAN_EXAMPLE.id) return legacyFriedmanDocument();
   if (id === THERMOMETERS_EXAMPLE.id) return legacyThermometersDocument();
   if (id === SYNTHETIC_CARS_EXAMPLE.id) return legacySyntheticCarsDocument();

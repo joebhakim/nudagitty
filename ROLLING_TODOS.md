@@ -10,8 +10,9 @@ completed plans and the old diary remain recoverable in Git.
 **Friedman comparison workshop:** [steps and numerical targets](docs/friedman-workshop.md).
 The dual specification editor, topology, joint contributions, curves, point fitting,
 sample regeneration and persistence are implemented. The next explicit extensions are
-causal intervention comparisons, latent-input predictive integration and posterior-draw
-comparisons. Copula/replay sources are not supported by comparison sample generation;
+general causal intervention comparisons, latent-input predictive integration and posterior-draw
+comparisons. Baseline binary-treatment comparisons are now implemented in the
+[Doubly robust workshop](docs/doubly-robust-workshop.md). Copula/replay sources are not supported by comparison sample generation;
 the existing single-model workflows remain available. Do not silently substitute the
 legacy equation simulator for the supplied probability-factor generator.
 
@@ -42,11 +43,14 @@ without treating them as instructions to immediately redesign or repair the app.
   for new and previously implicit settings. An explicit 0.5 reproduces the prior smoothing.
   Undefined g-estimation reports unavailable rather than returning zero; method details
   expose the actual diagnostics and a selected unavailable method is not silently replaced.
-- [ ] Audit remaining hidden corrections: IPW/survival weight caps (50), probability
-  floors (including AIPW's 0.02), dropped strata, unmatched/matching targets, numerical
-  rank/convergence handling and any fallback estimators. Check whether solver damping
-  preserves the objective before treating it as regularization. Smoothing-off does not
-  claim these other paths have been corrected.
+- [x] Audit and correct causal-estimator floors, caps, hidden GLM penalties,
+  unsupported-stratum dropping, matching targets, invented arm means and fallbacks.
+  See [implemented findings and limits](docs/estimator-audit.md). Canvas treatment/outcome
+  models now supply the baseline binary estimators and overlap diagnostics. Unsupported
+  continuous/longitudinal approximations report unavailable.
+- [ ] Separately expose the distribution-source mixture EM covariance constraint/penalty
+  and audit old positive-SEM gamma moment bounds; these are generation-fitting paths,
+  outside the causal-estimator consolidation.
 - [x] Remove the implicit `ridge: 1e-6` from Gaussian outcome regression when the
   requested model is ordinary OLS; singular designs now return an explicit refusal.
   Full-precision IHDP crude, OLS and standardized arm means match the independent
@@ -88,17 +92,14 @@ without treating them as instructions to immediately redesign or repair the app.
   binary-results table and arm plots now suppress replay means (3.04 / 3.04 for
   IHDP) when the oracle is unavailable; its row expands to explain why. Other
   specialized outputs remain to be checked.
-- [ ] Audit **estimator support and shared propensity calculations** with all 25
-  controls. Joint stratification retains only 24 of 747 rows in both-arm strata;
-  binned propensities also feed IPW, matching, AIPW and g-estimation (which reported
-  −3.28 under the old 0.5 pseudocount). Check target populations, reported arm means and diagnostics before
-  deciding on implementation changes. Matching regression's +3.92867 to the tutorial
-  does not validate the other methods or the causal assumptions.
-
-Potential work to assess during IHDP: connecting canvas
-models with causal-analysis models; consistent propensity estimates, weights and
-diagnostics; paired per-row effect evaluation. These are provisional priorities,
-not a mandate to implement the whole capability table before the practitioner tries it.
+- [x] Check shared propensity support with all 25 IHDP controls. Unsmoothed joint
+  bins have boundary propensities on 723/747 rows; full-population IPW/AIPW/matching
+  now refuse instead of clipping. Stratification refuses rather than silently retaining
+  only 24 rows. Crude and OLS independent targets are preserved. Smoothing remains
+  a deliberate choice, and switching to canvas models is explicit.
+- [ ] Dogfood converting an existing IHDP legacy analysis to the canvas treatment and
+  outcome specifications; do not silently translate categorical/spline/two-part models
+  into a simpler family. The three-variable quadratic example validates the first path.
 
 [Two thermometers](docs/two-thermometers-workshop.md) remains the smaller marginal
 and calibrated latent-fitting fixture. [Synthetic cars](docs/synthetic-cars-workshop.md)

@@ -43,7 +43,8 @@ describe("longitudinal instrumentation", () => {
     const gEstimation = comparison?.estimates.find((estimate) => estimate.id === "g_estimation");
     expect(gFormula?.estimate).not.toBeNull();
     expect(ipw?.estimate).not.toBeNull();
-    expect(gEstimation?.estimate).not.toBeNull();
+    expect(gEstimation?.estimate).toBeNull();
+    expect(gEstimation?.diagnostics.join(" ")).toContain("Not implemented for multiple treatment times");
     expect(ipw?.arms.every((arm) => (arm.effectiveSampleSize ?? 0) > 10)).toBe(true);
   });
 
@@ -81,7 +82,7 @@ describe("longitudinal instrumentation", () => {
     expect(comparison?.strategies[0].kind).toBe("dynamic");
     expect(comparison?.estimates.find((estimate) => estimate.id === "g_formula")?.label).toBe("Sequential strategy g-formula");
     expect(comparison?.estimates.find((estimate) => estimate.id === "g_formula")?.estimate).not.toBeNull();
-    expect(comparison?.estimates.find((estimate) => estimate.id === "g_estimation")?.estimate).not.toBeNull();
+    expect(comparison?.estimates.find((estimate) => estimate.id === "g_estimation")?.estimate).toBeNull();
     expect(comparison?.support).toHaveLength(6);
     expect(comparison?.support.some((row) => row.ruleConditionShare !== null)).toBe(true);
   });

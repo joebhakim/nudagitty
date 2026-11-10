@@ -36,6 +36,9 @@ export type AnalysisView =
   | { kind: "instrumental"; instrument: string };
 
 export interface AnalysisPlan extends AnalysisQuestion {
+  /** Absent on saved documents means the explicitly labeled legacy analysis specification. */
+  modelSource?: "canvas" | "legacy";
+  ipwNormalization?: "hajek" | "horvitz_thompson";
   outcomeModelSpec: OutcomeModelSpec;
   /** Added count per binary probability-table outcome. Omitted/zero means no smoothing. */
   propensityPseudocount?: number;
@@ -318,6 +321,8 @@ function normalizePlan(raw: unknown, graph: GraphModel): AnalysisPlan | null {
   const covariates = viewCovariates(view);
   return {
     ...question,
+    modelSource: input.modelSource === "canvas" ? "canvas" : "legacy",
+    ipwNormalization: input.ipwNormalization === "horvitz_thompson" ? "horvitz_thompson" : "hajek",
     outcomeModelSpec: reconcileAnalysisOutcomeModel(input.outcomeModelSpec ?? legacyEstimator, graph, question, covariates),
     propensityPseudocount: typeof input.propensityPseudocount === "number" && Number.isFinite(input.propensityPseudocount) && input.propensityPseudocount >= 0
       ? input.propensityPseudocount : 0,

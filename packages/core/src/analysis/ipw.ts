@@ -1,6 +1,5 @@
 import { fitLogisticPropensity, standardizeCovariates } from "../fit/propensity";
 import { effectiveSampleSize, weightedMean } from "../stats/moments";
-import { clampFinite as clamp } from "../stats/util";
 
 export interface StabilizedIpwRow {
   treatment: 0 | 1;
@@ -65,7 +64,7 @@ export function weightedOutcomeMean(
   return weightedMean(values, weights);
 }
 
-/** Cross-sectional stabilized IPW. Clipping and ridge are distinct from longitudinal weighting. */
+/** Cross-sectional stabilized Hájek IPW; unpenalized logistic probabilities, no clipping. */
 export function estimateStabilizedIpw(rows: Omit<StabilizedIpwRow, "weight">[], covariateCount: number, withOutcome: boolean) {
   if (rows.length < Math.max(20, covariateCount + 3)) return null;
 
@@ -77,14 +76,11 @@ export function estimateStabilizedIpw(rows: Omit<StabilizedIpwRow, "weight">[], 
   const propensities = fitLogisticPropensity(standardized, rows.map((row) => row.treatment), rows.map((row) => row.baseWeight));
   if (!propensities) return null;
 
-  const clipMin = 0.03;
-  const clipMax = 0.97;
-  let clippedCount = 0;
+  if (propensities.some(p => !Number.isFinite(p) || p <= 0 || p >= 1)) return null;
+  const clippedCount = 0;
   let maxWeight = 0;
   const weightedRows = rows.map((row, index) => {
-    const rawPropensity = propensities[index] ?? treatedShare;
-    const propensity = clamp(rawPropensity, clipMin, clipMax);
-    if (Math.abs(propensity - rawPropensity) > 1e-9) clippedCount += 1;
+    const propensity = propensities[index]!;
     const stabilized = row.treatment === 1
       ? treatedShare / propensity
       : (1 - treatedShare) / (1 - propensity);

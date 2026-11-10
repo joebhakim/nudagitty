@@ -1,3 +1,4 @@
+import { fitGlm } from "../fit/glm";
 import { lookupDataset } from "../data/registry";
 import { dot, gaussianSolve, solveNormalEquations } from "../stats/linalg";
 import { sigmoid } from "../stats/links";
@@ -331,7 +332,7 @@ function pointTreatmentMethods(dataset: NonNullable<ReturnType<typeof lookupData
   const design = standardizedDesign(raw, spec.covariates);
   const treatment = raw.map((row) => num(row, spec.treatment));
   const outcome = raw.map((row) => num(row, spec.outcome));
-  const propensity = logisticFit(design, treatment)?.predictions.map((value) => Math.max(0.01, Math.min(0.99, value))) ?? null;
+  const propensity = logisticFit(design, treatment)?.predictions ?? null;
   const outcomeDesign = design.map((row, index) => [1, treatment[index]!, ...row.slice(1)]);
   const outcomeFit = linearFit(outcomeDesign, outcome);
   const predict = (index: number, arm: 0 | 1) => outcomeFit ? dot([1, arm, ...design[index]!.slice(1)], outcomeFit.beta) : Number.NaN;
@@ -348,7 +349,7 @@ function pointTreatmentMethods(dataset: NonNullable<ReturnType<typeof lookupData
     return m1 - m0 + a * (y - m1) / p - (1 - a) * (y - m0) / (1 - p);
   })) : null;
   const provenance = runProvenance("observed_cohort", [dataset.name], spec.cohort, ["complete-case analysis table", "fit stated nuisance model", "compute common-scale marginal contrast"], spec.sourceIds, { data: "embedded public rows", cohort: spec.cohort, estimator: "exploratory common implementation" });
-  const diag = [`${raw.length.toLocaleString()} complete rows; all exploratory methods target the same ${spec.scale.replaceAll("_", " ")} scale.`];
+  const diag = ["Exploratory specification: unpenalized additive logistic treatment model and additive linear outcome model; no probability clipping or weight cap.", `${raw.length.toLocaleString()} complete rows; all exploratory methods target the same ${spec.scale.replaceAll("_", " ")} scale.`];
   return [
     estimate(`${dataset.name}-crude`, "Crude (unadjusted)", "unadjusted", "computed", spec.scale, spec.unit, crude.effect, spec.identification, provenance, diag, { method: "difference in observed means", standardError: crude.standardError }),
     estimate(`${dataset.name}-standardized`, "Outcome standardization", "exploratory", "computed", spec.scale, spec.unit, standardized, spec.identification, provenance, diag),
@@ -383,7 +384,7 @@ function nhefsFaithfulIpw(rows: Array<Record<string, number>>): { effect: number
   if (!fit) return null;
   const marginal = mean(treatment);
   const weights = treatment.map((arm, index) => {
-    const p = Math.max(0.001, Math.min(0.999, fit.predictions[index]!));
+    const p = fit.predictions[index]!;
     return arm === 1 ? marginal / p : (1 - marginal) / (1 - p);
   });
   const treated = weightedMean(rows.map((row) => num(row, "wt82_71")), weights, finiteGroupMeanOptions(treatment.map((arm) => arm === 1)));
@@ -441,30 +442,13 @@ function standardizedDesign(rows: Array<Record<string, number>>, covariates: str
 }
 
 function logisticFit(design: number[][], response: number[]): { beta: number[]; predictions: number[] } | null {
-  if (!design[0]) return null;
-  let beta = new Array(design[0].length).fill(0);
-  for (let iteration = 0; iteration < 60; iteration += 1) {
-    const working: number[] = [];
-    const weights: number[] = [];
-    for (let i = 0; i < design.length; i += 1) {
-      const eta = dot(design[i]!, beta);
-      const mu = sigmoid(eta);
-      const variance = Math.max(1e-5, mu * (1 - mu));
-      working.push(eta + (response[i]! - mu) / variance);
-      weights.push(variance);
-    }
-    const next = solveNormalEquations(design, working, weights, { ridge: 1e-7 });
-    if (!next || !next.every(Number.isFinite)) return null;
-    const delta = next.reduce((sum, value, index) => sum + Math.abs(value - beta[index]!), 0);
-    beta = next;
-    if (delta < 1e-9) break;
-  }
-  return { beta, predictions: design.map((row) => sigmoid(dot(row, beta))) };
+  const fit = fitGlm(design, response, response.map(() => 1), "bernoulli");
+  return fit.ok && fit.predictions.every(p => p > 0 && p < 1) ? { beta: fit.coefficients, predictions: fit.predictions } : null;
 }
 
 function linearFit(design: number[][], response: number[]): { beta: number[]; se: number[] } | null {
   if (!design[0] || design.length <= design[0].length) return null;
-  const beta = solveNormalEquations(design, response, new Array(design.length).fill(1), { ridge: 1e-10 });
+  const beta = solveNormalEquations(design, response, new Array(design.length).fill(1), { ridge: 0 });
   if (!beta) return null;
   const residual = response.map((value, index) => value - dot(design[index]!, beta));
   const sigma2 = residual.reduce((sum, value) => sum + value * value, 0) / Math.max(1, design.length - beta.length);

@@ -1,5 +1,5 @@
+import { conditionalRegressionMle } from "./conditionalRegression";
 import { gaussianMeasurementLikelihood } from "./gaussianMeasurement";
-import { gaussianRegressionMle } from "./gaussianRegression";
 import { compileProbabilisticModel } from "./compiler";
 import type { CompiledProbabilisticModel } from "./compiler";
 import { createRandomSource, fingerprint, mean, quantile, sampleVariance } from "./math";
@@ -471,7 +471,7 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
     const includePrior = request.plan.method === "map";
     const optimizerModel = marginal ? { ...compiled, logLikelihood: marginal.logLikelihood,
       logJoint: (parameters: Record<string, number[]>) => marginal.logLikelihood(parameters) + compiled.logPrior(parameters) } : compiled;
-    const exact = !includePrior && !marginal ? gaussianRegressionMle(request.model, request.data) : null;
+    const exact = !includePrior && !marginal ? conditionalRegressionMle(request.model, request.data) : null;
     const optimized = exact
       ? { point: compiled.unconstrain(exact), value: -compiled.logLikelihood(exact), iterations: 0, converged: true }
       : optimize(optimizerModel, request.plan, includePrior);
@@ -484,7 +484,7 @@ export function runInference(request: InferenceRequest, now = new Date()): Infer
     iterations = optimized.iterations;
     converged = optimized.converged;
     objective = -optimized.value;
-    if (!optimized.converged) warnings.push("The optimizer reached its iteration limit before the simplex contracted.");
+    if (!optimized.converged) throw new Error("The optimizer did not converge. No fitted parameters were activated.");
     if (includePrior && request.model.parameters.some((parameter) => parameter.fixed === undefined && !parameter.prior)) warnings.push("MAP used an implicit flat prior for at least one free parameter.");
   }
   const completedAt = new Date(Math.max(now.getTime(), Date.now())).toISOString();

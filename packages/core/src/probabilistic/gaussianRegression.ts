@@ -3,7 +3,7 @@ import { evaluateExpression, expressionParameterIds } from "./expression";
 import type { Expression, ModelData, ProbabilisticModel } from "./types";
 
 /** Algebraic check: arbitrary fixed transformations of observed inputs, affine in free coefficients. */
-function affine(expression: Expression, free: Set<string>): boolean {
+export function affine(expression: Expression, free: Set<string>): boolean {
   const depends = (e: Expression) => [...expressionParameterIds(e)].some(id => free.has(id));
   if (!depends(expression)) return true;
   switch (expression.kind) {

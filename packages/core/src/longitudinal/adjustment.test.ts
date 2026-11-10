@@ -41,7 +41,7 @@ describe("deriveAdjustmentSpec reproduces the hand-coded what-if configs", () =>
     const result = gEstimationEstimate(cohort, config, strategy(1), strategy(0));
     expect(result.estimate).toBeNull();
     expect(result.arms.map(arm => arm.mean)).toEqual([null, null]);
-    expect(result.diagnostics.join(" ")).toContain("no residual treatment variation");
+    expect(result.diagnostics.join(" ")).toContain("probability 0, 1");
     expect(gEstimationEstimate(cohort, { ...config, propensityPseudocount: 0.5 }, strategy(1), strategy(0)).estimate).toBe(10);
   });
 

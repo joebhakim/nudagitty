@@ -1,3 +1,4 @@
+import { resolveEstimationModels } from "./estimation/models";
 import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph/index";
 import type { AnalysisPlan } from "../model/analysisPlan";
 import { analysisViewCovariateIds, reconcileAnalysisOutcomeModel } from "../model/analysisPlan";
@@ -5,7 +6,7 @@ import type { LegacyGraphDocument } from "../compatibility/types";
 import type { TreatmentStrategy } from "./metadata";
 import { compareLongitudinalGMethods } from "./estimation";
 import { simulateLongitudinalCohort } from "./extract";
-import { binaryProbabilityTable, effectiveSampleSize, matchesStrategy, probabilityFromTable } from "./internal";
+import { effectiveSampleSize, matchesStrategy } from "./internal";
 import type { AdjustmentSpec, GMethodsComparison, GMethodsComparisonConfig, LongitudinalCohort, OverlapDiagnostic, PositivityStatus } from "./types";
 
 function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, TreatmentStrategy] {
@@ -91,12 +92,16 @@ export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan
     covariates: covariateIds,
     standardize: plan.view.kind === "adjusted",
     propensityPseudocount: plan.propensityPseudocount ?? 0,
+    ipwNormalization: plan.ipwNormalization,
     outcomeModelSpec: reconcileAnalysisOutcomeModel(plan.outcomeModelSpec, document.graph, plan, covariates)
   };
 }
 
 export function analyzeAdjustment(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): GMethodsComparison | null {
   return compareLongitudinalGMethods(document, {
+    models: spec.models,
+    benchmarkModels: spec.benchmarkModels,
+    ipwNormalization: spec.ipwNormalization,
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
     outcome: spec.outcome,
@@ -116,16 +121,21 @@ export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: 
   if (observedCohort && [treatment, ...config.timeVaryingCovariates].some(id => !observedCohort.result.nodeStates[id])) return null;
   const cohort = observedCohort ?? simulateLongitudinalCohort(document);
   const [left, right] = config.strategies;
-  const table = binaryProbabilityTable(cohort, treatment, 1, config.timeVaryingCovariates, config.propensityPseudocount);
+  const models = resolveEstimationModels(cohort, config);
+  if (!models.propensity.ok) return null;
   const treated: number[] = [];
   const control: number[] = [];
-  for (const row of cohort.rows) {
-    const p = probabilityFromTable(table, row);
+  const controlWeights: number[] = [];
+  for (const [index, row] of cohort.rows.entries()) {
+    const p = models.propensity.model.probability(treatment, row);
+    if (!Number.isFinite(p)) return null;
     if (matchesStrategy(row, left, config.treatmentVariables)) treated.push(p);
-    else if (matchesStrategy(row, right, config.treatmentVariables)) control.push(p);
+    else if (matchesStrategy(row, right, config.treatmentVariables)) {
+      control.push(p);
+      controlWeights.push((cohort.weights[index] ?? 1) / (row[treatment] === 1 ? p : 1 - p));
+    }
   }
   if (treated.length === 0 || control.length === 0) return null;
-  const controlWeights = control.map((p) => p / Math.max(1e-6, 1 - p));
   const all = [...treated, ...control];
   const lo = Math.max(Math.min(...treated), Math.min(...control));
   const hi = Math.min(Math.max(...treated), Math.max(...control));
@@ -139,12 +149,15 @@ export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: 
     minPropensity: Math.min(...all),
     maxControlWeight: Math.max(...controlWeights),
     commonSupportShare: inSupport / all.length,
-    propensityModel: `bin-based stratification on ${config.timeVaryingCovariates.length} covariate${config.timeVaryingCovariates.length === 1 ? "" : "s"}; pseudocount ${config.propensityPseudocount ?? 0} per arm (the matching/IPW estimators' own model)`
+    propensityModel: models.propensity.description
   };
 }
 
 export function adjustmentOverlap(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): OverlapDiagnostic | null {
   return computeOverlapDiagnostic(document, {
+    models: spec.models,
+    benchmarkModels: spec.benchmarkModels,
+    ipwNormalization: spec.ipwNormalization,
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
     outcome: spec.outcome,

@@ -1,18 +1,16 @@
+import { baselineOnlyReason, resolveEstimationModels, propensitySupportReason } from "./estimation/models";
 import { runIntervenedEmpiricalSimulation } from "../simulation/index";
 import type { LegacyGraphDocument } from "../compatibility/types";
 import type { SurvivalOutputSpec, TreatmentStrategy } from "./metadata";
 import {
   asBinary,
   assignedTreatmentValue,
-  binaryProbabilityTable,
   compareRule,
   isUncensored,
   matchesStrategy,
-  probabilityFromTable,
   strategyTreatmentVariables,
   survivalCensoringVariables,
-  survivalEventVariables,
-  treatmentHistory
+  survivalEventVariables
 } from "./internal";
 import type {
   GMethodsComparisonConfig,
@@ -24,48 +22,24 @@ import type {
   SurvivalCurvePoint
 } from "./types";
 
-// Per-row IPW weight for following `strategy` (stabilized treatment × censoring), 0 for
-// rows whose observed history does not follow it. Mirrors weightedIpwArm's weighting so
-// the IPW survival curve adjusts the same way as the IPW point estimate.
+// Baseline treatment weighting only. Longitudinal/censoring curves require
+// time-specific risk-set weights and are refused below until implemented.
 function strategyIpwRowWeights(cohort: LongitudinalCohort, config: GMethodsComparisonConfig, strategy: TreatmentStrategy): number[] {
-  const treatmentTables = config.treatmentVariables.map((treatment, index) => ({
-    denominatorByValue: {
-      0: binaryProbabilityTable(cohort, treatment, 0, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates), config.propensityPseudocount),
-      1: binaryProbabilityTable(cohort, treatment, 1, treatmentHistory(treatment, config.treatmentVariables.slice(0, index), config.timeVaryingCovariates), config.propensityPseudocount)
-    },
-    numeratorByValue: {
-      0: binaryProbabilityTable(cohort, treatment, 0, config.treatmentVariables.slice(0, index), config.propensityPseudocount),
-      1: binaryProbabilityTable(cohort, treatment, 1, config.treatmentVariables.slice(0, index), config.propensityPseudocount)
-    },
-    treatment
-  }));
-  const censoringTables = (config.censoringVariables ?? []).map((censoring, index) => binaryProbabilityTable(cohort, censoring, 0, [...config.treatmentVariables.slice(0, Math.min(index + 1, config.treatmentVariables.length)), ...config.timeVaryingCovariates], config.propensityPseudocount));
-  const weights = new Array<number>(cohort.rows.length).fill(0);
-  for (let i = 0; i < cohort.rows.length; i += 1) {
-    const row = cohort.rows[i]!;
-    if (!matchesStrategy(row, strategy, config.treatmentVariables)) continue;
-    let denominator = 1;
-    let numerator = 1;
-    for (const table of treatmentTables) {
-      const value = asBinary(assignedTreatmentValue(row, strategy, table.treatment));
-      denominator *= probabilityFromTable(table.denominatorByValue[value], row);
-      numerator *= probabilityFromTable(table.numeratorByValue[value], row);
-    }
-    // Censoring weight applies to the uncensored person-time; censored rows still
-    // contribute their pre-censoring intervals (the person-time builder drops them).
-    if (isUncensored(row, config.censoringVariables)) {
-      for (const table of censoringTables) denominator *= probabilityFromTable(table, row);
-    }
-    weights[i] = Math.min(50, Math.max(0, numerator / Math.max(1e-6, denominator))) * (cohort.weights[i] ?? 1);
-  }
-  return weights;
+  const models = resolveEstimationModels(cohort, config), treatment = config.treatmentVariables[0]!;
+  return cohort.rows.map((row, index) => {
+    if (!matchesStrategy(row, strategy, config.treatmentVariables) || (cohort.weights[index] ?? 1) === 0) return 0;
+    const p = models.propensity.ok ? models.propensity.model.probability(treatment, row) : NaN;
+    return (cohort.weights[index] ?? 1) / (row[treatment] === 1 ? p : 1 - p);
+  });
 }
 
 // Survival curves estimated directly from the OBSERVED cohort under different methods:
 // the crude (naive) KM among each strategy's followers, and the IPW/IPCW-weighted KM.
 // The g-formula curve (re-simulation) is produced separately from the strategy results.
 export function observedMethodSurvivalCurves(cohort: LongitudinalCohort, spec: SurvivalOutputSpec, config: GMethodsComparisonConfig, strategies: TreatmentStrategy[]): { naive: MethodSurvivalCurve[]; ipw: MethodSurvivalCurve[] } {
-  const curveWith = (weights: number[]) => estimateSurvivalCurve({ ...cohort, weights }, spec);
+  const models = resolveEstimationModels(cohort, config);
+  const reason = baselineOnlyReason(config) ?? propensitySupportReason(cohort, config, models);
+  const curveWith = (weights: number[]) => weights.every(Number.isFinite) ? estimateSurvivalCurve({ ...cohort, weights }, spec) : [];
   return {
     naive: strategies.map((strategy) => ({
       strategyId: strategy.id,
@@ -73,7 +47,8 @@ export function observedMethodSurvivalCurves(cohort: LongitudinalCohort, spec: S
     })),
     ipw: strategies.map((strategy) => ({
       strategyId: strategy.id,
-      points: curveWith(strategyIpwRowWeights(cohort, config, strategy))
+      points: reason ? [] : curveWith(strategyIpwRowWeights(cohort, { ...config, models }, strategy)),
+      ...(reason ? { reason: `Weighted survival curve unavailable: ${reason} Time-specific risk-set censoring weights are not implemented.` } : {})
     }))
   };
 }

@@ -12,24 +12,21 @@ interface BinaryProbabilityTable {
   history: string[];
   binners: Map<string, CovariateBinner>;
   probabilities: Map<string, number>;
-  fallback: number;
 }
 
 export function binaryProbabilityTable(cohort: LongitudinalCohort, treatment: string, value: number, history: string[], pseudocount = 0): BinaryProbabilityTable {
   if (!Number.isFinite(pseudocount) || pseudocount < 0) throw new Error("Probability pseudocount must be finite and nonnegative.");
   const binners = buildBinners(cohort, history);
   const counts = new Map<string, { numerator: number; denominator: number }>();
-  let fallbackNumerator = pseudocount;
-  let fallbackDenominator = 2 * pseudocount;
   const target = asBinary(value);
-  for (const row of cohort.rows) {
+  for (const [index, row] of cohort.rows.entries()) {
+    const weight = cohort.weights[index] ?? 1;
+    if (weight === 0) continue;
     const key = keyFromBinners(row, history, binners);
     const count = counts.get(key) ?? { numerator: pseudocount, denominator: 2 * pseudocount };
-    count.denominator += 1;
-    fallbackDenominator += 1;
+    count.denominator += weight;
     if (asBinary(row[treatment]) === target) {
-      count.numerator += 1;
-      fallbackNumerator += 1;
+      count.numerator += weight;
     }
     counts.set(key, count);
   }
@@ -38,13 +35,12 @@ export function binaryProbabilityTable(cohort: LongitudinalCohort, treatment: st
     value: target,
     history,
     binners,
-    probabilities: new Map([...counts.entries()].map(([key, count]) => [key, count.numerator / count.denominator])),
-    fallback: fallbackNumerator / fallbackDenominator
+    probabilities: new Map([...counts.entries()].map(([key, count]) => [key, count.numerator / count.denominator]))
   };
 }
 
 export function probabilityFromTable(table: BinaryProbabilityTable, row: Record<string, number>): number {
-  return table.probabilities.get(keyFromBinners(row, table.history, table.binners)) ?? table.fallback;
+  return table.probabilities.get(keyFromBinners(row, table.history, table.binners)) ?? NaN;
 }
 
 // --- Covariate discretization ------------------------------------------------

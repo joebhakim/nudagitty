@@ -1,3 +1,4 @@
+import { DOUBLY_ROBUST_EXAMPLE, doublyRobustDocument } from "./doublyRobust";
 import { migrateGraphDocumentV4ToV5 } from "../compatibility/migrateV4";
 import { normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles } from "../model/analysisPlan";
@@ -12,6 +13,7 @@ import { thermometersDocument, THERMOMETERS_EXAMPLE } from "./twoThermometers";
 import { friedmanDocument, FRIEDMAN_EXAMPLE } from "./friedman";
 
 export function exampleModelDocument(id: string): ModelDocument | null {
+  if (id === DOUBLY_ROBUST_EXAMPLE.id) return doublyRobustDocument();
   if (id === FRIEDMAN_EXAMPLE.id) return friedmanDocument();
   if (id === THERMOMETERS_EXAMPLE.id) return thermometersDocument();
   if (id === SYNTHETIC_CARS_EXAMPLE.id) return syntheticCarsDocument();

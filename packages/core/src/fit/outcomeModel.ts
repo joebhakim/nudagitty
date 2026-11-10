@@ -1,3 +1,4 @@
+import { fitGlm } from "./glm";
 import { normalizeVariableModel } from "../graph/index";
 import type { OutcomeLearnerId } from "../longitudinal/estimation/learners";
 import type { CovariateBasis, LongitudinalCohort } from "../longitudinal/types";
@@ -382,42 +383,6 @@ function compileDesign(cohort: LongitudinalCohort, spec: OutcomeModelSpec): Comp
   return { resolvedTerms: resolved, row: designRow, columns };
 }
 
-function irls(
-  design: number[][],
-  response: number[],
-  baseWeights: number[],
-  family: "bernoulli" | "poisson" | "gamma"
-): number[] | null {
-  const params = design[0]?.length ?? 0;
-  if (params === 0) return null;
-  const mean = Math.max(1e-9, response.reduce((sum, value) => sum + value, 0) / Math.max(1, response.length));
-  let beta = new Array<number>(params).fill(0);
-  if (family !== "bernoulli") beta[0] = Math.log(mean);
-  for (let iteration = 0; iteration < 50; iteration += 1) {
-    const working: number[] = [];
-    const weights: number[] = [];
-    for (let index = 0; index < design.length; index += 1) {
-      const eta = Math.max(-30, Math.min(30, dot(design[index]!, beta)));
-      if (family === "bernoulli") {
-        const mu = sigmoid(eta);
-        const variance = Math.max(1e-4, mu * (1 - mu));
-        working.push(eta + (response[index]! - mu) / variance);
-        weights.push(variance * (baseWeights[index] ?? 1));
-      } else {
-        const mu = Math.max(1e-8 * mean, Math.exp(eta));
-        working.push(eta + (response[index]! - mu) / mu);
-        weights.push((family === "poisson" ? mu : 1) * (baseWeights[index] ?? 1));
-      }
-    }
-    const next = solveNormalEquations(design, working, weights, { ridge: 1e-6 });
-    if (!next || !next.every(Number.isFinite)) return null;
-    const delta = next.reduce((sum, value, index) => sum + Math.abs(value - beta[index]!), 0);
-    beta = next;
-    if (delta < 1e-9) break;
-  }
-  return beta;
-}
-
 function refusal(spec: OutcomeModelSpec, reason: string): OutcomeModelFitResult {
   return { ok: false, reason, diagnostics: [{ kind: "refusal", message: reason }, { kind: "info", message: `Requested model: ${describeOutcomeModel(spec)}.` }] };
 }
@@ -432,6 +397,8 @@ export function fitOutcomeModelSpec(cohort: LongitudinalCohort, rawSpec: Outcome
   if (spec.response.family === "unsupported") return refusal(spec, spec.response.reason);
   const compiled = compileDesign(cohort, spec);
   if (!compiled) return refusal(spec, "The model terms could not be compiled from the available columns.");
+  const inputIds = [...spec.terms.map(t => t.predictor.id), ...spec.modifiers.map(m => m.modifier.id)];
+  if (cohort.rows.some(row => inputIds.some(id => !Number.isFinite(row[id])))) return refusal(spec, "Complete finite predictor values are required; missing predictors are not replaced by zero.");
   const indices = cohort.rows.map((_, index) => index).filter((index) => Number.isFinite(cohort.rows[index]![spec.outcome.id] ?? Number.NaN));
   const design = indices.map((index) => compiled.row(cohort.rows[index]!, null));
   const response = indices.map((index) => cohort.rows[index]![spec.outcome.id]!);
@@ -450,9 +417,11 @@ export function fitOutcomeModelSpec(cohort: LongitudinalCohort, rawSpec: Outcome
     if (!beta.every(Number.isFinite)) return refusal(spec, "The Gaussian outcome model could not produce finite coefficients.");
     predictLinear = (row, assignment) => dot(compiled.row(row, assignment), beta);
   } else if (spec.response.family === "bernoulli" || spec.response.family === "poisson" || spec.response.family === "gamma") {
-    const beta = irls(design, response, weights, spec.response.family);
-    if (beta) predictLinear = (row, assignment) => {
-      const eta = Math.max(-30, Math.min(30, dot(compiled.row(row, assignment), beta)));
+    const fit = fitGlm(design, response, weights, spec.response.family);
+    if (!fit.ok) return refusal(spec, fit.reason);
+    const beta = fit.coefficients;
+    predictLinear = (row, assignment) => {
+      const eta = dot(compiled.row(row, assignment), beta);
       return spec.response.family === "bernoulli" ? sigmoid(eta) : Math.exp(eta);
     };
   } else {
@@ -460,28 +429,30 @@ export function fitOutcomeModelSpec(cohort: LongitudinalCohort, rawSpec: Outcome
     if (positiveIndices.length < params + 2) return refusal(spec, `The positive-amount margin needs ${params} coefficients but only ${positiveIndices.length} positive outcomes are available.`);
     const gateResponse = response.map((value) => value > 0 ? 1 : 0);
     const anyZero = gateResponse.some((value) => value === 0);
-    const gate = anyZero ? irls(design, gateResponse, weights, "bernoulli") : null;
-    if (anyZero && !gate) return refusal(spec, "The two-part gate could not be fit.");
+    if (!anyZero) return refusal(spec, "The two-part gate has only positive outcomes; its logistic intercept has no finite MLE. Select an amount-only response model.");
+    const gateFit = anyZero ? fitGlm(design, gateResponse, weights, "bernoulli") : null;
+    if (gateFit && !gateFit.ok) return refusal(spec, `Two-part gate: ${gateFit.reason}`);
+    const gate = gateFit?.ok ? gateFit.coefficients : null;
     const positiveDesign = positiveIndices.map((index) => compiled.row(cohort.rows[index]!, null));
     const positiveWeights = positiveIndices.map((index) => cohort.weights[index] ?? 1);
     const positiveOutcome = positiveIndices.map((index) => cohort.rows[index]![spec.outcome.id]!);
     if (spec.response.amountLink === "identity") {
-      const amount = solveNormalEquations(positiveDesign, positiveOutcome, positiveWeights, { ridge: 1e-6 });
+      const amount = solveNormalEquations(positiveDesign, positiveOutcome, positiveWeights, { ridge: 0 });
       if (amount) predictLinear = (row, assignment) => {
         const x = compiled.row(row, assignment);
         const probability = gate ? sigmoid(dot(x, gate)) : 1;
-        return probability * Math.max(0, dot(x, amount));
+        return probability * dot(x, amount);
       };
     } else {
       const logged = positiveOutcome.map(Math.log);
-      const amount = solveNormalEquations(positiveDesign, logged, positiveWeights, { ridge: 1e-6 });
+      const amount = solveNormalEquations(positiveDesign, logged, positiveWeights, { ridge: 0 });
       if (amount) {
         const residualSum = positiveDesign.reduce((sum, row, index) => sum + (logged[index]! - dot(row, amount)) ** 2, 0);
         const correction = residualSum / Math.max(1, positiveDesign.length - params) / 2;
         predictLinear = (row, assignment) => {
           const x = compiled.row(row, assignment);
           const probability = gate ? sigmoid(dot(x, gate)) : 1;
-          return probability * Math.exp(Math.max(-30, Math.min(30, dot(x, amount) + correction)));
+          return probability * Math.exp(dot(x, amount) + correction);
         };
       }
     }

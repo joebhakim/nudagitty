@@ -1,3 +1,4 @@
+import type { EstimationModels } from "./estimation/models";
 import type { GraphNode } from "../graph/types";
 import type { LongitudinalTimePoint, LongitudinalVariableMetadata, TreatmentStrategy } from "./metadata";
 import type { SimulationResult } from "../simulation/types";
@@ -66,11 +67,15 @@ import type { OutcomeLearnerId } from "./estimation/learners";
 export type { OutcomeLearnerId };
 
 export interface GMethodsComparisonConfig {
+  models?: EstimationModels;
+  benchmarkModels?: EstimationModels;
+  ipwNormalization?: "hajek" | "horvitz_thompson";
   treatmentVariables: string[];
   timeVaryingCovariates: string[];
   outcome: string;
   strategyIds?: [string, string];
   strategies?: [TreatmentStrategy, TreatmentStrategy];
+  /** Explicit legacy treatment-history stabilization; off by default. */
   stabilizedWeights?: boolean;
   /** Explicit pseudocount per binary outcome; default 0 (unsmoothed proportions). */
   propensityPseudocount?: number;
@@ -123,6 +128,8 @@ export interface StrategySupportSummary {
 }
 
 export interface GMethodsComparison {
+  modelSource?: "canvas" | "legacy";
+  benchmarkKind?: "conditional_mean";
   treatmentVariables: string[];
   timeVaryingCovariates: string[];
   outcome: string;
@@ -142,6 +149,7 @@ export interface GMethodsComparison {
 }
 
 export interface MethodSurvivalCurve {
+  reason?: string;
   strategyId: string;
   points: SurvivalCurvePoint[];
 }
@@ -154,6 +162,9 @@ export interface MethodSurvivalCurve {
 // from the graph's roles + longitudinal metadata (NOT from hard-coded per-example
 // config), and analyzeAdjustment runs the same g-methods engine for all of them.
 export interface AdjustmentSpec {
+  models?: EstimationModels;
+  benchmarkModels?: EstimationModels;
+  ipwNormalization?: "hajek" | "horvitz_thompson";
   propensityPseudocount?: number;
   treatments: string[];
   covariates: string[];

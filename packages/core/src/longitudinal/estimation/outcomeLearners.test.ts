@@ -52,7 +52,8 @@ describe("LaLonde scientific references", () => {
     const right = estimate("two_part_identity");
     expect(right).toBeCloseTo(1814, -2);
     expect(Math.abs(right - 1794)).toBeLessThan(150);
-    expect(Math.abs(estimate("two_part_identity", "linear", undefined, "aipw") - 1794)).toBeLessThan(150);
+    // Correct outcome form does not make inverse weighting defined at empirical e=0/1.
+    expect(analysis("two_part_identity").estimates.find(result => result.id === "aipw")!.estimate).toBeNull();
     for (const [model, reference] of [["ols", 3460], ["ols_interactions", -2790], ["two_part", -1715], ["ppml", 3921]] as const) {
       const got = estimate(model);
       expect(got).toBeCloseTo(reference, -2);

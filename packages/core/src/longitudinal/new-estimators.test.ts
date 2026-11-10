@@ -32,16 +32,10 @@ describe("matching / outcome-regression / AIPW estimators", () => {
     }
   }, 20000);
 
-  it("NHEFS: nonparametric estimators track the oracle more tightly than the parametric outcome model", () => {
+  it("declines censored-data methods that do not implement censoring adjustment", () => {
     const { get } = run("what-if-nhefs-mortality-survival");
-    const truth = get("g_formula")!;
-    // matching/AIPW (which lean on the nonparametric propensity) stay close to the oracle...
-    expect(Math.abs(get("matching")! - truth)).toBeLessThan(0.03);
-    expect(Math.abs(get("aipw")! - truth)).toBeLessThan(0.03);
-    // ...while the purely parametric linear outcome model is more biased under the
-    // example's non-linear age effect (the misspecification teaching point).
-    expect(Math.abs(get("outcome_regression")! - truth)).toBeGreaterThan(Math.abs(get("matching")! - truth));
-  }, 20000);
+    for (const method of ["matching", "aipw", "outcome_regression"]) expect(get(method)).toBeNull();
+  });
 
   it("continuous outcome (weight gain): estimators agree within reason", () => {
     const { get } = run("what-if-weight-gain-g-estimation");

@@ -124,3 +124,15 @@ scalar-equation simulator as a fallback. The web `workbench/modeling/` module ow
 shared facet editor, junction controls, color vocabulary, and comparison results.
 The [Friedman workshop](friedman-workshop.md) records numerical references and current
 capability boundaries.
+
+## Causal estimators and model ownership
+
+`AnalysisPlan.modelSource` selects `canvas` or explicit `legacy` settings (missing on
+older saves means legacy). `longitudinal/estimation/models.ts` resolves shared inputs;
+`canvasModels.ts` obtains point predictions from the authored treatment/outcome
+factors and compatible fixed/fitted parameters. OR, IPW, AIPW, matching, g-estimation
+and overlap diagnostics consume those models; none invents a private canvas fit.
+`ipwNormalization` records Hájek or Horvitz–Thompson. Smoothing and legacy binning
+remain explicitly labeled; clipping and weight caps are absent. `fit/glm.ts` is the
+shared unpenalized GLM implementation. See [audit boundaries](estimator-audit.md) and
+[the independent four-model reference](doubly-robust-workshop.md).

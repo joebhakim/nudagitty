@@ -20,17 +20,7 @@ import type { SimulationResult, SimulationSpec } from "../simulation/types";
 //   slope        = (Ŷ(p90) − Ŷ(p10)) / (p90 − p10)   — average causal effect per unit X
 //   standardized = Ŷ(p90) − Ŷ(p10)                    — the effect over a realistic dose swing
 //
-// Five methods, mirroring the binary panel:
-//   crude          OLS of Y on X (biased by confounding)
-//   g-computation  OLS of Y on X + covariates, covariate-standardized  (outcome model)
-//   gps-ipw        stabilized generalized-propensity weights, weighted Y~X  (treatment model)
-//   aipw           doubly-robust: g-comp slope + IP-weighted residual augmentation
-//   oracle         re-simulate the DGP forcing X = x  (the truth)
-//
-// For a linear-Gaussian confounding triangle g-computation / gps-ipw / aipw all
-// recover the oracle slope while crude is biased — the "every valid method agrees
-// on the truth" payoff, now for continuous exposures.
-// ---------------------------------------------------------------------------
+// Unsupported weighting and augmentation slots report their reason instead of a fallback.
 
 export type EffectMethodId = "crude" | "g-computation" | "gps-ipw" | "aipw" | "oracle";
 
@@ -40,6 +30,7 @@ export type EffectMethodId = "crude" | "g-computation" | "gps-ipw" | "aipw" | "o
  * they describe the geometry of X in E[Y | X, L], not a second estimator.
  */
 export interface EffectMethodEstimate {
+  reason?: string;
   id: EffectMethodId;
   label: string;
   /** ΔŶ per unit of X, read at [p10, p90]. */
@@ -116,19 +107,6 @@ function adjustmentCovariates(graph: GraphModel, xId: string, yId: string): stri
     .filter((edge) => edge.kind === "directed" && edge.target === xId)
     .map((edge) => edge.source);
   return [...new Set(parents)].filter(eligible);
-}
-
-function normalPdf(x: number, mean: number, sd: number): number {
-  const z = (x - mean) / sd;
-  return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
-}
-
-function effectiveSampleSizeFraction(weights: number[]): number {
-  let s1 = 0;
-  let s2 = 0;
-  for (const w of weights) { s1 += w; s2 += w * w; }
-  if (s2 <= 0) return 0;
-  return (s1 * s1) / s2 / Math.max(1, weights.length);
 }
 
 function interpolateCurve(grid: number[], curve: number[], x: number): number {
@@ -213,9 +191,9 @@ export function analyzeContinuousEffect(
   const fittedOutcome = fitOutcomeModelSpec({ result: baseResult, rows: cohortRows, weights: ws, sampleSize: cohortRows.length }, outcomeModelSpec);
 
   // --- crude: weighted OLS of Y on X ---
-  const crude = solveNormalEquations(xs.map((x) => [1, x]), ys, ws, { ridge: 1e-8 });
-  const crudeSlope = crude ? crude[1]! : 0;
-  methods.push({ id: "crude", label: "crude (unadjusted)", ...readContrast(crudeSlope), curve: lineCurve(crudeSlope, meanX, meanY), ess: null, adjusted: false });
+  const crude = solveNormalEquations(xs.map((x) => [1, x]), ys, ws, { ridge: 0 });
+  const crudeSlope = crude ? crude[1]! : NaN;
+  methods.push({ id: "crude", label: "crude (unadjusted)", ...(!crude ? { reason: "The unadjusted regression has a singular design." } : {}), ...readContrast(crudeSlope), curve: lineCurve(crudeSlope, meanX, meanY), ess: null, adjusted: false });
 
   // --- g-computation: selected E[Y|X,L], standardized over the observed L distribution ---
   const outcomeFit = fittedOutcome.ok ? fittedOutcome.model : null;
@@ -250,65 +228,13 @@ export function analyzeContinuousEffect(
     return { basis, ...contrast, curve, refusal: null };
   });
 
-  // --- GPS-IPW: stabilized generalized-propensity weights, weighted Y~X ---
-  let overlap: GpsOverlap | null = null;
-  let ipwSlope = crudeSlope;
-  let ipwEss: number | null = null;
-  if (covariates.length > 0) {
-    const treatDesign = xs.map((_, i) => [1, ...cs[i]!]);
-    const treatBeta = solveNormalEquations(treatDesign, xs, ws, { ridge: 1e-8 });
-    if (treatBeta) {
-      const predicted = treatDesign.map((row) => row.reduce((s, v, j) => s + v * treatBeta[j]!, 0));
-      let rss = 0;
-      let sw = 0;
-      for (let i = 0; i < xs.length; i += 1) { const r = xs[i]! - predicted[i]!; rss += ws[i]! * r * r; sw += ws[i]!; }
-      const sigma = Math.sqrt(Math.max(1e-6, rss / Math.max(1, sw - (covariates.length + 1))));
-      const sdX = Math.sqrt(Math.max(1e-6, weightedMean(xs.map((x) => (x - meanX) ** 2), ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 })));
-      // Stabilized weight w = f(X) / f(X | C). Under strong confounding the conditional
-      // density is much narrower than the marginal (σ < S/√2), so these weights have no
-      // finite variance — a real generalized-propensity pathology. Truncate at the 99th
-      // percentile (standard practice) so the point estimate stays usable; the RAW-weight
-      // ESS is what the overlap panel reports, so the positivity strain is still visible.
-      const stabRaw = xs.map((x, i) => normalPdf(x, meanX, sdX) / Math.max(1e-12, normalPdf(x, predicted[i]!, sigma)));
-      const cap = quantileSorted([...stabRaw].sort((a, b) => a - b), 0.99) || Infinity;
-      const stab = stabRaw.map((w) => Math.min(w, cap));
-      const combined = stab.map((w, i) => w * ws[i]!);
-      const ipwFit = solveNormalEquations(xs.map((x) => [1, x]), ys, combined, { ridge: 1e-8 });
-      if (ipwFit) ipwSlope = ipwFit[1]!;
-      ipwEss = effectiveSampleSizeFraction(combined);
-      const medianW = quantileSorted([...stabRaw].sort((a, b) => a - b), 0.5) || 1;
-      const meanRaw = stabRaw.reduce((s, w) => s + w, 0) / Math.max(1, stabRaw.length);
-      overlap = {
-        model: `linear generalized propensity on ${covariates.length} covariate${covariates.length === 1 ? "" : "s"} (stabilized density weights, truncated at p99)`,
-        essFraction: effectiveSampleSizeFraction(stabRaw.map((w, i) => w * ws[i]!)),
-        maxWeight: Math.max(...stabRaw) / Math.max(1e-9, meanRaw),
-        commonSupportShare: stabRaw.filter((w) => w <= 20 * medianW).length / stabRaw.length,
-        weights: stab
-      };
-    }
-  }
-  methods.push({ id: "gps-ipw", label: "GPS-IPW (treatment model)", ...readContrast(ipwSlope), curve: lineCurve(ipwSlope, meanX, meanY), ess: ipwEss, adjusted: true });
-
-  // --- AIPW: selected outcome curve + IP-weighted residual augmentation. ---
-  // If the outcome model is right the residuals vanish (→ g-comp); if the weights
-  // are right the weighted residual regression corrects outcome-model bias.
-  let aipwCurve = gcompCurve;
-  if (covariates.length > 0 && overlap && outcomeFit) {
-    const residual = ys.map((y, i) => y - outcomeFit.predict(cohortRows[i]!, null));
-    const combined = overlap.weights.map((weight, i) => weight * ws[i]!);
-    const residualRows = cohortRows.map((row, index) => ({ ...row, [pair.y]: residual[index]! }));
-    const augmentation = fitOutcomeModelSpec(
-      { result: baseResult, rows: residualRows, weights: combined, sampleSize: residualRows.length },
-      { ...outcomeModelSpec, response: { family: "gaussian", link: "identity" } }
-    );
-    if (augmentation.ok) {
-      aipwCurve = grid.map((dose, index) => {
-        const correction = weightedMean(residualRows.map((row) => augmentation.model.predict(row, new Map([[pair.x, dose]]))), combined, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 });
-        return gcompCurve[index]! + correction;
-      });
-    }
-  }
-  methods.push({ id: "aipw", label: "AIPW (doubly robust)", ...readCurveContrast(aipwCurve), curve: aipwCurve, ess: ipwEss, adjusted: true });
+  // These former approximations changed the estimator (hidden Gaussian treatment fit,
+  // p99 cap, and residual refit). Keep the slots explicit until validated implementations exist.
+  const overlap: GpsOverlap | null = null;
+  methods.push({ id: "gps-ipw", label: "GPS-IPW · not implemented", slope: NaN, standardized: NaN, curve: [], ess: null, adjusted: true,
+    reason: "Continuous-treatment weighting from an explicitly specified density model is not implemented. The former hidden Gaussian fit and p99 clipping have been removed." });
+  methods.push({ id: "aipw", label: "Continuous AIPW · not implemented", slope: NaN, standardized: NaN, curve: [], ess: null, adjusted: true,
+    reason: "A validated doubly robust continuous-treatment estimator is not implemented. Weighted residual regression is not a general AIPW estimator." });
 
   // --- oracle: re-simulate forcing X = dose (pure interventional) ---
   const oracleCurve = grid.map((dose) => {

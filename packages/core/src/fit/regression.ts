@@ -1,3 +1,5 @@
+import { fitGlm } from "./glm";
+import { sigmoid } from "../stats/links";
 export interface LinearModelFit {
   intercept: number;
   coefs: number[];
@@ -26,7 +28,6 @@ function solveLinear(a: number[][], b: number[]): number[] | null {
   return m.map((row, i) => row[n]! / row[i]!);
 }
 
-const sigmoid = (x: number): number => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, x))));
 
 // Fit y on the selected predictors (z-scored internally), holding a per-row authored offset fixed.
 // Continuous outcomes use OLS; binary outcomes use logistic IRLS. Results return to the raw X scale.
@@ -65,24 +66,9 @@ export function fitLinearModel(
     if (!solution) return null;
     beta = solution;
   } else {
-    beta = new Array(cols).fill(0);
-    for (let iter = 0; iter < 30; iter += 1) {
-      const xtwx = Array.from({ length: cols }, () => new Array(cols).fill(0));
-      const xtwz = new Array(cols).fill(0);
-      for (let i = 0; i < n; i += 1) {
-        const row = design[i]!;
-        let eta = offset[i]!; for (let a = 0; a < cols; a += 1) eta += row[a]! * beta[a]!;
-        const mu = sigmoid(eta); const w = Math.max(1e-6, mu * (1 - mu));
-        const working = eta - offset[i]! + (y[i]! - mu) / w;
-        for (let a = 0; a < cols; a += 1) { xtwz[a]! += row[a]! * w * working; for (let b = 0; b < cols; b += 1) xtwx[a]![b]! += row[a]! * w * row[b]!; }
-      }
-      for (let a = 0; a < cols; a += 1) xtwx[a]![a]! += 1e-6;
-      const next = solveLinear(xtwx, xtwz);
-      if (!next) return null;
-      let delta = 0; for (let a = 0; a < cols; a += 1) delta += Math.abs(next[a]! - beta[a]!);
-      beta = next;
-      if (delta < 1e-8) break;
-    }
+    const fit = fitGlm(design, y, y.map(() => 1), "bernoulli", offset);
+    if (!fit.ok) return null;
+    beta = fit.coefficients;
   }
 
   const interceptZ = fitIntercept ? beta[0]! : 0;
@@ -94,7 +80,7 @@ export function fitLinearModel(
   for (let i = 0; i < n; i += 1) {
     let pred = offset[i]! + (fitIntercept ? intercept : 0);
     for (let j = 0; j < p; j += 1) pred += coefs[j]! * X[i]![j]!;
-    const residual = y[i]! - pred; ss += residual * residual;
+    const residual = y[i]! - (isBinary ? sigmoid(pred) : pred); ss += residual * residual;
   }
   const residualSd = Math.sqrt(ss / Math.max(1, n - cols));
   return { intercept, coefs, residualSd };
