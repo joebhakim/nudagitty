@@ -1,8 +1,9 @@
+import { legacyExampleFixture } from "./fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { parseCsvToDataFrame } from "../data/frame";
 import { documentFromDataFrame, setPlasmodeJointMode } from "../data/import";
 import { lookupDataset } from "../data/registry";
-import { EXAMPLES, legacyExampleDocument } from "../examples/index";
+import { EXAMPLES } from "../examples/index";
 import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import { parameterRefKey } from "../model/types";
 import { resolveDgp } from "../resolution/resolveDgp";
@@ -12,7 +13,7 @@ import { migrateGraphDocumentV2 } from "./migrateV2";
 
 describe("schema-v2 migration", () => {
   it("is pure, deterministic, and keeps the public v2 document untouched", () => {
-    const input = legacyExampleDocument("lalonde-fit-recover")!;
+    const input = legacyExampleFixture("lalonde-fit-recover")!;
     const before = JSON.stringify(input);
     const first = migrateGraphDocumentV2(input);
     const second = migrateGraphDocumentV2(input);
@@ -29,7 +30,7 @@ describe("schema-v2 migration", () => {
   it("structurally inspects every curated example", () => {
     const unexpected: string[] = [];
     for (const example of EXAMPLES) {
-      const input = legacyExampleDocument(example.id)!;
+      const input = legacyExampleFixture(example.id)!;
       const { document, warnings } = migrateGraphDocumentV2(input);
       const parameterKeys = document.dgp.parameters.map((parameter) => parameterRefKey(parameter.ref));
 
@@ -78,12 +79,12 @@ describe("schema-v2 migration", () => {
   });
 
   it("separates observed attachments, empirical sources, fits, and imposed constraints", () => {
-    const replay = migrateGraphDocumentV2(legacyExampleDocument("lalonde-recover-rct")!).document;
+    const replay = migrateGraphDocumentV2(legacyExampleFixture("lalonde-recover-rct")!).document;
     expect(replay.data.attachments.length).toBeGreaterThan(0);
     expect(Object.values(replay.dgp.empiricalBlocks).some((block) =>
       block.sampling === "joint_rows" && block.members.length > 1)).toBe(true);
 
-    const fitted = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const fitted = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     expect(fitted.data.attachments.some((attachment) => attachment.nodeId === "Earnings_78")).toBe(true);
     expect(fitted.dgp.nodeSources.Earnings_78).toEqual({ kind: "equation" });
     expect(fitted.dgp.fits.some((fit) => fit.kind === "equation" && fit.nodeId === "Earnings_78")).toBe(true);
@@ -97,7 +98,7 @@ describe("schema-v2 migration", () => {
   });
 
   it("turns legacy copula membership into an explicit node source", () => {
-    const input = legacyExampleDocument("confounder-joint-copula")!;
+    const input = legacyExampleFixture("confounder-joint-copula")!;
     const migrated = migrateGraphDocumentV2(input).document;
     const legacyBlock = input.simulation.copulaBlocks?.[0];
     expect(legacyBlock).toBeDefined();
@@ -110,7 +111,7 @@ describe("schema-v2 migration", () => {
   });
 
   it("retains a legacy fitted copula as an explicit detached artifact instead of inventing a recipe", () => {
-    const { document, warnings } = migrateGraphDocumentV2(legacyExampleDocument("fit-joint-perturb")!);
+    const { document, warnings } = migrateGraphDocumentV2(legacyExampleFixture("fit-joint-perturb")!);
     const block = document.dgp.copulaBlocks[0]!;
     expect(block.authority.kind).toBe("fitted");
     const authority = block.authority;
@@ -149,7 +150,7 @@ describe("schema-v2 migration", () => {
 
   it("recovers point-mass and categorical dummy lineage from v2 lookup plumbing", () => {
     const pointMass = migrateGraphDocumentV2(
-      addPointMassIndicator(legacyExampleDocument("lalonde-fit-recover")!, "Earnings_74")
+      addPointMassIndicator(legacyExampleFixture("lalonde-fit-recover")!, "Earnings_74")
     ).document;
     expect(pointMass.data.derivations).toContainEqual(expect.objectContaining({
       kind: "point_mass_indicator",
@@ -176,7 +177,7 @@ describe("schema-v2 migration", () => {
   });
 
   it("keys fit materialization to selected columns rather than unrelated dataset columns", () => {
-    const input = legacyExampleDocument("lalonde-fit-recover")!;
+    const input = legacyExampleFixture("lalonde-fit-recover")!;
     const baseline = migrateGraphDocumentV2(input).document;
     const extended = cloneDocument(input);
     const source = lookupDataset("lalonde-obs")!;
@@ -204,7 +205,7 @@ describe("schema-v2 migration", () => {
   });
 
   it("warns rather than guessing across the known v2 ambiguities", () => {
-    const interaction = cloneDocument(legacyExampleDocument("lalonde-recover-rct")!);
+    const interaction = cloneDocument(legacyExampleFixture("lalonde-recover-rct")!);
     const replayEdge = interaction.graph.edges.find((edge) =>
       normalizeEdgeMechanism(interaction.simulation.edges[edge.id]).kind === "table_lookup")!;
     interaction.simulation.nodes[replayEdge.target] = {
@@ -218,7 +219,7 @@ describe("schema-v2 migration", () => {
       nodeId: replayEdge.target
     }));
 
-    const multiple = cloneDocument(legacyExampleDocument("lalonde-recover-rct")!);
+    const multiple = cloneDocument(legacyExampleFixture("lalonde-recover-rct")!);
     const duplicate = { ...replayEdge, id: `${replayEdge.id}-duplicate` };
     multiple.graph.edges.push(duplicate);
     multiple.simulation.edges[duplicate.id] = { ...normalizeEdgeMechanism(multiple.simulation.edges[replayEdge.id]) };
@@ -251,7 +252,7 @@ function countLegacyLookups(document: LegacyGraphDocument): number {
 }
 
 function missingDatasetFixture(): LegacyGraphDocument {
-  const document = cloneDocument(legacyExampleDocument("lalonde-fit-recover")!);
+  const document = cloneDocument(legacyExampleFixture("lalonde-fit-recover")!);
   delete document.simulation.datasets;
   for (const edge of document.graph.edges) {
     const mechanism = normalizeEdgeMechanism(document.simulation.edges[edge.id]);

@@ -1,8 +1,9 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { analyzeQuestionSpace } from "../analysis/graph";
 import { runGraphDocumentSimulation, runSimulation } from "../simulation/index";
 import { exampleModelDocument } from "./documents";
-import { exampleDenouement, EXAMPLES, legacyExampleDocument } from "./index";
+import { exampleDenouement, EXAMPLES } from "./index";
 import { generateSyntheticCars, syntheticCarsHoldout } from "../data/synthetic-cars";
 import { nodeDistributionViews } from "../simulation/nodeDistributions";
 import { generateThermometers } from "../data/two-thermometers";
@@ -99,7 +100,7 @@ describe("example catalog", () => {
   }, 20000); // heavy: full simulation of every example
 
   it("uses the adaptive dose course to distinguish atomic and regimen questions", () => {
-    const document = legacyExampleDocument("wip-dose-schedule");
+    const document = legacyExampleFixture("wip-dose-schedule");
     if (!document) throw new Error("missing wip-dose-schedule");
     const space = analyzeQuestionSpace(document.graph);
     expect(space.exposures).toEqual(["Dose_t1", "Dose_t2", "Dose_t3"]);
@@ -123,7 +124,7 @@ describe("example catalog", () => {
   });
 
   it("keeps the target-trial compact-link layout", () => {
-    const document = legacyExampleDocument("target-trial-followup");
+    const document = legacyExampleFixture("target-trial-followup");
     if (!document) throw new Error("missing target-trial-followup");
     const nodes = new Map(document.graph.nodes.map((node) => [node.id, node.position]));
     for (const [id, expected] of Object.entries({
@@ -147,7 +148,7 @@ describe("example catalog", () => {
       ["simpson-severity", "Severity", "Treatment", "Recovery"],
       ["tutoring-scores", "Academic_need", "Tutoring", "Test_score"]
     ] as const) {
-      const document = legacyExampleDocument(id);
+      const document = legacyExampleFixture(id);
       if (!document) throw new Error(`missing ${id}`);
       const nodes = new Map(document.graph.nodes.map((node) => [node.id, node]));
       const commonCause = nodes.get(commonCauseId);
@@ -197,7 +198,7 @@ describe("example catalog", () => {
   });
 
   it("configures the Simpson example as a crude treatment-hurts versus causal treatment-helps reversal", () => {
-    const document = legacyExampleDocument("simpson-severity");
+    const document = legacyExampleFixture("simpson-severity");
     if (!document) throw new Error("missing Simpson example");
     const result = runSimulation(document.graph, document.simulation);
     const treatment = result.nodeStates.Treatment;
@@ -220,7 +221,7 @@ describe("example catalog", () => {
   });
 
   it("configures the ICU example as a crude-versus-causal reversal with a triage collider", () => {
-    const document = legacyExampleDocument("icu-mortality-triage");
+    const document = legacyExampleFixture("icu-mortality-triage");
     if (!document) throw new Error("missing ICU example");
     const result = runSimulation(document.graph, document.simulation);
     const admission = result.nodeStates.ICU_admission;
@@ -247,7 +248,7 @@ describe("example catalog", () => {
   });
 
   it("configures the college example as a confounded raw wage premium", () => {
-    const document = legacyExampleDocument("college-earnings");
+    const document = legacyExampleFixture("college-earnings");
     if (!document) throw new Error("missing college example");
     const result = runSimulation(document.graph, document.simulation);
     const college = result.nodeStates.College;
@@ -271,7 +272,7 @@ describe("example catalog", () => {
   });
 
   it("configures the tutoring example as a raw-versus-causal sign flip", () => {
-    const document = legacyExampleDocument("tutoring-scores");
+    const document = legacyExampleFixture("tutoring-scores");
     if (!document) throw new Error("missing tutoring example");
     expect(document.title).toBe("Does tutoring hurt test scores (unadjusted)");
     expect(document.graph.nodes.find((node) => node.id === "Academic_need")?.roles.adjusted).toBe(false);
@@ -297,7 +298,7 @@ describe("example catalog", () => {
   });
 
   it("configures the front-door smoking example as confounded but mediated", () => {
-    const document = legacyExampleDocument("front-door-smoking");
+    const document = legacyExampleFixture("front-door-smoking");
     if (!document) throw new Error("missing front-door example");
     const result = runSimulation(document.graph, document.simulation);
     const smoking = result.nodeStates.Smoking;
@@ -320,7 +321,7 @@ describe("example catalog", () => {
   });
 
   it("configures the birthweight example as a low-birthweight selected-sample reversal", () => {
-    const document = legacyExampleDocument("birthweight-paradox");
+    const document = legacyExampleFixture("birthweight-paradox");
     if (!document) throw new Error("missing birthweight example");
     const selected = runSimulation(document.graph, document.simulation);
     const smoking = selected.nodeStates.Smoking;
@@ -342,7 +343,7 @@ describe("example catalog", () => {
   });
 
   it("configures the obesity example as a diseased-sample paradox", () => {
-    const document = legacyExampleDocument("obesity-paradox");
+    const document = legacyExampleFixture("obesity-paradox");
     if (!document) throw new Error("missing obesity example");
     const selected = runSimulation(document.graph, document.simulation);
     const obesity = selected.nodeStates.Obesity;
@@ -364,7 +365,7 @@ describe("example catalog", () => {
   });
 
   it("calibrates the falling-cats example to the terminal-velocity-plus-selection story", () => {
-    const document = legacyExampleDocument("cats-highrise-syndrome");
+    const document = legacyExampleFixture("cats-highrise-syndrome");
     if (!document) throw new Error("missing cats example");
     const selected = runSimulation(document.graph, document.simulation);
     expect(selected.conditioning.activeConditions).toEqual(["Brought_to_vet in {1}"]);
@@ -412,7 +413,7 @@ describe("example catalog", () => {
   });
 
   it("configures the policing example as an encounter-denominator reversal", () => {
-    const document = legacyExampleDocument("policing-encounters");
+    const document = legacyExampleFixture("policing-encounters");
     if (!document) throw new Error("missing policing example");
     const selected = runSimulation(document.graph, document.simulation);
     const group = selected.nodeStates.Group_A;
@@ -434,7 +435,7 @@ describe("example catalog", () => {
   });
 
   it("configures the M-bias example as adjustment-created association", () => {
-    const document = legacyExampleDocument("m-bias-adjustment");
+    const document = legacyExampleFixture("m-bias-adjustment");
     if (!document) throw new Error("missing M-bias example");
     const result = runSimulation(document.graph, document.simulation);
     const exposure = result.nodeStates.Exposure;
@@ -452,7 +453,7 @@ describe("example catalog", () => {
   });
 
   it("configures Lord's paradox as change-score versus baseline-adjusted estimand split", () => {
-    const document = legacyExampleDocument("lords-paradox");
+    const document = legacyExampleFixture("lords-paradox");
     if (!document) throw new Error("missing Lord's paradox example");
     const result = runSimulation(document.graph, document.simulation);
     const method = result.nodeStates.Teaching_method;
@@ -474,7 +475,7 @@ describe("example catalog", () => {
   });
 
   it("ships a paper-shaped chess selected-sample example that fails to flip sign", () => {
-    const document = legacyExampleDocument("chess-intelligence-practice");
+    const document = legacyExampleFixture("chess-intelligence-practice");
     if (!document) throw new Error("missing chess example");
     expect(document.title).toContain("chess");
     expect(document.title).toContain("selection fails to flip");
@@ -489,7 +490,7 @@ describe("example catalog", () => {
     expect(document.simulation.selections.Elite_sample?.values).toEqual([1]);
 
     const selected = runSimulation(document.graph, document.simulation);
-    const fullDocument = legacyExampleDocument("chess-intelligence-practice");
+    const fullDocument = legacyExampleFixture("chess-intelligence-practice");
     if (!fullDocument) throw new Error("missing chess full-population example");
     delete fullDocument.simulation.selections.Elite_sample;
     const full = runSimulation(fullDocument.graph, fullDocument.simulation);
@@ -514,7 +515,7 @@ describe("example catalog", () => {
   });
 
   it("ships a simple chess selected-sample sign-flip example", () => {
-    const document = legacyExampleDocument("chess-intelligence-practice-simple-flip");
+    const document = legacyExampleFixture("chess-intelligence-practice-simple-flip");
     if (!document) throw new Error("missing simple chess flip example");
     expect(document.graph.nodes.map((node) => node.id).sort()).toEqual(["Chess_Elo", "Elite_sample", "Intelligence", "Practice_hours"]);
     expect(document.graph.nodes.find((node) => node.id === "Elite_sample")?.roles.selected).toBe(true);
@@ -522,7 +523,7 @@ describe("example catalog", () => {
     expect(document.simulation.selections.Elite_sample?.values).toEqual([1]);
 
     const selected = runSimulation(document.graph, document.simulation);
-    const fullDocument = legacyExampleDocument("chess-intelligence-practice-simple-flip");
+    const fullDocument = legacyExampleFixture("chess-intelligence-practice-simple-flip");
     if (!fullDocument) throw new Error("missing simple chess full-population example");
     delete fullDocument.simulation.selections.Elite_sample;
     const full = runSimulation(fullDocument.graph, fullDocument.simulation);

@@ -1,10 +1,11 @@
+import { legacyExampleFixture } from "./fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { datasetFingerprint } from "../data/identity";
 import { parseCsvToDataFrame } from "../data/frame";
 import { documentFromDataFrame } from "../data/import";
 import { lookupDataset, registerRuntimeDataset } from "../data/registry";
 import { exampleModelDocument } from "../examples/documents";
-import { legacyExampleDocument } from "../examples/index";
+
 import { residualDiagnostics } from "../fit/diagnostics";
 import { imposedEffectContext, imposedEffectContextWithDatasets } from "../imposedEffect/solver";
 import { documentDatasetAccess } from "./datasetAccess";
@@ -40,7 +41,7 @@ describe("explicit fit dataset access", () => {
 
   it("uses a document-carried dataset even when the process registry has a conflicting entry", () => {
     const canonical = lookupDataset("lalonde-obs")!;
-    const document = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const document = legacyExampleFixture("lalonde-fit-recover-2part")!;
     document.simulation.datasets = { "lalonde-obs": canonical };
     const explicit = imposedEffectContextWithDatasets(document, documentDatasetAccess(document))!;
     const expected = explicit.solve(document.metadata.imposedEffect!.extensiveShare ?? 0);
@@ -57,7 +58,7 @@ describe("explicit fit dataset access", () => {
 
   it("invalidates residual diagnostics after an in-place data edit", () => {
     const dataset = structuredClone(lookupDataset("lalonde-obs")!);
-    const document = legacyExampleDocument("lalonde-fit-recover")!;
+    const document = legacyExampleFixture("lalonde-fit-recover")!;
     document.simulation.datasets = { "lalonde-obs": dataset };
     const first = residualDiagnostics(document, "Earnings_78", 40, 1, 7);
     const row = dataset.rows[dataset.rows.length - 1]!;
@@ -69,7 +70,7 @@ describe("explicit fit dataset access", () => {
 
   it("keeps canonical residual diagnostics deterministic on native examples", () => {
     for (const id of ["lalonde-fit-recover", "lalonde-fit-recover-2part"]) {
-      const legacy = residualDiagnostics(legacyExampleDocument(id)!, "Earnings_78", 40, 19, 7);
+      const legacy = residualDiagnostics(legacyExampleFixture(id)!, "Earnings_78", 40, 19, 7);
       const native = residualDiagnostics(exampleModelDocument(id)!, "Earnings_78", 40, 19, 7);
       const repeated = residualDiagnostics(exampleModelDocument(id)!, "Earnings_78", 40, 19, 7);
       expect(native.available, id).toBe(true);

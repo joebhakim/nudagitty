@@ -1,10 +1,11 @@
-import { legacyExampleDocument, normalizeNodeMechanism, normalizeVariableModel } from "@nudagitty/core";
+import { legacyExampleFixture } from "../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
+import { normalizeNodeMechanism, normalizeVariableModel } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { applyFamilyChange } from "./familyChange";
 
 describe("applyFamilyChange", () => {
   it("changes a response family and executable response law as one transaction", () => {
-    const document = legacyExampleDocument("er-visits-count")!;
+    const document = legacyExampleFixture("er-visits-count")!;
 
     const continuous = applyFamilyChange(document, "Visits", "continuous");
     expect(normalizeVariableModel(continuous.graph.nodes.find((node) => node.id === "Visits")!.variable).valueType).toBe("continuous");

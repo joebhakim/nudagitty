@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "./index";
+
 import {
   analyzeAdjustment,
   analyzeGraph,
@@ -19,7 +20,7 @@ import {
  */
 describe("the dependence examples teach what they claim", () => {
   it("INVISIBLE CONFOUNDER: the copula opens a backdoor the DAG now SEES", () => {
-    const doc = legacyExampleDocument("copula-hidden-confounder")!;
+    const doc = legacyExampleFixture("copula-hidden-confounder")!;
     // The backdoor Treatment ← Provider ← joint → Frailty → Outcome is a path the identification layer lists.
     const path = analyzeGraph(doc.graph).biasingPaths.find((p) => p.includes("Provider") && p.includes("Frailty"));
     expect(path).toBeDefined();
@@ -31,7 +32,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("TAIL & OVERLAP: a positivity PIT — a dead corner with zero treated, and IPW detonates", () => {
-    const doc = legacyExampleDocument("tail-overlap-positivity")!;
+    const doc = legacyExampleFixture("tail-overlap-positivity")!;
     const r = runSimulation(doc.graph, doc.simulation);
     const A = r.nodeStates["Risk_A"]!.empirical.samples ?? [], B = r.nodeStates["Risk_B"]!.empirical.samples ?? [], T = r.nodeStates["Treatment"]!.empirical.samples ?? [];
     // Genuinely coupled, lower-tail…
@@ -52,7 +53,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("FIT-THEN-PERTURB: the joint is FITTED, and the ρ knob is live", () => {
-    const doc = legacyExampleDocument("fit-joint-perturb")!;
+    const doc = legacyExampleFixture("fit-joint-perturb")!;
     const state = dependenceState(doc)!;
     expect(state.provenance).toBe("fitted");
     expect(state.fittedFrom).toBe("lalonde-obs");
@@ -63,7 +64,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("TWO LADDERS: the copula flip moves the answer under a small model; the model ladder immunizes", () => {
-    const base = legacyExampleDocument("two-ladder-tail")!;
+    const base = legacyExampleFixture("two-ladder-tail")!;
     const flip = (fam: "clayton" | "gaussian") => {
       const b = base.simulation.copulaBlocks![0]!;
       return setCopulaBlock(base, { ...b, edges: [[simpleEdge(fam, 0.85, 0)]] });
@@ -88,7 +89,7 @@ describe("the dependence examples teach what they claim", () => {
   }, 60000);
 
   it("HIDDEN DEPENDENCE: pooled ≈ 0, within-regime ≈ ±0.8 — a single number can't see it", () => {
-    const doc = legacyExampleDocument("regime-hidden-dependence")!;
+    const doc = legacyExampleFixture("regime-hidden-dependence")!;
     expect(dependenceState(doc)!.rung).toBe(4);   // moderated τ
     const r = runSimulation(doc.graph, doc.simulation);
     const A = r.nodeStates["Conf_A"]!.empirical.samples ?? [], B = r.nodeStates["Conf_B"]!.empirical.samples ?? [], R = r.nodeStates["Regime"]!.empirical.samples ?? [];

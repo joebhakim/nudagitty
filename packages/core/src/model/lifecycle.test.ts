@@ -1,7 +1,8 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { analyzeGraph } from "../analysis/graph";
 import { migrateGraphDocumentV2 } from "../compatibility/migrateV2";
-import { legacyExampleDocument } from "../examples/index";
+
 import { resolveDgp } from "../resolution/resolveDgp";
 import { runResolvedSimulation } from "../simulation/core";
 import { hydrateModelDocument } from "./lifecycle";
@@ -22,7 +23,7 @@ describe("canonical document lifecycle", () => {
   });
 
   it("resets legacy node equations and reports the migration", () => {
-    const legacy = legacyExampleDocument("lalonde-fit-recover")!;
+    const legacy = legacyExampleFixture("lalonde-fit-recover")!;
     const migrated = migrateGraphDocumentV2(legacy).document;
     const fitted = migrated.materialization.parameters[0];
     if (!fitted) throw new Error("fixture has no fitted materialization");
@@ -37,7 +38,7 @@ describe("canonical document lifecycle", () => {
   });
 
   it("freezes legacy edge functions as authored during the reset", () => {
-    const document = migrateGraphDocumentV2(legacyExampleDocument("simpson-severity")!).document;
+    const document = migrateGraphDocumentV2(legacyExampleFixture("simpson-severity")!).document;
     const edgeParameter = document.dgp.parameters.find((parameter) => parameter.ref.kind === "edge_coefficient");
     if (!edgeParameter) throw new Error("fixture has no edge coefficient");
     edgeParameter.authority = { kind: "unset" };
@@ -52,7 +53,7 @@ describe("canonical document lifecycle", () => {
   });
 
   it("validation is idempotent and never changes the persisted timestamp", () => {
-    const document = migrateGraphDocumentV2(legacyExampleDocument("simpson-severity")!).document;
+    const document = migrateGraphDocumentV2(legacyExampleFixture("simpson-severity")!).document;
     const first = hydrateModelDocument(document)!;
     const second = hydrateModelDocument(first.document)!;
     expect(second.document).toEqual(first.document);

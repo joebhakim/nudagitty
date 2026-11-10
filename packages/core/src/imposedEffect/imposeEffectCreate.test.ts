@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import {
   clearImposedEffect,
   dataImpliedEffect,
@@ -27,7 +28,7 @@ const effectEdgeId = (d: LegacyGraphDocument) =>
  * "recovers" it and the benchmark is circular. This is the doc `imposeEffect` has to rescue.
  */
 function trapped(): LegacyGraphDocument {
-  const doc = clearImposedEffect(legacyExampleDocument("lalonde-fit-recover-2part")!);
+  const doc = clearImposedEffect(legacyExampleFixture("lalonde-fit-recover-2part")!);
   return reconcilePins(pinNumber(doc, pinKeys.edge(effectEdgeId(doc)))).document;
 }
 
@@ -90,7 +91,7 @@ describe("imposeEffect — the create path", () => {
   });
 
   it("the family decides whether there is a split at all", () => {
-    const additive = clearImposedEffect(legacyExampleDocument("lalonde-fit-recover")!);
+    const additive = clearImposedEffect(legacyExampleFixture("lalonde-fit-recover")!);
     expect(imposableEffect(additive, effectEdgeId(additive))!.family).toBe("additive");
 
     // …and an additive impose needs no share, because the coefficient IS the ATE.
@@ -101,7 +102,7 @@ describe("imposeEffect — the create path", () => {
 });
 
 describe("dataImpliedEffect — what the data can and cannot tell you about the SHAPE", () => {
-  const fitted = legacyExampleDocument("lalonde-fit-recover-2part")!;
+  const fitted = legacyExampleFixture("lalonde-fit-recover-2part")!;
 
   it("the two margins FIGHT, so the full split is meaningless", () => {
     const d = dataImpliedEffect(fitted, EXPOSURE, OUTCOME)!;
@@ -132,7 +133,7 @@ describe("dataImpliedEffect — what the data can and cannot tell you about the 
   });
 
   it("no zeros ⇒ no gate ⇒ nothing to say", () => {
-    const positive = structuredClone(legacyExampleDocument("lalonde-fit-recover-2part")!);
+    const positive = structuredClone(legacyExampleFixture("lalonde-fit-recover-2part")!);
     setVariable(positive, OUTCOME, { valueType: "positive" });
     expect(dataImpliedEffect(positive, EXPOSURE, OUTCOME)).toBeNull();
     expect(suggestImposedShare(positive, EXPOSURE, OUTCOME, 1794).basis).toBe("none");
@@ -141,7 +142,7 @@ describe("dataImpliedEffect — what the data can and cannot tell you about the 
 
 describe("clearImposedEffect", () => {
   it("hands the coefficients back to you at the values they were last derived to", () => {
-    const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const doc = legacyExampleFixture("lalonde-fit-recover-2part")!;
     const id = effectEdgeId(doc);
     const before = doc.simulation.edges[id]!.coefficient!;
 

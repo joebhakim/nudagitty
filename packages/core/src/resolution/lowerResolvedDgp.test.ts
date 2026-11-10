@@ -1,8 +1,9 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { legacyComputationDocument } from "../compatibility/computationDocument";
 import { migrateGraphDocumentV2 } from "../compatibility/migrateV2";
-import { EXAMPLES, legacyExampleDocument } from "../examples/index";
+import { EXAMPLES } from "../examples/index";
 import { normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import { hydrateModelDocument } from "../model/lifecycle";
 import { runResolvedSimulation, runSimulation } from "../simulation/core";
@@ -11,7 +12,7 @@ import { lowerResolvedDgp } from "./lowerResolvedDgp";
 describe("internal ResolvedDgp execution lowering", () => {
   it("projects canonical response laws and equation mechanisms for every curated example", () => {
     for (const example of EXAMPLES) {
-      const original = legacyExampleDocument(example.id)!;
+      const original = legacyExampleFixture(example.id)!;
       const hydrated = hydrateModelDocument(migrateGraphDocumentV2(original).document);
       if (!hydrated) throw new Error(`${example.id}: migration could not be hydrated`);
       const { document: migrated, resolution } = hydrated;
@@ -40,7 +41,7 @@ describe("internal ResolvedDgp execution lowering", () => {
       "fit-joint-perturb",
       "case-control-selection"
     ]) {
-      const original = legacyExampleDocument(id)!;
+      const original = legacyExampleFixture(id)!;
       const hydrated = hydrateModelDocument(migrateGraphDocumentV2(original).document);
       if (!hydrated) throw new Error(`${id}: migration could not be hydrated`);
       const { document: migrated, resolution } = hydrated;

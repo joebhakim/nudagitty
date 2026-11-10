@@ -1,4 +1,3 @@
-import { projectGraphDocumentV3ToV2 } from "../compatibility/computationDocument";
 import { describeDatasetAsset } from "../data/assets";
 import { THERMOMETERS_DATASET, THERMOMETERS_ROWS, THERMOMETERS_SEED, THERMOMETERS_TRUTH } from "../data/two-thermometers";
 import { addEdge, addNode, normalizeVariableModel } from "../graph/index";
@@ -100,10 +99,6 @@ export function thermometersDocument() {
   return document;
 }
 
-export function legacyThermometersDocument() {
-  return projectGraphDocumentV3ToV2(thermometersDocument());
-}
-
 export const THERMOMETERS_COMPARISON_EXAMPLE: ExampleModel = {
   id: "two-thermometers-comparison",
   title: "Two thermometers — generator vs analyst",
@@ -180,8 +175,4 @@ export function thermometersComparisonDocument() {
   };
   document.updatedAt = "1970-01-01T00:00:00.000Z";
   return document;
-}
-
-export function legacyThermometersComparisonDocument() {
-  return projectGraphDocumentV3ToV2(thermometersComparisonDocument());
 }

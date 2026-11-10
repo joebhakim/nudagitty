@@ -1,10 +1,11 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { migrateGraphDocumentV2 } from "../compatibility/migrateV2";
 import { describeDatasetAsset, documentDatasetAssets } from "../data/assets";
 import { parseCsvToDataFrame } from "../data/frame";
 import { documentFromDataFrameV3 } from "../data/import";
 import { exampleModelDocument } from "../examples/documents";
-import { legacyExampleDocument } from "../examples/index";
+
 import { addEdge, addNode, createNode, normalizeEdgeMechanism } from "../graph/index";
 import { simpleEdge } from "../stats/copula/vine";
 import { runGraphDocumentSimulation } from "../simulation/index";
@@ -465,7 +466,7 @@ describe("schema-v3 authoring commands", () => {
 });
 
 function migrated(id: string) {
-  const legacy = legacyExampleDocument(id);
+  const legacy = legacyExampleFixture(id);
   if (!legacy) throw new Error(`missing example ${id}`);
   return migrateGraphDocumentV2(legacy).document;
 }

@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { familyWarnings, lookupDataset, reconcilePins, registerRuntimeDataset, runSimulation, setNode, setVariable } from "../index";
 import type { LegacyGraphDocument } from "../compatibility/types";
 
@@ -11,7 +12,7 @@ describe("familyWarnings — does the family match the variable?", () => {
     // lalonde-fit-recover declares earnings `continuous`, so it is fit and generated as linear + Gaussian.
     // Against real rows where negatives are impossible, the DGP pays ~9% of the population negative money.
     // Nothing in the app said so — every estimate below it is computed on a population that cannot exist.
-    const doc = legacyExampleDocument("lalonde-fit-recover")!;
+    const doc = legacyExampleFixture("lalonde-fit-recover")!;
     const warns = familyWarnings(doc, "Earnings_78", draws(doc, "Earnings_78"));
 
     const neg = warns.find((w) => w.kind === "generates-impossible-negatives")!;
@@ -29,7 +30,7 @@ describe("familyWarnings — does the family match the variable?", () => {
   it("…and goes SILENT once the family is honest", () => {
     // The two-part upgrade of the same DGP: Y = 1(gate) × exp(...) cannot emit a negative, and it
     // reproduces the zero spike instead of smearing through it.
-    const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const doc = legacyExampleFixture("lalonde-fit-recover-2part")!;
     const samples = draws(doc, "Earnings_78");
     expect(Math.min(...samples)).toBe(0);
     expect(familyWarnings(doc, "Earnings_78", samples)).toEqual([]);
@@ -39,7 +40,7 @@ describe("familyWarnings — does the family match the variable?", () => {
     // A semicontinuous fit takes log(Y) on Y>0 and treats everything else as "did not participate". If the
     // column actually contains negatives, they are quietly relabelled as non-participation — a different
     // claim about the world, made without asking.
-    const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const doc = legacyExampleFixture("lalonde-fit-recover-2part")!;
     const original = lookupDataset("lalonde-obs")!;
     const poisoned = structuredClone(original);
     poisoned.rows[0]![9] = -500;                       // one worker "earns" −$500
@@ -55,7 +56,7 @@ describe("familyWarnings — does the family match the variable?", () => {
   });
 
   it("does not nag a variable that is legitimately signed or has no spike", () => {
-    const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const doc = legacyExampleFixture("lalonde-fit-recover-2part")!;
     // Age: continuous, no zeros, never negative — nothing to say.
     expect(familyWarnings(doc, "Age", draws(doc, "Age"))).toEqual([]);
     // Binary treatment: a 0/1 column is not a "zero spike".
@@ -63,13 +64,13 @@ describe("familyWarnings — does the family match the variable?", () => {
   });
 
   it("stays quiet when there is no real column to compare against", () => {
-    const doc = legacyExampleDocument("simpson-severity")!;
+    const doc = legacyExampleFixture("simpson-severity")!;
     for (const node of doc.graph.nodes) expect(familyWarnings(doc, node.id)).toEqual([]);
   });
 
   it("the spike rule fires on the DATA alone — before a single draw is taken", () => {
     // This is what lets the impose card warn you BEFORE you build a benchmark on a broken family.
-    const doc = structuredClone(legacyExampleDocument("lalonde-fit-recover-2part")!);
+    const doc = structuredClone(legacyExampleFixture("lalonde-fit-recover-2part")!);
     setVariable(doc, "Earnings_78", { valueType: "continuous" });   // "just make it continuous"
     const w = familyWarnings(doc, "Earnings_78");                   // no `generated` passed
     expect(w.map((x) => x.kind)).toEqual(["zero-spike-under-additive"]);
@@ -86,7 +87,7 @@ describe("generates-beyond-support — the rule that would have caught OUR OWN b
     //     log + lognormal (the bug)   max $1,571,370 = 13x                 ⇒ fires
     // Two conditions (max > 5x AND p99.9 > 1.5x) so one freak draw cannot trip it: a good model SHOULD be
     // able to exceed its sample. Thirteen-fold is not "exceeding"; it is a different world.
-    const good = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const good = legacyExampleFixture("lalonde-fit-recover-2part")!;
     const gy = runSimulation(good.graph, good.simulation).nodeStates["Earnings_78"]!.empirical.samples ?? [];
     expect(familyWarnings(good, "Earnings_78", gy)).toEqual([]);
 

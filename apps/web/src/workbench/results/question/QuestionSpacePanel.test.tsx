@@ -1,4 +1,5 @@
-import { analyzeQuestionSpace, legacyExampleDocument, runSimulation } from "@nudagitty/core";
+import { legacyExampleFixture } from "../../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
+import { analyzeQuestionSpace, runSimulation } from "@nudagitty/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buildSimulationDerivedCache } from "../../../shared/simulation/scatterStats";
@@ -6,7 +7,7 @@ import { QuestionSpacePanel } from "./QuestionSpacePanel";
 
 describe("QuestionSpacePanel", () => {
   it("renders every atomic endpoint and the declared dose-regimen comparisons", () => {
-    const document = legacyExampleDocument("wip-dose-schedule");
+    const document = legacyExampleFixture("wip-dose-schedule");
     if (!document) throw new Error("missing dose schedule example");
     const simulation = runSimulation(document.graph, document.simulation);
     const html = renderToStaticMarkup(

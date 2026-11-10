@@ -1,19 +1,20 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { imposedEffectContext, normalizeEdgeMechanism, normalizeNodeMechanism, reconcilePins, setImposedEffect } from "../index";
 
 // What the manifold pad actually does: you re-author the STORY (the extensive/intensive split) and the
 // engine re-DERIVES the coefficients. The dollar target must hold at every point on the curve — we bend
 // the story, never the truth.
-const coefs = (d: NonNullable<ReturnType<typeof legacyExampleDocument>>) => {
+const coefs = (d: NonNullable<ReturnType<typeof legacyExampleFixture>>) => {
   const e = d.graph.edges.find((x) => x.source === "In_program" && x.target === "Earnings_78")!;
   const em = normalizeEdgeMechanism(d.simulation.edges[e.id]);
   const m = normalizeNodeMechanism(d.simulation.nodes["Earnings_78"]);
   return { delta: em.kind === "linear" ? em.coefficient : NaN, gamma: m.gate?.coefficients["In_program"] ?? 0 };
 };
-// Build the example ONCE — legacyExampleDocument() runs the whole configurator (fit + solve to a fixed point),
+// Build the example ONCE — legacyExampleFixture() runs the whole configurator (fit + solve to a fixed point),
 // so rebuilding it per case is what made this slow. setImposedEffect clones, so `base` is never mutated.
-const base = legacyExampleDocument("lalonde-fit-recover-2part")!;
+const base = legacyExampleFixture("lalonde-fit-recover-2part")!;
 const author = (share: number) => reconcilePins(setImposedEffect(base, { extensiveShare: share })).document;
 
 describe("authoring the imposed effect's story (what the pad drives)", () => {

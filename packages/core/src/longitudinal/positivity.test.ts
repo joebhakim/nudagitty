@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { adjustmentOverlap, deriveAdjustmentSpec, positivityStatus } from "./index";
 
 // Locks the positivity heuristic against its calibration anchors: a clean example must read "ok",
@@ -7,7 +8,7 @@ import { adjustmentOverlap, deriveAdjustmentSpec, positivityStatus } from "./ind
 // "violated" (common-support gap). The simulation is seeded, so these are stable.
 describe("positivityStatus", () => {
   const verdict = (id: string) => {
-    const doc = legacyExampleDocument(id)!;
+    const doc = legacyExampleFixture(id)!;
     const spec = deriveAdjustmentSpec(doc)!;
     const overlap = adjustmentOverlap(doc, spec)!;
     return positivityStatus(overlap);

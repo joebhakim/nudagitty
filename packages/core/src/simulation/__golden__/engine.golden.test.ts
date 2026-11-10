@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { EXAMPLES, legacyExampleDocument } from "../../examples/index";
+import { EXAMPLES } from "../../examples/index";
 import { normalizeVariableModel } from "../../graph/index";
 import { runSimulation } from "../index";
 import type { GraphModel } from "../../graph/types";
@@ -36,7 +37,7 @@ function doMean(graph: GraphModel, spec: SimulationSpec, node: string, value: nu
 }
 
 function snapshotExample(id: string) {
-  const document = legacyExampleDocument(id);
+  const document = legacyExampleFixture(id);
   if (!document) throw new Error(`no document for example ${id}`);
   const { graph } = document;
   const base = runSimulation(graph, document.simulation);

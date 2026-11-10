@@ -1,6 +1,7 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { LALONDE_OBS_DATASET } from "../data/lalonde-obs";
-import { legacyExampleDocument } from "../examples/index";
+
 import {
   addEdge,
   addPointMassIndicator,
@@ -130,7 +131,7 @@ describe("THE GOAL: build the two-part LaLonde benchmark from a raw CSV", () => 
   });
 
   it("the from-scratch build reproduces the SHIPPED example, coefficient for coefficient", () => {
-    const ref = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const ref = legacyExampleFixture("lalonde-fit-recover-2part")!;
     let doc = importAndWire();
     doc = pinNodeEquation(doc, "treat");
     doc = pinNodeEquation(doc, "re78");

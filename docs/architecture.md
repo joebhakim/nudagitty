@@ -89,8 +89,10 @@ including fitted/derived materialization. The loader only clones them. The old r
 parameter-reference rewrite, refit and v3 fixture generator have been removed. Change stored examples
 in that document source, or add a native builder beside the existing Friedman/thermometer/car/DR
 builders. Do not regenerate them through the v3 saved-file migration: that migration deliberately resets
-ambiguous defaults. Old-format example builders remain for compatibility callers and regression fixtures;
-they are not the source of current workbench examples.
+ambiguous defaults. The retired old-format configurators are replaced by frozen regression inputs in
+`compatibility/fixtures/legacyExamples.json`, loaded only by tests. These preserve the original documents
+(including undefined/nonfinite entries) independently of current constructors and migrations. Shared layout
+and table-import helpers remain in `examples/builders.ts`.
 
 ## Observations, sources and execution
 

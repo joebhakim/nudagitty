@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import {
   gateCoefficientState,
   imposedEffectEdge,
@@ -14,7 +15,7 @@ import {
 // editor could therefore not tell whether typing into a gate cell would stick — and in two of three cases it
 // silently would NOT. This helper is the missing answer.
 describe("gateCoefficientState — who owns γ", () => {
-  const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
+  const doc = legacyExampleFixture("lalonde-fit-recover-2part")!;
 
   it("DERIVED for the exposure: an imposed effect re-solves γ every commit", () => {
     expect(gateCoefficientState(doc, "Earnings_78", "In_program")).toBe("derived");
@@ -75,7 +76,7 @@ describe("gateCoefficientState — who owns γ", () => {
   });
 
   it("returns not-learned for a non-two-part outcome (there is no gate)", () => {
-    const additive = legacyExampleDocument("lalonde-fit-recover")!;
+    const additive = legacyExampleFixture("lalonde-fit-recover")!;
     expect(gateCoefficientState(additive, "Earnings_78", "In_program")).toBe("not-learned");
   });
 });

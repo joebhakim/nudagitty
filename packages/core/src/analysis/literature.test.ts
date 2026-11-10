@@ -1,7 +1,8 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { DATASETS } from "../data/registry";
 import { exampleModelDocument } from "../examples/documents";
-import { legacyExampleDocument } from "../examples/index";
+
 import { computeLiteratureStudy } from "./literature";
 import { assessIdentification, METHOD_CAPABILITIES } from "./runtime";
 
@@ -96,7 +97,7 @@ describe("literature analysis runtime", () => {
   });
 
   it("keeps causal-arrow basis separate from fitted parameter provenance", () => {
-    const legacy = legacyExampleDocument("wip-support-rhc")!;
+    const legacy = legacyExampleFixture("wip-support-rhc")!;
     const canonical = exampleModelDocument("wip-support-rhc")!;
     expect(legacy.metadata.causal.status).toBe("partial");
     expect(canonical.metadata.causal.status).toBe("partial");

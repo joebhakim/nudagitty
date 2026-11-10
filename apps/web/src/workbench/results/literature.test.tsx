@@ -1,4 +1,5 @@
-import { analyzeGraph, computeLiteratureStudy, legacyExampleDocument, runSimulation } from "@nudagitty/core";
+import { legacyExampleFixture } from "../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
+import { analyzeGraph, computeLiteratureStudy, runSimulation } from "@nudagitty/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { computeLiteratureOutput, LiteratureStudyOutput } from "./modules/literature";
@@ -43,7 +44,7 @@ describe("literature study output", () => {
   });
 
   it("reports working completeness only when it covers the focused question", () => {
-    const document = legacyExampleDocument("wip-support-rhc");
+    const document = legacyExampleFixture("wip-support-rhc");
     if (!document) throw new Error("missing SUPPORT example");
     const analysis = analyzeGraph(document.graph, { exposures: ["RHC_24h"], outcomes: ["Death_30d"] });
     const adopted = {

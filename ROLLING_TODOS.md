@@ -46,6 +46,13 @@ comparisons, categorical-outcome XY views beyond the existing binary adaptation,
 remaining specialized equation controls once the common likelihood editor implements those forms.
 No additional mode, implicit population fitting, or automatic generator assertion is planned.
 
+**Cleanup validation follow-up:** `examples/dependenceExamples.test.ts` has two existing scientific
+failures, reproduced against pre-cleanup commit `21b747f`: “TAIL & OVERLAP” expects a numeric IPW
+estimate but gets unavailable, and “TWO LADDERS” expects a >0.5 difference but gets 0. Reconcile these
+teaching claims with the explicit estimator/support policy; do not restore hidden fallbacks to make
+the old targets pass. All 115 current examples and frozen historical inputs matched the pre-removal
+capture (current examples compared apart from creation/update timestamps).
+
 **Compatibility cleanup (2026-11-10):** shared the three named-dataset resolver implementations,
 removed the export-only `compatibility/fitDgp.ts` facade while retaining its public exports, and
 consolidated versioned document shape checks and hydration sequencing. The saved-file/session-data
@@ -54,8 +61,9 @@ The larger follow-up removed the canvas's `editingLegacy` projection and moved l
 queries to canonical attachments and blocks. Copula eligibility is shared by the canvas and joint editor.
 The 110 stored examples are now current documents loaded by cloning; runtime migration/refitting and
 the v3 fixture generator are gone. All 110 documents and complete seeded simulation results were
-compared exactly before/after conversion. Compatibility builders remain for old callers; the remaining
-estimator/output projection is still needed by existing SEM and simulation features.
+compared exactly before/after conversion. The obsolete example configurators have now been removed;
+115 frozen old documents retain the original numerical/compatibility test inputs without rebuilding
+or refitting them. The estimator/output projection is still needed by existing SEM and simulation features.
 
 **Friedman comparison workshop:** [steps and numerical targets](docs/friedman-workshop.md).
 The dual specification editor, topology, joint contributions, curves, point fitting,

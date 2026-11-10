@@ -1,10 +1,11 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { analyzeAdjustment, deriveAdjustmentSpec } from "./index";
 
 // The three choosable estimators added alongside the nonparametric g-methods.
 function run(id: string, markAdjusted?: string) {
-  const document = legacyExampleDocument(id);
+  const document = legacyExampleFixture(id);
   if (!document) throw new Error(`missing ${id}`);
   if (markAdjusted) {
     const node = document.graph.nodes.find((n) => n.id === markAdjusted)!;

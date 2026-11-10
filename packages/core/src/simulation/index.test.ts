@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { defaultEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph/index";
 import { parseModel } from "../graph/parser";
 import { createSeededRandomSource, runSimulation, sampleDistribution } from "./index";
@@ -186,7 +187,7 @@ describe("SEM simulation", () => {
   });
 
   it("exposes analytic and empirical distributions for the Galton example", () => {
-    const doc = legacyExampleDocument("galton-regression");
+    const doc = legacyExampleFixture("galton-regression");
     if (!doc) throw new Error("missing Galton example");
 
     const result = runSimulation(doc.graph, doc.simulation);
@@ -205,9 +206,9 @@ describe("SEM simulation", () => {
   });
 
   it("separates hard intervention from observational conditioning in the Galton example", () => {
-    const baseline = legacyExampleDocument("galton-regression");
-    const intervened = legacyExampleDocument("galton-regression");
-    const conditioned = legacyExampleDocument("galton-regression");
+    const baseline = legacyExampleFixture("galton-regression");
+    const intervened = legacyExampleFixture("galton-regression");
+    const conditioned = legacyExampleFixture("galton-regression");
     if (!baseline || !intervened || !conditioned) throw new Error("missing Galton example");
 
     intervened.simulation.overrides.Father_height = 78;
@@ -290,8 +291,8 @@ describe("SEM simulation", () => {
   });
 
   it("uses linear Gaussian importance sampling for Galton conditioning", () => {
-    const importance = legacyExampleDocument("galton-regression");
-    const rejection = legacyExampleDocument("galton-regression");
+    const importance = legacyExampleFixture("galton-regression");
+    const rejection = legacyExampleFixture("galton-regression");
     if (!importance || !rejection) throw new Error("missing Galton example");
 
     importance.simulation.selections.Father_height = { operator: "at_least", value: 72, upper: null, valueRef: null, upperRef: null, sampling: "importance" };

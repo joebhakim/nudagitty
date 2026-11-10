@@ -1,10 +1,11 @@
-import { analyzeGraph, legacyExampleDocument, runSimulation } from "@nudagitty/core";
+import { legacyExampleFixture } from "../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
+import { analyzeGraph, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { computeCompletedOutput } from "./modules";
 
 describe("cats card estimand + bad control", () => {
   it("surfaces the select estimand and the collider verdict", () => {
-    const document = legacyExampleDocument("cats-highrise-syndrome");
+    const document = legacyExampleFixture("cats-highrise-syndrome");
     if (!document) throw new Error("missing");
     const simulation = runSimulation(document.graph, document.simulation);
     const analysis = analyzeGraph(document.graph);

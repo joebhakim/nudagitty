@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { imposedEffectContext, normalizeEdgeMechanism, normalizeNodeMechanism, pinKeys, reconcilePins, runSimulation } from "../index";
 import type { LegacyGraphDocument } from "../compatibility/types";
 
@@ -17,7 +18,7 @@ import type { LegacyGraphDocument } from "../compatibility/types";
  * IF YOU ARE HERE BECAUSE THIS FAILED: the DGP moved. Update apps/web/src/pages/effects/EffectsExplainer.tsx to
  * match the new numbers — do not just update the expectation, or you have re-created the exact bug.
  */
-const DOC = () => legacyExampleDocument("lalonde-fit-recover-2part")!;
+const DOC = () => legacyExampleFixture("lalonde-fit-recover-2part")!;
 
 const doOracle = (doc: LegacyGraphDocument, seed = 11) => {
   const at = (v: number) =>

@@ -1,6 +1,7 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { setEdgeMechanism, setExampleSampleSize, setLinearCoefficient, setNode, setVariable } from "../examples/builders";
-import { legacyExampleDocument } from "../examples/index";
+
 import { createDefaultOutcomeModelSpec } from "../fit/outcomeModel";
 import { parseModel } from "../graph/parser";
 import { runSimulation } from "../simulation/index";
@@ -12,7 +13,7 @@ import { computeDoseResponseCurves } from "./doseResponse";
 // The crude slope of Recovery on Dose works out to ≈ −1.0 (WRONG SIGN); every valid
 // adjustment (g-comp / GPS-IPW / AIPW / oracle) must recover ≈ +0.8.
 describe("analyzeContinuousEffect", () => {
-  const document = legacyExampleDocument("continuous-dose-response")!;
+  const document = legacyExampleFixture("continuous-dose-response")!;
   const result = runSimulation(document.graph, document.simulation);
   const comparison = analyzeContinuousEffect(document.graph, document.simulation, result, { x: "Dose", y: "Recovery" });
 

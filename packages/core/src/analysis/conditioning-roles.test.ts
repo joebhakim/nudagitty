@@ -1,10 +1,10 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { analyzeGraph, classifyConditioned } from "./graph";
-import { legacyExampleDocument } from "../examples/index";
 
 describe("conditioning-role classification", () => {
   it("flags the cats Brought_to_vet selection as a collider / bad control", () => {
-    const document = legacyExampleDocument("cats-highrise-syndrome");
+    const document = legacyExampleFixture("cats-highrise-syndrome");
     if (!document) throw new Error("missing cats example");
     const report = analyzeGraph(document.graph);
     const role = report.conditioningRoles.find((entry) => entry.node === "Brought_to_vet");
@@ -17,7 +17,7 @@ describe("conditioning-role classification", () => {
   });
 
   it("classifies the Simpson Severity confounder as a backdoor adjuster", () => {
-    const document = legacyExampleDocument("simpson-severity");
+    const document = legacyExampleFixture("simpson-severity");
     if (!document) throw new Error("missing simpson example");
     // Severity ships unmarked (the learner chooses to adjust it); the classifier is
     // role-agnostic, so it can say what conditioning on it WOULD do: close the

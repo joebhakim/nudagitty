@@ -1,4 +1,5 @@
-import { analyzeGraph, legacyExampleDocument, runSimulation } from "@nudagitty/core";
+import { legacyExampleFixture } from "../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
+import { analyzeGraph, runSimulation } from "@nudagitty/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { computeBasicRelationSummary } from "./comparison/relationSummary";
@@ -9,7 +10,7 @@ import type { SupportRhcOutput } from "./modules/types";
 
 describe("SUPPORT completed output", () => {
   it("reports exact cohort contrasts and keeps the paper match separate", () => {
-    const document = legacyExampleDocument("wip-support-rhc");
+    const document = legacyExampleFixture("wip-support-rhc");
     if (!document) throw new Error("missing SUPPORT example");
     const analysis = analyzeGraph(document.graph, { exposures: ["RHC_24h"], outcomes: ["Death_30d"] });
     const simulation = runSimulation(document.graph, document.simulation);
@@ -47,7 +48,7 @@ describe("SUPPORT completed output", () => {
   });
 
   it("shows an observed arm chart when switching to a non-mortality outcome", () => {
-    const document = legacyExampleDocument("wip-support-rhc");
+    const document = legacyExampleFixture("wip-support-rhc");
     if (!document) throw new Error("missing SUPPORT example");
     const analysis = analyzeGraph(document.graph, { exposures: ["RHC_24h"], outcomes: ["Days_alive_30d"] });
     const simulation = runSimulation(document.graph, document.simulation);

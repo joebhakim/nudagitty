@@ -1,7 +1,8 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { analyzeQuestionSpace } from "../analysis/graph";
 import { exampleModelDocument } from "../examples/documents";
-import { legacyExampleDocument } from "../examples/index";
+
 import { resolveDgp } from "../resolution/resolveDgp";
 import { runSimulation } from "../simulation/index";
 import { csvFromDataset } from "./csv";
@@ -40,7 +41,7 @@ describe("SUPPORT RHC observed dataset", () => {
   });
 
   it("loads as a three-outcome observed replay with no authored effect", () => {
-    const document = legacyExampleDocument("wip-support-rhc");
+    const document = legacyExampleFixture("wip-support-rhc");
     if (!document) throw new Error("missing SUPPORT example");
     const questions = analyzeQuestionSpace(document.graph);
     expect(questions.exposures).toEqual(["RHC_24h"]);

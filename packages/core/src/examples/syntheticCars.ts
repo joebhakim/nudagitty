@@ -1,4 +1,3 @@
-import { projectGraphDocumentV3ToV2 } from "../compatibility/computationDocument";
 import { describeDatasetAsset } from "../data/assets";
 import { SYNTHETIC_CARS_DATASET, SYNTHETIC_CARS_ROWS, SYNTHETIC_CARS_SEED } from "../data/synthetic-cars";
 import { normalizeVariableModel } from "../graph/index";
@@ -106,8 +105,4 @@ export function syntheticCarsDocument() {
     attachment.nodeId, { kind: "preserve_rows" as const, attachmentId: attachment.id }
   ]));
   return document;
-}
-
-export function legacySyntheticCarsDocument() {
-  return projectGraphDocumentV3ToV2(syntheticCarsDocument());
 }

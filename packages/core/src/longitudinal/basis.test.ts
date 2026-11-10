@@ -1,11 +1,12 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { analyzeAdjustment, deriveAdjustmentSpec } from "./index";
 
 // The flexible-adjustment example: the confounder enters purely as L², so LINEAR outcome
 // regression cannot adjust at all, while a quadratic covariate basis recovers it.
 describe("covariate basis flexibility", () => {
-  const doc = () => legacyExampleDocument("flexible-adjustment")!;
+  const doc = () => legacyExampleFixture("flexible-adjustment")!;
   const outreg = (basis: "linear" | "quadratic" | "cubic") => {
     const spec = { ...deriveAdjustmentSpec(doc())!, covariateBasis: basis };
     const cmp = analyzeAdjustment(doc(), spec)!;

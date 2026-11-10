@@ -1,8 +1,9 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { migrateGraphDocumentV2 } from "../compatibility/migrateV2";
 import { describeDatasetAsset, documentDatasetAssets } from "../data/assets";
 import { lookupDataset } from "../data/registry";
-import { EXAMPLES, legacyExampleDocument } from "../examples/index";
+import { EXAMPLES } from "../examples/index";
 import { cloneDocument, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import { parameterRefKey, type CopulaFitSpec, type EquationFitSpec } from "../model/types";
 import { resolveDgp } from "./resolveDgp";
@@ -13,7 +14,7 @@ describe("schema-v3 DGP resolution", () => {
   it("validates every migrated curated example into an executable concrete DGP", () => {
     const failures: string[] = [];
     for (const example of EXAMPLES) {
-      const migrated = migrateGraphDocumentV2(legacyExampleDocument(example.id)!).document;
+      const migrated = migrateGraphDocumentV2(legacyExampleFixture(example.id)!).document;
       const before = JSON.stringify(migrated);
       const result = resolveDgp(migrated);
       if (!result.execution.ok) {
@@ -25,7 +26,7 @@ describe("schema-v3 DGP resolution", () => {
   }, 60000);
 
   it("recomputes the known equation-fit/imposed-effect component without document mutation", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover-2part")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover-2part")!).document;
     const empty = { status: "unresolved" as const, parameters: [], artifacts: [], fits: {}, constraints: {} };
     const before = JSON.stringify(migrated);
     const result = resolveDgp(migrated, undefined, empty, { mode: "recompute" });
@@ -38,7 +39,7 @@ describe("schema-v3 DGP resolution", () => {
   }, 60000);
 
   it("marks a parent/recipe mismatch stale instead of rewriting the recipe", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     const fit = migrated.dgp.fits.find((candidate) => candidate.kind === "equation" && candidate.nodeId === "Earnings_78")!;
     if (fit.kind !== "equation") throw new Error("expected equation fit");
     fit.predictors = fit.predictors.slice(1);
@@ -49,7 +50,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("rejects duplicate parameter authority rather than choosing one", () => {
-    const migrated = migrateGraphDocumentV2(cloneDocument(legacyExampleDocument("confounder-joint-copula")!)).document;
+    const migrated = migrateGraphDocumentV2(cloneDocument(legacyExampleFixture("confounder-joint-copula")!)).document;
     migrated.dgp.parameters.push(structuredClone(migrated.dgp.parameters[0]!));
     const result = resolveDgp(migrated);
     expect(result.execution.ok).toBe(false);
@@ -57,7 +58,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("rejects fitted/derived ownership overlap rather than choosing a producer", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     const derived = migrated.dgp.parameters.find((parameter) => parameter.authority.kind === "derived")!;
     const fit = migrated.dgp.fits.find((candidate): candidate is EquationFitSpec =>
       candidate.kind === "equation" && candidate.nodeId === "Earnings_78")!;
@@ -71,7 +72,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("executes a detached fitted equation snapshot when fitting rows are absent", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     for (const block of Object.values(migrated.dgp.empiricalBlocks)) {
       for (const member of block.members) migrated.dgp.nodeSources[member.nodeId] = { kind: "equation" };
     }
@@ -94,7 +95,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("does not confuse detached fit availability with missing empirical source rows", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     const result = resolveDgp(migrated, NO_ASSETS);
     expect(result.execution.ok).toBe(false);
     expect(result.materialization.status).toBe("detached");
@@ -105,7 +106,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("diagnoses a missing migration-only observed term asset instead of reaching lowering", () => {
-    const input = cloneDocument(legacyExampleDocument("lalonde-recover-rct")!);
+    const input = cloneDocument(legacyExampleFixture("lalonde-recover-rct")!);
     const lookup = input.graph.edges.find((edge) => normalizeEdgeMechanism(input.simulation.edges[edge.id]).kind === "table_lookup")!;
     input.simulation.nodes[lookup.target] = {
       ...normalizeNodeMechanism(input.simulation.nodes[lookup.target]),
@@ -119,7 +120,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("marks a saved fit stale when a located asset has the wrong fingerprint", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     const fit = migrated.dgp.fits.find((candidate): candidate is EquationFitSpec =>
       candidate.kind === "equation" && candidate.nodeId === "Earnings_78")!;
     const defaults = documentDatasetAssets(migrated);
@@ -139,7 +140,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("reports missing unit materialization as unresolved in validation mode", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     const empty = { status: "unresolved" as const, parameters: [], artifacts: [], fits: {}, constraints: {} };
     const result = resolveDgp(migrated, undefined, empty);
     expect(result.execution.ok).toBe(false);
@@ -149,7 +150,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("recomputes a native copula recipe into a current artifact", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("fit-joint-perturb")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("fit-joint-perturb")!).document;
     const block = migrated.dgp.copulaBlocks[0]!;
     const authority = block.authority;
     if (authority.kind !== "fitted") throw new Error("expected fitted block");
@@ -194,7 +195,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("keeps an unset structural coefficient unresolved instead of using its template default", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("tutoring-scores")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("tutoring-scores")!).document;
     const parameter = migrated.dgp.parameters.find((candidate) => candidate.ref.kind === "edge_coefficient")!;
     parameter.authority = { kind: "unset" };
     const result = resolveDgp(migrated);
@@ -206,7 +207,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("rejects unknown resolution cycles with every member named", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover")!).document;
     const original = migrated.dgp.fits.find((candidate): candidate is EquationFitSpec =>
       candidate.kind === "equation" && candidate.nodeId === "In_program")!;
     const split = Math.ceil(original.outputs.length / 2);
@@ -228,7 +229,7 @@ describe("schema-v3 DGP resolution", () => {
   });
 
   it("records bounded known-component nonconvergence as failed", () => {
-    const migrated = migrateGraphDocumentV2(legacyExampleDocument("lalonde-fit-recover-2part")!).document;
+    const migrated = migrateGraphDocumentV2(legacyExampleFixture("lalonde-fit-recover-2part")!).document;
     migrated.dgp.constraints[0]!.target += 500;
     const empty = { status: "unresolved" as const, parameters: [], artifacts: [], fits: {}, constraints: {} };
     const result = resolveDgp(migrated, undefined, empty, { mode: "recompute", maxIterations: 1 });

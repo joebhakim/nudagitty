@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../../examples/index";
+
 import {
   activeCopulaBlocks,
   addEdge,
@@ -35,7 +36,7 @@ const dependenceOf = (doc: LegacyGraphDocument, a: string, b: string) => {
 };
 
 describe("a copula block that stops applying must say so", () => {
-  const live = legacyExampleDocument("confounder-joint-copula")!;
+  const live = legacyExampleFixture("confounder-joint-copula")!;
   const [a, b] = live.simulation.copulaBlocks![0]!.nodes as [string, string];
 
   it("the shipped example is coupled, and the engine says the block is active", () => {

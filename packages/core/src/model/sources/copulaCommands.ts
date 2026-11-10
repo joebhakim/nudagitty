@@ -117,7 +117,7 @@ export function withJointSource(document: LegacyGraphDocument, block: CopulaBloc
  *
  * It used to drive the ONE-FACTOR engine, writing a loading λ = √ρ onto each edge and a residual
  * sd = √(1−ρ) onto each node — two objects that had to move together or the marginal broke. That engine is
- * gone (see addCopulaCovariates): the same joint is now an equicorrelated GAUSSIAN VINE, so there is no λ,
+ * gone: the same joint is now an equicorrelated GAUSSIAN VINE, so there is no λ,
  * no residual sd, and no invariant to break. The slider writes a copula, like everything else.
  */
 export function copulaCovariateIds(document: LegacyGraphDocument): string[] {

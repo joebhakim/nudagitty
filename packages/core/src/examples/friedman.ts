@@ -1,4 +1,3 @@
-import { projectGraphDocumentV3ToV2 } from "../compatibility/computationDocument";
 import { parseModel } from "../graph/parser";
 import { edgeId } from "../graph/index";
 import { createModelDocument } from "../model/document";
@@ -94,5 +93,3 @@ export function friedmanDocument(): ModelDocument {
   sampled.updatedAt = "1970-01-01T00:00:00.000Z";
   return sampled;
 }
-
-export function legacyFriedmanDocument() { return projectGraphDocumentV3ToV2(friedmanDocument()); }

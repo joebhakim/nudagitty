@@ -1,10 +1,10 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { fitJointFromDataset } from "../compatibility/fitJoint";
 import { setCopulaCorrelation } from "../model/sources/copulaCommands";
 import { simpleEdge } from "../stats/copula/vine";
 import type { CopulaBlock } from "../stats/copula/types";
 import { copulaBlockRung, dependenceState } from "./dependence";
-import { legacyExampleDocument } from "./index";
 
 /** A minimal 3-node Gaussian block with the given Tree-1 taus (Tree-2 independent). */
 const gaussianBlock = (taus: number[]): CopulaBlock => ({
@@ -32,36 +32,36 @@ describe("the dependence ladder classifies a block by its hypothesis class", () 
 
   it("reads the shipped examples correctly, provenance = AUTHORED", () => {
     // confounder-joint-copula: Gaussian τ=0.5 on ONE pair (2 nodes) — equicorrelated ⇒ rung 1.
-    const s1 = dependenceState(legacyExampleDocument("confounder-joint-copula")!)!;
+    const s1 = dependenceState(legacyExampleFixture("confounder-joint-copula")!)!;
     expect(s1.rung).toBe(1);
     expect(s1.provenance).toBe("authored");
 
     // tail-dependent-confounders: Clayton ⇒ rung 3.
-    expect(dependenceState(legacyExampleDocument("tail-dependent-confounders")!)!.rung).toBe(3);
+    expect(dependenceState(legacyExampleFixture("tail-dependent-confounders")!)!.rung).toBe(3);
 
     // moderated-confounding: τ is a step function of Sex ⇒ rung 4.
-    expect(dependenceState(legacyExampleDocument("moderated-confounding")!)!.rung).toBe(4);
+    expect(dependenceState(legacyExampleFixture("moderated-confounding")!)!.rung).toBe(4);
 
     // positivity-correlated-confounders: now an equicorrelated Gaussian vine (λ=0.95 both) ⇒ rung 1.
-    expect(dependenceState(legacyExampleDocument("positivity-correlated-confounders")!)!.rung).toBe(1);
+    expect(dependenceState(legacyExampleFixture("positivity-correlated-confounders")!)!.rung).toBe(1);
   });
 
   it("a PLASMODE joint is rung 5 (replay), provenance = fitted-from-data", () => {
-    const s = dependenceState(legacyExampleDocument("lalonde-dgm-plasmode")!);
+    const s = dependenceState(legacyExampleFixture("lalonde-dgm-plasmode")!);
     expect(s?.rung).toBe(5);
     expect(s?.provenance).toBe("fitted");
     expect(s?.fittedFrom).toBeTruthy();
   });
 
   it("the ρ slider keeps a block on rung 1, and stays AUTHORED", () => {
-    const doc = setCopulaCorrelation(legacyExampleDocument("confounder-joint-copula")!, 0.7);
+    const doc = setCopulaCorrelation(legacyExampleFixture("confounder-joint-copula")!, 0.7);
     const s = dependenceState(doc)!;
     expect(s.rung).toBe(1);
     expect(s.provenance).toBe("authored");
   });
 
   it("FITTING a joint stamps provenance = fitted, and names the dataset", () => {
-    const base = legacyExampleDocument("confounder-joint-copula")!;
+    const base = legacyExampleFixture("confounder-joint-copula")!;
     // Fit the two coupled covariates from the LaLonde columns (any 2 numeric columns will do here).
     const result = fitJointFromDataset(base, "lalonde-obs", [
       { nodeId: base.simulation.copulaBlocks![0]!.nodes[0]!, column: "age" },

@@ -1,13 +1,14 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { documentDatasetAccess } from "../compatibility/datasetAccess";
-import { legacyExampleDocument } from "../examples/index";
+
 import { reconcilePins, reconcilePinsWithPolicy } from "../fit/reconcile";
 import { defaultEdgeMechanism, normalizeEdgeMechanism } from "../graph/index";
 import { applyEffectPatch, solveImposedPatch } from "./patch";
 
 describe("imposed-effect patches and reconciliation convergence", () => {
   it("is pure and applies the coefficient to the resolved directed edge ID", () => {
-    const document = legacyExampleDocument("lalonde-fit-recover")!;
+    const document = legacyExampleFixture("lalonde-fit-recover")!;
     const directed = document.graph.edges.find((edge) =>
       edge.source === "In_program" && edge.target === "Earnings_78" && edge.kind === "directed")!;
     const shadowId = "parallel-nondirected-effect";
@@ -25,7 +26,7 @@ describe("imposed-effect patches and reconciliation convergence", () => {
   });
 
   it("reports both fixed-point convergence and an exhausted iteration guard", () => {
-    const edited = legacyExampleDocument("lalonde-fit-recover-2part")!;
+    const edited = legacyExampleFixture("lalonde-fit-recover-2part")!;
     edited.metadata.imposedEffect = { ...edited.metadata.imposedEffect!, target: 2100 };
 
     const guarded = reconcilePinsWithPolicy(edited, { maxIterations: 1 });

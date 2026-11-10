@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../../examples/index";
+
 import { copulaCorrelation, setCopulaBlock, setCopulaCorrelation } from "../../model/sources/copulaCommands";
 import { runSimulation } from "../index";
 import { simpleEdge } from "../../stats/copula/vine";
@@ -39,7 +40,7 @@ const sdOf = (doc: LegacyGraphDocument, id: string) =>
 
 describe("the golden net can SEE a dependence regression", () => {
   it("VINE: killing the copula (τ → 0) moves the joint, and barely moves the marginals", () => {
-    const live = legacyExampleDocument("confounder-joint-copula")!;
+    const live = legacyExampleFixture("confounder-joint-copula")!;
     const block = live.simulation.copulaBlocks![0]!;
     const [a, b] = [block.nodes[0]!, block.nodes[1]!];
 
@@ -63,7 +64,7 @@ describe("the golden net can SEE a dependence regression", () => {
   }, 60000);
 
   it("ONE-FACTOR: dropping ρ to 0 moves the joint, and barely moves the marginals", () => {
-    const live = legacyExampleDocument("positivity-correlated-confounders")!;
+    const live = legacyExampleFixture("positivity-correlated-confounders")!;
     expect(copulaCorrelation(live)).toBeGreaterThan(0.8);          // λ = 0.95 ⇒ ρ ≈ 0.90
     const killed = setCopulaCorrelation(live, 0);
 
@@ -83,7 +84,7 @@ describe("the golden net can SEE a dependence regression", () => {
     // Why Spearman and not Pearson. Take the coupled example and change ONE marginal (normal → lognormal,
     // a monotone transform). The copula is untouched, so the dependence is untouched — and a rank statistic
     // must say so. Pearson would move, and a net built on it would cry regression at a marginal edit.
-    const live = legacyExampleDocument("confounder-joint-copula")!;
+    const live = legacyExampleFixture("confounder-joint-copula")!;
     const block = live.simulation.copulaBlocks![0]!;
     const [a, b] = [block.nodes[0]!, block.nodes[1]!];
 

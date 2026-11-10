@@ -1,9 +1,9 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { analyzeGraph, structuralRoleOf } from "./graph";
-import { legacyExampleDocument } from "../examples/index";
 
 function rolesFor(exampleId: string) {
-  const document = legacyExampleDocument(exampleId);
+  const document = legacyExampleFixture(exampleId);
   if (!document) throw new Error(`missing example ${exampleId}`);
   const report = analyzeGraph(document.graph);
   return (nodeId: string) => structuralRoleOf(document.graph, report, nodeId);

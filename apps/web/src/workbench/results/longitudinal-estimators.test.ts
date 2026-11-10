@@ -1,4 +1,5 @@
-import { analyzeGraph, legacyExampleDocument, runSimulation } from "@nudagitty/core";
+import { legacyExampleFixture } from "../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
+import { analyzeGraph, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { computeCompletedOutput } from "./modules";
 
@@ -12,7 +13,7 @@ import { computeCompletedOutput } from "./modules";
 // so these numbers are deterministic.
 
 function estimates(id: string) {
-  const document = legacyExampleDocument(id);
+  const document = legacyExampleFixture(id);
   if (!document) throw new Error(`missing example ${id}`);
   const simulation = runSimulation(document.graph, document.simulation);
   const analysis = analyzeGraph(document.graph);

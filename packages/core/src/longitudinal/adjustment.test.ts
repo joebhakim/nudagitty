@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { analyzeAdjustment, deriveAdjustmentSpec } from "./index";
 import { documentFromDataFrameV3 } from "../data/import";
 import { parseCsvToDataFrame } from "../data/frame";
@@ -47,7 +48,7 @@ describe("deriveAdjustmentSpec reproduces the hand-coded what-if configs", () =>
 
   for (const expected of CASES) {
     it(expected.id, () => {
-      const document = legacyExampleDocument(expected.id);
+      const document = legacyExampleFixture(expected.id);
       if (!document) throw new Error(`missing ${expected.id}`);
       const spec = deriveAdjustmentSpec(document);
       if (!spec) throw new Error(`no spec for ${expected.id}`);
@@ -64,7 +65,7 @@ describe("deriveAdjustmentSpec reproduces the hand-coded what-if configs", () =>
   }
 
   it("works on a classic single-exposure example (Simpson) when Severity is adjusted", () => {
-    const document = legacyExampleDocument("simpson-severity");
+    const document = legacyExampleFixture("simpson-severity");
     if (!document) throw new Error("missing simpson");
     // Classic examples are interactive: nothing is adjusted by default, so the spec's
     // covariate set is empty until the user marks a node. Simulate "adjust for Severity".

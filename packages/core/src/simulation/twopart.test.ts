@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel, runSimulation } from "../index";
 
 // Behavioral lock for the two-part (Cragg) fitted-DGP example: Earnings_78 is a SEMICONTINUOUS outcome
@@ -8,7 +9,7 @@ import { normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel,
 // carries Monte-Carlo noise (a two-part effect is nonlinear, unlike the exact additive #95), so it is
 // checked within a band around the imposed truth, clearly distinct from the crude gap.
 describe("two-part fitted-DGP example (lalonde-fit-recover-2part)", () => {
-  const doc = legacyExampleDocument("lalonde-fit-recover-2part")!;
+  const doc = legacyExampleFixture("lalonde-fit-recover-2part")!;
 
   it("is a semicontinuous outcome with both margins imposed", () => {
     const outcome = doc.graph.nodes.find((n) => n.id === "Earnings_78")!;

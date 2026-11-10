@@ -1,4 +1,5 @@
-import { exampleModelDocument, EXAMPLES, legacyExampleDocument, projectGraphDocumentV3ToV2, withAnalysisPlan } from "@nudagitty/core";
+import { legacyExampleFixture } from "../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
+import { exampleModelDocument, EXAMPLES, projectGraphDocumentV3ToV2, withAnalysisPlan } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { exampleIdFromPath, examplePublicSlug, exampleRoutePath } from "../routes";
 import { documentMatchesExample, inferCanonicalExampleId } from "../../workbench/examples/identity";
@@ -122,7 +123,7 @@ describe("schema-v3 compact share codec", () => {
   });
 
   it("decodes schema-v2 documents and snapshot-v1 files through migration", () => {
-    const legacy = legacyExampleDocument("simpson-severity")!;
+    const legacy = legacyExampleFixture("simpson-severity")!;
     expect(normalizeGraphDocument(legacy)?.schemaVersion).toBe(5);
     const loaded = parseWorkbenchSnapshotText(JSON.stringify({
       kind: "nudagitty.snapshot",

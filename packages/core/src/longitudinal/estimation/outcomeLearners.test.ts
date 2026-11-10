@@ -1,15 +1,16 @@
+import { legacyExampleFixture } from "../../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../../examples/index";
+
 import { analyzeAdjustment, deriveAdjustmentSpec, OUTCOME_LEARNERS, outcomeLearner, specificationMatch } from "../../index";
 
 // Scientific reference checks for the authored LaLonde worlds. Each distinct analysis
 // is computed once; all its estimator outputs are reused. Algorithm correctness with
 // adequate overlap is checked separately in outcomeLearnerCorrectness.test.ts.
 type Spec = NonNullable<ReturnType<typeof deriveAdjustmentSpec>>;
-const documents = new Map<string, NonNullable<ReturnType<typeof legacyExampleDocument>>>();
+const documents = new Map<string, NonNullable<ReturnType<typeof legacyExampleFixture>>>();
 const analyses = new Map<string, NonNullable<ReturnType<typeof analyzeAdjustment>>>();
 function document(id = "lalonde-fit-recover-2part") {
-  if (!documents.has(id)) documents.set(id, legacyExampleDocument(id)!);
+  if (!documents.has(id)) documents.set(id, legacyExampleFixture(id)!);
   return documents.get(id)!;
 }
 function analysis(outcomeModel: Spec["outcomeModel"], covariateBasis: Spec["covariateBasis"] = "linear", id = "lalonde-fit-recover-2part") {

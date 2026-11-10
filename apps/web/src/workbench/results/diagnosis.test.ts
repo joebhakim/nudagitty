@@ -1,11 +1,6 @@
+import { legacyExampleFixture } from "../../../../../packages/core/src/compatibility/fixtures/legacyExamples";
 import { readFileSync } from "node:fs";
-import {
-  addEdge, addNode, adjustmentOverlap, analyzeAdjustment, analyzeGraph, analyzeQuestionSpace, applyDgpCommand,
-  causalGraphProjection, cohortFromSimulationResult, createDefaultAnalysisPlan, createNode,
-  csvFromDataset, deriveAdjustmentSpec, deriveAdjustmentSpecFromPlan, documentFromDataFrameV3, hydrateModelDocument,
-  legacyComputationDocument, legacyExampleDocument, lookupDataset, observedAnalysisSample, parseCsvToDataFrame,
-  relationSemantics, runSimulation
-} from "@nudagitty/core";
+import { addEdge, addNode, adjustmentOverlap, analyzeAdjustment, analyzeGraph, analyzeQuestionSpace, applyDgpCommand, causalGraphProjection, cohortFromSimulationResult, createDefaultAnalysisPlan, createNode, csvFromDataset, deriveAdjustmentSpec, deriveAdjustmentSpecFromPlan, documentFromDataFrameV3, hydrateModelDocument, legacyComputationDocument, lookupDataset, observedAnalysisSample, parseCsvToDataFrame, relationSemantics, runSimulation } from "@nudagitty/core";
 import { describe, expect, it } from "vitest";
 import { computeStructuralDiagnosis } from "./modules";
 import { builtInDatasetDocument } from "../data/builtInDataset";
@@ -147,7 +142,7 @@ it("compares selected observations with the original full table, even with a mod
 
 describe("computeStructuralDiagnosis on Lord's paradox", () => {
   it("reads the gain-score pattern as an estimand split (Lord's), not generic confounding", () => {
-    const document = legacyExampleDocument("lords-paradox");
+    const document = legacyExampleFixture("lords-paradox");
     if (!document) throw new Error("missing");
     const simulation = runSimulation(document.graph, document.simulation);
     const analysis = analyzeGraph(document.graph);
@@ -170,7 +165,7 @@ describe("computeStructuralDiagnosis on Lord's paradox", () => {
   });
 
   it("does not claim partial adjustment identifies the policy example", () => {
-    const document = legacyExampleDocument("policy-event-study");
+    const document = legacyExampleFixture("policy-event-study");
     if (!document) throw new Error("missing");
     const simulation = runSimulation(document.graph, document.simulation);
     const analysis = analyzeGraph(document.graph);

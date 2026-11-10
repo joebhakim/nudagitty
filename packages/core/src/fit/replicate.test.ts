@@ -1,6 +1,7 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { LALONDE_OBS_DATASET } from "../data/lalonde-obs";
-import { legacyExampleDocument } from "../examples/index";
+
 import {
   addEdge,
   authorNumber,
@@ -44,7 +45,7 @@ describe("recover-the-RCT: from-scratch import reproduces the saved example", ()
 
   it("simulation output is IDENTICAL to lalonde-recover-rct (aligned seed + sample size)", () => {
     registerRuntimeDataset("lalonde-obs", LALONDE_OBS_DATASET);
-    const ref = legacyExampleDocument("lalonde-recover-rct")!;
+    const ref = legacyExampleFixture("lalonde-recover-rct")!;
     const refDf = dataFrameFromSimulation(ref.graph, runSimulation(ref.graph, ref.simulation));
 
     // Build the same thing from scratch: import the CSV, mark roles, draw the confounder → treat/outcome DAG.
@@ -78,12 +79,12 @@ describe("recover-the-RCT: from-scratch import reproduces the saved example", ()
 // The FITTED-DGP target (lalonde-fit-recover): building it from scratch — import, mark, wire, impose the
 // +$1,794 effect (author treat→re78), FIT treat's logistic + re78's confounders — must reproduce the saved
 // example's FITTED COEFFICIENTS (deterministic OLS/logistic on the same rows) and its do()-oracle (=+1794).
-function coefOf(doc: ReturnType<typeof legacyExampleDocument>, source: string, target: string): number {
+function coefOf(doc: ReturnType<typeof legacyExampleFixture>, source: string, target: string): number {
   const e = doc!.graph.edges.find((x) => x.source === source && x.target === target);
   const m = e ? normalizeEdgeMechanism(doc!.simulation.edges[e.id]) : null;
   return m && m.kind === "linear" ? m.coefficient : NaN;
 }
-function ate(doc: ReturnType<typeof legacyExampleDocument>, treatId: string, outId: string): number {
+function ate(doc: ReturnType<typeof legacyExampleFixture>, treatId: string, outId: string): number {
   const do1 = runSimulation(doc!.graph, { ...doc!.simulation, overrides: { [treatId]: 1 } });
   const do0 = runSimulation(doc!.graph, { ...doc!.simulation, overrides: { [treatId]: 0 } });
   return (do1.nodeStates[outId]?.empirical?.mean ?? NaN) - (do0.nodeStates[outId]?.empirical?.mean ?? NaN);
@@ -92,7 +93,7 @@ function ate(doc: ReturnType<typeof legacyExampleDocument>, treatId: string, out
 describe("fitted DGP (lalonde-fit-recover): from-scratch build reproduces the saved example", () => {
   it("imposed effect recovered by do(); fitted coefficients match", () => {
     registerRuntimeDataset("lalonde-obs", LALONDE_OBS_DATASET);
-    const ref = legacyExampleDocument("lalonde-fit-recover")!;
+    const ref = legacyExampleFixture("lalonde-fit-recover")!;
     expect(ate(ref, "In_program", "Earnings_78")).toBeCloseTo(1794, 0); // the imposed truth
 
     // From scratch: import, roles, the same causal DAG, impose +1794, fit treat + re78's confounders.

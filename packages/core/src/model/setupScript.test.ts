@@ -1,6 +1,7 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 import { exampleModelDocument } from "../examples/documents";
-import { EXAMPLES, legacyExampleDocument } from "../examples/index";
+import { EXAMPLES } from "../examples/index";
 import { analyzeSetup, SETUP_GLYPHS as G, setupScript } from "./setupScript";
 
 /**
@@ -9,7 +10,7 @@ import { analyzeSetup, SETUP_GLYPHS as G, setupScript } from "./setupScript";
  * The `struct` row is the only one DERIVED from the DAG rather than declared, so it is the only one that can
  * DISAGREE with you. These tests are mostly about that disagreement being right.
  */
-const of = (id: string) => analyzeSetup(legacyExampleDocument(id)!);
+const of = (id: string) => analyzeSetup(legacyExampleFixture(id)!);
 const cellOf = (id: string, node: string, row: Parameters<typeof rowKey>[0]) =>
   of(id).nodes.find((n) => n.id === node)!.cells[row];
 const rowKey = (r: "struct" | "family" | "link" | "ownI" | "ownB" | "adj" | "sel" | "seen" | "estimand") => r;
@@ -19,18 +20,18 @@ describe("setupScript renders every example without throwing", () => {
     // galton-regression declares no exposure and no outcome, so `estimand` is blank end to end and vanishes.
     // A 3-node toy stays short; a plasmode benchmark grows. The alternative — padding every script with rows
     // of blanks — would make the dense mode unreadable and dishonest about what is being used.
-    expect(setupScript(legacyExampleDocument("galton-regression")!)).not.toContain("estimand");
-    expect(setupScript(legacyExampleDocument("lalonde-fit-recover-2part")!)).toContain("estimand");
+    expect(setupScript(legacyExampleFixture("galton-regression")!)).not.toContain("estimand");
+    expect(setupScript(legacyExampleFixture("lalonde-fit-recover-2part")!)).toContain("estimand");
     // …and the rows that only some setups need appear only there.
-    expect(setupScript(legacyExampleDocument("berkson-hospital")!)).toContain("selected");
-    expect(setupScript(legacyExampleDocument("tutoring-scores")!)).not.toContain("selected");
-    expect(setupScript(legacyExampleDocument("confounder-joint-copula")!)).toContain("coupled");
-    expect(setupScript(legacyExampleDocument("tutoring-scores")!)).not.toContain("coupled");
+    expect(setupScript(legacyExampleFixture("berkson-hospital")!)).toContain("selected");
+    expect(setupScript(legacyExampleFixture("tutoring-scores")!)).not.toContain("selected");
+    expect(setupScript(legacyExampleFixture("confounder-joint-copula")!)).toContain("coupled");
+    expect(setupScript(legacyExampleFixture("tutoring-scores")!)).not.toContain("coupled");
   }, 60000);
 
   it("all 70 of them", () => {
     for (const ex of EXAMPLES) {
-      const doc = legacyExampleDocument(ex.id);
+      const doc = legacyExampleFixture(ex.id);
       expect(doc, ex.id).toBeTruthy();
       const text = setupScript(doc!);
       expect(text, ex.id).toContain("┌");        // it renders a grid
@@ -43,7 +44,7 @@ describe("setupScript renders every example without throwing", () => {
     // The whole point of the glyph is that it holds its columns in a monospace context. A label wider than
     // its group silently shoves every column right of it, so this is not cosmetic.
     for (const ex of EXAMPLES.slice(0, 20)) {
-      const lines = setupScript(legacyExampleDocument(ex.id)!).split("\n").filter((l) => l.includes("│"));
+      const lines = setupScript(legacyExampleFixture(ex.id)!).split("\n").filter((l) => l.includes("│"));
       const widths = new Set(lines.map((l) => [...l].length));
       expect(widths.size, `${ex.id} — ragged rows: ${[...widths].join(",")}`).toBe(1);
     }

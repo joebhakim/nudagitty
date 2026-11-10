@@ -1,5 +1,6 @@
+import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
-import { legacyExampleDocument } from "../examples/index";
+
 import {
   cohortFromSimulationResult,
   compareLongitudinalGMethods,
@@ -12,7 +13,7 @@ import {
 
 describe("longitudinal instrumentation", () => {
   it("extracts time-indexed metadata from the What If feedback example", () => {
-    const document = legacyExampleDocument("what-if-treatment-feedback");
+    const document = legacyExampleFixture("what-if-treatment-feedback");
     if (!document) throw new Error("missing what-if example");
 
     const extracted = extractLongitudinalGraph(document);
@@ -25,7 +26,7 @@ describe("longitudinal instrumentation", () => {
   });
 
   it("computes reusable g-method summaries for two-time treatment strategies", () => {
-    const document = legacyExampleDocument("what-if-treatment-feedback");
+    const document = legacyExampleFixture("what-if-treatment-feedback");
     if (!document) throw new Error("missing what-if example");
 
     const comparison = compareLongitudinalGMethods(document, {
@@ -59,7 +60,7 @@ describe("longitudinal instrumentation", () => {
       "what-if-dynamic-g-formula",
       "what-if-snaft-survival"
     ]) {
-      const document = legacyExampleDocument(id);
+      const document = legacyExampleFixture(id);
       if (!document) throw new Error(`missing ${id}`);
       expect(validateLongitudinalMetadata(document), id).toEqual([]);
       expect(document.metadata.sources[0]?.chapter, id).toMatch(/^Chapter/);
@@ -68,7 +69,7 @@ describe("longitudinal instrumentation", () => {
   });
 
   it("materializes dynamic treatment rules in g-method comparisons", () => {
-    const document = legacyExampleDocument("what-if-dynamic-g-formula");
+    const document = legacyExampleFixture("what-if-dynamic-g-formula");
     if (!document) throw new Error("missing dynamic g-formula example");
 
     const comparison = compareLongitudinalGMethods(document, {
@@ -88,7 +89,7 @@ describe("longitudinal instrumentation", () => {
   });
 
   it("simulates dynamic strategies sequentially from generated history", () => {
-    const document = legacyExampleDocument("what-if-dynamic-g-formula");
+    const document = legacyExampleFixture("what-if-dynamic-g-formula");
     if (!document) throw new Error("missing dynamic g-formula example");
     const strategy = document.metadata.longitudinal.treatmentStrategies.find((candidate) => candidate.id === "treat-when-high-risk");
     if (!strategy) throw new Error("missing dynamic strategy");
@@ -102,7 +103,7 @@ describe("longitudinal instrumentation", () => {
   });
 
   it("computes person-time survival summaries from repeated event variables", () => {
-    const document = legacyExampleDocument("what-if-nhefs-mortality-survival");
+    const document = legacyExampleFixture("what-if-nhefs-mortality-survival");
     if (!document) throw new Error("missing NHEFS survival example");
     const cohort = simulateLongitudinalCohort(document);
     const spec = document.metadata.longitudinal.survivalOutputs[0];
@@ -116,7 +117,7 @@ describe("longitudinal instrumentation", () => {
   });
 
   it("computes strategy-specific survival curves for NHEFS mortality", () => {
-    const document = legacyExampleDocument("what-if-nhefs-mortality-survival");
+    const document = legacyExampleFixture("what-if-nhefs-mortality-survival");
     if (!document) throw new Error("missing NHEFS survival example");
     const spec = document.metadata.longitudinal.survivalOutputs[0];
     if (!spec) throw new Error("missing survival spec");
@@ -140,7 +141,7 @@ describe("longitudinal instrumentation", () => {
   });
 
   it("models NHEFS cumulative mortality as an absorbing chain over five intervals", () => {
-    const document = legacyExampleDocument("what-if-nhefs-mortality-survival");
+    const document = legacyExampleFixture("what-if-nhefs-mortality-survival");
     if (!document) throw new Error("missing NHEFS survival example");
     const deaths = ["Death_2y", "Death_4y", "Death_6y", "Death_8y", "Death_10y"];
     // every consecutive death indicator is chained with an absorbing edge
@@ -157,7 +158,7 @@ describe("longitudinal instrumentation", () => {
   });
 
   it("reports censoring-aware IPW support when censoring variables are supplied", () => {
-    const document = legacyExampleDocument("what-if-censoring-ipcw");
+    const document = legacyExampleFixture("what-if-censoring-ipcw");
     if (!document) throw new Error("missing censoring example");
 
     const comparison = compareLongitudinalGMethods(document, {
@@ -186,7 +187,7 @@ describe("kludge guard: censoring/selection never causes the outcome", () => {
   ];
   for (const probe of cases) {
     it(`${probe.id}: no censoring -> outcome edge`, () => {
-      const document = legacyExampleDocument(probe.id);
+      const document = legacyExampleFixture(probe.id);
       if (!document) throw new Error(`missing ${probe.id}`);
       for (const censoring of probe.censoring) {
         const edge = document.graph.edges.find((candidate) => candidate.source === censoring && candidate.target === probe.outcome);
@@ -196,7 +197,7 @@ describe("kludge guard: censoring/selection never causes the outcome", () => {
   }
 
   it("hazard-selection: Alive_1 is the deterministic complement of Death_1, Death_2 is absorbing", () => {
-    const document = legacyExampleDocument("what-if-hazard-selection");
+    const document = legacyExampleFixture("what-if-hazard-selection");
     if (!document) throw new Error("missing hazard-selection");
     // The old kludge used a -6.0 logit + a +3.1 Alive_1->Death_2 coefficient.
     const aliveEdge = document.graph.edges.find((e) => e.source === "Alive_1" && e.target === "Death_2");
