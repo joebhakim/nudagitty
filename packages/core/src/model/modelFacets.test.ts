@@ -5,8 +5,9 @@ import { documentFromDataFrameV3 } from "../data/import";
 import { parseCsvToDataFrame } from "../data/frame";
 import { hydrateModelDocument } from "./lifecycle";
 import { addReferenceDgp, applyModelFacetCommand, modelNodeFacets, recordedGeneratorDocument, referenceDgpSignature, setModelNodeMembership } from "./modelFacets";
-import { generateReferenceSample, regenerateReferenceObservations, useObservationDataset } from "../simulation/referenceDgp";
-import { compileGraphInference } from "../probabilistic/graphDocument";
+import { generateReferenceSample, generatorFromModel, regenerateReferenceObservations, useObservationDataset } from "../simulation/referenceDgp";
+import { bindInferenceRun, compileGraphInference } from "../probabilistic/graphDocument";
+import { runInference } from "../probabilistic/inference";
 import { observedAnalysisSample } from "../analysis/observedSample";
 
 describe("observations and independent model membership", () => {
@@ -48,6 +49,20 @@ describe("observations and independent model membership", () => {
     const restored = hydrateModelDocument(JSON.parse(JSON.stringify(noAnalystA)))!.document;
     expect(restored.analystNodeIds).toEqual(noAnalystA.analystNodeIds);
     expect(restored.referenceDgp).toEqual(noAnalystA.referenceDgp);
+  });
+
+  it("copies fitted values into a generator independently of its training table", () => {
+    const document = thermometersComparisonDocument();
+    const request = compileGraphInference(document, ["thermometer_A", "thermometer_B"]);
+    const { run } = runInference({ ...request, plan: { id: "generator-copy", method: "mle", seed: 1 } });
+    const bound = bindInferenceRun(document, run, request.selection, request.compatibilitySignature, "artifact:generator-copy");
+    if (!bound.ok) throw new Error(bound.conflict ?? "Could not bind the fit.");
+    const supplied = { ...bound.document, referenceDgp: generatorFromModel(bound.document) };
+    expect(supplied.referenceDgp.dgp.statisticalModel!.parameters.every(p => p.fixed !== undefined)).toBe(true);
+    const sampled = regenerateReferenceObservations(supplied, 20, 5);
+    const again = regenerateReferenceObservations(sampled, 20, 5);
+    expect(again.data.datasets[again.referenceDgp!.sample!.datasetId]!.data!.rows)
+      .toEqual(sampled.data.datasets[sampled.referenceDgp!.sample!.datasetId]!.data!.rows);
   });
 
   it("generation saves provenance and old tables; plots and fits use the same chosen rows", () => {

@@ -97,3 +97,29 @@
 .analysis-model-actions button { padding: .25rem .45rem; font-size: .78rem; }
 .analysis-ipw-normalization { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; font-size: .75rem; }
 .analysis-model-controls small { color: var(--text-muted); }
+/* Three independent facts: model membership on the outline, observations in grey. */
+.graph-canvas .membership-analyst .node-base, .graph-canvas .membership-both .node-base { stroke: var(--model-analyst); fill: #fff; stroke-width: 2.5px; }
+.graph-canvas .membership-dgp .node-base { stroke: var(--model-dgp); fill: #fff; stroke-width: 2.5px; }
+.graph-canvas .membership-data .node-base { stroke: #858b93; fill: #f6f7f8; }
+.node-membership { pointer-events: none; }
+.node-membership .membership-dgp { fill: none; stroke: var(--model-dgp); stroke-width: 2px; }
+.membership-observed { fill: #777e88; stroke: white; stroke-width: 1.5px; }
+.observation-key { color: #777e88; }
+.observation-attachment { display: grid; gap: 4px; padding: 7px 9px; border-left: 3px solid #90969e; background: #f6f7f8; font-size: 11px; color: #555e68; }
+.observation-attachment label { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 5px; }
+.observation-attachment select { width: 100%; min-width: 0; font-size: 11px; }
+.observation-attachment small { overflow-wrap: anywhere; }
+.model-membership { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.model-membership label { color: var(--model-color); }
+.model-membership input { accent-color: var(--model-color); }
+.observed-exploration { display: grid; gap: 8px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 12px; min-width: 0; flex-shrink: 0; }
+.exploration-axes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.observed-exploration label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.observed-exploration select { min-width: 0; width: 100%; font: 11px ui-monospace, monospace; }
+.observed-pair-summary { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11px; color: var(--muted); }
+.question-space-output-shell { overflow-y: auto; }
+.question-space-output-shell > .workspace-output-panel-group { min-height: 380px; }
+.model-comparison-editor button:disabled { opacity: .5; cursor: not-allowed; }
+
+.observed-exploration > summary { cursor: pointer; }
+.observed-exploration-body { display: grid; gap: 8px; padding-top: 8px; }

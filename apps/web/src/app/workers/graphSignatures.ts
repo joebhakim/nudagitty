@@ -39,7 +39,7 @@ export function graphOutputSignature(graph: GraphModel): string {
 export function modelComputationInputs(document: ModelDocument) {
   return [document.schemaVersion, document.id, document.title, graphOutputSignature(document.graph),
     document.data, document.dgp, document.scenario, document.analysis, document.materialization,
-    document.metadata, document.referenceDgp] as const;
+    document.metadata, document.referenceDgp, document.analystNodeIds] as const;
 }
 
 /** Retain projected roles/variables while displaying the current authored layout. */

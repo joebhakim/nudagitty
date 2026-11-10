@@ -168,3 +168,26 @@ and overlap diagnostics consume those models; none invents a private canvas fit.
 remain explicitly labeled; clipping and weight caps are absent. `fit/glm.ts` is the
 shared unpenalized GLM implementation. See [audit boundaries](estimator-audit.md) and
 [the independent four-model reference](doubly-robust-workshop.md).
+
+
+## Recorded observations and model membership
+
+`graph.nodes` is the shared variable registry and layout; `analystNodeIds` explicitly records
+analyst membership (older documents infer their existing membership). The analyst graph owns
+its edges. `referenceDgp.graph` owns independent generator variables and edges. Facet edits
+preserve the other specification, and removing a model member retains a variable with recorded
+columns. Shared label/layout changes are separate from each specification's variable semantics.
+
+An attachment names a recorded table column. If several tables supply a variable, the first
+attachment is the selected fitting table; `useObservationDataset` changes that ordering for the
+selected table's variables and invalidates affected active fits. Observed plots and the inference
+compiler use the same selection rule. Cross-table likelihoods cannot assume row pairing.
+`generatedFrom` on the dataset descriptor stores its seed, size, signature and immutable generator
+snapshot. Sampling creates a new table and preserves older tables and attachments. Generator edits
+never alter these descriptors. Known-generator benchmarks resolve through the selected table;
+a manually authored reference model alone is not provenance for arbitrary imported observations.
+
+The primary model editor applies to imports and comparison documents alike. Existing equation-only
+SEM forms retain their specialized controls until equivalent likelihood editing is implemented.
+The independent observation explorer reuses the adaptive XY renderer with actual aligned rows;
+its axes and table selection do not modify causal questions, model topology, or fitting attachments.

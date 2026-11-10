@@ -1,8 +1,8 @@
 import { ViewportPortal } from "@xyflow/react";
 import { useMemo } from "react";
-import { modelFacetDocument } from "@nudagitty/core";
+import { modelFacetDocument, modelNodeFacets } from "@nudagitty/core";
 import type { GraphNode, ModelDocument, ModelFacet } from "@nudagitty/core";
-import { modelSummary } from "./modelSummary";
+import { hasModelJunction, modelSummary } from "./modelSummary";
 import type { ModelPart } from "./ModelComparisonEditor";
 import type { Selection } from "../canvas/types";
 
@@ -13,13 +13,14 @@ export function ModelJunctions({ document, nodes, selection, onOpen }: {
   onOpen: (nodeId: string, facet: ModelFacet, part: ModelPart) => void;
 }) {
   const dgp = useMemo(() => modelFacetDocument(document, "dgp"), [document]);
+  const membership = useMemo(() => modelNodeFacets(document), [document]);
   const selectedId = selection?.kind === "node" ? selection.id : selection?.kind === "edge"
     ? [...document.graph.edges, ...dgp.graph.edges].find(e => e.id === selection.id)?.target : null;
   // Only placement follows the pointer. Parameter summaries belong to the model revision.
   const targets = useMemo(() => [...new Set([...document.graph.edges, ...dgp.graph.edges]
-    .filter(e => e.kind === "directed").map(e => e.target))].map(id => ({ id,
-      summaries: (["dgp", "analyst"] as const).map(facet => ({ facet, summary: modelSummary(facet === "dgp" ? dgp : document, id) }))
-    })), [document, dgp]);
+    .filter(e => e.kind === "directed" && document.dgp.edgeRealizations[e.id]?.kind !== "source_relation" && hasModelJunction(document, e.target)).map(e => e.target))].map(id => ({ id,
+      summaries: (["dgp", "analyst"] as const).filter(facet => membership[id]?.[facet]).map(facet => ({ facet, summary: modelSummary(facet === "dgp" ? dgp : document, id) }))
+    })), [document, dgp, membership]);
   return <ViewportPortal>
     {targets.map(({ id, summaries }) => {
       const node = nodes.get(id);
@@ -29,7 +30,7 @@ export function ModelJunctions({ document, nodes, selection, onOpen }: {
       return <div key={id} className={`model-junction nodrag nopan${selected ? " expanded" : ""}`} style={{ left: point.x, top: point.y }}
         onPointerDown={event => event.stopPropagation()}>
         <svg className="junction-connector" width="30" height="48" viewBox="0 0 30 48" aria-hidden="true">
-          <path className="facet-analyst-stroke" d="M15 5V38" /><path className="facet-dgp-stroke" d="M15 5V38" strokeDasharray="5 5" />
+          {membership[id]?.analyst && <path className="facet-analyst-stroke" d="M15 5V38" />}{membership[id]?.dgp && <path className="facet-dgp-stroke" d="M15 5V38" strokeDasharray={membership[id]?.analyst ? "5 5" : undefined} />}
           <path className="junction-neutral-arrow" d="M11 33 L15 40 L19 33" />
         </svg>
         <div className="junction-port" aria-label={`Input junction for ${id}`}>

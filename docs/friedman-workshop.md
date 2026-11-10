@@ -11,7 +11,7 @@ model for the workshop; the regression benchmark itself establishes no real-worl
 The sample has 500 paired rows, seed 1991, using the core probabilistic PRNG (Mulberry32
 with Box–Muller Normal draws). This is not NumPy's/scikit-learn's random stream. All
 values are retained at JavaScript double precision. Editing a specification never
-changes the observations. Only **Generate observations** replaces this sample.
+changes the observations. Only **Generate observations** creates and selects a new recorded table; earlier tables remain available.
 
 ## Numerical references
 

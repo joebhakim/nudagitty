@@ -136,6 +136,7 @@ export function GraphInferencePanel(props: {
           {latents.length > 0 && <><dt>Latent</dt><dd>{latents.map(variable => variable.label ?? variable.id).join(", ")}</dd></>}
           <dt>Law{model.variables.filter(variable => variable.distribution).length > 1 ? "s" : ""}</dt>
           <dd>{model.variables.filter(variable => variable.distribution).map(variable => `${variable.label ?? variable.id}: ${variable.distribution!.family.replaceAll("_", " ")}`).join("; ")}</dd>
+          <dt>Recorded table</dt><dd>{props.document.data.datasets[model.defaultDatasetId ?? ""]?.name ?? model.defaultDatasetId}</dd>
           <dt>Data</dt><dd>{compilation.value.selection.includedRows.toLocaleString()} rows · {compilation.value.selection.excludedRows.toLocaleString()} excluded</dd>
           <dt>Estimate</dt><dd>{model.parameters.filter(parameter => parameter.fixed === undefined).map(parameter => parameter.label ?? parameter.id).join(", ") || "All parameters fixed"}</dd>
         </dl> : (!measurement || hasLaws) && <p className="run-error" role="alert"><TriangleAlert size={15} />{hasLaws ? compilation.error : "Choose a probability law in the variable editor before fitting."}</p>}

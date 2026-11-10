@@ -19,9 +19,10 @@ export function ModelComparisonResults({ document, nodeId, onFit }: {
   const plotStride = Math.max(1, Math.ceil(report.values.length / 1500));
   const plotted = report.values.filter((_, index) => index % plotStride === 0);
   const coord = (v: number) => 24 + (v - low) / (high - low || 1) * 192;
-  const sample = document.referenceDgp?.sample;
+  const attachment = document.data.attachments.find(a => a.nodeId === target);
+  const sample = attachment ? document.data.datasets[attachment.datasetId]?.generatedFrom : undefined;
   return <section className="model-comparison-results" aria-label="Generator and analyst results">
-    <div className="comparison-result-heading"><h3>Predicting <code>{target}</code></h3>{analyst?.factor.form && <button type="button" className="facet-analyst" onClick={() => onFit(target)}>{report.models.analyst.reason ? "Fit model…" : "Refit…"}</button>}</div>
+    <div className="comparison-result-heading"><h3>Predicting <code>{target}</code></h3>{analyst?.factor.form && <button type="button" className="facet-analyst" disabled={!report.rows} title={!report.rows ? "Record observations before fitting." : undefined} onClick={() => onFit(target)}>{report.models.analyst.reason ? "Fit model…" : "Refit…"}</button>}</div>
     <p className="comparison-row-count">{report.rows.toLocaleString()} paired observed rows · in-sample{report.excludedRows ? ` · ${report.excludedRows} incomplete rows excluded` : ""}</p>
     <table className="model-metric-table"><thead><tr><th>Measure</th><th className="facet-dgp">Generator</th><th className="facet-analyst">Analyst</th></tr></thead>
       <tbody>{([
@@ -30,7 +31,7 @@ export function ModelComparisonResults({ document, nodeId, onFit }: {
     </table>
     {report.models.analyst.reason && <p className="comparison-next-step facet-analyst">{report.models.analyst.reason}</p>}
     {report.models.dgp.reason && <p className="facet-dgp">{report.models.dgp.reason}</p>}
-    {sample && sample.signature !== referenceDgpSignature(document.referenceDgp!) && <p className="comparison-sample-note">The recorded sample predates the current generator edits.</p>}
+    {sample && document.referenceDgp && sample.signature !== referenceDgpSignature(document.referenceDgp!) && <p className="comparison-sample-note">The recorded sample predates the current generator edits.</p>}
     <details className="comparison-specifications" open><summary>Conditional models</summary>
       {([{ facet: "dgp", summary: generator, title: "Generator" }, { facet: "analyst", summary: analyst, title: "Analyst" }] as const).map(({ facet, summary, title }) => <div className={`comparison-equation facet-${facet}`} key={facet}>
         <strong>{title}</strong><span>{summary ? `${summary.family} · ${summary.link} · ${summary.noise}` : "Not specified"}</span>

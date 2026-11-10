@@ -87,7 +87,7 @@ export function recordedGeneratorDocument(document: ModelDocument, nodeId: strin
 export function setModelNodeMembership(document: ModelDocument, facet: ModelFacet, nodeId: string, included: boolean): ModelDocument {
   const node = document.graph.nodes.find(n => n.id === nodeId);
   if (!node) throw new Error(`Unknown variable ${nodeId}.`);
-  if (facet === "analyst" && included) return { ...document, analystNodeIds: [...new Set([...analystNodes(document), nodeId])] };
+  if (facet === "analyst" && included) return { ...document, analystNodeIds: [...new Set([...analystNodes(document), nodeId])], updatedAt: new Date().toISOString() };
   const base = facet === "dgp" ? addReferenceDgp(document) : document;
   const view = modelFacetDocument(base, facet);
   const graph = { ...view.graph,
@@ -99,7 +99,7 @@ export function setModelNodeMembership(document: ModelDocument, facet: ModelFace
     const edited = structuredClone(result.document);
     edited.scenario.valueSources ??= {};
     if (!view.graph.nodes.some(n => n.id === nodeId)) edited.scenario.valueSources[nodeId] = { kind: "unassigned" };
-    return { ...base, referenceDgp: { ...captureDgp(edited), sample: base.referenceDgp?.sample } };
+    return { ...base, referenceDgp: { ...captureDgp(edited), sample: base.referenceDgp?.sample }, updatedAt: edited.updatedAt };
   }
   const result = applyModelFacetCommand(base, facet, { kind: "replace_graph", graph });
   if (!result.ok) throw new Error(result.conflict.message);
@@ -139,7 +139,7 @@ export function applyModelFacetCommand(document: ModelDocument, facet: ModelFace
       next.scenario.valueSources ??= {};
       next.scenario.valueSources[n.id] = { kind: "unassigned" };
     }
-    return { ...result, document: { ...next, analystNodeIds: [...members], referenceDgp: reference } };
+    return { ...result, document: { ...next, analystNodeIds: [...members], referenceDgp: reference, updatedAt: result.document.updatedAt } };
   }
   const next = result.document;
   for (const id of removed) members.delete(id);

@@ -43,6 +43,7 @@ import { reconcileScatterPair, scatterPairOptions } from "../question/pairs";
 
 export function ScatterplotPanel(props: {
   graph: GraphModel;
+  exploratory?: boolean;
   analysis?: AnalysisIntent;
   plan?: AnalysisPlan;
   simulation: SimulationResult;
@@ -57,7 +58,7 @@ export function ScatterplotPanel(props: {
   onSelectNode: (id: string) => void;
 }) {
   const nodes = [...props.graph.nodes].sort((a, b) => a.id.localeCompare(b.id));
-  const pair = reconcileScatterPair(props.graph, props.pair, props.analysis);
+  const pair = props.exploratory ? props.pair : reconcileScatterPair(props.graph, props.pair, props.analysis);
   // User-tunable point opacity (persisted) — replaces the auto/adaptive alpha. Lets the user dial in
   // overplotting for their own data instead of guessing a heuristic.
   const [pointAlpha, setPointAlpha] = useState<number>(() => {
@@ -153,7 +154,7 @@ export function ScatterplotPanel(props: {
 
   // No causal question yet (no exposure AND outcome marked): show an empty prompt rather than plotting
   // an arbitrary guessed pair — which, for a fresh import, was the latent resample source vs a covariate.
-  if (!hasRolePairOptions) {
+  if (!props.exploratory && !hasRolePairOptions) {
     return (
       <div className={demoVariant ? "scatterplot-panel demo-scatterplot scatter-empty" : "scatterplot-panel scatter-empty"} aria-busy={resultPendingActive(props.pending)}>
         <p className="scatter-empty-title">Mark an exposure and an outcome</p>

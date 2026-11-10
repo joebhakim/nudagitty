@@ -113,6 +113,7 @@ export type PointerScreenPoint = { clientX: number; clientY: number };
 export type EdgeGeometry = { path: string; control: Point; label: Point; start: Point; end: Point; curved: boolean };
 
 export type FlowGraphNodeData = Record<string, unknown> & {
+  modelFacets?: { dgp: boolean; analyst: boolean; observed: boolean };
   distribution?: import("@nudagitty/core").NodeDistributionView;
   datasetReference?: DatasetReference;
   onOpenDataset?: (datasetId: string, column: string) => void;

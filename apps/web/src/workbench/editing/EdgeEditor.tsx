@@ -29,6 +29,7 @@ import { StatisticalRelationEditor } from "./StatisticalModelEditor";
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
 
 export function EdgeEditor(props: {
+  supplemental?: boolean;
   edge: GraphEdge;
   document: LegacyGraphDocument;
   intent: ModelDocument;
@@ -132,7 +133,7 @@ export function EdgeEditor(props: {
           ? `Also assumes that changing ${sourceLabel} can change ${targetLabel}.`
           : `${targetLabel}’s model depends on ${sourceLabel}.`}</p>}
         {semantics.statistical ? <>
-          {showFactor ? <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} onFit={props.onFitModel}
+          {showFactor ? props.supplemental ? null : <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} onFit={props.onFitModel}
             onAdd={props.onAddStatisticalFactor} onRelationSemantics={props.onRelationSemantics} onDeleteEdge={props.onDelete} />
           : imposed ? <>
             <details className="sem-row">

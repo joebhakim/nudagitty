@@ -7,74 +7,39 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
-**Thermometer workflows — design before further model harmonization (2026-11-10).**
-Develop the two existing entry points together: import just the paired thermometer A/B data,
-and open the thermometer model with its proposed latent temperature and attached observations.
-These are starting documents in the same workspace, not separate user modes. The following
-are accumulated work items; the color/editor proposal remains a design decision, not an approved implementation.
+**Thermometer workflows — implemented 2026-11-10.**
+The three starting points now share the same primary editor: imported A/B columns, the latent
+measurement scaffold, and the supplied generator/analyst example. See the updated
+[walkthrough](docs/two-thermometers-workshop.md).
 
-- [x] Add **Two thermometers — generator vs analyst** as a separate menu example using the newer
-  editor. It preserves the original 160 readings, supplies the known reference generator, and starts
-  the calibrated analyst model with four unestimated parameters. Fitting either reading opens the
-  joint measurement fit. The data-only import and original latent-model workshop remain available.
-  Latent-input prediction comparisons are still explicitly unavailable; parameter estimates, population
-  curves and inferred temperatures use the existing measurement-model inference path.
-- [ ] **Adaptive XY plot independent of causal roles.** Allow choosing variables that are neither
-  exposure nor outcome, without drawing an arrow, fitting a law, or assigning roles. Preserve the
-  existing adaptation to continuous/discrete variable types; do not introduce a separate scatterplot.
-  Keep exploratory axis selection independent of the causal question and adjustment plan, including
-  when a document already has exposure/outcome candidates. Compare actual aligned observations,
-  report available paired rows, and do not silently substitute simulated values for missing observations.
-  Dogfood A versus B directly after import, and switching exploratory axes in an existing causal analysis.
-  Current coupling is in `workbench/results/question/pairs.ts` and the focused-question wiring in `App.tsx`.
-- [ ] **Consistent node/model editing across both entry points.** Thermometer A currently exposes
-  the older `source: Observed rows · attached column` control. `App.tsx` selects the newer
-  `ModelComparisonEditor` only when `referenceDgp` exists. Inventory and reconcile these controls
-  without requiring a second specification just to get the newer editor; consider retiring the old
-  editor entirely once its capabilities are covered. Keep observed attachments,
-  specified/fitted laws, and generation/resampling choices distinguishable; fitting must not erase data.
-- [ ] **New unobserved/latent variable walkthrough.** Add V to the imported A/B data, mark it latent,
-  connect V to both thermometers, specify its measurement model, and attempt inference. Preserve
-  partial specification: no attached column does not supply a probability law, and a chosen law does
-  not supply inferred row-level values. Data-backed node creation currently sets its value source to
-  `unassigned`. Decide whether visible, editable working defaults would improve this; distinguish a
-  default law or optimizer start from fixed assumptions, fitted parameters and inferred values rather
-  than forbidding useful defaults. Also check the supplied
-  latent-temperature example, so new and imported model fragments use consistent controls and states.
-- [ ] **Evaluate grey observations alongside generator and analyst colors, including nodes.** Grey
-  would mean recorded values in an attached dataset, whether imported or sampled from a generator;
-  provenance distinguishes their origins. Generator/analyst colors indicate membership in those
-  specifications. These memberships can coexist on a variable, not three mutually exclusive modes.
-  Show an analyst-only latent even when absent from both generator and data, a generator-only latent,
-  observed variables shared by both models, and observed columns unused by either. Node identity is
-  currently shared and graph edits synchronize nodes across both; shared identity must not force
-  membership or require a law in the other specification. Candidate display remains to be designed.
-- [ ] **Make the fitting dataset explicit and unify imported/generated observations.** Fit the chosen
-  analyst specification to a named dataset/version with a visible row scope. **Agreed rule: fitting
-  accepts recorded data only, never a DGP.** With no fitting data, Fit is unavailable; it does not
-  redirect to generation. Generate observations is a separate action (explicit row count and seed);
-  sampling creates the grey dataset, which can then be selected for Fit.
-  Do not sample implicitly inside Fit or add a direct population/DGP fitting path. Refit reuses those
-  rows unless regeneration is requested. Multiple datasets require an explicit target and alignment.
-  Prediction draws or inferred latent values must not silently become observations used for fitting.
-  Known-generator calculations and benchmarks remain possible as evaluations, separate from fitting.
-- [ ] **Restrict the known-DGP claim to recorded generation provenance.** Ordinary CSV imports have
-  observations and optional analyst specifications; an authored model, fixed parameters or a fit do
-  not establish their generating process. Revised proposal: do not offer a known-DGP assignment for
-  arbitrary imported rows. Analyst models may still be generative and may be manually specified rather
-  than fitted. Sampling from one creates a new dataset with that model version as its known generator;
-  it does not retroactively make the model the source of its training data. Reopening a saved generated
-  dataset with its generator provenance should preserve the relationship. Model/sample lineage belongs
-  to the particular dataset, not an unconditional truth claim about every table in the workspace.
-  Generated samples already store dataset ID, generator signature, seed and row count; make this
-  relationship legible and retain it when the generator changes without regenerating the rows.
-  Table replay/resampling is an empirical generator option, preserving joint rows; it does not supply
-  causal intervention mechanisms. Use these relationships to replace the ambiguous per-node source
-  choice without losing explicit simulation and resampling controls.
-- [ ] **Extend the paired-data dogfood beyond fitting.** Start with inspection/association, then
-  agreement via paired B minus A, conditional prediction B given A without a fitted A marginal, and
-  finally the latent measurement model. Keep these questions distinct; agreement and association do
-  not themselves require an exposure/outcome designation or a causal model.
+- [x] Adaptive observation XY plot with independent axes, actual aligned rows, paired counts,
+  Pearson correlation and mean Y − X. It reuses the continuous/discrete plot and leaves causal
+  roles and adjustment unchanged. No simulation fallback.
+- [x] Shared compact model editor without requiring a reference DGP. Observations have their own
+  attachment/table display; the old per-node data-versus-model source selector is absent.
+  Existing equation-only SEMs and specialized scenario/constraint controls remain available;
+  unsupported likelihood conversions refuse explicitly.
+- [x] Independent generator/analyst variable and arrow membership, including latent variables.
+  Grey marks recorded observations, blue analyst membership and amber generator membership.
+  Adding V does not create data, a law, inferred values, or a member of the other specification.
+  Removing membership preserves attached rows and the other specification.
+- [x] Fits use recorded data only. The target table and included/excluded rows are named in the
+  fit dialog; no-data Fit is disabled. Imported and generated tables use the same compiler and
+  attachment selection. Conditional fitting needs observed parent inputs, not fitted parent marginals.
+- [x] Explicit generation saves a new table with seed, row count and an immutable generator snapshot.
+  Earlier tables remain selectable, and model edits never regenerate rows. Switching the fitting
+  table clears affected active fits. Save/reload retains model membership and table provenance.
+- [x] A manually supplied generator is allowed without claiming it produced imported data.
+  Known-generator benchmarks follow the recorded table's generator snapshot, even after generator
+  edits. Existing copula and empirical replay controls remain available in the DGP module;
+  comparison generation still refuses those unsupported mechanisms.
+- [x] Dogfood fresh-import association/agreement and B given A, explicit measurement assumptions,
+  the calibrated joint latent fit, and adding an analyst-only V beside a supplied generator.
+
+Remaining extensions: arbitrary latent-input prediction comparisons, posterior-draw prediction
+comparisons, categorical-outcome XY views beyond the existing binary adaptation, and retiring the
+remaining specialized equation controls once the common likelihood editor implements those forms.
+No additional mode, implicit population fitting, or automatic generator assertion is planned.
 
 **Compatibility cleanup (2026-11-10):** shared the three named-dataset resolver implementations,
 removed the export-only `compatibility/fitDgp.ts` facade while retaining its public exports, and

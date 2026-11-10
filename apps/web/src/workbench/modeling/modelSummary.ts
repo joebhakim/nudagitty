@@ -40,3 +40,10 @@ export function modelEdgeLabel(document: ModelDocument, edgeId: string): string 
   if (term) return `${term.coefficientParameterIds.map(id => point[id] ? Number(point[id]![0]!.toPrecision(3)) : "?").join(", ")}${term.basis.kind === "square" ? " · x²" : term.basis.kind === "quadratic" ? " · x,x²" : ""}`;
   return joint ? "joint ↳" : "?";
 }
+
+/** Legacy equation-only models keep their existing SEM geometry and controls. */
+export function hasModelJunction(document: ModelDocument, nodeId: string): boolean {
+  return Boolean(document.referenceDgp || Object.values(document.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === nodeId) ||
+    ["unassigned", "preserve_rows", "resample_rows"].includes(document.scenario.valueSources?.[nodeId]?.kind ?? "") ||
+    document.dgp.nodeSources[nodeId]?.kind === "empirical");
+}

@@ -271,6 +271,7 @@ export function conditionAllowsValue(condition: SimulationSelectionCondition, va
 }
 
 export function SelectionEditor(props: {
+  supplemental?: boolean;
   mode: WorkbenchMode;
   node?: GraphNode;
   edge?: GraphEdge;
@@ -308,8 +309,8 @@ export function SelectionEditor(props: {
   onStatisticalModel: (model: StatisticalModelIntent) => void;
   onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
 }) {
-  if (props.mode === "basic") return <BasicSelectionEditor {...props} />;
-  if (props.node) return <VariableEditor
+  if (!props.supplemental && props.mode === "basic") return <BasicSelectionEditor {...props} />;
+  if (props.node) return <VariableEditor supplemental={props.supplemental}
     node={props.node}
     simulation={props.simulation}
     derived={props.derived}
@@ -340,7 +341,7 @@ export function SelectionEditor(props: {
     onRelationSemantics={props.onRelationSemantics}
     onDeleteEdge={props.onDeleteEdge}
   />;
-  if (props.edge) return <EdgeEditor
+  if (props.edge) return <details><summary>Equation and scenario settings</summary><EdgeEditor supplemental={props.supplemental}
     edge={props.edge}
     simulation={props.simulation}
     document={props.document}
@@ -357,7 +358,7 @@ export function SelectionEditor(props: {
     onRelationSemantics={props.onRelationSemantics}
     onFitModel={props.onFitModel}
     onAddStatisticalFactor={props.onAddStatisticalFactor}
-  />;
+  /></details>;
   return (
     <div className="selection-empty-state">
       <p>Select a node or edge for editing.</p>
@@ -557,6 +558,7 @@ function ResidualCheck({ d }: { d: ResidualDiagnostic }) {
 }
 
 export function VariableEditor(props: {
+  supplemental?: boolean;
   onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
   onDeleteEdge: (edgeId: string) => void;
   node: GraphNode;
@@ -731,7 +733,7 @@ export function VariableEditor(props: {
     );
     return (
       <div className="selection-editor-block generation-block">
-        {!compact && !distributionSource && (marginal.factor || !generates) && <div ref={probabilityLawRef}><GraphFactorEditor
+        {!props.supplemental && !compact && !distributionSource && (marginal.factor || !generates) && <div ref={probabilityLawRef}><GraphFactorEditor
           document={props.intent}
           node={node}
           defaultMean={state?.empirical.mean ?? undefined}
@@ -741,7 +743,7 @@ export function VariableEditor(props: {
           onRelationSemantics={props.onRelationSemantics}
           onDeleteEdge={props.onDeleteEdge}
         /></div>}
-        {!compact && !distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
+        {!props.supplemental && !compact && !distributionSource && !factorSource && !scenarioRowSource && (isData || generationMode === "copula") && (
           <label className="generation-source compact-source-row">
             <span>source</span>
             <select aria-label={`${node.id} generation source`} value={generationMode === "empirical" ? "empirical" : generationMode === "copula" ? "copula" : "equation"}
@@ -828,15 +830,15 @@ export function VariableEditor(props: {
 
   return (
     <div className="selection-editor" aria-label={`Variable ${node.id}`}>
-      <div className="selection-editor-header">
+      {!props.supplemental && <div className="selection-editor-header">
         <div>
           <span>Variable</span>
           <strong className="connection-title"><NodeName>{node.id}</NodeName></strong>
         </div>
-      </div>
+      </div>}
 
       <div className="selection-editor-body">
-        {compact && <MarginalModelEditor key={`${props.intent.id}:${node.id}`} document={props.intent} nodeId={node.id} />}
+        {!props.supplemental && compact && <MarginalModelEditor key={`${props.intent.id}:${node.id}`} document={props.intent} nodeId={node.id} />}
         <FamilyGuardrail
           document={props.document}
           nodeId={node.id}
@@ -845,7 +847,7 @@ export function VariableEditor(props: {
           onAddIndicator={props.onAddIndicator}
           onAddDummies={props.onAddDummies}
         />
-        {!compact && renderGeneration()}
+        {(props.supplemental ? equationActive && !marginal.factor : !compact) && renderGeneration()}
         {props.distribution && <details className="output-box editor-section node-data-details">
           <summary><strong>Data and histogram</strong></summary>
           <NodeDistributionDetails view={props.distribution} variable={variable} />
@@ -864,8 +866,8 @@ export function VariableEditor(props: {
         <details className="output-box editor-section node-scenario-section">
           <summary><strong>Simulation</strong></summary>
           <div className="editor-section-body">
-            {marginal.factor ? <FactorSimulationControls document={props.intent} nodeId={node.id}
-              onCommit={document => useWorkbenchStore.getState().commit(document)} /> : compact && compactSourceControl}
+            {marginal.factor ? <FactorSimulationControls hideSource={props.supplemental} document={props.intent} nodeId={node.id}
+              onCommit={document => useWorkbenchStore.getState().commit(document)} /> : !props.supplemental && compact && compactSourceControl}
             <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
             <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
           </div>

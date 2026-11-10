@@ -24,6 +24,18 @@ export function suppliedModelParameters(document: ModelDocument): Record<string,
   return point;
 }
 
+/** A supplied generator owns numerical values independently of the model's training attachments. */
+export function generatorFromModel(document: ModelDocument) {
+  const reference = captureDgp(document);
+  const point = suppliedModelParameters(document);
+  if (reference.dgp.statisticalModel) reference.dgp.statisticalModel.parameters = reference.dgp.statisticalModel.parameters.map(p =>
+    point[p.id] ? { ...p, fixed: p.size ? point[p.id] : point[p.id]![0] } : p);
+  reference.scenario.runBindings = [];
+  reference.scenario.valueSources = Object.fromEntries(Object.values(reference.dgp.statisticalModel?.factors ?? {}).map(f =>
+    [f.nodeId, { kind: "statistical_model" as const, factorId: f.id }]));
+  return reference;
+}
+
 export function generateReferenceSample(document: ModelDocument, rows: number, seed: number): CovariateDataset {
   if (!document.referenceDgp) throw new Error("No generator has been supplied.");
   if (!Number.isInteger(rows) || rows < 1 || rows > 100_000) throw new Error("Choose between 1 and 100,000 rows.");

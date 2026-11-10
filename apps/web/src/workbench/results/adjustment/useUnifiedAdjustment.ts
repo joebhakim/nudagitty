@@ -1,5 +1,5 @@
 import type { AnalysisIntent, ExampleModel, GraphModel, LegacyGraphDocument, LongitudinalCohort, ModelDocument } from "@nudagitty/core";
-import { modelFacetDocument, canvasEstimationModels, analysisPlanForQuestion, analyzeAdjustment, deriveAdjustmentSpecFromPlan, normalizeVariableModel } from "@nudagitty/core";
+import { recordedGeneratorDocument, canvasEstimationModels, analysisPlanForQuestion, analyzeAdjustment, deriveAdjustmentSpecFromPlan, normalizeVariableModel } from "@nudagitty/core";
 import { useCallback, useMemo } from "react";
 import type { buildSimulationDerivedCache } from "../../../shared/simulation/scatterStats";
 import { pairDerivedSummary } from "../../../shared/simulation/scatterStats";
@@ -38,7 +38,8 @@ export function useUnifiedAdjustment(
     const treatmentNode = computationDocument.graph.nodes.find((node) => node.id === (spec.treatments[0] ?? pair.x));
     if (treatmentNode && normalizeVariableModel(treatmentNode.variable).valueType !== "binary") return null;
     if (plan.modelSource === "canvas" && modelDocument) spec.models = canvasEstimationModels(modelDocument, spec.treatments, spec.outcome);
-    if (modelDocument?.referenceDgp) spec.benchmarkModels = canvasEstimationModels(modelFacetDocument(modelDocument, "dgp"), spec.treatments, spec.outcome);
+    const recordedGenerator = modelDocument ? recordedGeneratorDocument(modelDocument, spec.outcome) : null;
+    if (recordedGenerator) spec.benchmarkModels = canvasEstimationModels(recordedGenerator, spec.treatments, spec.outcome);
     const comparison = analyzeAdjustment(computationDocument, spec, observedCohort);
     if (!comparison) return null;
     const outcomeNode = computationDocument.graph.nodes.find((node) => node.id === spec.outcome);

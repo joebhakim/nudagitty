@@ -368,6 +368,7 @@ export function GraphFactorEditor(props: {
   onAdd?: (nodeId: string) => void;
   selectedEdgeId?: string;
   viewKey?: string;
+  fitDisabledReason?: string;
   onFit?: () => void;
   onRelationSemantics?: (edgeId: string, statistical: boolean, causal: boolean) => void;
   onDeleteEdge?: (edgeId: string) => void;
@@ -432,8 +433,8 @@ export function GraphFactorEditor(props: {
       onChange={props.onChange} familyControl={familyControl} />
     {!factor.form && <p className="muted">Custom expression. Edit it in Fit model → Settings.</p>}
     {missingRelation && factor.form?.kind === "linear_response" && <button type="button" onClick={() => props.onChange(addStatisticalRelation(model, missingRelation))}>Add contribution from {displayNodeName(missingRelation.source)}</button>}
-    {props.onFit && props.document.data.attachments.some(attachment => attachment.nodeId === props.node.id) &&
-      <button type="button" className="generation-fit" onClick={props.onFit}>Fit {label}…</button>}
+    {props.onFit && <><button type="button" className="generation-fit" disabled={Boolean(props.fitDisabledReason)} title={props.fitDisabledReason} onClick={props.onFit}>Fit {label}…</button>
+      {props.fitDisabledReason && <small>{props.fitDisabledReason}</small>}</>}
   </div>;
 }
 

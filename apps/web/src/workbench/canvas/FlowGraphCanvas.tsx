@@ -21,7 +21,7 @@ import type {
   NodeChange,
   NodeProps as FlowNodeProps
 } from "@xyflow/react";
-import { candidateInstruments, createNode, normalizeEdgeMechanism, normalizeVariableModel, modelEdgeFacets, modelFacetDocument } from "@nudagitty/core";
+import { candidateInstruments, createNode, normalizeEdgeMechanism, normalizeVariableModel, modelEdgeFacets, modelNodeFacets, modelFacetDocument } from "@nudagitty/core";
 import type { EdgeMechanism, EdgeMechanismKind, GraphEdge, GraphNode } from "@nudagitty/core";
 import { clamp, formatSignedValue, formatValue } from "../../shared/formatting";
 import { FLOW_NODE_CENTER_X, FLOW_NODE_CENTER_Y, FLOW_NODE_HEIGHT, FLOW_NODE_WIDTH, NODE_DISTRIBUTION_PLOT_HEIGHT, NODE_DISTRIBUTION_PLOT_WIDTH, NODE_DISTRIBUTION_PLOT_X, NODE_DISTRIBUTION_PLOT_Y, PENTAGON_POINTS } from "./constants";
@@ -47,7 +47,7 @@ import { MultiSelectBar } from "./MultiSelectBar";
 import { GraphLegend } from "./GraphLegend";
 import { ModelFacetControls } from "../modeling/ModelFacetControls";
 import { ModelJunctions, modelJunctionPoint } from "../modeling/ModelJunctions";
-import { modelEdgeLabel } from "../modeling/modelSummary";
+import { hasModelJunction, modelEdgeLabel } from "../modeling/modelSummary";
 
 const FLOW_NODE_TYPES = { graphNode: FlowGraphNode, copulaCloud: FlowCopulaCloudNode };
 const FLOW_EDGE_TYPES = { graphEdge: FlowGraphEdge };
@@ -97,6 +97,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   const nodesById = useMemo(() => new Map(props.graph.nodes.map((node) => [node.id, node])), [props.graph.nodes]);
   const denseEdges = props.graph.edges.length > 7;
   const modelFacets = useMemo(() => props.comparison ? modelEdgeFacets(props.comparison.document) : undefined, [props.comparison?.document]);
+  const nodeFacets = useMemo(() => props.comparison ? modelNodeFacets(props.comparison.document) : undefined, [props.comparison?.document]);
   const generator = useMemo(() => props.comparison ? modelFacetDocument(props.comparison.document, "dgp") : undefined, [props.comparison?.document]);
   const viewportSignature = useMemo(() => graphViewportSignature(props.graph), [props.graph]);
   // Structural "this could be an IV!" hint — advisory; never assigns the role.
@@ -149,6 +150,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       ],
       data: {
         node,
+        modelFacets: nodeFacets?.[node.id],
         selected,
         edgeSource: props.edgeSource === node.id,
         ancestor: props.ancestorIds.has(node.id),
@@ -157,7 +159,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         datasetReference: props.datasetReferences?.[node.id],
         onOpenDataset: props.onOpenDataset,
         candidateInstrument: candidateInstrumentIds.has(node.id),
-        showNoise: props.showNoiseNodes && !props.comparison,
+        showNoise: props.showNoiseNodes && (!props.comparison || !hasModelJunction(props.comparison.document, node.id)),
         showProvenance: props.showProvenance,
         provenance: props.nodeProvenanceById.get(node.id) ?? "authored",
         noiseVerdict: props.residualVerdicts.get(node.id),
@@ -169,7 +171,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [props.comparison, props.distributions, props.datasetReferences, props.onOpenDataset, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
+  }), [nodeFacets, props.comparison, props.distributions, props.datasetReferences, props.onOpenDataset, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -251,7 +253,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     const geometry = source && target ? edgeGeometry(edge, source, target, width, props.graph.edges, liveNodesById) : {
       path: "M0 0L0 0", control: { x: 0, y: 0 }, label: { x: 0, y: 0 }, start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, curved: false
     };
-    if (modelFacets && target && edge.kind === "directed") {
+    const edgeFacets = props.comparison && hasModelJunction(props.comparison.document, edge.target) ? modelFacets?.[edge.id] : undefined;
+    if (edgeFacets && target && edge.kind === "directed") {
       geometry.end = modelJunctionPoint(target);
       geometry.curved = true;
       geometry.path = `M${geometry.start.x} ${geometry.start.y} Q${geometry.control.x} ${geometry.control.y} ${geometry.end.x} ${geometry.end.y}`;
@@ -266,8 +269,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       target: edge.target,
       selected: props.selection?.kind === "edge" && props.selection.id === edge.id,
       data: {
-        modelFacets: modelFacets?.[edge.id],
-        modelLabels: generator && props.comparison ? { dgp: modelEdgeLabel(generator, edge.id), analyst: modelEdgeLabel(props.comparison.document, edge.id) } : undefined,
+        modelFacets: edgeFacets,
+        modelLabels: edgeFacets && generator && props.comparison ? { dgp: modelEdgeLabel(generator, edge.id), analyst: modelEdgeLabel(props.comparison.document, edge.id) } : undefined,
         edge,
         source: source ?? createNode(edge.source, { x: 0, y: 0 }),
         target: target ?? createNode(edge.target, { x: 0, y: 0 }),
@@ -405,7 +408,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   return (
     <section className="canvas-shell flow-canvas-shell" aria-label="Graph editor">
       <div className="canvas-distribution-controls">
-        {props.comparison && <><ModelFacetControls value={props.comparison.facet} onChange={props.comparison.onFacet} /><span className="shared-model-key"><i />Both topologies</span></>}
+        {props.comparison && <><ModelFacetControls hasGenerator={Boolean(props.comparison.document.referenceDgp)} value={props.comparison.facet} onChange={props.comparison.onFacet} /><span className="shared-model-key">{props.comparison.document.referenceDgp && <><i />Both models · </>}<span className="observation-key">● Observations</span></span></>}
         <label>Model<select aria-label="Model distribution context" value={props.distributionContext} onChange={e => props.onDistributionContext(e.target.value as GraphCanvasProps["distributionContext"])}>
           <option value="reference">Reference inputs</option><option value="scenario">Current scenario</option>
         </select></label>
@@ -455,7 +458,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
           {props.mode !== "basic" && <Controls className="canvas-zoom-controls react-flow-controls" showInteractive={false} />}
           <FlowCopulaCloudLinks layout={cloudLayout} nodesById={liveNodesById} />
           <FlowGraphArrowLayer edges={computedEdges} />
-          {props.comparison && <ModelJunctions document={props.comparison.document} nodes={liveNodesById} selection={props.selection} onOpen={props.comparison.onOpen} />}
+          {props.comparison && <ModelJunctions document={props.comparison.document} nodes={liveNodesById} selection={props.tool === "select" ? props.selection : null} onOpen={props.comparison.onOpen} />}
           <FlowModulationLayer modulations={props.modulations} edges={computedEdges} nodesById={liveNodesById} />
           <FlowCopulaLayer couplings={props.copulaCouplings} nodesById={liveNodesById} onEdit={props.onOpenJointLab} onSelect={props.onSelectCoupling} selectedId={props.selection?.kind === "coupling" ? props.selection.id : null} interactive={props.tool === "select"} />
         </ReactFlow>
@@ -504,13 +507,14 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 // square outcomes and circular covariates by SHAPE rather than colour.
 
 function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
-  const { node, selected, edgeSource, ancestor, changed, distribution, datasetReference, onOpenDataset, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
+  const { node, modelFacets: membership, selected, edgeSource, ancestor, changed, distribution, datasetReference, onOpenDataset, candidateInstrument, showNoise, showProvenance, provenance, noiseVerdict, onNodeClick, onNoiseClick } = props.data;
   const showInstrumentHint = candidateInstrument && !node.roles.instrument;
   const variable = useMemo(() => normalizeVariableModel(node.variable), [node.variable]);
   const labelLines = nodeLabelLines(node.label);
   const labelY = labelLines.length === 1 ? 4 : -((labelLines.length - 1) * 6);
   const className = [
     "flow-graph-node",
+    membership ? `membership-${membership.dgp ? membership.analyst ? "both" : "dgp" : membership.analyst ? "analyst" : "data"}` : "",
     "node",
     selected || props.selected ? "selected" : "",
     node.roles.exposure ? "exposure" : "",
@@ -582,6 +586,10 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
         ) : (
           <circle className="node-base" r={21} />
         )}
+        {membership && <g className="node-membership" aria-label={`${membership.dgp ? "Generator; " : ""}${membership.analyst ? "Analyst; " : ""}${membership.observed ? "Observed" : "Unobserved"}`}>
+          {membership.dgp && <circle className="membership-dgp" r={27} strokeDasharray={membership.analyst ? "7 7" : undefined} />}
+          {membership.observed && <circle className="membership-observed" cx={-24} cy={20} r={4}><title>Recorded observations attached</title></circle>}
+        </g>}
         {showInstrumentHint && (
           <g className="instrument-candidate-flag">
             <title>This could be an instrument (IV) — it feeds the exposure with no other path to the outcome. Assign the instrument role to estimate via 2SLS.</title>

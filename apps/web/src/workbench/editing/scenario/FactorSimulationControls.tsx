@@ -33,7 +33,8 @@ export function setFactorGenerationSource(input: ModelDocument, factorIds: strin
   return document;
 }
 
-export function FactorSimulationControls({ document, nodeId, onCommit }: {
+export function FactorSimulationControls({ document, nodeId, onCommit, hideSource = false }: {
+  hideSource?: boolean;
   document: ModelDocument;
   nodeId: string;
   onCommit: (document: ModelDocument) => void;
@@ -46,13 +47,13 @@ export function FactorSimulationControls({ document, nodeId, onCommit }: {
   const value = source?.kind === "fitted_model" ? "model" : source?.kind === "statistical_model" ? "authored" : "empirical";
   return <div className="factor-simulation-controls">
     {factors.length > 1 && <p className="muted">Applies to {factors.map(factor => document.graph.nodes.find(node => node.id === factor.nodeId)?.label ?? factor.nodeId).join(", ")} together.</p>}
-    <label className="generation-source compact-source-row"><span>Generate from</span>
+    {!hideSource && <label className="generation-source compact-source-row"><span>Generate from</span>
       <select aria-label={`${nodeId} generation source`} value={value} onChange={event => onCommit(setFactorGenerationSource(document, factorIds, event.target.value as Source))}>
         <option value="empirical">{hasLatents ? "Observed rows / clear latent draws" : "Observed rows"}</option>
         <option value="authored">Authored working values</option>
         {binding && <option value="model">Fitted model</option>}
       </select>
-    </label>
+    </label>}
     {binding && !binding.point && value === "model" && <details className="simulation-uncertainty"><summary>Parameter uncertainty</summary>
       <label className="field"><span>Generation uncertainty</span><select value={binding.realization} onChange={event => {
         const next = structuredClone(document);
