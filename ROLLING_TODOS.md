@@ -7,6 +7,43 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Thermometer workflows — design before further model harmonization (2026-11-10).**
+Develop the two existing entry points together: import just the paired thermometer A/B data,
+and open the thermometer model with its proposed latent temperature and attached observations.
+These are starting documents in the same workspace, not separate user modes. The following
+are accumulated work items; the color/editor proposal remains a design decision, not an approved implementation.
+
+- [ ] **Adaptive XY plot independent of causal roles.** Allow choosing variables that are neither
+  exposure nor outcome, without drawing an arrow, fitting a law, or assigning roles. Preserve the
+  existing adaptation to continuous/discrete variable types; do not introduce a separate scatterplot.
+  Keep exploratory axis selection independent of the causal question and adjustment plan, including
+  when a document already has exposure/outcome candidates. Compare actual aligned observations,
+  report available paired rows, and do not silently substitute simulated values for missing observations.
+  Dogfood A versus B directly after import, and switching exploratory axes in an existing causal analysis.
+  Current coupling is in `workbench/results/question/pairs.ts` and the focused-question wiring in `App.tsx`.
+- [ ] **Consistent node/model editing across both entry points.** Thermometer A currently exposes
+  the older `source: Observed rows · attached column` control. `App.tsx` selects the newer
+  `ModelComparisonEditor` only when `referenceDgp` exists. Inventory and reconcile these controls
+  without requiring a second specification just to get the newer editor. Keep observed attachments,
+  specified/fitted laws, and generation/resampling choices distinguishable; fitting must not erase data.
+- [ ] **New unobserved/latent variable walkthrough.** Add V to the imported A/B data, mark it latent,
+  connect V to both thermometers, specify its measurement model, and attempt inference. Preserve
+  partial specification: no attached column does not supply a probability law, and a chosen law does
+  not supply inferred row-level values. Data-backed node creation already sets its value source to
+  `unassigned`; retain that behavior while removing misleading default-law UI. Also check the supplied
+  latent-temperature example, so new and imported model fragments use consistent controls and states.
+- [ ] **Decide how the two colored specifications extend to ordinary workspaces.** Current colors
+  identify generator versus analyst specification, not observed versus modeled values. Proposal to
+  evaluate: reuse the same model editor everywhere, keep observations neutral and attached, and expose
+  two colored specifications when the user actually supplies or requests a second specification.
+  Do not create a reference generator merely because a variable is latent or has a supplied law.
+  Check a latent introduced in only one specification: node identity is currently shared and graph edits
+  synchronize nodes across both; this must not silently assert or require a generative law in the other.
+- [ ] **Extend the paired-data dogfood beyond fitting.** Start with inspection/association, then
+  agreement via paired B minus A, conditional prediction B given A without a fitted A marginal, and
+  finally the latent measurement model. Keep these questions distinct; agreement and association do
+  not themselves require an exposure/outcome designation or a causal model.
+
 **Compatibility cleanup (2026-11-10):** shared the three named-dataset resolver implementations,
 removed the export-only `compatibility/fitDgp.ts` facade while retaining its public exports, and
 consolidated versioned document shape checks and hydration sequencing. The saved-file/session-data
