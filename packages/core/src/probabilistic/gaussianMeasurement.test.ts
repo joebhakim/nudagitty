@@ -1,23 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { thermometersDocument } from "../examples/twoThermometers";
+import { thermometersComparisonDocument, thermometersDocument } from "../examples/twoThermometers";
 import { documentFromDataFrameV3 } from "../data/import";
-import { THERMOMETERS_DATASET } from "../data/two-thermometers";
+import { THERMOMETERS_DATASET, THERMOMETERS_ROWS, THERMOMETERS_SEED } from "../data/two-thermometers";
 import { addEdge, addNode, createNode } from "../graph/index";
 import { applyDgpCommand } from "../model/commands";
 import { gaussianMeasurementLikelihood } from "./gaussianMeasurement";
 import { bindInferenceRun, compileGraphInference, createInferenceRunArtifact } from "./graphDocument";
 import { runInference } from "./inference";
 import { calibratedMeasurementModel, measurementModelCandidate } from "./measurementModel";
+import { generateReferenceSample } from "../simulation/referenceDgp";
 
-function setup() {
-  const original = thermometersDocument();
-  const result = applyDgpCommand(original, { kind: "set_statistical_model", model: calibratedMeasurementModel(original) });
+function setup(original = thermometersDocument()) {
+  const result = applyDgpCommand(original, { kind: "set_statistical_model",
+    model: Object.keys(original.dgp.statisticalModel!.factors).length ? original.dgp.statisticalModel! : calibratedMeasurementModel(original) });
   if (!result.ok) throw new Error(result.conflict.message);
   const document = result.document;
   return { original, document, ...compileGraphInference(document, ["thermometer_A", "thermometer_B"]) };
 }
 
 describe("calibrated Gaussian measurement model", () => {
+  it("keeps comparison observations identical and generator truth separate from the unfitted analyst model", () => {
+    const document = thermometersComparisonDocument();
+    expect(document.data).toEqual(thermometersDocument().data);
+    expect(document.data.attachments.map(a => a.nodeId)).toEqual(["thermometer_A", "thermometer_B"]);
+    expect(document.scenario.valueSources?.temperature).toEqual({ kind: "unassigned" });
+    expect(document.scenario.runBindings).toEqual([]);
+    expect(document.dgp.statisticalModel!.parameters.filter(p => p.fixed === undefined)).toHaveLength(4);
+    expect(document.referenceDgp!.dgp.statisticalModel!.parameters.every(p => p.fixed !== undefined)).toBe(true);
+    const regenerated = generateReferenceSample(document, THERMOMETERS_ROWS, THERMOMETERS_SEED);
+    expect(regenerated.columns).toEqual(THERMOMETERS_DATASET.columns);
+    expect(regenerated.rows).toEqual(THERMOMETERS_DATASET.rows);
+    const referenceNoise = document.referenceDgp!.dgp.statisticalModel!.parameters.find(p => p.id === "sem:thermometer_A:sd")!;
+    referenceNoise.fixed = 3;
+    expect(document.dgp.statisticalModel!.parameters.find(p => p.id === referenceNoise.id)!.fixed).toBeUndefined();
+    expect(document.data).toEqual(thermometersDocument().data);
+  });
+
   it("recognizes the same model built from an imported table and pairs complete rows", () => {
     const table = THERMOMETERS_DATASET;
     const imported = documentFromDataFrameV3({ nRows: table.rows.length,
@@ -61,8 +79,11 @@ describe("calibrated Gaussian measurement model", () => {
     expect(gaussianMeasurementLikelihood(model, shuffled)!.logLikelihood(parameters)).toBeLessThan(expected - 100);
   });
 
-  it("jointly fits four quantities, retains row inference, and activates without altering observations", () => {
-    const { original, document, model, data, selection, compatibilitySignature } = setup();
+  it.each([
+    ["original workshop", thermometersDocument],
+    ["generator comparison", thermometersComparisonDocument]
+  ] as const)("%s jointly fits four quantities and retains observations and row inference", (_, createDocument) => {
+    const { original, document, model, data, selection, compatibilitySignature } = setup(createDocument());
     expect(document.data).toEqual(original.data);
     expect(document.scenario.valueSources).toEqual(original.scenario.valueSources);
     expect(model.parameters.filter(p => p.fixed === undefined)).toHaveLength(4);
@@ -81,6 +102,7 @@ describe("calibrated Gaussian measurement model", () => {
     const bound = bindInferenceRun(document, response.run, selection, compatibilitySignature, artifact.hash, "point");
     expect(bound.ok).toBe(true);
     expect(bound.document.data).toEqual(original.data);
+    expect(bound.document.referenceDgp).toEqual(original.referenceDgp);
     expect(bound.document.scenario.valueSources?.temperature?.kind).toBe("fitted_model");
     const repeat = bindInferenceRun(bound.document, response.run, selection, compatibilitySignature, artifact.hash, "point");
     expect(repeat.ok).toBe(true);

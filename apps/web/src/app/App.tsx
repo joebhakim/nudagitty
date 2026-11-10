@@ -501,7 +501,8 @@ export function App() {
   };
   const fitComparisonNode = (nodeId: string) => {
     setModelFacet("analyst");
-    setInferencePanelNodeIds([nodeId]);
+    const measurement = measurementModelCandidate(authoringDocument);
+    setInferencePanelNodeIds(measurement ? measurement.readings.map(node => node.id) : [nodeId]);
     setInferenceResult(undefined);
     setShowInference(true);
   };

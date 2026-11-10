@@ -13,6 +13,12 @@ and open the thermometer model with its proposed latent temperature and attached
 These are starting documents in the same workspace, not separate user modes. The following
 are accumulated work items; the color/editor proposal remains a design decision, not an approved implementation.
 
+- [x] Add **Two thermometers — generator vs analyst** as a separate menu example using the newer
+  editor. It preserves the original 160 readings, supplies the known reference generator, and starts
+  the calibrated analyst model with four unestimated parameters. Fitting either reading opens the
+  joint measurement fit. The data-only import and original latent-model workshop remain available.
+  Latent-input prediction comparisons are still explicitly unavailable; parameter estimates, population
+  curves and inferred temperatures use the existing measurement-model inference path.
 - [ ] **Adaptive XY plot independent of causal roles.** Allow choosing variables that are neither
   exposure nor outcome, without drawing an arrow, fitting a law, or assigning roles. Preserve the
   existing adaptation to continuous/discrete variable types; do not introduce a separate scatterplot.

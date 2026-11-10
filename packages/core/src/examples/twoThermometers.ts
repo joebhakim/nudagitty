@@ -1,10 +1,12 @@
 import { projectGraphDocumentV3ToV2 } from "../compatibility/computationDocument";
 import { describeDatasetAsset } from "../data/assets";
-import { THERMOMETERS_DATASET, THERMOMETERS_ROWS, THERMOMETERS_SEED } from "../data/two-thermometers";
+import { THERMOMETERS_DATASET, THERMOMETERS_ROWS, THERMOMETERS_SEED, THERMOMETERS_TRUTH } from "../data/two-thermometers";
 import { addEdge, addNode, normalizeVariableModel } from "../graph/index";
 import { parseModel } from "../graph/parser";
 import { applyDgpCommand } from "../model/commands";
 import { createModelDocument } from "../model/document";
+import { captureDgp, referenceDgpSignature } from "../model/modelFacets";
+import { calibratedMeasurementModel } from "../probabilistic/measurementModel";
 import type { ExampleDenouement, ExampleModel } from "./catalog";
 
 export const THERMOMETERS_EXAMPLE: ExampleModel = {
@@ -100,4 +102,83 @@ export function thermometersDocument() {
 
 export function legacyThermometersDocument() {
   return projectGraphDocumentV3ToV2(thermometersDocument());
+}
+
+export const THERMOMETERS_COMPARISON_EXAMPLE: ExampleModel = {
+  id: "two-thermometers-comparison",
+  title: "Two thermometers — generator vs analyst",
+  domain: "ml",
+  summary: "The same 160 paired readings and latent temperature, in the two-color model editor. Inspect the known generator and fit an initially unestimated, calibrated measurement model.",
+  code: THERMOMETERS_EXAMPLE.code
+};
+
+export const THERMOMETERS_COMPARISON_DENOUEMENT: ExampleDenouement = {
+  module: "Generator and analyst",
+  punchline: "The generator supplies known temperature and sensor-noise distributions; the analyst estimates them from the two recorded readings, without observing temperature.",
+  estimand: "Population temperature mean and SD, each thermometer's noise SD, and inferred temperature for each recorded occasion.",
+  primaryOutput: "Generator and fitted analyst marginal curves, joint parameter estimates, and inferred latent temperatures. The 160 paired observations remain attached.",
+  validity: "The analyst starts with explicit calibration assumptions: both sensitivities fixed at 1, both offsets fixed at 0, and independent Normal measurement errors. Four remaining parameters are estimated. This is a supplied candidate model, not an automatic consequence of importing data.",
+  nextAction: "Select thermometer A or B, inspect Generator and Analyst, then click Fit in the analyst editor. The fit includes both readings and integrates out room temperature.",
+  sections: [
+    {
+      title: "Two specifications, the same observations",
+      defaultOpen: true,
+      items: [
+        "The generator is T ~ Normal(20, 2), A = T + Normal(0, 0.8), B = T + Normal(0, 1.2). Normal arguments are mean and SD, in °C.",
+        "The analyst uses the same calibrated measurement form, with temperature mean, temperature SD, and both noise SDs set to Estimate. Starting values come from the observed readings; no fit is preinstalled.",
+        "Temperature is latent in both specifications. Its true row-level values are not attached or used during fitting. A and B retain exactly the readings in the original thermometer example.",
+        "Click either input junction to edit that specification's contributions, response, and noise. Editing a model leaves the readings unchanged."
+      ]
+    },
+    {
+      title: "Fit and inspect",
+      items: [
+        "Fit either thermometer, or use Fit model in the toolbar: both readings are fitted jointly. Open Fit parameters and checks for estimates and the inferred temperatures.",
+        "Approximate MLE reference values for these rows: temperature mean 19.7743 °C, temperature SD 1.81145 °C, A noise SD 0.69220 °C, B noise SD 1.31930 °C.",
+        "Node curves describe population marginal distributions. Inferred temperatures describe the recorded occasions, conditional on fitted parameters.",
+        "Per-row generator-versus-analyst prediction scores with latent inputs are not implemented. The comparison panel reports this limitation; fitted parameters and latent summaries remain available.",
+        "Generate observations is a separate, explicit action that replaces the sample and clears its fits. Changing generator parameters alone does not replace the data."
+      ]
+    }
+  ]
+};
+
+/** A supplied calibrated candidate, alongside the known generator; no latent truth is attached. */
+export function thermometersComparisonDocument() {
+  const original = thermometersDocument();
+  const specified = applyDgpCommand(original, { kind: "set_statistical_model", model: calibratedMeasurementModel(original) });
+  if (!specified.ok) throw new Error(specified.conflict.message);
+  const document = specified.document;
+  document.id = `example:${THERMOMETERS_COMPARISON_EXAMPLE.id}`;
+  document.title = THERMOMETERS_COMPARISON_EXAMPLE.title;
+  document.graph.nodes.find(node => node.id === "temperature")!.variable.description =
+    "Unobserved room temperature. The generator supplies its population law; the analyst estimates it jointly from A and B under the stated calibration assumptions.";
+
+  const generator = structuredClone(document);
+  const truth: Record<string, number> = {
+    "sem:temperature:intercept": THERMOMETERS_TRUTH.mean,
+    "sem:temperature:sd": THERMOMETERS_TRUTH.sd,
+    "sem:thermometer_A:sd": THERMOMETERS_TRUTH.noiseA,
+    "sem:thermometer_B:sd": THERMOMETERS_TRUTH.noiseB
+  };
+  generator.dgp.statisticalModel!.parameters = generator.dgp.statisticalModel!.parameters.map(({ initial, ...parameter }) => {
+    const fixed = parameter.fixed ?? truth[parameter.id];
+    if (fixed === undefined) throw new Error(`Missing thermometer generator parameter ${parameter.id}.`);
+    return { ...parameter, fixed };
+  });
+  generator.scenario.valueSources = Object.fromEntries(Object.values(generator.dgp.statisticalModel!.factors).map(factor => [
+    factor.nodeId, { kind: "statistical_model" as const, factorId: factor.id }
+  ]));
+  document.referenceDgp = captureDgp(generator);
+  document.referenceDgp.sample = {
+    datasetId: document.data.attachments[0]!.datasetId,
+    rows: THERMOMETERS_ROWS, seed: THERMOMETERS_SEED,
+    signature: referenceDgpSignature(document.referenceDgp)
+  };
+  document.updatedAt = "1970-01-01T00:00:00.000Z";
+  return document;
+}
+
+export function legacyThermometersComparisonDocument() {
+  return projectGraphDocumentV3ToV2(thermometersComparisonDocument());
 }

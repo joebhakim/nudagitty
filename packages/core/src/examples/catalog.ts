@@ -84,7 +84,11 @@ import {
 } from "./configurators";
 import { configurePendingReviewExample, PENDING_REVIEW_EXAMPLES } from "./pendingReviewCatalog";
 import { legacySyntheticCarsDocument, SYNTHETIC_CARS_DENOUEMENT, SYNTHETIC_CARS_EXAMPLE } from "./syntheticCars";
-import { legacyThermometersDocument, THERMOMETERS_DENOUEMENT, THERMOMETERS_EXAMPLE } from "./twoThermometers";
+import {
+  legacyThermometersDocument, legacyThermometersComparisonDocument,
+  THERMOMETERS_DENOUEMENT, THERMOMETERS_EXAMPLE,
+  THERMOMETERS_COMPARISON_DENOUEMENT, THERMOMETERS_COMPARISON_EXAMPLE
+} from "./twoThermometers";
 import { legacyFriedmanDocument, FRIEDMAN_DENOUEMENT, FRIEDMAN_EXAMPLE } from "./friedman";
 
 export const EXAMPLE_DOMAINS = [
@@ -275,6 +279,7 @@ export const EXAMPLES: ExampleModel[] = [
   Tutoring -> Test_score
 }`
   },
+  THERMOMETERS_COMPARISON_EXAMPLE,
   THERMOMETERS_EXAMPLE,
   DOUBLY_ROBUST_EXAMPLE,
   FRIEDMAN_EXAMPLE,
@@ -3207,6 +3212,7 @@ const EXAMPLE_DENOUEMENTS: Record<string, ExampleDenouement> = {
 export function exampleDenouement(id: string): ExampleDenouement | null {
   if (id === DOUBLY_ROBUST_EXAMPLE.id) return DOUBLY_ROBUST_DENOUEMENT;
   if (id === FRIEDMAN_EXAMPLE.id) return FRIEDMAN_DENOUEMENT;
+  if (id === THERMOMETERS_COMPARISON_EXAMPLE.id) return THERMOMETERS_COMPARISON_DENOUEMENT;
   if (id === THERMOMETERS_EXAMPLE.id) return THERMOMETERS_DENOUEMENT;
   if (id === SYNTHETIC_CARS_EXAMPLE.id) return SYNTHETIC_CARS_DENOUEMENT;
   return EXAMPLE_DENOUEMENTS[id] ?? whatIfDenouement(id) ?? generatedDenouementForExample(id);
@@ -3342,6 +3348,7 @@ function whatIfDenouement(id: string): ExampleDenouement | null {
 export function legacyExampleDocument(id: string): LegacyGraphDocument | null {
   if (id === DOUBLY_ROBUST_EXAMPLE.id) return legacyDoublyRobustDocument();
   if (id === FRIEDMAN_EXAMPLE.id) return legacyFriedmanDocument();
+  if (id === THERMOMETERS_COMPARISON_EXAMPLE.id) return legacyThermometersComparisonDocument();
   if (id === THERMOMETERS_EXAMPLE.id) return legacyThermometersDocument();
   if (id === SYNTHETIC_CARS_EXAMPLE.id) return legacySyntheticCarsDocument();
   const example = EXAMPLES.find((candidate) => candidate.id === id);
