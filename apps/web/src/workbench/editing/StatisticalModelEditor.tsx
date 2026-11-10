@@ -110,13 +110,47 @@ function priorConstants(prior: NonNullable<ParameterSpec["prior"]>): Array<{ lab
   return [];
 }
 
-export function ParameterEditor(props: {
+type ParameterEditorProps = {
   parameter: ParameterSpec;
+  generator?: boolean;
   showPrior?: boolean;
   compact?: boolean;
   onChange: (model: StatisticalModelIntent) => void;
   model: StatisticalModelIntent;
-}) {
+};
+
+function GeneratorParameterEditor(props: ParameterEditorProps) {
+  const { parameter } = props;
+  const strings = () => parameter.fixed === undefined ? Array<string>(parameter.size ?? 1).fill("")
+    : (Array.isArray(parameter.fixed) ? parameter.fixed : [parameter.fixed]).map(String);
+  const signature = JSON.stringify([parameter.id, parameter.size, parameter.fixed]);
+  const committed = useRef(signature);
+  const [draft, setDraft] = useState(strings);
+  useEffect(() => {
+    if (committed.current === signature) return;
+    committed.current = signature;
+    setDraft(strings());
+  }, [signature]);
+  return <div className="stat-parameter-row compact-parameter">
+    <div className="stat-parameter-heading"><label>Value</label></div>
+    <div className="stat-parameter-values">{draft.map((value, index) => <input key={index} type="number" step="any"
+      aria-label={`${parameter.label ?? parameter.id}${draft.length > 1 ? ` ${index + 1}` : ""}`}
+      placeholder="?" value={value} onChange={event => {
+        const next = draft.slice();
+        next[index] = event.target.value;
+        setDraft(next);
+        const values = next.map(Number);
+        const fixed = next.every(entry => entry.trim() !== "") && values.every(Number.isFinite)
+          ? parameter.size ? values : values[0] : undefined;
+        // Partial vectors stay in the editor; they cannot become a supplied generator value.
+        committed.current = JSON.stringify([parameter.id, parameter.size, fixed]);
+        props.onChange(updateStatisticalParameter(props.model, parameter.id, { fixed, initial: undefined }));
+      }} />)}</div>
+  </div>;
+}
+
+export function ParameterEditor(props: ParameterEditorProps) {
+  if (props.generator) return <GeneratorParameterEditor {...props} />;
   const values = workingValues(props.parameter);
   const fixed = props.parameter.fixed !== undefined;
   const priorEntries = props.parameter.prior ? priorConstants(props.parameter.prior) : [];
@@ -193,6 +227,7 @@ const subscript = (n: number) => String(n).replace(/\d/g, digit => "₀₁₂₃
 export function StatisticalEquationEditor(props: {
   model: StatisticalModelIntent;
   factor: StatisticalFactorIntent;
+  generator?: boolean;
   point?: Record<string, number[]> | null;
   showPrior?: boolean;
   viewKey?: string;
@@ -239,7 +274,7 @@ export function StatisticalEquationEditor(props: {
     const fixed = stored.fixed !== undefined;
     const fitted = !fixed && Boolean(point);
     const parameter = fitted ? { ...stored, initial: stored.size ? point : point![0] } : stored;
-    return { parameter, status: fixed ? "fixed" : fitted ? "fitted" : "estimate",
+    return { parameter, status: fixed ? "fixed" : fitted ? "fitted" : props.generator ? "unspecified" : "estimate",
       value: fixed || fitted ? workingValues(parameter).map(value => Number(value.toPrecision(5))).join(", ") : "?" };
   };
   const parameterRow = (id: string, name: string) => {
@@ -249,7 +284,7 @@ export function StatisticalEquationEditor(props: {
       data-model-part={factor.form?.kind === "linear_response" && id !== factor.form.interceptParameterId && parameterIds(factor).includes(id) ? "noise" : undefined}
       open={view.expanded.includes(id)} onToggle={event => toggle(id, event.currentTarget.open)}>
       <summary><span>{name}</span><span>{state.value} <small>· {state.status}</small></span></summary>
-      <ParameterEditor compact parameter={state.parameter} model={model} showPrior={props.showPrior} onChange={props.onChange} />
+      <ParameterEditor compact generator={props.generator} parameter={state.parameter} model={model} showPrior={props.showPrior} onChange={props.onChange} />
     </details>;
   };
   const form = factor.form;
@@ -363,6 +398,7 @@ export function StatisticalEquationEditor(props: {
 export function GraphFactorEditor(props: {
   document: ModelDocument;
   node: GraphNode;
+  generator?: boolean;
   defaultMean?: number;
   defaultSd?: number;
   onAdd?: (nodeId: string) => void;
@@ -388,6 +424,11 @@ export function GraphFactorEditor(props: {
         const next = structuredClone(model), changed = next.factors[factor.id]!;
         delete changed.form;
         changed.distribution = { family: "uniform", lower: { kind: "constant", value: 0 }, upper: { kind: "constant", value: 1 } };
+        if (props.generator) for (const bound of ["lower", "upper"] as const) {
+          const id = `${factor.id}:${bound}`;
+          next.parameters = [...next.parameters.filter(p => p.id !== id), { id, label: `${props.node.id} ${bound}`, domain: { kind: "real" } }];
+          changed.distribution[bound] = { kind: "parameter", parameterId: id };
+        }
         props.onChange(next);
       } else props.onChange(replaceStatisticalFactorFamily(model, props.node.id, event.target.value as EditableStatisticalFamily, {
         mean: props.defaultMean, sd: props.defaultSd
@@ -398,6 +439,14 @@ export function GraphFactorEditor(props: {
     {!factor.conditionalOn.length && props.node.variable.valueType === "continuous" && <option value="uniform">Uniform · fixed bounds</option>}
   </select>;
   const uniform = factor.distribution.family === "uniform" ? factor.distribution : null;
+  if (props.generator && uniform && uniform.lower.kind === "parameter" && uniform.upper.kind === "parameter") return <section className="shared-model-editor" data-model-part="response">
+    <div className="shared-model-family"><span>{label} ~</span>{familyControl}</div>
+    {(["lower", "upper"] as const).map(bound => {
+      const expression = uniform[bound];
+      const parameter = expression.kind === "parameter" && model.parameters.find(p => p.id === expression.parameterId);
+      return parameter && <div key={bound}><span>{bound}</span><ParameterEditor generator parameter={parameter} model={model} onChange={props.onChange} /></div>;
+    })}
+  </section>;
   if (uniform && uniform.lower.kind === "constant" && uniform.upper.kind === "constant") return <section className="shared-model-editor" data-model-part="response">
     <div className="shared-model-family"><span>{label} ~</span>{familyControl}</div>
     {(["lower", "upper"] as const).map(bound => <label className="field" key={bound}><span>{bound}</span>
@@ -411,7 +460,7 @@ export function GraphFactorEditor(props: {
   const missingRelation = props.selectedEdgeId && !model.relations?.[props.selectedEdgeId]
     ? props.document.graph.edges.find(edge => edge.id === props.selectedEdgeId) : undefined;
   return <div className="graph-factor-editor">
-    <StatisticalEquationEditor model={model} factor={factor} nodes={props.document.graph.nodes}
+    <StatisticalEquationEditor model={model} factor={factor} nodes={props.document.graph.nodes} generator={props.generator}
       viewKey={props.viewKey ?? `${props.document.id}:${props.node.id}`} selectedEdgeId={props.selectedEdgeId}
       parentIds={props.document.graph.edges.filter(e => e.kind === "directed" && e.target === props.node.id && props.document.dgp.edgeRealizations[e.id]?.kind !== "source_relation").map(e => e.source)}
       arrowControls={props.onRelationSemantics || props.onDeleteEdge ? relation => {

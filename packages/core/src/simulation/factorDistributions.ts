@@ -1,12 +1,11 @@
 import { documentObservedData } from "../data/observedData";
 import type { ModelDocument } from "../model/types";
 import { distributionExpressions } from "../probabilistic/distributions";
-import { evaluateExpression, expressionVariableIds } from "../probabilistic/expression";
+import { evaluateExpression, expressionParameterIds, expressionVariableIds } from "../probabilistic/expression";
 import type { EvaluationContext } from "../probabilistic/expression";
 import { statisticalCompatibilitySignature } from "../probabilistic/graphDocument";
 import type { DistributionSpec } from "../probabilistic/types";
 import type { NodeModelDistribution } from "./nodeDistributions";
-import { workingParameters } from "./scenarioSources";
 
 type Moments = { mean: number; variance: number };
 type Summary = { range: [number, number]; moments?: Moments; discrete: boolean };
@@ -76,7 +75,8 @@ export function factorDistribution(document: ModelDocument, nodeId: string): Nod
     if (source?.kind !== "fitted_model" && source?.kind !== "statistical_model") return null;
     const factor = model.factors[source.factorId];
     if (!factor || factor.nodeId !== id) return null;
-    const parameters = workingParameters(model.parameters);
+    const parameters: Record<string, number[]> = Object.fromEntries(model.parameters.flatMap(p =>
+      p.fixed === undefined ? [] : [[p.id, Array.isArray(p.fixed) ? p.fixed : [p.fixed]]]));
     if (source.kind === "fitted_model") {
       const binding = document.scenario.runBindings?.find(b => b.factorIds.includes(factor.id));
       if (!binding?.point || binding.compatibilitySignature !== statisticalCompatibilitySignature(document, binding.factorIds, binding.parameterIds)) return null;
@@ -85,6 +85,9 @@ export function factorDistribution(document: ModelDocument, nodeId: string): Nod
         parameters[id] = binding.point[id]!;
       }
     }
+    const used = distributionExpressions(factor.distribution).flatMap(expression => [...expressionParameterIds(expression)]);
+    if (used.some(id => !parameters[id] || parameters[id]!.length !== (model.parameters.find(p => p.id === id)?.size ?? 1)
+      || !parameters[id]!.every(Number.isFinite))) return null;
     return { factor, parameters };
   };
   // Track shared innovations so two parents with a common ancestor retain their covariance.

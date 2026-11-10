@@ -4,7 +4,7 @@ import type { DgpAuthoringCommand, ModelDocument, ModelFacet, StatisticalModelIn
 import {
   addEdge, addReferenceDgp, applyModelFacetCommand, copyReferenceModelForm, documentObservedData, emptyStatisticalModel, mergeStatisticalModels,
   modelFacetDocument, modelFacetGraph, modelNodeFacets, referenceDgpSignature, regenerateReferenceObservations, setModelNodeMembership,
-  statisticalModelFromEquationDgp, updateNode, useObservationDataset, measurementModelCandidate
+  statisticalModelFromEquationDgp, updateNode, useObservationDataset, measurementModelCandidate, referenceGenerationIssue
 } from "@nudagitty/core";
 import { GraphFactorEditor } from "../editing/StatisticalModelEditor";
 import { ModelFacetControls } from "./ModelFacetControls";
@@ -12,6 +12,20 @@ import type { Selection } from "../canvas/types";
 
 export type ModelPart = "contributions" | "joint" | "response" | "noise";
 export type ModelFocus = { nodeId: string; part: ModelPart; nonce: number };
+
+export function specifyFacetModel(document: ModelDocument, facet: ModelFacet, id: string): ModelDocument {
+  const base = setModelNodeMembership(document, facet, id, true);
+  const addition = statisticalModelFromEquationDgp(modelFacetDocument(base, facet), [id]);
+  // Optimizer starts are not supplied generator values.
+  const model = mergeStatisticalModels(modelFacetDocument(base, facet).dgp.statisticalModel ?? emptyStatisticalModel(), addition);
+  const result = applyModelFacetCommand(base, facet, { kind: "set_statistical_model", model });
+  if (!result.ok) throw new Error(result.conflict.message);
+  if (facet === "analyst") return result.document;
+  const source = applyModelFacetCommand(result.document, facet, { kind: "set_scenario_value_source", nodeId: id,
+    source: { kind: "statistical_model", factorId: Object.values(model.factors).find(f => f.nodeId === id)!.id } });
+  if (!source.ok) throw new Error(source.conflict.message);
+  return source.document;
+}
 
 export function ModelComparisonEditor({ document, facet, onFacet, selection, onCommit, onFit, focus, extras }: {
   document: ModelDocument; facet: ModelFacet; onFacet: (facet: ModelFacet) => void; selection: Selection;
@@ -48,20 +62,8 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, onC
     return next;
   });
   const changeModel = (model: StatisticalModelIntent) => command([{ kind: "set_statistical_model", model }]);
-  const addModel = (id: string) => safely(() => {
-    const base = setModelNodeMembership(document, facet, id, true);
-    const addition = statisticalModelFromEquationDgp(modelFacetDocument(base, facet), [id]);
-    // Generator defaults are authored values, explicitly displayed as Fixed in the common editor.
-    if (facet === "dgp") for (const p of addition.parameters) p.fixed = p.initial;
-    const model = mergeStatisticalModels(modelFacetDocument(base, facet).dgp.statisticalModel ?? emptyStatisticalModel(), addition);
-    const result = applyModelFacetCommand(base, facet, { kind: "set_statistical_model", model });
-    if (!result.ok) throw new Error(result.conflict.message);
-    if (facet === "analyst") return result.document;
-    const source = applyModelFacetCommand(result.document, facet, { kind: "set_scenario_value_source", nodeId: id,
-      source: { kind: "statistical_model", factorId: Object.values(model.factors).find(f => f.nodeId === id)!.id } });
-    if (!source.ok) throw new Error(source.conflict.message);
-    return source.document;
-  });
+  const addModel = (id: string) => safely(() => specifyFacetModel(document, facet, id));
+  const generationIssue = useMemo(() => referenceGenerationIssue(document), [document.referenceDgp, document.data]);
   const toggleParent = (source: string, included: boolean) => {
     const existing = view.graph.edges.find(e => e.source === source && e.target === nodeId && e.kind === "directed");
     const shared = editingGraph;
@@ -96,7 +98,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, onC
       </div>
       {legacyEquation ? <div className="legacy-equation-editor"><small>Authored equation · existing SEM</small>{extras}
         <button type="button" onClick={() => addModel(node.id)}>Specify a likelihood for fitting…</button></div> : <>
-        <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.id}
+        <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.id} generator={facet === "dgp"}
           viewKey={`${document.id}:${facet}:${node.id}`} onChange={changeModel} onAdd={addModel}
           onFit={facet === "analyst" ? () => onFit(node.id) : undefined} fitDisabledReason={hasFitRows ? undefined : "Record observations before fitting."}
           onRelationSemantics={facet === "analyst" ? (edgeId, statistical, causal) => command([{ kind: "set_relation_semantics", edgeId, statistical, causal }]) : undefined}
@@ -128,7 +130,9 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, onC
     {document.referenceDgp ? <details className="generator-sample-controls"><summary>Generate recorded observations</summary>
       <div className="sample-inputs"><label>Rows<input type="number" min={1} max={100000} value={rows} onChange={event => setRows(Number(event.target.value))} /></label>
         <label>Seed<input type="number" value={seed} onChange={event => setSeed(Number(event.target.value))} /></label></div>
-      <button type="button" className="facet-dgp" onClick={() => safely(() => regenerateReferenceObservations(document, rows, seed))}>Generate observations</button>
+      <button type="button" className="facet-dgp" disabled={Boolean(generationIssue)} title={generationIssue ?? undefined}
+        onClick={() => safely(() => regenerateReferenceObservations(document, rows, seed))}>Generate observations</button>
+      {generationIssue && <small>{generationIssue}</small>}
       <small>Creates and selects a new table. Earlier tables remain available; affected fits must be rerun.</small>
     </details> : <details className="generator-sample-controls"><summary>Supply a generator</summary>
       <p>An authored generator is a separate specification. It does not establish how imported observations were produced.</p>

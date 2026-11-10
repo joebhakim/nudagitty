@@ -36,29 +36,46 @@ export function generatorFromModel(document: ModelDocument) {
   return reference;
 }
 
+/** Shared by the generation button and execution; starting values never make a generator ready. */
+export function referenceGenerationIssue(document: ModelDocument): string | null {
+  if (!document.referenceDgp) return "No generator has been supplied.";
+  const generator = modelFacetDocument(document, "dgp");
+  if (!generator.graph.nodes.some(node => !node.roles.latent)) return "Add an observed variable to the generator before recording observations.";
+  if (generator.dgp.copulaBlocks.length || generator.graph.edges.some(edge => edge.kind !== "directed")) {
+    return "Generating comparison observations with copulas or non-directed dependencies is not implemented. Use directed probability factors here.";
+  }
+  if (Object.keys(generator.scenario.overrides).length || Object.keys(generator.scenario.selections).length) {
+    return "Interventions and selection conditions are not implemented for comparison sample generation.";
+  }
+  const factors = Object.values(generator.dgp.statisticalModel?.factors ?? {});
+  for (const node of generator.graph.nodes) {
+    const factor = factors.find(f => f.nodeId === node.id);
+    if (!factor) return `Define a generator distribution for ${node.label || node.id}.`;
+    const unspecified = unspecifiedFactorParents(generator, factor);
+    if (unspecified.length) return `${node.id}: specify generator contributions for ${unspecified.join(", ")} or remove their arrows.`;
+  }
+  if (Object.values(generator.scenario.valueSources ?? {}).some(source => source.kind !== "statistical_model" && source.kind !== "fitted_model")) {
+    return "Comparison sample generation requires probability factors for every variable; row replay and other source modes are not implemented here.";
+  }
+  const point = suppliedModelParameters(generator);
+  const used = new Set(factors.flatMap(f => distributionExpressions(f.distribution).flatMap(e => [...expressionParameterIds(e)])));
+  if ([...used].some(id => !point[id] || point[id]!.length !== (generator.dgp.statisticalModel?.parameters.find(p => p.id === id)?.size ?? 1) || !point[id]!.every(Number.isFinite))) {
+    return "Specify all generator parameter values before generating observations.";
+  }
+  return null;
+}
+
 export function generateReferenceSample(document: ModelDocument, rows: number, seed: number): CovariateDataset {
-  if (!document.referenceDgp) throw new Error("No generator has been supplied.");
+  const issue = referenceGenerationIssue(document);
+  if (issue) throw new Error(issue);
   if (!Number.isInteger(rows) || rows < 1 || rows > 100_000) throw new Error("Choose between 1 and 100,000 rows.");
   if (!Number.isSafeInteger(seed)) throw new Error("The seed must be an integer.");
   const generator = modelFacetDocument(document, "dgp");
-  if (generator.dgp.copulaBlocks.length || generator.graph.edges.some(edge => edge.kind !== "directed")) {
-    throw new Error("Generating comparison observations with copulas or non-directed dependencies is not implemented. Use directed probability factors here.");
-  }
-  if (Object.keys(generator.scenario.overrides).length || Object.keys(generator.scenario.selections).length) {
-    throw new Error("Interventions and selection conditions are not implemented for comparison sample generation.");
-  }
-  if (Object.values(generator.scenario.valueSources ?? {}).some(source => source.kind !== "statistical_model" && source.kind !== "fitted_model")) {
-    throw new Error("Comparison sample generation requires probability factors for every variable; row replay and other source modes are not implemented here.");
-  }
   const factors = Object.values(generator.dgp.statisticalModel?.factors ?? {});
   const point = suppliedModelParameters(generator);
   const used = new Set(factors.flatMap(f => distributionExpressions(f.distribution).flatMap(e => [...expressionParameterIds(e)])));
-  if ([...used].some(id => !point[id])) throw new Error("Supply every generator parameter before generating observations. Starting values are not a fitted model.");
   const variables = generator.graph.nodes.map(node => {
-    const factor = factors.find(f => f.nodeId === node.id);
-    if (!factor) throw new Error(`Define a generator distribution for ${node.label || node.id}.`);
-    const unspecified = unspecifiedFactorParents(generator, factor);
-    if (unspecified.length) throw new Error(`${node.id}: specify generator contributions for ${unspecified.join(", ")} or remove their arrows.`);
+    const factor = factors.find(f => f.nodeId === node.id)!;
     return { id: node.id, role: "generated" as const, distribution: factor.distribution, conditionalOn: factor.conditionalOn };
   });
   const model: ProbabilisticModel = {
@@ -68,7 +85,6 @@ export function generateReferenceSample(document: ModelDocument, rows: number, s
   const compiled = compileProbabilisticModel(model, {});
   const samples = compiled.simulate(point, createRandomSource(seed));
   const columns = generator.graph.nodes.filter(n => !n.roles.latent).map(n => n.id);
-  if (!columns.length) throw new Error("Choose at least one observed variable in the generator before recording a dataset.");
   const values = Array.from({ length: rows }, (_, i) => columns.map(id => samples[id]?.[i] ?? NaN));
   if (values.some(row => row.some(x => !Number.isFinite(x)))) throw new Error("The generator produced non-finite values. Check its distributions and parameters.");
   return { name: `${document.title} · observations`, source: `Explicit generator; seed ${seed}; ${rows} paired rows`, columns, rows: values,

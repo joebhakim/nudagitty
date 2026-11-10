@@ -51,6 +51,8 @@ remain paired by table identity and row order, never by coincidentally equal tab
 Open **Two thermometers — generator vs analyst** for the calibrated analyst model plus the
 known generator, or use **Supply a generator → Add generator** to author a separate specification.
 Adding a generator to imported data does not claim that it produced those observations.
+New generator parameters start unspecified. Enter their values explicitly; optimizer starting
+values do not supply a generator. Incomplete laws show no density curve and cannot generate observations.
 
 - Blue denotes analyst membership, amber generator membership, and grey recorded observations.
   Memberships coexist. **Variable → Belongs to** edits membership independently.
