@@ -20,6 +20,10 @@ export interface BuiltInDataset {
 
 
 const BUILT_IN_BLURBS: Record<string, { label: string; blurb: string }> = {
+  "severity-confounding": {
+    label: "Severity & recovery — confounding",
+    blurb: "200 fictional patients: severity before treatment (mild/severe), treatment (0/1), and subsequent recovery (0/1). A fixed teaching table. Opens with observations only; build the graph and compare crude with severity-adjusted recovery rates."
+  },
   "auto-mpg": {
     label: "Auto MPG — vehicle fuel economy",
     blurb: "398 cars from UCI Auto MPG (Quinlan, 1993; CC BY 4.0). Model mpg from weight, horsepower and model_year; compare predictions with recorded fuel economy. Six horsepower values are missing. Opens with observations attached, ready to model."

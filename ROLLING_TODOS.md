@@ -12,10 +12,12 @@ current observations / analyst / generator workflow. The verified list is empty;
 restore examples one at a time. Dataset imports remain available independently. The older
 [audit ledger](docs/example-audit-ledger.md) is historical evidence, not current approval.
 
-- [ ] Start with severity → treatment / recovery confounding. The existing `simpson-severity`
-  workspace has no recorded data; establish a small data-only starting point before reviewing
-  the graph, crude contrast, adjustment and model fitting. The quadratic doubly robust example
-  has recorded rows but adds unnecessary model-form decisions for this first walk.
+- [x] Establish a small data-only severity / treatment / recovery starting point: 200 fictional
+  rows, also available as CSV, with exact count-based targets in the
+  [severity walkthrough](docs/severity-confounding-workshop.md).
+- [ ] Dogfood its graph, crude contrast, adjustment and model fitting in that order. The existing
+  `simpson-severity` workspace still has no recorded data and remains WIP. The quadratic doubly
+  robust example adds model-form decisions for a later walk.
 - [ ] For each subsequent example, dogfood its starting state, intended user operations and
   numerical teaching claim before returning it to the verified list. Choose the next one together.
 
