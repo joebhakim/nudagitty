@@ -125,6 +125,7 @@ export function documentFromDataFrameV3(df: DataFrame, options?: { title?: strin
     kind: "directed" as const
   }));
   const document = createModelDocument({ kind: "dag", nodes, edges }, options?.title ?? "Imported data");
+  document.analystNodeIds = [];
   document.graph = layoutExampleGraph(document.graph);
   const datasetId = `dataset:${datasetName}`;
   const identity = describeDatasetAsset(datasetId, dataset);

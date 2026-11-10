@@ -1,7 +1,7 @@
 import { describeDatasetAsset } from "../data/assets";
 import type { CovariateDataset } from "../data/dataset";
 import { invalidateFitsUsingObservations } from "../model/commands";
-import { modelFacetDocument, referenceDgpSignature } from "../model/modelFacets";
+import { captureDgp, modelFacetDocument, referenceDgpSignature } from "../model/modelFacets";
 import { unspecifiedFactorParents } from "../model/statisticalModel";
 import type { ModelDocument } from "../model/types";
 import { compileProbabilisticModel } from "../probabilistic/compiler";
@@ -56,34 +56,43 @@ export function generateReferenceSample(document: ModelDocument, rows: number, s
   const compiled = compileProbabilisticModel(model, {});
   const samples = compiled.simulate(point, createRandomSource(seed));
   const columns = generator.graph.nodes.filter(n => !n.roles.latent).map(n => n.id);
+  if (!columns.length) throw new Error("Choose at least one observed variable in the generator before recording a dataset.");
   const values = Array.from({ length: rows }, (_, i) => columns.map(id => samples[id]?.[i] ?? NaN));
   if (values.some(row => row.some(x => !Number.isFinite(x)))) throw new Error("The generator produced non-finite values. Check its distributions and parameters.");
   return { name: `${document.title} · observations`, source: `Explicit generator; seed ${seed}; ${rows} paired rows`, columns, rows: values,
     covariates: columns.filter(id => !generator.graph.edges.some(e => e.target === id)) };
 }
 
-/** Explicit replacement of this generator's sample only. Ordinary edits never call this. */
+/** Select a recorded table without regenerating it or discarding any previous table. */
+export function useObservationDataset(input: ModelDocument, datasetId: string): ModelDocument {
+  const document = structuredClone(input);
+  if (!document.data.datasets[datasetId]) throw new Error("The recorded dataset is unavailable.");
+  const selected = document.data.attachments.filter(a => a.datasetId === datasetId);
+  if (!selected.length) throw new Error("This table has no attached variables.");
+  const affected = new Set(selected.map(a => a.nodeId));
+  document.data.attachments = [...selected, ...document.data.attachments.filter(a => a.datasetId !== datasetId)];
+  invalidateFitsUsingObservations(document, affected);
+  document.scenario.valueSources ??= {};
+  for (const a of selected) document.scenario.valueSources[a.nodeId] = { kind: "preserve_rows", attachmentId: a.id };
+  document.updatedAt = new Date().toISOString();
+  return document;
+}
+
+/** Explicit sampling creates a recorded table. Ordinary model edits never call this. */
 export function regenerateReferenceObservations(input: ModelDocument, rows: number, seed: number): ModelDocument {
   const dataset = generateReferenceSample(input, rows, seed);
   const document = structuredClone(input);
-  const datasetId = document.referenceDgp!.sample?.datasetId ?? `dataset:${document.id}:generated`;
+  const prefix = `dataset:${document.id}:generated`;
+  let index = 1;
+  while (document.data.datasets[`${prefix}:${index}`]) index++;
+  const datasetId = `${prefix}:${index}`;
   const asset = describeDatasetAsset(datasetId, dataset);
-  document.data.datasets[datasetId] = { ...asset, id: datasetId, name: dataset.name, storage: "carried", data: dataset };
-  const columns = new Set(dataset.columns);
-  const affected = new Set([...columns, ...document.data.attachments.filter(a => a.datasetId === datasetId).map(a => a.nodeId)]);
-  document.data.attachments = document.data.attachments.filter(a => a.datasetId !== datasetId && !columns.has(a.nodeId));
+  document.data.datasets[datasetId] = { ...asset, id: datasetId, name: `${dataset.name} · ${index}`, storage: "carried", data: dataset,
+    generatedFrom: { rows, seed, signature: referenceDgpSignature(document.referenceDgp!), generator: captureDgp(modelFacetDocument(document, "dgp")) } };
   for (const column of dataset.columns) {
     document.data.attachments.push({ id: `attachment:${datasetId}:${column}`, datasetId, nodeId: column, column });
   }
-  invalidateFitsUsingObservations(document, affected);
-  document.scenario.valueSources ??= {};
-  for (const nodeId of affected) {
-    if (!columns.has(nodeId) && document.scenario.valueSources[nodeId]?.kind === "preserve_rows") document.scenario.valueSources[nodeId] = { kind: "unassigned" };
-  }
-  for (const a of document.data.attachments.filter(a => a.datasetId === datasetId)) {
-    document.scenario.valueSources[a.nodeId] = { kind: "preserve_rows", attachmentId: a.id };
-  }
   document.referenceDgp!.sample = { datasetId, rows, seed, signature: referenceDgpSignature(document.referenceDgp!) };
   document.updatedAt = new Date().toISOString();
-  return document;
+  return useObservationDataset(document, datasetId);
 }

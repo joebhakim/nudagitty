@@ -6,7 +6,10 @@ import type { ParameterSpec } from "./types";
 /** A deliberately small setup flow: two continuous readings of one latent common cause. */
 export function measurementModelCandidate(document: ModelDocument) {
   const sources = new Set(Object.values(document.dgp.empiricalBlocks).map(block => block.sourceNodeId));
-  const nodes = document.graph.nodes.filter(node => !sources.has(node.id));
+  const nodes = document.graph.nodes.filter(node => !sources.has(node.id) && (
+    document.data.attachments.some(a => a.nodeId === node.id) ||
+    document.graph.edges.some(e => e.source === node.id || e.target === node.id)
+  ));
   const latent = nodes.filter(node => node.roles.latent && !document.data.attachments.some(a => a.nodeId === node.id));
   const readings = nodes.filter(node => document.data.attachments.some(a => a.nodeId === node.id));
   if (nodes.length !== 3 || latent.length !== 1 || readings.length !== 2 || nodes.some(node => node.variable.valueType !== "continuous")) return null;

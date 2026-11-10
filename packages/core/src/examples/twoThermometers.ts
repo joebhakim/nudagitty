@@ -137,7 +137,7 @@ export const THERMOMETERS_COMPARISON_DENOUEMENT: ExampleDenouement = {
         "Approximate MLE reference values for these rows: temperature mean 19.7743 °C, temperature SD 1.81145 °C, A noise SD 0.69220 °C, B noise SD 1.31930 °C.",
         "Node curves describe population marginal distributions. Inferred temperatures describe the recorded occasions, conditional on fitted parameters.",
         "Per-row generator-versus-analyst prediction scores with latent inputs are not implemented. The comparison panel reports this limitation; fitted parameters and latent summaries remain available.",
-        "Generate observations is a separate, explicit action that replaces the sample and clears its fits. Changing generator parameters alone does not replace the data."
+        "Generate observations is a separate, explicit action that creates and selects a new table and clears affected fits. Earlier tables remain available. Changing generator parameters alone does not replace the data."
       ]
     }
   ]
@@ -174,6 +174,9 @@ export function thermometersComparisonDocument() {
     datasetId: document.data.attachments[0]!.datasetId,
     rows: THERMOMETERS_ROWS, seed: THERMOMETERS_SEED,
     signature: referenceDgpSignature(document.referenceDgp)
+  };
+  document.data.datasets[document.referenceDgp.sample.datasetId]!.generatedFrom = {
+    signature: document.referenceDgp.sample.signature, rows: THERMOMETERS_ROWS, seed: THERMOMETERS_SEED, generator: captureDgp(generator)
   };
   document.updatedAt = "1970-01-01T00:00:00.000Z";
   return document;

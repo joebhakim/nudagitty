@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { addNode, createNode, updateNode } from "../graph/index";
+import { thermometersComparisonDocument } from "../examples/twoThermometers";
+import { documentFromDataFrameV3 } from "../data/import";
+import { parseCsvToDataFrame } from "../data/frame";
+import { hydrateModelDocument } from "./lifecycle";
+import { addReferenceDgp, applyModelFacetCommand, modelNodeFacets, recordedGeneratorDocument, referenceDgpSignature, setModelNodeMembership } from "./modelFacets";
+import { generateReferenceSample, regenerateReferenceObservations, useObservationDataset } from "../simulation/referenceDgp";
+import { compileGraphInference } from "../probabilistic/graphDocument";
+import { observedAnalysisSample } from "../analysis/observedSample";
+
+describe("observations and independent model membership", () => {
+  it("imports only observations; an analyst latent and a supplied generator are independent", () => {
+    const original = documentFromDataFrameV3(parseCsvToDataFrame("A,B\n1,2\n2,4\n3,6"));
+    expect(modelNodeFacets(original).A).toEqual({ observed: true, analyst: false, dgp: false });
+    const supplied = addReferenceDgp(original);
+    expect(supplied.referenceDgp?.sample).toBeUndefined();
+    expect(recordedGeneratorDocument(supplied, "A")).toBeNull();
+    expect(supplied.referenceDgp?.graph.nodes).toEqual([]);
+    const result = applyModelFacetCommand(supplied, "analyst", { kind: "replace_graph", graph: addNode(supplied.graph, createNode("V", { x: 0, y: 0 }, { latent: true })) });
+    if (!result.ok) throw new Error(result.conflict.message);
+    expect(result.document.data).toEqual(original.data);
+    expect(result.document.referenceDgp).toEqual(supplied.referenceDgp);
+    expect(modelNodeFacets(result.document).V).toEqual({ observed: false, analyst: true, dgp: false });
+    expect(result.document.scenario.valueSources?.V).toEqual({ kind: "unassigned" });
+    expect(Object.values(result.document.dgp.statisticalModel!.factors)).toEqual([]);
+    expect(() => compileGraphInference(result.document, ["V"])).toThrow();
+  });
+
+  it("adding and removing members never changes the other specification or recorded rows", () => {
+    const original = thermometersComparisonDocument();
+    const result = applyModelFacetCommand(original, "analyst", { kind: "replace_graph", graph: addNode(original.graph, createNode("V", { x: 0, y: 0 }, { latent: true })) });
+    if (!result.ok) throw new Error(result.conflict.message);
+    expect(generateReferenceSample(result.document, 160, 20261030)).toEqual(generateReferenceSample(original, 160, 20261030));
+    const noAnalystA = setModelNodeMembership(result.document, "analyst", "thermometer_A", false);
+    expect(noAnalystA.data).toEqual(original.data);
+    expect(noAnalystA.referenceDgp).toEqual(original.referenceDgp);
+    expect(noAnalystA.graph.nodes.some(n => n.id === "thermometer_A")).toBe(true);
+    expect(modelNodeFacets(noAnalystA).thermometer_A).toEqual({ dgp: true, analyst: false, observed: true });
+    const noGeneratorB = setModelNodeMembership(original, "dgp", "thermometer_B", false);
+    expect(noGeneratorB.data).toEqual(original.data);
+    expect(noGeneratorB.dgp).toEqual(original.dgp);
+    const latentChange = applyModelFacetCommand(original, "analyst", { kind: "replace_graph", graph: updateNode(original.graph, "thermometer_A", { roles: { ...original.graph.nodes.find(n => n.id === "thermometer_A")!.roles, latent: true } }) });
+    if (!latentChange.ok) throw new Error(latentChange.conflict.message);
+    expect(generateReferenceSample(latentChange.document, 10, 7)).toEqual(generateReferenceSample(original, 10, 7));
+
+    expect(modelNodeFacets(noGeneratorB).thermometer_B).toEqual({ dgp: false, analyst: true, observed: true });
+    const restored = hydrateModelDocument(JSON.parse(JSON.stringify(noAnalystA)))!.document;
+    expect(restored.analystNodeIds).toEqual(noAnalystA.analystNodeIds);
+    expect(restored.referenceDgp).toEqual(noAnalystA.referenceDgp);
+  });
+
+  it("generation saves provenance and old tables; plots and fits use the same chosen rows", () => {
+    const original = thermometersComparisonDocument();
+    const oldId = original.data.attachments[0]!.datasetId;
+    const sampled = regenerateReferenceObservations(original, 37, 123);
+    const newId = sampled.referenceDgp!.sample!.datasetId;
+    expect(sampled.data.datasets[oldId]).toEqual(original.data.datasets[oldId]);
+    expect(sampled.data.datasets[newId]!.generatedFrom?.signature).toBe(referenceDgpSignature(original.referenceDgp!));
+    expect(sampled.data.datasets[newId]!.generatedFrom?.generator.dgp).toEqual(original.referenceDgp!.dgp);
+    expect(compileGraphInference(sampled, ["thermometer_A", "thermometer_B"]).selection.includedRows).toBe(37);
+    expect(observedAnalysisSample(sampled, ["thermometer_A", "thermometer_B"])!.conditioning.totalSamples).toBe(37);
+    const edited = structuredClone(sampled);
+    edited.referenceDgp!.dgp.statisticalModel!.parameters[0]!.fixed = 999;
+    expect(recordedGeneratorDocument(edited, "thermometer_A")!.dgp).toEqual(original.referenceDgp!.dgp);
+    const restored = hydrateModelDocument(JSON.parse(JSON.stringify(edited)))!.document;
+    expect(recordedGeneratorDocument(restored, "thermometer_A")!.dgp).toEqual(original.referenceDgp!.dgp);
+    const selected = useObservationDataset(sampled, oldId);
+    expect(compileGraphInference(selected, ["thermometer_A", "thermometer_B"]).selection.includedRows).toBe(160);
+    expect(observedAnalysisSample(selected, ["thermometer_A", "thermometer_B"])!.nodeStates.thermometer_A!.empirical.samples)
+      .toEqual(original.data.datasets[oldId]!.data!.rows.map(row => row[0]));
+    const noData = structuredClone(original);
+    noData.data = { attachments: [], datasets: {}, derivations: [] };
+    expect(() => compileGraphInference(noData, ["thermometer_A", "thermometer_B"])).toThrow();
+  });
+});

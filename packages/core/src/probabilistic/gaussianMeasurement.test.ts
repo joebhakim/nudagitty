@@ -21,7 +21,8 @@ function setup(original = thermometersDocument()) {
 describe("calibrated Gaussian measurement model", () => {
   it("keeps comparison observations identical and generator truth separate from the unfitted analyst model", () => {
     const document = thermometersComparisonDocument();
-    expect(document.data).toEqual(thermometersDocument().data);
+    expect(Object.values(document.data.datasets).map(d => d.data)).toEqual(Object.values(thermometersDocument().data.datasets).map(d => d.data));
+    expect(document.data.attachments).toEqual(thermometersDocument().data.attachments);
     expect(document.data.attachments.map(a => a.nodeId)).toEqual(["thermometer_A", "thermometer_B"]);
     expect(document.scenario.valueSources?.temperature).toEqual({ kind: "unassigned" });
     expect(document.scenario.runBindings).toEqual([]);
@@ -33,7 +34,8 @@ describe("calibrated Gaussian measurement model", () => {
     const referenceNoise = document.referenceDgp!.dgp.statisticalModel!.parameters.find(p => p.id === "sem:thermometer_A:sd")!;
     referenceNoise.fixed = 3;
     expect(document.dgp.statisticalModel!.parameters.find(p => p.id === referenceNoise.id)!.fixed).toBeUndefined();
-    expect(document.data).toEqual(thermometersDocument().data);
+    expect(Object.values(document.data.datasets).map(d => d.data)).toEqual(Object.values(thermometersDocument().data.datasets).map(d => d.data));
+    expect(document.data.attachments).toEqual(thermometersDocument().data.attachments);
   });
 
   it("recognizes the same model built from an imported table and pairs complete rows", () => {

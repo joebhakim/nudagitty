@@ -58,7 +58,7 @@ describe("Friedman model comparison", () => {
     expect(restored.referenceDgp).toEqual(changed.document.referenceDgp);
     expect(restored.data).toEqual(changed.document.data);
     const regenerated = regenerateReferenceObservations(restored, 500, 1991);
-    const before = Object.values(document.data.datasets)[0]!.data!, after = Object.values(regenerated.data.datasets)[0]!.data!;
+    const before = Object.values(document.data.datasets)[0]!.data!, after = regenerated.data.datasets[regenerated.referenceDgp!.sample!.datasetId]!.data!;
     expect(after.rows[0]!.slice(0, 6)).toEqual(before.rows[0]!.slice(0, 6));
     expect(after.rows[0]![6]! - before.rows[0]![6]!).toBeCloseTo(20 * before.rows[0]![3]!, 10);
     expect(regenerated.scenario.runBindings).toEqual([]);

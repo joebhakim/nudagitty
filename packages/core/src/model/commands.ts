@@ -269,6 +269,7 @@ function editIntent(document: ModelDocument, command: DgpAuthoringCommand): DgpC
     }
     case "set_statistical_model": {
       const nextModel = materializeStatisticalModel(command.model);
+      if (document.analystNodeIds) document.analystNodeIds = [...new Set([...document.analystNodeIds, ...Object.values(nextModel.factors).flatMap(f => [f.nodeId, ...f.conditionalOn])])];
       const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
       const edgeIds = new Set(document.graph.edges.map((edge) => edge.id));
       const factorIds = new Set(Object.keys(nextModel.factors));

@@ -272,7 +272,8 @@ export function statisticalModelFromEquationDgp(
 }
 
 function attachmentByNode(document: ModelDocument) {
-  return new Map(document.data.attachments.map((attachment) => [attachment.nodeId, attachment]));
+  // First attachment is the explicitly selected recorded table, as in documentObservedData.
+  return new Map([...document.data.attachments].reverse().map((attachment) => [attachment.nodeId, attachment]));
 }
 
 function factorParameterIds(factor: StatisticalFactorIntent): Set<string> {
@@ -330,7 +331,7 @@ export function compileGraphInference(
   const include = (nodeId: string, explicitlySelected: boolean) => {
     const factor = factorByNode.get(nodeId);
     if (!factor) throw new Error(`Variable ${nodeId} has no probability factor to fit.`);
-    const unspecified = document.referenceDgp ? unspecifiedFactorParents(document, factor) : [];
+    const unspecified = unspecifiedFactorParents(document, factor);
     if (unspecified.length) throw new Error(`${nodeId}: specify contributions for ${unspecified.join(", ")} or remove their arrows before fitting.`);
     if (explicitlySelected && !attachments.has(nodeId)) {
       throw new Error(`Selected variable ${nodeId} has no observed column; select an observed descendant whose likelihood identifies it.`);

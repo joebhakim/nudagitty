@@ -93,3 +93,5 @@ export type { ScenarioProviderResult } from "./simulation/scenarioSources";
 export * from "./simulation/nodeDistributions";
 
 export { canvasEstimationModels } from "./longitudinal/estimation/canvasModels";
+
+export * from "./data/observedData";
