@@ -7,6 +7,18 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Example review reset — 2026-11-10.** All existing workspace examples are WIP under the
+current observations / analyst / generator workflow. The verified list is empty; review and
+restore examples one at a time. Dataset imports remain available independently. The older
+[audit ledger](docs/example-audit-ledger.md) is historical evidence, not current approval.
+
+- [ ] Start with severity → treatment / recovery confounding. The existing `simpson-severity`
+  workspace has no recorded data; establish a small data-only starting point before reviewing
+  the graph, crude contrast, adjustment and model fitting. The quadratic doubly robust example
+  has recorded rows but adds unnecessary model-form decisions for this first walk.
+- [ ] For each subsequent example, dogfood its starting state, intended user operations and
+  numerical teaching claim before returning it to the verified list. Choose the next one together.
+
 **Dead UI cleanup — 2026-11-10.** Removed unreachable primary editor branches and the retired
 Demo/Pro UI switch, its duplicate result calculations, orphan components and unused direct
 dependencies. Preserved equation/scenario controls, posterior uncertainty, gallery plots and shared

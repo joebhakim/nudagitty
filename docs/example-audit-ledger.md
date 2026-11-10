@@ -1,5 +1,9 @@
 # Example audit ledger
 
+**2026-11-10:** All existing workspace examples have been reset to WIP for review against the
+current observations / analyst / generator workflow. The entries below record earlier audits;
+they do not confer current approval. The active review queue is in [ROLLING_TODOS](../ROLLING_TODOS.md).
+
 Audit status for every example. Two **independent** gates, both starting ❌ for everyone — recent
 work this session (the kludge sweep, the estimator/oracle-gap fixes) is **not** a full skeptical audit.
 

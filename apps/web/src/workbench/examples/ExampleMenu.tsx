@@ -58,7 +58,7 @@ export function ExampleMenu(props: { activeExampleId: string | null; workspaceMo
   // Look the active example up against the full set so the trigger title is right even when
   // the toggle is off and a WIP example is loaded.
   const activeExample = EXAMPLES.find((example) => example.id === props.activeExampleId);
-  const activeDomain = activeExample ? activeExample.domain : domains[0]?.id ?? "classic";
+  const activeDomain = domains.find(domain => domain.id === activeExample?.domain)?.id ?? domains[0]?.id ?? "datasets";
   const [open, setOpen] = useState(false);
   const [highlightedDomain, setHighlightedDomain] = useState<MenuDomain>(activeDomain);
   const [query, setQuery] = useState("");
@@ -83,8 +83,8 @@ export function ExampleMenu(props: { activeExampleId: string | null; workspaceMo
     })];
   }, [examples, datasets, query]);
 
-  // Nothing to show yet -> render no example menu at all.
-  if (examples.length === 0) return null;
+  // Dataset imports remain available when every workspace example is WIP and hidden.
+  if (choices.length === 0) return null;
 
   const searching = normalizedSearchText(query).length > 0;
   const matchingDomains = domains.filter((domain) => searchMatches.some((example) => example.domain === domain.id));
@@ -119,6 +119,7 @@ export function ExampleMenu(props: { activeExampleId: string | null; workspaceMo
                   : props.workspaceModified ? "Autosaved draft" : "Choose one"}
               </span>}
               {!props.compact && props.workspaceModified && <span className="example-modified-badge">Modified</span>}
+              {!props.compact && activeExample && !isExampleVerified(activeExample.id) && <span className="example-wip-badge">WIP</span>}
             </span>
           </button>
         </DropdownMenu.Trigger>
