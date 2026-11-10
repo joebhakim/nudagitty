@@ -10,7 +10,6 @@ import type {
   SimulationResult
 } from "@nudagitty/core";
 import type { ResultPendingState } from "../../app/workers/useDerivedGraphs";
-import type { WorkbenchMode } from "../../app/workbenchMode";
 import type { StatisticalEdgeDisplay } from "./statisticalEdgeDisplay";
 
 /** A pairwise copula coupling to draw on the canvas (a bidirected dependence link). */
@@ -43,7 +42,6 @@ export interface GraphCanvasProps {
     onOpen: (nodeId: string, facet: import("@nudagitty/core").ModelFacet, part: import("../modeling/ModelComparisonEditor").ModelPart) => void;
   };
   documentId: string;
-  mode: WorkbenchMode;
   graph: GraphModel;
   sourceGraph: GraphModel;
   selection: Selection;

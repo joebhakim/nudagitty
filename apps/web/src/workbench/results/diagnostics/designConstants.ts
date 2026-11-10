@@ -1,18 +1,15 @@
-import type { WorkbenchMode } from "../../../app/workbenchMode";
 import type { BibliographyTopic, DesignModuleStatus } from "./designTypes";
 
 export const DESIGN_MODULES: Array<{
   id: string;
   label: string;
   status: DesignModuleStatus;
-  basic?: boolean;
   description: string;
 }> = [
   {
     id: "adjustment",
     label: "Adjustment / backdoor",
     status: "usable",
-    basic: true,
     description: "Use roles, biasing paths, and minimal adjustment sets to decide what belongs in the estimating equation."
   },
   {
@@ -61,7 +58,6 @@ export const DESIGN_MODULES: Array<{
     id: "mediation",
     label: "Mediation",
     status: "usable",
-    basic: true,
     description: "Separate direct and indirect paths, then make post-treatment adjustment risks visible."
   },
   {
@@ -179,8 +175,3 @@ export const BIBLIOGRAPHY_TOPICS: Array<{ id: BibliographyTopic; label: string }
   { id: "probability", label: "Probabilistic nodes" },
   { id: "deep", label: "Neural mechanisms" }
 ];
-
-export function designModulesForMode(mode: WorkbenchMode) {
-  if (mode === "pro") return DESIGN_MODULES;
-  return DESIGN_MODULES.filter((module) => module.basic);
-}

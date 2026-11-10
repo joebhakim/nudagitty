@@ -56,7 +56,6 @@
   .scenario-column,
   .pairwise-column,
   .adjusted-output-column,
-  .basic-results-column,
   .editor-column,
   .advanced-drawer {
     border: 0;
@@ -202,26 +201,6 @@
     min-width: 0;
   }
 
-  .mode-toggle {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-    width: auto;
-    min-width: 0;
-    grid-template-columns: repeat(3, 45px);
-  }
-
-  .mode-toggle button {
-    height: 30px;
-    min-height: 28px;
-    padding: 0 4px;
-    font-size: 10.5px;
-  }
-
-  .mode-basic .toolbar[aria-label="Model actions"] {
-    grid-row: 2;
-  }
-
   .toolbar[aria-label="Main tools"] .icon-button:nth-child(n + 4),
   .toolbar[aria-label="Model actions"] .icon-button {
     padding: 0;
@@ -285,14 +264,6 @@
 
   .canvas-status {
     display: none;
-  }
-
-  .canvas-coachmark {
-    left: 8px;
-    right: 8px;
-    top: 86px;
-    max-width: none;
-    padding: 8px 9px;
   }
 
   .canvas-causal-controls {

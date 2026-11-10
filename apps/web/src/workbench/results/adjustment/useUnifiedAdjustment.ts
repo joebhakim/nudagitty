@@ -8,9 +8,7 @@ import type { ScatterPair } from "../question/pairs";
 type SimulationDerived = ReturnType<typeof buildSimulationDerivedCache>;
 
 // Classic examples (no what-if module) get the SAME canonical g-method panel as the longitudinal
-// ones, derived from the current adjust/condition operations + the pair. Extracted verbatim from
-// App() as the contiguous computeUnifiedAdjustment useCallback + its two useMemo applications;
-// call order and every dependency array are preserved.
+// ones, derived from the current adjust/condition operations and the selected pair.
 export function useUnifiedAdjustment(
   activeExample: ExampleModel | null,
   computationDocument: LegacyGraphDocument,
@@ -18,7 +16,6 @@ export function useUnifiedAdjustment(
   authoringGraph: GraphModel,
   simulationDerived: SimulationDerived,
   activeOutputPair: ScatterPair,
-  defaultOutputPair: ScatterPair,
   observedCohort?: LongitudinalCohort,
   modelDocument?: ModelDocument
 ) {
@@ -49,9 +46,5 @@ export function useUnifiedAdjustment(
     return { comparison, outcomeScale: spec.outcomeScale, outcomeUnit: outcomeNode?.variable.unit ?? "", points: observed.points, treatmentId: spec.treatments[0] ?? pair.x };
   }, [activeExample, analysisIntent, authoringGraph, computationDocument, simulationDerived, observedCohort, modelDocument]);
   const unifiedAdjustment = useMemo(() => computeUnifiedAdjustment(activeOutputPair), [computeUnifiedAdjustment, activeOutputPair]);
-  const demoUnifiedAdjustment = useMemo(() =>
-    activeOutputPair.x === defaultOutputPair.x && activeOutputPair.y === defaultOutputPair.y
-      ? unifiedAdjustment : computeUnifiedAdjustment(defaultOutputPair),
-  [activeOutputPair, defaultOutputPair, unifiedAdjustment, computeUnifiedAdjustment]);
-  return { unifiedAdjustment, demoUnifiedAdjustment };
+  return { unifiedAdjustment };
 }

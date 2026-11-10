@@ -136,34 +136,6 @@
   pointer-events: none;
 }
 
-.canvas-coachmark {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  z-index: 3;
-  display: grid;
-  gap: 3px;
-  max-width: 330px;
-  padding: 10px 12px;
-  border: 1px solid #95bcb7;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 10px 28px rgba(20, 31, 38, 0.12);
-  color: #263133;
-}
-
-.canvas-coachmark strong {
-  color: var(--accent);
-  font-size: 13px;
-  line-height: 17px;
-}
-
-.canvas-coachmark span {
-  color: #4f5b65;
-  font-size: 12px;
-  line-height: 16px;
-}
-
 .canvas-causal-controls {
   position: absolute;
   left: 14px;
@@ -551,11 +523,6 @@
 
 .edge.coefficient-zero .edge-function-glyph-curve {
   stroke: #6b7780;
-}
-
-.mode-basic .edge-value,
-.mode-basic .edge-function-glyph {
-  display: none;
 }
 
 .arrow-head {

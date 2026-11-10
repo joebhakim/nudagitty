@@ -13,7 +13,6 @@ export function useWorkspaceNavigation(onNavigate: () => void) {
   const authoringDocument = useWorkbenchStore(state => state.document);
   const activeExampleId = useWorkbenchStore(state => state.activeExampleId);
   const workspaceModified = useWorkbenchStore(state => state.workspaceModified);
-  const workbenchMode = useWorkbenchStore(state => state.workbenchMode);
   const openDocument = useWorkbenchStore(state => state.openDocument);
 
   useEffect(() => {
@@ -33,12 +32,12 @@ export function useWorkspaceNavigation(onNavigate: () => void) {
     trackAnalyticsEvent("example_loaded", {
       example_id: id,
       domain: example?.domain,
-      mode: workbenchMode
+      mode: "pro"
     });
     onNavigate();
     openDocument(document, id, false);
     if (navigation === "push") window.history.pushState(null, "", exampleRoutePath(id));
-  }, [openDocument, workbenchMode, onNavigate]);
+  }, [openDocument, onNavigate]);
 
   // Normalize old #example= links and the bare entry URL into the first-class route model. Exact-state
   // share hashes stay intact: they identify a document payload, whereas the pathname identifies a place.

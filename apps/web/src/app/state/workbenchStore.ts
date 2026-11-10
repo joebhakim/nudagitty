@@ -8,7 +8,6 @@ import type { LoadedWorkbenchState } from "../persistence/formats";
 import { emptyStateDocument, loadInitialWorkbenchState } from "../persistence/workspace";
 import type { ScatterPair } from "../../workbench/results/question/pairs";
 import { defaultScatterPair, reconcileScatterPair } from "../../workbench/results/question/pairs";
-import type { WorkbenchMode } from "../workbenchMode";
 
 type ScatterPairUpdater = ScatterPair | ((pair: ScatterPair) => ScatterPair);
 
@@ -28,8 +27,6 @@ type WorkbenchStore = {
   showBiasing: boolean;
   showAncestors: boolean;
   showNoiseNodes: boolean;
-  workbenchMode: WorkbenchMode;
-  basicResultsOpen: boolean;
   activeExampleId: string | null;
   workspaceModified: boolean;
   restoredWorkspace: boolean;
@@ -60,8 +57,6 @@ type WorkbenchStore = {
   setShowBiasing: (show: boolean) => void;
   setShowAncestors: (show: boolean) => void;
   setShowNoiseNodes: (show: boolean) => void;
-  setWorkbenchMode: (mode: WorkbenchMode) => void;
-  setBasicResultsOpen: (open: boolean) => void;
   setActiveExampleId: (id: string | null) => void;
   openDocument: (document: ModelDocument, activeExampleId: string | null, workspaceModified: boolean, restoredWorkspace?: boolean) => void;
   dismissRestoredWorkspace: () => void;
@@ -131,9 +126,6 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   showBiasing: true,
   showAncestors: true,
   showNoiseNodes: true, // ε disturbance satellites are always shown now (they carry the residual-check light)
-  // Demo (basic) mode is hidden for now — default to pro; the toggle is not rendered.
-  workbenchMode: "pro",
-  basicResultsOpen: true,
   activeExampleId: initialState.activeExampleId,
   workspaceModified: initialState.workspaceModified,
   restoredWorkspace: false,
@@ -215,8 +207,6 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   setShowBiasing: (showBiasing) => set({ showBiasing }),
   setShowAncestors: (showAncestors) => set({ showAncestors }),
   setShowNoiseNodes: (showNoiseNodes) => set({ showNoiseNodes }),
-  setWorkbenchMode: (workbenchMode) => set({ workbenchMode }),
-  setBasicResultsOpen: (basicResultsOpen) => set({ basicResultsOpen }),
   setActiveExampleId: (activeExampleId) => set({ activeExampleId }),
   openDocument: (document, activeExampleId, workspaceModified, restoredWorkspace = false) => set({
     modelFacet: "analyst",

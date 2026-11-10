@@ -97,7 +97,7 @@ import type { DatasetReference, JointSourceCloud } from "../workbench/canvas/typ
 import { useCanvasEditing } from "../workbench/canvas/useCanvasEditing";
 import { shouldShowAdjustedOutputColumn } from "../workbench/results/adjustment/adjustmentOutput";
 import { nodeDisplayName } from "../shared/labels";
-import { basicDemoRecommendedAdjustmentId, nodeAdjusted, resultPendingActive } from "../workbench/results/comparison/relationSummary";
+import { resultPendingActive } from "../workbench/results/comparison/relationSummary";
 import { buildSimulationDerivedCache } from "../shared/simulation/scatterStats";
 import { Checkbox, IconButton, ModuleFrame, RadioGroup, Section } from "../shared/controls/index";
 import { CopulaBlockEditor } from "../workbench/sources/copula/CopulaBlockEditor";
@@ -113,7 +113,6 @@ import { ExampleExplanation } from "../workbench/examples/ExampleExplanation";
 import { ExampleMenu } from "../workbench/examples/ExampleMenu";
 import { documentMatchesExample } from "../workbench/examples/identity";
 import { useAppTelemetry } from "./telemetry/useAppTelemetry";
-import { useBasicOutputs } from "../workbench/results/useBasicOutputs";
 import { useCanvasOverlays } from "../workbench/canvas/useCanvasOverlays";
 import { useComputationWorkers } from "./workers/useComputationWorkers";
 import { useContinuousEffect } from "../workbench/results/comparison/useContinuousEffect";
@@ -139,8 +138,6 @@ import { BibliographyPanel, EffectPanel, ImplicationPanel, SummaryPanel } from "
 import { AnalysisQuestionEditor } from "../workbench/results/question/AnalysisPlanEditor";
 import { ChecksPanel } from "../workbench/editing/ChecksPanel";
 import { DataPrepNote } from "../workbench/data/DataPrepNote";
-import { BasicExampleTabs } from "../workbench/examples/BasicExampleTabs";
-import { DemoResultPanel } from "../workbench/results/DemoResultPanel";
 import { AnalysisSampleBanner, ScenarioPanel, SimulationDiagnosticsPanel } from "../workbench/editing/scenario/ScenarioControls";
 import { DesignModulePanel, RoadmapTodoPanel } from "../workbench/results/diagnostics/DesignModules";
 import { AdjustedOutputPanel } from "../workbench/results/AdjustedOutputPanel";
@@ -243,8 +240,7 @@ export function App() {
   const showBiasing = useWorkbenchStore((state) => state.showBiasing);
   const showAncestors = useWorkbenchStore((state) => state.showAncestors);
   const showNoiseNodes = useWorkbenchStore((state) => state.showNoiseNodes);
-  const workbenchMode = useWorkbenchStore((state) => state.workbenchMode);
-  const basicResultsOpen = useWorkbenchStore((state) => state.basicResultsOpen);
+
   const activeExampleId = useWorkbenchStore((state) => state.activeExampleId);
   const workspaceModified = useWorkbenchStore((state) => state.workspaceModified);
   const restoredWorkspace = useWorkbenchStore((state) => state.restoredWorkspace);
@@ -295,8 +291,7 @@ export function App() {
   const setShowCausal = useWorkbenchStore((state) => state.setShowCausal);
   const setShowBiasing = useWorkbenchStore((state) => state.setShowBiasing);
   const setShowAncestors = useWorkbenchStore((state) => state.setShowAncestors);
-  const setWorkbenchMode = useWorkbenchStore((state) => state.setWorkbenchMode);
-  const setBasicResultsOpen = useWorkbenchStore((state) => state.setBasicResultsOpen);
+
   const openDocument = useWorkbenchStore((state) => state.openDocument);
   const dismissRestoredWorkspace = useWorkbenchStore((state) => state.dismissRestoredWorkspace);
   const setModelText = useWorkbenchStore((state) => state.setModelText);
@@ -426,8 +421,8 @@ export function App() {
   // TEMP per-example "surprising finding" card (see insights/exampleInsights.ts) — its own top-bar button,
   // shown only when the current example has one. The seed of an example-specific tutorial.
   const activeInsight = exampleInsight(activeExampleId);
-  const isBasicMode = workbenchMode === "basic";
-  const presentationActive = presentationMode && !paperNetworkOpen && !isBasicMode;
+
+  const presentationActive = presentationMode && !paperNetworkOpen;
   const compactWorkspace = useMediaQuery("(max-width: 1120px)");
   const empiricalDraws = graphEmpiricalDraws(document.graph);
   const { highlightedEdges, ancestorIds, modulations } = useCanvasOverlays(analysisGraph, focusedAnalysis, showCausal, showBiasing, showAncestors, document);
@@ -437,9 +432,7 @@ export function App() {
     auxEstimandTrustworthy,
     observedSurvival,
     activeOutputPair,
-    defaultOutputPair,
     binaryAdjustmentOutput,
-    demoBinaryAdjustmentOutput,
     binaryContinuousAdjustmentOutput,
     frameOperation
   } = useOutputComputations(outputContext, analysisDerived, activeExample, computationDocument, scatterPair, document, focusedPlan);
@@ -461,7 +454,6 @@ export function App() {
       : frameOperation === "condition" ? "Each stratum shown separately — not combined or standardized"
         : frameOperation === "select" ? "Restricted to the selected sub-population; the complement is unobserved"
           : "Derived from the DAG structure — set an operation on a variable to refine the estimand");
-  const { basicRelationSummary, basicDemoContext } = useBasicOutputs(outputContext, analysisDerived, demoBinaryAdjustmentOutput, activeExample, completedOutput, isBasicMode, document, analysisSample);
   const showAdjustedOutputColumn = shouldShowAdjustedOutputColumn(computationDocument, analysisSample, activeExample?.outputModule ?? null, activeOutputPair);
   // Keep the raw scatter visible for continuous exposures (the cloud IS the teaching view, e.g. the
   // collider examples) even when the adjusted column also shows its estimand/structure; hide it only
@@ -470,14 +462,13 @@ export function App() {
   const exposureBinaryForLayout = exposureNodeForLayout ? normalizeVariableModel(exposureNodeForLayout.variable).valueType === "binary" : true;
   const showPairwiseScatter = (!hasRecordedData || hasFocusedQuestion) && outputPresentation?.pairwise !== "hidden" && (!showAdjustedOutputColumn || !exposureBinaryForLayout);
 
-  const { unifiedAdjustment, demoUnifiedAdjustment } = useUnifiedAdjustment(
+  const { unifiedAdjustment } = useUnifiedAdjustment(
     activeExample,
     computationDocument,
     computationalModel.analysis,
     computationalModel.graph,
     analysisDerived,
     activeOutputPair,
-    defaultOutputPair,
     observedCohort,
     computationalModel
   );
@@ -628,7 +619,6 @@ export function App() {
   }, [residualDiagnosticsMap, document.graph.nodes]);
   const dataOrphans = useMemo(() => orphanDataColumns(authoringDocument), [authoringDocument.data]);
   const { overlapDiagnostic, positivity } = useOverlapDiagnostic(computationDocument, observedCohort, computationalModel, focusedPlan);
-  const basicRecommendedAdjustmentId = basicDemoRecommendedAdjustmentId(activeExample?.outputModule ?? null, document.graph);
 
   useAppTelemetry(activeExample, focusedAnalysis, completedOutput, document, selection, simulation, activeOutputPair, focusedPlan);
 
@@ -797,7 +787,7 @@ export function App() {
   );
 
   const renderEditorPane = (order: number) => (
-    <Panel id="editor" defaultSize={compactWorkspace ? 30 : isBasicMode ? 22 : 28} minSize={compactWorkspace ? 22 : 18} className="workspace-panel editor-pane" key="editor">
+    <Panel id="editor" defaultSize={compactWorkspace ? 30 : 28} minSize={compactWorkspace ? 22 : 18} className="workspace-panel editor-pane" key="editor">
       <aside className={`side-panel module-pane editor-column${diagnosticsEntries.length > 0 ? " with-diagnostics" : ""} model-facet-panel facet-${modelFacet}`} aria-label="Editor">
         {diagnosticsEntries.length > 0 && (
           <ChecksPanel entries={diagnosticsEntries} onRun={() => setDiagnosticsRunNonce((n) => n + 1)} onOpen={selectNoiseNode} />
@@ -808,22 +798,15 @@ export function App() {
           title={selectedNode ? "Node editor" : selectedEdge ? "Connection editor" : "DAG editor"}
           detail={selectedNode ? nodeDisplayName(selectedNode) : selectedEdge ? `${displayNodeName(selectedEdge.source)} → ${displayNodeName(selectedEdge.target)}` : "Select a node or arrow"}
         >
-          {isBasicMode && !basicResultsOpen && (
-            <button type="button" className="demo-show-result-button" onClick={() => setBasicResultsOpen(true)}>
-              Show result
-            </button>
-          )}
+
           <ModelComparisonEditor document={authoringDocument} facet={modelFacet} onFacet={setModelFacet}
-            selection={selection} onCommit={commitAuthoring} onFit={fitComparisonNode} focus={modelFocus} extras={<SelectionEditor supplemental
-            mode={workbenchMode}
+            selection={selection} onCommit={commitAuthoring} onFit={fitComparisonNode} focus={modelFocus} extras={<SelectionEditor
             node={selectedNode}
             edge={selectedEdge}
             simulation={simulation}
-            derived={simulationDerived}
             document={document}
             intent={authoringDocument}
             distribution={selectedNode ? distributions[selectedNode.id] : undefined}
-            outputPair={isBasicMode ? defaultOutputPair : activeOutputPair}
             onToggleRole={toggleRole}
             onRename={renameNodeById}
             onDeleteNode={deleteNodeById}
@@ -853,9 +836,6 @@ export function App() {
             onAddIndicator={(id) => commitAuthoring(addPointMassIndicatorV3(authoringDocument, id))}
             onAddDummies={(id) => commitAuthoring(addCategoryDummiesV3(authoringDocument, id))}
             onAuthorNumber={authorParameterIntent}
-            onFitModel={openGraphInference}
-            onAddStatisticalFactor={addStatisticalFactor}
-            onStatisticalModel={setStatisticalModel}
             onRelationSemantics={setRelationSemantics}
             // A DERIVED gate coefficient is changed by moving the STORY, on the effect's pad.
             onSelectEdge={selectEdge}
@@ -878,11 +858,10 @@ export function App() {
 
   const statisticalCanvasEdges = useMemo(() => statisticalEdgeDisplays(computationalModel, inferenceArtifacts), [computationalModel, inferenceArtifacts]);
   const renderCanvasPane = (order: number) => (
-    <Panel id="canvas" defaultSize={compactWorkspace ? 42 : isBasicMode ? (basicResultsOpen ? 48 : 78) : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
+    <Panel id="canvas" defaultSize={compactWorkspace ? 42 : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
       <FlowGraphCanvas
         comparison={{ document: computationalModel, facet: modelFacet, onFacet: setModelFacet, onOpen: openModelPart }}
         documentId={authoringDocument.id}
-        mode={workbenchMode}
         graph={authoringDocument.referenceDgp ? { ...visibleGraph, edges: unionGraph.edges.filter(e => visibleGraph.nodes.some(n => n.id === e.source) && visibleGraph.nodes.some(n => n.id === e.target)) } : visibleGraph}
         sourceGraph={document.graph}
         selection={selection}
@@ -949,44 +928,6 @@ export function App() {
   const hasGraphFits = savedGraphFits.length > 0 || Object.keys(authoringDocument.dgp.statisticalModel?.factors ?? {}).length > 0;
   const distributionSourcesActive = activeDistributionSources(authoringDocument).length > 0;
   const renderDistributionResultsPane = () => <Panel id="distribution-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel"><aside className="side-panel module-pane"><ObservedExploration key={computationalModel.id} document={computationalModel} onSelectNode={selectNode} /><DistributionResults document={authoringDocument} simulation={simulation}/></aside></Panel>;
-  const renderDemoResultsPane = (order: number) => hasGraphFits ? renderFitResultsPane() : distributionSourcesActive ? renderDistributionResultsPane() : (
-    <Panel id="demo-results" defaultSize={compactWorkspace ? 28 : 30} minSize={compactWorkspace ? 24 : 22} className="workspace-panel results-pane" key="demo-results">
-      <aside className="side-panel module-pane basic-results-column" aria-label="Results">
-        <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={analysisDerived} observedCohort={observedCohort} pair={estimatorPair} onPair={setScatterPair} />
-        <ModuleFrame
-          tone="output"
-          label="Output"
-          title="Result"
-          detail="Observed association and adjusted estimate"
-          pending={resultPendingActive(resultsPending)}
-          action={<button type="button" aria-label="Close results" onClick={() => setBasicResultsOpen(false)}><X size={16} /></button>}
-        >
-          <DemoResultPanel
-            graph={document.graph}
-            simulation={analysisSample}
-            derived={analysisDerived}
-            pair={defaultOutputPair}
-            summary={basicRelationSummary}
-            context={basicDemoContext}
-            pending={resultsPending}
-            moduleId={activeExample?.outputModule ?? null}
-            computedOutput={completedOutput}
-            binaryOutput={demoBinaryAdjustmentOutput}
-            unified={demoUnifiedAdjustment}
-            recommendedAdjustmentId={basicRecommendedAdjustmentId}
-            onPair={setScatterPair}
-            onSelectNode={selectNode}
-            onAdjustRecommended={(id) => {
-              if (!nodeAdjusted(document.graph, id)) toggleRole(id, "adjusted");
-              selectNode(id);
-            }}
-            onClearOverrides={clearOverrides}
-            onClearSelections={clearSelections}
-          />
-        </ModuleFrame>
-      </aside>
-    </Panel>
-  );
 
   const renderAnalysisModels = () => <AnalysisModelsControls document={authoringDocument} plan={focusedPlan} onChange={updateFocusedPlan}
     onOpen={id => openModelPart(id, "analyst", "response")}
@@ -1148,7 +1089,7 @@ export function App() {
       <details>
         <summary>Practitioner modules</summary>
         <div className="practitioner-modules-grid">
-          <DesignModulePanel mode={workbenchMode} />
+          <DesignModulePanel />
         </div>
       </details>
     </section>
@@ -1157,13 +1098,13 @@ export function App() {
   return (
     <FullPrecisionContext.Provider value={fullPrecision}>
     <NodeNamesProvider nodes={document.graph.nodes}>
-    <div className={`app-shell mode-${workbenchMode} ${basicResultsOpen ? "results-open" : ""}${presentationActive ? " presentation-mode" : ""}`}>
+    <div className={`app-shell${presentationActive ? " presentation-mode" : ""}`}>
       <header className="topbar">
         <div className="brand">
           <Sigma size={20} />
           <span>Nudagitty</span>
         </div>
-        {!paperNetworkOpen && !isBasicMode && !presentationActive && <div className="toolbar" aria-label="Main tools">
+        {!paperNetworkOpen && !presentationActive && <div className="toolbar" aria-label="Main tools">
           <IconButton label="Select" active={tool === "select"} onClick={() => setTool("select")}><MousePointer2 size={18} /></IconButton>
           <IconButton label="Variable" active={tool === "node"} onClick={() => setTool("node")}><CirclePlus size={18} /></IconButton>
           <IconButton label="Connect" active={tool === "edge"} onClick={() => setTool("edge")}><ArrowRight size={18} /></IconButton>
@@ -1173,16 +1114,13 @@ export function App() {
           <IconButton label="Redo" onClick={redo} disabled={future.length === 0}><Redo2 size={18} /></IconButton>
         </div>}
         {!paperNetworkOpen && <div className="toolbar" aria-label="Model actions">
-          {isBasicMode ? <>
-            <BasicExampleTabs activeExampleId={activeExampleId} onSelect={loadExample} />
-            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
-          </> : <>
+          <>
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Distribution sources" pressed={showDistributionSources} onClick={() => setShowDistributionSources(true)}><FlaskConical size={18} /></IconButton>}
             {!presentationActive && <button type="button" className="fit-model-button" disabled={!hasRecordedData} title="Fit the analyst model to recorded observations" onClick={openGraphInference}><FlaskConical size={16} /> Fit model…</button>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
-            <ExampleMenu mode={workbenchMode} activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
+            <ExampleMenu activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
             {activeInsight && <IconButton label="What's surprising here" pressed={showInsight} onClick={() => setShowInsight((open) => !open)}><Lightbulb size={18} /></IconButton>}
             <IconButton label="Data-generating process" pressed={authoringDocument.referenceDgp ? modelFacet === "dgp" : showDgp}
@@ -1212,9 +1150,8 @@ export function App() {
               <IconButton label="PNG" onClick={() => exportGraphBitmap("png")}><Camera size={18} /></IconButton>
             </>}
             <IconButton label="Presentation" active={presentationActive} pressed={presentationActive} onClick={() => setPresentationMode((active) => !active)}><Presentation size={18} /></IconButton>
-          </>}
+          </>
         </div>}
-        {/* Demo/Pro ModeToggle hidden for now — app is pro-only. */}
       </header>
       {restoredWorkspace && (
         <div className="workspace-status-banner" role="status">
@@ -1258,7 +1195,6 @@ export function App() {
           onComplete={result => {
             setShowInference(false);
             setCompletedFitId(result.id);
-            setBasicResultsOpen(true);
             const outcomes = result.response.run.selection?.nodeIds ?? [];
             if (!outcomes.includes(selectedEdge?.target ?? selectedNode?.id ?? "") && outcomes[0]) selectNode(outcomes[0]);
           }}
@@ -1384,18 +1320,11 @@ export function App() {
           {compactWorkspace ? (
             <>
               {renderCanvasPane(1)}
-              {isBasicMode && basicResultsOpen && (
-                <>
-                  {renderWorkspaceHandle("canvas-results")}
-                  {renderDemoResultsPane(2)}
-                </>
-              )}
-              {!isBasicMode && (
-                <>
+
+              <>
                   {renderWorkspaceHandle("canvas-outputs")}
                   {renderProOutputsPane(2)}
                 </>
-              )}
               {!presentationActive && (
                 <>
                   {renderWorkspaceHandle("before-editor")}
@@ -1412,25 +1341,18 @@ export function App() {
                 </>
               )}
               {renderCanvasPane(2)}
-              {isBasicMode && basicResultsOpen && (
-                <>
-                  {renderWorkspaceHandle("canvas-results")}
-                  {renderDemoResultsPane(3)}
-                </>
-              )}
-              {!isBasicMode && (
-                <>
+
+              <>
                   {renderWorkspaceHandle("canvas-outputs")}
                   {renderProOutputsPane(3)}
                 </>
-              )}
             </>
           )}
         </PanelGroup>
 
-        {!isBasicMode && !presentationActive && renderPractitionerModulesDrawer()}
+        {!presentationActive && renderPractitionerModulesDrawer()}
 
-        {!isBasicMode && !presentationActive && <section className="advanced-drawer">
+        {!presentationActive && <section className="advanced-drawer">
           <details>
             <summary>Settings and diagnostics</summary>
             <div className="advanced-grid">

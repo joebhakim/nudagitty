@@ -7,6 +7,11 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Dead UI cleanup — 2026-11-10.** Removed unreachable primary editor branches and the retired
+Demo/Pro UI switch, its duplicate result calculations, orphan components and unused direct
+dependencies. Preserved equation/scenario controls, posterior uncertainty, gallery plots and shared
+styles. The common model editor remains the primary editor.
+
 **Thermometer workflows — implemented 2026-11-10.**
 The three starting points now share the same primary editor: imported A/B columns, the latent
 measurement scaffold, and the supplied generator/analyst example. See the updated

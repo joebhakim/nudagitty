@@ -1,18 +1,14 @@
-import type { WorkbenchMode } from "../../../app/workbenchMode";
-import { MODE_LABELS } from "../../../app/workbenchMode";
-import { designModulesForMode, ROADMAP_TODOS } from "./designConstants";
+import { DESIGN_MODULES, ROADMAP_TODOS } from "./designConstants";
 
-export function DesignModulePanel({ mode }: { mode: WorkbenchMode }) {
-  const modules = designModulesForMode(mode);
+export function DesignModulePanel() {
   return (
     <div className="design-module-panel">
       <div className="module-card-header">
         <strong>Design modules</strong>
-        <span className="module-badge">{MODE_LABELS[mode]}</span>
       </div>
-      <p className="muted">{designModuleScopeLabel(mode)}</p>
+      <p className="muted">All tools are visible, including TODO modules that still need data and code plumbing.</p>
       <div className="design-module-list">
-        {modules.map((module) => (
+        {DESIGN_MODULES.map((module) => (
           <div className={`design-module-card ${module.status}`} key={module.id}>
             <div className="module-card-header">
               <strong>{module.label}</strong>
@@ -37,9 +33,4 @@ export function RoadmapTodoPanel() {
       ))}
     </div>
   );
-}
-
-function designModuleScopeLabel(mode: WorkbenchMode): string {
-  if (mode === "basic") return "Small set for quick DAG explanations and common internet-argument traps.";
-  return "All tools are visible, including TODO modules that still need data and code plumbing.";
 }

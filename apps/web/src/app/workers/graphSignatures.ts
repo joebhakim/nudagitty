@@ -1,8 +1,7 @@
 import { normalizeVariableModel } from "@nudagitty/core";
 import type { GraphModel, ModelDocument } from "@nudagitty/core";
 import { clamp } from "../../shared/formatting";
-import type { WorkbenchMode } from "../workbenchMode";
-import { BASE_VIEWBOX, BASIC_NODE_VIEW_MARGIN, BASIC_VIEWPORT_ZOOM_BONUS, DEFAULT_VIEWPORT, NODE_VIEW_MARGIN } from "../../workbench/canvas/constants";
+import { BASE_VIEWBOX, DEFAULT_VIEWPORT, NODE_VIEW_MARGIN } from "../../workbench/canvas/constants";
 import type { CanvasViewport } from "../../workbench/canvas/types";
 
 export function graphViewportSignature(graph: GraphModel): string {
@@ -52,18 +51,17 @@ export function withGraphLayout(graph: GraphModel, layout: GraphModel): GraphMod
   };
 }
 
-export function fitViewportToGraph(graph: GraphModel, mode: WorkbenchMode = "pro"): CanvasViewport {
+export function fitViewportToGraph(graph: GraphModel): CanvasViewport {
   if (graph.nodes.length === 0) return DEFAULT_VIEWPORT;
-  const demoMode = mode === "basic";
-  const margin = demoMode ? BASIC_NODE_VIEW_MARGIN : NODE_VIEW_MARGIN;
+  const margin = NODE_VIEW_MARGIN;
   const minX = Math.min(...graph.nodes.map((node) => node.position.x)) - margin.x;
   const maxX = Math.max(...graph.nodes.map((node) => node.position.x)) + margin.x;
   const minY = Math.min(...graph.nodes.map((node) => node.position.y)) - margin.top;
   const maxY = Math.max(...graph.nodes.map((node) => node.position.y)) + margin.bottom;
-  const width = Math.max(demoMode ? 210 : 240, maxX - minX);
-  const height = Math.max(demoMode ? 200 : 220, maxY - minY);
-  const rawZoom = Math.min(BASE_VIEWBOX.width / width, BASE_VIEWBOX.height / height) * (demoMode ? BASIC_VIEWPORT_ZOOM_BONUS : 1);
-  const zoom = clamp(rawZoom, 0.55, demoMode ? 2.1 : 1.85);
+  const width = Math.max(240, maxX - minX);
+  const height = Math.max(220, maxY - minY);
+  const rawZoom = Math.min(BASE_VIEWBOX.width / width, BASE_VIEWBOX.height / height);
+  const zoom = clamp(rawZoom, 0.55, 1.85);
   return {
     cx: (minX + maxX) / 2,
     cy: (minY + maxY) / 2,

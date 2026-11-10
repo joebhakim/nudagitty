@@ -1,24 +1,3 @@
-.mode-toggle {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(54px, 1fr));
-  gap: 4px;
-  flex: 0 0 auto;
-  min-width: 190px;
-}
-
-.mode-toggle button {
-  min-height: 34px;
-  padding: 0 8px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.mode-toggle button.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .example-menu {
   position: relative;
   min-width: 220px;
@@ -355,7 +334,6 @@
 .example-choice-list button.frontline strong {
   font-size: 14px;
 }
-
 
 /* Per-example "i" explanation overlay */
 .explanation-overlay {

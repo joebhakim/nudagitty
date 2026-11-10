@@ -14,7 +14,7 @@ import { CONTINUOUS_VARIABLE, binaryNodeState, binaryPoints, continuousNodeState
 import type { ScatterPoint } from "../../shared/charts/CategoryOutcomePlot";
 import { HuhShiftPlot, WhatIfStrategySurvivalCurve } from "../../workbench/results/modules/components";
 import { whatIfSurvival } from "./fixtures";
-import { BasicComparisonLedgerPlot } from "../../workbench/results/DemoResultPanel";
+import { ComparisonLedgerPlot } from "../../workbench/results/comparison/ComparisonLedgerPlot";
 import { NodeDistributionGraphic } from "../../workbench/distributions/NodeDistribution";
 import { OverlapHistogram } from "../../workbench/results/diagnostics/OverlapInspector";
 import { overlapDiagnostic } from "./fixtures";
@@ -91,7 +91,7 @@ function huhShiftFixture(name: string, observed: number, causal: number, spread:
 
 function ledgerFixture(name: string, rows: Array<[string, number, "raw" | "adjusted" | "selected" | "intervention" | "dgp"]>): Fixture {
   const data = ledgerRows(rows);
-  return { name, render: () => <BasicComparisonLedgerPlot rows={data} /> };
+  return { name, render: () => <ComparisonLedgerPlot rows={data} /> };
 }
 
 function nodeMiniFixture(name: string, state: SimulatedNodeState, variable: VariableModel = CONTINUOUS_VARIABLE): Fixture {
@@ -156,7 +156,7 @@ const SECTIONS: Array<{ title: string; fixtures: Fixture[] }> = [
     ]
   },
   {
-    title: "BasicComparisonLedgerPlot — same-contrast estimates",
+    title: "ComparisonLedgerPlot — same-contrast estimates",
     fixtures: [
       ledgerFixture("raw → adjusted → dgp", [["raw", 0.16, "raw"], ["adjusted", 0.05, "adjusted"], ["do()", 0.04, "dgp"]]),
       ledgerFixture("sign flip on adjust", [["raw", 0.11, "raw"], ["adjusted", -0.07, "selected"]]),

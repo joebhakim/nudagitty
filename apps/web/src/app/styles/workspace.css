@@ -96,128 +96,9 @@
   opacity: 1;
 }
 
-.mode-basic .toolbar[aria-label="Model actions"] {
-  flex: 1 1 auto;
-  justify-content: flex-end;
-  margin-left: auto;
-  min-width: 0;
-}
-
-.mode-basic .topbar {
-  flex-wrap: nowrap;
-  min-height: 50px;
-}
-
-.mode-basic .basic-results-column {
-  grid-template-rows: auto;
-  align-content: start;
-}
-
-.mode-basic .basic-results-column .module-frame {
-  grid-template-rows: auto auto;
-}
-
-.mode-basic .basic-results-column .module-pane-body {
-  overflow: visible;
-}
-
-.mode-basic .brand {
-  min-width: 118px;
-}
-
-.basic-example-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.basic-example-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 0 12px 0 8px;
-  border-color: #bfd1cf;
-  background: #fff;
-  color: #263133;
-  font-weight: 800;
-}
-
-.basic-example-tabs button span {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: #eef6f4;
-  color: var(--accent);
-  font-size: 11px;
-}
-
-.basic-example-tabs button.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.mode-basic .example-menu {
-  width: min(360px, 34vw);
-  min-width: 260px;
-}
-
-.mode-basic .example-menu-trigger {
-  min-width: 0;
-}
-
 .example-menu-popover.basic {
   grid-template-columns: minmax(320px, 480px);
   width: min(480px, calc(100vw - 24px));
-}
-
-.basic-results-column {
-  grid-area: results;
-  min-width: 0;
-  border-left: 1px solid var(--line);
-}
-
-.basic-results-header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 42px;
-  padding: 6px 8px 6px 12px;
-  border-bottom: 1px solid var(--line);
-  background: #ffffff;
-}
-
-.basic-results-header strong {
-  color: #3d464e;
-  font-size: 13px;
-  line-height: 18px;
-  text-transform: uppercase;
-}
-
-.basic-results-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.basic-results-header button {
-  min-width: 30px;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-}
-
-.basic-results-column .panel-section + .panel-section {
-  border-top: 1px solid var(--line);
 }
 
 .demo-result-panel {
@@ -372,14 +253,6 @@
 
 .demo-after-visual .adjusted-pair-summary span {
   display: none;
-}
-
-.mode-basic .editor-column {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  border-right: 1px solid var(--line);
-  border-left: 0;
 }
 
 .demo-show-result-button {

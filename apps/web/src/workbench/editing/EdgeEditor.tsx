@@ -7,9 +7,7 @@ import type {
   ModelDocument,
   ParameterRef,
   SimulatedNodeState,
-  SimulationResult,
-  StatisticalModelIntent,
-  VariableModel
+  SimulationResult, VariableModel
 } from "@nudagitty/core";
 import { defaultEdgeMechanism, imposableEffectV3, imposedEffectEdgeV3, normalizeEdgeMechanism, relationSemantics } from "@nudagitty/core";
 import type React from "react";
@@ -25,11 +23,9 @@ import { SvgAxisName } from "../../shared/NodeNames";
 import { FamilyGuardrail } from "./FamilyGuardrail";
 import type { ImposeSpec } from "./ImposedEffectPad";
 import { EffectEdgeFitWarning, ImposedEffectPad, ImposeEffectCard } from "./ImposedEffectPad";
-import { StatisticalRelationEditor } from "./StatisticalModelEditor";
 import { useWorkbenchStore } from "../../app/state/workbenchStore";
 
 export function EdgeEditor(props: {
-  supplemental?: boolean;
   edge: GraphEdge;
   document: LegacyGraphDocument;
   intent: ModelDocument;
@@ -42,9 +38,6 @@ export function EdgeEditor(props: {
   onClearImposedEffect: () => void;
   onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
   onAuthorNumber: (ref: ParameterRef) => void;
-  onStatisticalModel: (model: StatisticalModelIntent) => void;
-  onFitModel?: () => void;
-  onAddStatisticalFactor: (nodeId: string) => void;
   onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
 }) {
   const editProbabilityLaw = useWorkbenchStore((state) => state.editProbabilityLaw);
@@ -133,8 +126,7 @@ export function EdgeEditor(props: {
           ? `Also assumes that changing ${sourceLabel} can change ${targetLabel}.`
           : `${targetLabel}’s model depends on ${sourceLabel}.`}</p>}
         {semantics.statistical ? <>
-          {showFactor ? props.supplemental ? null : <StatisticalRelationEditor document={props.intent} edge={props.edge} onChange={props.onStatisticalModel} onFit={props.onFitModel}
-            onAdd={props.onAddStatisticalFactor} onRelationSemantics={props.onRelationSemantics} onDeleteEdge={props.onDelete} />
+          {showFactor ? null
           : imposed ? <>
             <details className="sem-row">
               <summary><span>Effect constraint</span><span>Derived parameters</span></summary>

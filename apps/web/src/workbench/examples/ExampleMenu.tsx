@@ -2,7 +2,6 @@ import { builtInDatasets, EXAMPLE_DOMAINS, EXAMPLES } from "@nudagitty/core";
 import type { ExampleDomain, ExampleModel } from "@nudagitty/core";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { WorkbenchMode } from "../../app/workbenchMode";
 import { isExampleVerified, verifiedExamples } from "./visibility";
 
 function normalizedSearchText(value: string): string {
@@ -37,7 +36,7 @@ export function searchExamples(examples: ExampleModel[], query: string): Example
 const DATASET_DOMAIN = { id: "datasets" as const, label: "Datasets", description: "Recorded data, ready for you to build and fit a model." };
 type MenuDomain = ExampleDomain | "datasets";
 
-export function ExampleMenu(props: { mode: WorkbenchMode; activeExampleId: string | null; workspaceModified?: boolean; onSelect: (id: string) => void; onSelectDataset: (id: string) => void; onOpenGlossary?: () => void; compact?: boolean }) {
+export function ExampleMenu(props: { activeExampleId: string | null; workspaceModified?: boolean; onSelect: (id: string) => void; onSelectDataset: (id: string) => void; onOpenGlossary?: () => void; compact?: boolean }) {
   // "Include WIP examples" (default on) exposes every example; off restricts to the curated
   // (verified / joe-approved) allowlist. Lets us sanity-check changes against the full set.
   const [includeWip, setIncludeWip] = useState<boolean>(() => {

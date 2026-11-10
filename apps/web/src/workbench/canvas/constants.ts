@@ -6,10 +6,6 @@ export const DEFAULT_VIEWPORT: CanvasViewport = { cx: 0, cy: 0, zoom: 1 };
 
 export const NODE_VIEW_MARGIN = { x: 100, top: 110, bottom: 130 };
 
-export const BASIC_NODE_VIEW_MARGIN = { x: 66, top: 86, bottom: 118 };
-
-export const BASIC_VIEWPORT_ZOOM_BONUS = 1.12;
-
 export const EDGE_SOURCE_CLEARANCE = 1.5;
 
 export const EDGE_ARROW_TIP_EXTENSION_FACTOR = 1.88;

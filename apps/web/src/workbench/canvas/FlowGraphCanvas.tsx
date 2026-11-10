@@ -300,7 +300,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
 
   useEffect(() => {
     if (!panZoom || !frameRef.current || props.graph.nodes.length === 0) return undefined;
-    const key = JSON.stringify([props.documentId, viewportSignature, props.mode, [...hiddenNodeIds].sort(),
+    const key = JSON.stringify([props.documentId, viewportSignature, [...hiddenNodeIds].sort(),
       props.jointSources.map(source => source.id)]);
     if (fittedViewportKey.current === key) return;
     const timer = window.setTimeout(() => {
@@ -328,7 +328,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       void flow.setViewport(viewport);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [flow, panZoom, props.documentId, props.graph.nodes, props.graph.edges, props.mode, viewportSignature, props.jointSources, props.datasetReferences, hiddenNodeIds]);
+  }, [flow, panZoom, props.documentId, props.graph.nodes, props.graph.edges, viewportSignature, props.jointSources, props.datasetReferences, hiddenNodeIds]);
 
   const onNodesChange = useCallback((changes: NodeChange<AnyFlowNode>[]) => {
     // Cloud drags update their own aesthetic position; selection is driven explicitly by onNodeClick
@@ -429,7 +429,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
           edgeTypes={FLOW_EDGE_TYPES}
           minZoom={0.25}
           maxZoom={3}
-          nodesDraggable={props.mode !== "basic" && !touchScrollViewport}
+          nodesDraggable={!touchScrollViewport}
           nodesConnectable={false}
           elementsSelectable
           panOnDrag={!touchScrollViewport}
@@ -455,7 +455,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
           proOptions={{ hideAttribution: true }}
         >
           <Background variant={BackgroundVariant.Dots} gap={22} size={1.1} />
-          {props.mode !== "basic" && <Controls className="canvas-zoom-controls react-flow-controls" showInteractive={false} />}
+          <Controls className="canvas-zoom-controls react-flow-controls" showInteractive={false} />
           <FlowCopulaCloudLinks layout={cloudLayout} nodesById={liveNodesById} />
           <FlowGraphArrowLayer edges={computedEdges} />
           {props.comparison && <ModelJunctions document={props.comparison.document} nodes={liveNodesById} selection={props.tool === "select" ? props.selection : null} onOpen={props.comparison.onOpen} />}
@@ -489,11 +489,11 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         causalGraphStatus={props.causalGraphStatus}
         onCausalGraphStatusChange={props.onCausalGraphStatusChange}
       />}
-      {props.mode !== "basic" && <div className="canvas-status">
+      <div className="canvas-status">
         <span>{props.tool === "edge" ? (props.edgeSource ? `connect from ${props.edgeSource}` : "click a source variable")
           : props.tool === "couple" ? (props.edgeSource ? `couple from ${props.edgeSource} — click another confounder` : "click two confounders to couple")
           : "double-click canvas to add variable"}</span>
-      </div>}
+      </div>
       {resultPendingActive(props.pending) && (
         <div className="canvas-computation-status" role="status">
           <PendingChip pending label={resultPendingShortLabel(props.pending)} />
@@ -911,7 +911,6 @@ function edgeMechanismCanvasLabel(mechanism: EdgeMechanism): { context: string; 
   if (mechanism.kind === "table_lookup") return { context: "data replay", value: mechanism.dataset ?? "real rows" };
   return { context: "spline", value: `${mechanism.points.length} knots` };
 }
-
 
 function edgeStrokeWidth(edgeStrength: number, denseEdges: boolean): number {
   const strength = Math.abs(edgeStrength);
