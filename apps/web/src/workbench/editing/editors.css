@@ -899,6 +899,7 @@ button.prov-chip { cursor: pointer; }
 .stat-parameter-heading select { width: auto; max-width: 86px; padding: 2px 20px 2px 5px; font-size: 10px; }
 .stat-parameter-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 5px; }
 .stat-parameter-values input { min-width: 0; width: 100%; padding: 4px 6px; font-size: 11px; }
+.stat-parameter-values > label { display: grid; min-width: 0; gap: 2px; font-size: 11px; }
 .stat-parameter-row small { color: var(--muted); font-size: 9.5px; }
 .stat-prior-editor { color: var(--muted); font-size: 9.5px; }
 .stat-prior-editor > summary { cursor: pointer; }

@@ -2,11 +2,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import {
   addReferenceDgp, applyModelFacetCommand, compileGraphInference, generateReferenceSample, modelFacetDocument,
-  nodeDistributionViews, referenceGenerationIssue, replaceStatisticalFactorFamily, runInference, updateStatisticalParameter
+  nodeDistributionViews, referenceGenerationIssue, replaceStatisticalFactorFamily, runInference, updateStatisticalParameter,
+  documentFromDataFrameV3, parseCsvToDataFrame
 } from "@nudagitty/core";
 import type { ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
 import { builtInDatasetDocument } from "../data/builtInDataset";
 import { applyFit } from "../inference/fitResults";
+import { GraphFactorEditor } from "../editing/StatisticalModelEditor";
 import { ModelComparisonEditor, specifyFacetModel } from "./ModelComparisonEditor";
 
 function changeGenerator(document: ModelDocument, model: StatisticalModelIntent) {
@@ -14,6 +16,37 @@ function changeGenerator(document: ModelDocument, model: StatisticalModelIntent)
   if (!result.ok) throw new Error(result.conflict.message);
   return result.document;
 }
+
+it.each([
+  { name: "severity", create: () => builtInDatasetDocument("severity-confounding"), labels: ["mild", "severe"], expected: [0.5, 0.5] },
+  { name: "group", create: () => documentFromDataFrameV3(parseCsvToDataFrame("group\nred\nred\nblue\nblue\nblue\ngreen\ngreen\ngreen\ngreen\ngreen")),
+    labels: ["red", "blue", "green"], expected: [0.2, 0.3, 0.5] }
+])("specifies and fits $name category probabilities through the common editor without changing observations", ({ name, create, labels, expected }) => {
+  const imported = create();
+  const specified = specifyFacetModel(imported, "analyst", name);
+  const factor = Object.values(specified.dgp.statisticalModel!.factors)[0]!;
+  expect(factor.distribution.family).toBe("categorical");
+  const request = compileGraphInference(specified, [name]);
+  expect(request.model.parameters).toHaveLength(1);
+  expect(request.model.parameters[0]).toMatchObject({ domain: { kind: "simplex" }, size: expected.length });
+  expect(request.model.parameters[0]!.fixed).toBeUndefined();
+  expect(request.model.parameters[0]!.prior).toBeUndefined();
+  const response = runInference({ ...request, plan: { id: `categorical-${name}`, method: "mle", seed: 1 } });
+  const estimates = response.run.point[request.model.parameters[0]!.id]!;
+  expected.forEach((probability, index) => expect(estimates[index]).toBeCloseTo(probability, 5));
+  const fitted = applyFit(specified, { id: response.run.id, modelTitle: specified.title, response });
+  expect(fitted.data).toEqual(imported.data);
+  expect(fitted.referenceDgp).toBeUndefined();
+  const node = fitted.graph.nodes.find(n => n.id === name)!;
+  expect(node.variable.categories).toEqual(labels);
+  expect(nodeDistributionViews(fitted)[name]!.model?.method).toBe("mass");
+  const html = renderToStaticMarkup(<GraphFactorEditor document={fitted} node={node} onChange={() => {}} onFit={() => {}} />);
+  expect(html).toContain("Category probabilities");
+  expect(html).toContain("fitted");
+  expect(html).not.toContain("Custom expression");
+  expect(html).not.toContain("Normal");
+  for (const label of labels) expect(html).toContain(`probabilities · ${label}`);
+});
 
 it("new generator values stay unspecified after fitting imported A and B, without replacing data or either fit", () => {
   let fitted = builtInDatasetDocument("two-thermometers");

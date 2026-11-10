@@ -40,5 +40,10 @@ Dogfood in order:
 6. Specify and fit analyst models explicitly, then compare their estimates with standardization.
    No model choice is prescribed by the import. Keep all 200 observations fixed throughout.
 
+Optionally fit severity itself: select severity, **Specify model… → Categorical → Fit severity…**.
+Its category probabilities should be 0.5 mild and 0.5 severe, estimated without pseudocounts.
+This marginal fit is not required for fitting treatment or recovery conditional on observed severity.
+Categorical response models with parents are not yet implemented in the common editor.
+
 The dataset and import invariants are checked automatically; the complete UI walkthrough and
 estimator comparisons remain to be dogfooded. The older `simpson-severity` workspace remains WIP.

@@ -41,6 +41,7 @@ const FAMILY_LABELS: Record<EditableStatisticalFamily, string> = {
 };
 
 function allowedFamilies(node: GraphNode, hasRelations: boolean): EditableStatisticalFamily[] {
+  if (node.variable.valueType === "categorical") return [];
   const families = marginalFamilies(node.variable.valueType);
   return (families.length ? families : ["normal", "student_t", "laplace", "normal_mixture"] as EditableStatisticalFamily[])
     .filter(family => !hasRelations || family !== "normal_mixture");
@@ -48,7 +49,8 @@ function allowedFamilies(node: GraphNode, hasRelations: boolean): EditableStatis
 
 function parameterIds(factor: StatisticalFactorIntent): string[] {
   const form = factor.form;
-  if (!form) return [];
+  if (!form) return factor.distribution.family === "categorical"
+    ? [...new Set(factor.distribution.probabilities.flatMap(expression => expression.kind === "parameter" ? [expression.parameterId] : []))] : [];
   if (form.kind === "normal_mixture") return [form.weightParameterId, form.meansParameterId, form.scalesParameterId];
   return [
     form.interceptParameterId,
@@ -57,6 +59,17 @@ function parameterIds(factor: StatisticalFactorIntent): string[] {
     form.shapeParameterId,
     form.precisionParameterId
   ].filter((id): id is string => Boolean(id));
+}
+
+function categoricalProbabilities(model: StatisticalModelIntent, factor: StatisticalFactorIntent): ParameterSpec | undefined {
+  if (factor.distribution.family !== "categorical" || factor.conditionalOn.length) return;
+  const expressions = factor.distribution.probabilities;
+  const first = expressions[0];
+  if (first?.kind !== "parameter") return;
+  const parameter = model.parameters.find(p => p.id === first.parameterId);
+  if (parameter?.domain.kind !== "simplex" || parameter.size !== expressions.length) return;
+  return expressions.every((expression, index) => expression.kind === "parameter" && expression.parameterId === parameter.id
+    && expression.index?.kind === "constant" && expression.index.value === index) ? parameter : undefined;
 }
 
 function workingValues(parameter: ParameterSpec): number[] {
@@ -112,6 +125,7 @@ function priorConstants(prior: NonNullable<ParameterSpec["prior"]>): Array<{ lab
 
 type ParameterEditorProps = {
   parameter: ParameterSpec;
+  valueLabels?: string[];
   generator?: boolean;
   showPrior?: boolean;
   compact?: boolean;
@@ -133,8 +147,8 @@ function GeneratorParameterEditor(props: ParameterEditorProps) {
   }, [signature]);
   return <div className="stat-parameter-row compact-parameter">
     <div className="stat-parameter-heading"><label>Value</label></div>
-    <div className="stat-parameter-values">{draft.map((value, index) => <input key={index} type="number" step="any"
-      aria-label={`${parameter.label ?? parameter.id}${draft.length > 1 ? ` ${index + 1}` : ""}`}
+    <div className="stat-parameter-values">{draft.map((value, index) => <label key={index}>{props.valueLabels?.[index] && <span>{props.valueLabels[index]}</span>}<input type="number" step="any"
+      aria-label={`${parameter.label ?? parameter.id}${props.valueLabels?.[index] ? ` · ${props.valueLabels[index]}` : draft.length > 1 ? ` ${index + 1}` : ""}`}
       placeholder="?" value={value} onChange={event => {
         const next = draft.slice();
         next[index] = event.target.value;
@@ -145,7 +159,7 @@ function GeneratorParameterEditor(props: ParameterEditorProps) {
         // Partial vectors stay in the editor; they cannot become a supplied generator value.
         committed.current = JSON.stringify([parameter.id, parameter.size, fixed]);
         props.onChange(updateStatisticalParameter(props.model, parameter.id, { fixed, initial: undefined }));
-      }} />)}</div>
+      }} /></label>)}</div>
   </div>;
 }
 
@@ -167,9 +181,8 @@ export function ParameterEditor(props: ParameterEditorProps) {
       : { initial: value, fixed: undefined }));
   };
   const inputs = <div className="stat-parameter-values">
-        {values.map((value, index) => <input
-          key={index}
-          aria-label={`${props.parameter.label ?? props.parameter.id}${values.length > 1 ? ` ${index + 1}` : ""}`}
+        {values.map((value, index) => <label key={index}>{props.valueLabels?.[index] && <span>{props.valueLabels[index]}</span>}<input
+          aria-label={`${props.parameter.label ?? props.parameter.id}${props.valueLabels?.[index] ? ` · ${props.valueLabels[index]}` : values.length > 1 ? ` ${index + 1}` : ""}`}
           type="number"
           step="any"
           value={Number.isFinite(value) ? value : 0}
@@ -178,7 +191,7 @@ export function ParameterEditor(props: ParameterEditorProps) {
             next[index] = Number(event.target.value);
             updateValues(next);
           }}
-        />)}
+        /></label>)}
       </div>;
   return (
     <div className={`stat-parameter-row${props.compact ? " compact-parameter" : ""}`}>
@@ -239,6 +252,9 @@ export function StatisticalEquationEditor(props: {
   onChange: (model: StatisticalModelIntent) => void;
 }) {
   const { model, factor } = props;
+  const probabilities = categoricalProbabilities(model, factor);
+  const categories = probabilities ? Array.from({ length: probabilities.size! }, (_, index) =>
+    props.nodes?.find(node => node.id === factor.nodeId)?.variable.categories[index] ?? String(index)) : undefined;
   const key = props.viewKey ?? factor.id;
   const view = useWorkbenchStore(state => state.modelEditorViews[key] ?? EMPTY_VIEW);
   const setView = useWorkbenchStore(state => state.setModelEditorView);
@@ -284,7 +300,8 @@ export function StatisticalEquationEditor(props: {
       data-model-part={factor.form?.kind === "linear_response" && id !== factor.form.interceptParameterId && parameterIds(factor).includes(id) ? "noise" : undefined}
       open={view.expanded.includes(id)} onToggle={event => toggle(id, event.currentTarget.open)}>
       <summary><span>{name}</span><span>{state.value} <small>· {state.status}</small></span></summary>
-      <ParameterEditor compact generator={props.generator} parameter={state.parameter} model={model} showPrior={props.showPrior} onChange={props.onChange} />
+      <ParameterEditor compact generator={props.generator} parameter={state.parameter} model={model} showPrior={props.showPrior}
+        valueLabels={id === probabilities?.id ? categories : undefined} onChange={props.onChange} />
     </details>;
   };
   const form = factor.form;
@@ -298,7 +315,8 @@ export function StatisticalEquationEditor(props: {
     ? `sin(π·${term.sourceNodeIds.map(label).join("·")})` : term.sourceNodeIds.map(label).join("·");
   const fullPredictor = [interceptSymbol, ...relations.map(term), ...jointTerms.map(t => `${beta(t.coefficientParameterId)}·${jointLabel(t)}`)].join(" + ");
   const predictor = relations.length > 3 ? `${interceptSymbol} + parent contributions` : fullPredictor;
-  const equation = form?.kind === "normal_mixture" ? "w Normal(μ₁, σ₁) + (1 − w) Normal(μ₂, σ₂)"
+  const equation = probabilities ? `p = [${categories!.map(category => `P(${category})`).join(", ")}]; Σp = 1`
+    : form?.kind === "normal_mixture" ? "w Normal(μ₁, σ₁) + (1 − w) Normal(μ₂, σ₂)"
     : form?.kind !== "linear_response" ? "Custom expression"
     : ({ normal: `mean = ${predictor}; SD = σ`, student_t: `location = ${predictor}; scale = s; df = ν`,
       laplace: `location = ${predictor}; scale = b`, lognormal: `log location = ${predictor}; log SD = σlog`,
@@ -387,7 +405,7 @@ export function StatisticalEquationEditor(props: {
     </section>}
     {parameterIds(factor).filter(id => form?.kind !== "linear_response" || id !== form.interceptParameterId).map(id => {
       const name = form?.kind === "normal_mixture" ? id === form.weightParameterId ? "Mixture weight w" : id === form.meansParameterId ? "Means μ₁, μ₂" : "SDs σ₁, σ₂"
-        : form?.kind !== "linear_response" ? id : id === form.scaleParameterId
+        : form?.kind !== "linear_response" ? id === probabilities?.id ? "Category probabilities" : model.parameters.find(p => p.id === id)?.label ?? id : id === form.scaleParameterId
         ? form.family === "normal" ? conditional ? "Residual SD σ" : "SD σ" : form.family === "lognormal" ? "Log SD σlog" : form.family === "laplace" ? "Scale b" : "Scale s"
         : id === form.shapeParameterId ? "Shape k" : id === form.precisionParameterId ? "Precision φ" : "Degrees of freedom ν";
       return parameterRow(id, name);
@@ -417,6 +435,7 @@ export function GraphFactorEditor(props: {
     <strong>Model for {label}</strong><p className="muted">No distribution specified.</p>
     {props.onAdd && <button type="button" onClick={() => props.onAdd!(props.node.id)}>Specify model…</button>}
   </div>;
+  const probabilities = categoricalProbabilities(model, factor);
   const familyControl = <select aria-label={`${props.node.id} distribution`}
     value={factor.form?.kind === "normal_mixture" ? "normal_mixture" : factor.form?.family ?? factor.distribution.family}
     onChange={event => {
@@ -434,7 +453,7 @@ export function GraphFactorEditor(props: {
         mean: props.defaultMean, sd: props.defaultSd
       }));
     }}>
-    {!factor.form && factor.distribution.family !== "uniform" && <option value={factor.distribution.family}>Custom {factor.distribution.family}</option>}
+    {!factor.form && factor.distribution.family !== "uniform" && <option value={factor.distribution.family}>{probabilities ? "Categorical" : `Custom ${factor.distribution.family}`}</option>}
     {allowedFamilies(props.node, factor.conditionalOn.length > 0).map(family => <option value={family} key={family}>{FAMILY_LABELS[family]}</option>)}
     {!factor.conditionalOn.length && props.node.variable.valueType === "continuous" && <option value="uniform">Uniform · fixed bounds</option>}
   </select>;
@@ -480,7 +499,7 @@ export function GraphFactorEditor(props: {
       } : undefined}
       point={suppliedModelParameters(props.document)}
       onChange={props.onChange} familyControl={familyControl} />
-    {!factor.form && <p className="muted">Custom expression. Edit it in Fit model → Settings.</p>}
+    {!factor.form && !probabilities && <p className="muted">Custom expression. Edit it in Fit model → Settings.</p>}
     {missingRelation && factor.form?.kind === "linear_response" && <button type="button" onClick={() => props.onChange(addStatisticalRelation(model, missingRelation))}>Add contribution from {displayNodeName(missingRelation.source)}</button>}
     {props.onFit && <><button type="button" className="generation-fit" disabled={Boolean(props.fitDisabledReason)} title={props.fitDisabledReason} onClick={props.onFit}>Fit {label}…</button>
       {props.fitDisabledReason && <small>{props.fitDisabledReason}</small>}</>}

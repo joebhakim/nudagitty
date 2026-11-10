@@ -138,7 +138,7 @@ const v = (variableId: string) => ({ kind: "variable" as const, variableId });
 
 /**
  * Promote the ordinary equation editor's common SEM surface into fit-ready probability factors.
- * Unsupported nonlinear/categorical response forms are refused explicitly and remain available
+ * Unsupported conditional response forms are refused explicitly and remain available
  * through the complete probability-contract editor.
  */
 export function statisticalModelFromEquationDgp(
@@ -190,7 +190,18 @@ export function statisticalModelFromEquationDgp(
     const response = mechanism.response ?? { kind: "deterministic" as const };
     let distribution: import("./types").DistributionSpec;
     let form: StatisticalFactorFormIntent | undefined;
-    if (response.kind === "normal") {
+    if (response.kind === "categorical_softmax") {
+      if (parents.length) throw new Error(`${node.label}: fitting a categorical response with parents is not implemented in this editor.`);
+      const levels = Math.max(2, node.variable.categories.length || response.baselines.length);
+      const probabilitiesId = `sem:${node.id}:probabilities`;
+      // Imported category labels define the support, not the unused equation's default three levels.
+      // A simplex supplies K probabilities with K - 1 free parameters and no prior/pseudocounts.
+      parameters.splice(parameters.findIndex(parameter => parameter.id === interceptId), 1);
+      parameters.push({ id: probabilitiesId, label: `${node.label} probabilities`, domain: { kind: "simplex" },
+        size: levels, initial: Array.from({ length: levels }, () => 1 / levels) });
+      distribution = { family: "categorical", probabilities: Array.from({ length: levels }, (_, index) =>
+        ({ kind: "parameter", parameterId: probabilitiesId, index: c(index) })) };
+    } else if (response.kind === "normal") {
       const scaleId = `sem:${node.id}:sd`;
       parameters.push({ id: scaleId, label: `${node.label} SD`, domain: { kind: "positive" }, initial: response.sd });
       distribution = { family: "normal", location: eta, scale: p(scaleId) };
