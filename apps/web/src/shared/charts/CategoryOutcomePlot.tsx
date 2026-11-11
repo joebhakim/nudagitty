@@ -1,3 +1,6 @@
+import { finiteDomain } from "./plotData";
+import { CurveMarks, IntervalMark } from "./PlotMarks";
+import { ARM_COLORS } from "./chartColors";
 import { useEffect, useRef, useState } from "react";
 import { clamp, formatPercent, formatValue } from "../formatting";
 import { SvgAxisName } from "../NodeNames";
@@ -45,10 +48,8 @@ export function CategoryOutcomePlot(props: {
   outcomeKind: CategoryOutcomeKind;
   compact?: boolean;
   ariaLabel?: string;
-  // Use `yDomain` as the authoritative axis instead of auto-fitting to the data (the small-multiples
-  // shared-scale case). Points outside the domain are not drawn — so a few heavy-tailed values (e.g.
-  // an AIPW unit with a tiny propensity) can't blow up the scale and squash the rest.
-  clampToDomain?: boolean;
+  // Facets supply their shared domain; it must include every mark.
+  sharedDomain?: boolean;
   // Color the whole chart by one series color (points, CI, mean) instead of by treatment arm. Used by
   // the small-multiples effect facets, where each facet's IDENTITY (observed / truth / method) is the
   // color and the two arms are told apart by x-position — so the legend's series colors mean something.
@@ -79,21 +80,9 @@ export function CategoryOutcomePlot(props: {
     if (g.lower !== null) domainValues.push(g.lower);
     if (g.upper !== null) domainValues.push(g.upper);
   }
-  const dataMin = domainValues.length ? Math.min(...domainValues) : 0;
-  const dataMax = domainValues.length ? Math.max(...domainValues) : 1;
-  // Binary swarm: when individual 0/1 points are supplied, show them — jittered into bands with alpha —
-  // on the full [0,1] axis (so the density IS the proportion), rather than only a cropped proportion+CI.
-  // Without points (e.g. estimate-only facets), keep the cropped rate band for a tight comparison.
-  const binarySwarm = isBinary && props.summaries.some((summary) => summary.points.length > 0);
-  const [yMin, yMax] = binarySwarm
-    ? [0, 1]
-    : props.clampToDomain
-      ? props.yDomain
-      : paddedDomain(dataMin, dataMax, {
-          pad: 0.1,
-          clampMin: isBinary ? 0 : undefined,
-          clampMax: isBinary ? 1 : undefined
-        });
+  const binarySwarm = isBinary && props.summaries.some(summary => summary.points.length > 0);
+  if (binarySwarm) domainValues.push(0, 1);
+  const [yMin, yMax] = finiteDomain([...domainValues, ...(props.sharedDomain ? props.yDomain : [])], props.yDomain, props.sharedDomain ? 0 : .1);
 
   // Below ~132px there isn't room for the x-axis title band; drop it (the group
   // labels still identify the axis) and thin the y-ticks so nothing overlaps or
@@ -155,7 +144,7 @@ export function CategoryOutcomePlot(props: {
         return (
           <g className={`category-outcome-group ${summary.tone}`} key={summary.group}>
             <line className="category-outcome-category-guide" x1={x} x2={x} y1={plot.y} y2={plot.bottom} />
-            {(!isBinary || binarySwarm) && summary.points.filter((point) => binarySwarm || (point.y >= yMin && point.y <= yMax)).map((point) => {
+            {(!isBinary || binarySwarm) && summary.points.filter(point => Number.isFinite(point.y)).map((point) => {
               const normalizedWeight = Math.sqrt(Math.max(0, point.weight) / maxWeight);
               // Binary: jitter each 0/1 into a band so the column reads as a density swarm, not a line.
               const cy = binarySwarm
@@ -172,19 +161,9 @@ export function CategoryOutcomePlot(props: {
                 />
               );
             })}
-            {summary.lower !== null && summary.upper !== null && (() => {
-              const ciStyle = props.seriesColor ? { stroke: props.seriesColor } : undefined;
-              return (
-                <g className={`category-outcome-ci ${summary.tone}`}>
-                  <line x1={x} x2={x} y1={yScale(summary.upper)} y2={yScale(summary.lower)} style={ciStyle} />
-                  <line x1={x - 9} x2={x + 9} y1={yScale(summary.upper)} y2={yScale(summary.upper)} style={ciStyle} />
-                  <line x1={x - 9} x2={x + 9} y1={yScale(summary.lower)} y2={yScale(summary.lower)} style={ciStyle} />
-                </g>
-              );
-            })()}
             {summary.mean !== null && (
               <>
-                <circle className={`category-outcome-summary-point ${summary.tone}`} cx={x} cy={yScale(summary.mean)} r={5.2} style={props.seriesColor ? { fill: props.seriesColor } : undefined} />
+                <IntervalMark center={yScale(summary.mean)} lower={summary.lower === null ? null : yScale(summary.lower)} upper={summary.upper === null ? null : yScale(summary.upper)} position={x} cap={9} radius={5.2} color={props.seriesColor ?? ARM_COLORS[summary.tone]} className={`category-outcome-ci ${summary.tone}`} />
                 <text className="category-outcome-summary-value" x={x} y={Math.max(plot.y + 11, yScale(summary.mean) - 9)}>{formatOutcome(summary.mean)}</text>
               </>
             )}
@@ -250,8 +229,7 @@ export function RiskCurvePlot(props: {
   // A shared yDomain (small-multiples) wins; otherwise crop to the data so a
   // "flat high" curve (90–99%) doesn't sit in an empty 0–100% band.
   const rates = bins.flatMap((bin) => [bin.mean, bin.lower, bin.upper]).filter((value): value is number => value !== null && Number.isFinite(value));
-  const [yMin, yMax] = props.yDomain
-    ?? (rates.length ? paddedDomain(Math.min(...rates), Math.max(...rates), { pad: 0.12, clampMin: 0, clampMax: 1 }) : [0, 1]);
+  const [yMin, yMax] = finiteDomain([...rates, ...props.yDomain ?? []], [0, 1], props.yDomain ? 0 : .12);
   // Value labels are noise (and overlap) once there are many bins.
   const showValues = bins.length <= 8;
   const frame = chartFrame({
@@ -268,10 +246,6 @@ export function RiskCurvePlot(props: {
   const bandX = (bin: RiskBin) => xScale(bin.center);
   const yTicks = niceTicks(yMin, yMax, props.compact ? 2 : 3);
   const xTicks = niceTicks(xMin, xMax, props.compact ? 3 : 5);
-  const linePoints = bins
-    .map((bin) => (Number.isFinite(bin.mean) ? `${bandX(bin)},${yScale(bin.mean)}` : null))
-    .filter((point): point is string => point !== null)
-    .join(" ");
   return (
     <svg
       className={`category-outcome-plot risk-curve-plot${props.compact ? " compact" : ""}`}
@@ -293,19 +267,12 @@ export function RiskCurvePlot(props: {
       ))}
       <SvgAxisName className="category-outcome-axis-title x" label={props.xLabel} x={plot.cx} y={anchors.title.xY} maxChars={props.compact ? 22 : 28} />
       <SvgAxisName className="category-outcome-axis-title y" label={props.yLabel} x={anchors.title.yX} y={plot.cy} transform={`rotate(-90 ${anchors.title.yX} ${plot.cy})`} maxChars={props.compact ? 16 : 22} />
-      {linePoints.length > 0 && <polyline className="risk-curve-line" points={linePoints} />}
+      <CurveMarks values={bins.map(bin => ({ x: bin.center, y: bin.mean }))} x={xScale} y={yScale} color={ARM_COLORS.treated} className="risk-curve-line" />
       {bins.map((bin, index) => {
         const cx = bandX(bin);
         return (
           <g className="risk-curve-bin" key={`${index}-${bin.center}`}>
-            {bin.lower !== null && bin.upper !== null && (
-              <g className="category-outcome-ci treated">
-                <line x1={cx} x2={cx} y1={yScale(bin.upper)} y2={yScale(bin.lower)} />
-                <line x1={cx - 6} x2={cx + 6} y1={yScale(bin.upper)} y2={yScale(bin.upper)} />
-                <line x1={cx - 6} x2={cx + 6} y1={yScale(bin.lower)} y2={yScale(bin.lower)} />
-              </g>
-            )}
-            <circle className="category-outcome-summary-point treated" cx={cx} cy={yScale(bin.mean)} r={4.2} />
+            <IntervalMark position={cx} center={yScale(bin.mean)} lower={bin.lower === null ? null : yScale(bin.lower)} upper={bin.upper === null ? null : yScale(bin.upper)} color={ARM_COLORS.treated} radius={4.2} cap={6} />
             {showValues && <text className="category-outcome-summary-value" x={cx} y={Math.max(plot.y + 10, yScale(bin.mean) - 9)}>{formatPercent(bin.mean)}</text>}
           </g>
         );

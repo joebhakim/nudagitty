@@ -1,136 +1,57 @@
 import type { DoseResponseCurves } from "@nudagitty/core";
-import { clamp, formatValue } from "../formatting";
-import { SvgAxisName } from "../NodeNames";
-import { chartFrame, niceTicks } from "./chartFrame";
+import { chartFrame } from "./chartFrame";
 import type { ScatterPoint } from "./categoryOutcomePlotTypes";
+import { BandMarks, CurveMarks, PlotAxes, PointMarks } from "./PlotMarks";
+import { curveValues, finiteDomain } from "./plotData";
+import type { PlotSeries, XYValue } from "./plotData";
+import { SERIES_COLORS, SOURCE_COLORS } from "./chartColors";
 
-// A regression (or reference) line drawn across the plot, in DATA coordinates.
+/** Explicit reference/estimator lines only: this renderer never fits a line. */
 export type ScatterRegression = { x1: number; y1: number; x2: number; y2: number };
+export type PlotCurve = PlotSeries<XYValue> & { dashed?: boolean };
+export type PlotBand = PlotSeries<{ x: number; lower: number; upper: number }>;
 
-// The continuous-x × continuous-y scatter: individual points (opacity modulated
-// by importance weight) with either a regression line or the dose-response
-// overlay layered on. Extracted verbatim from ScatterplotPanel so its markup is
-// byte-identical; the dose overlay is now a prop so the gallery can render the
-// scatter both with and without it.
 export function ScatterChart(props: {
-  points: ScatterPoint[];
-  xDomain: [number, number];
-  yDomain: [number, number];
-  regression: ScatterRegression | null;
+  points?: ScatterPoint[];
+  series?: PlotSeries<ScatterPoint>[];
+  curves?: PlotCurve[];
+  bands?: PlotBand[];
+  xDomain?: [number, number];
+  yDomain?: [number, number];
+  regression?: ScatterRegression | null;
   xLabel: string;
   yLabel: string;
-  pointAlpha: number;
+  pointAlpha?: number;
   doseResponse?: DoseResponseCurves | null;
+  equalAxes?: boolean;
   width?: number;
   height?: number;
+  ariaLabel?: string;
 }) {
-  const width = props.width ?? 280;
-  const height = props.height ?? 220;
-  const { points, xDomain, yDomain, regression, xLabel, yLabel, pointAlpha } = props;
-  const doseResponse = props.doseResponse ?? null;
-  const scatterFrame = chartFrame({ width, height, x: { ticks: true, title: true }, y: { ticks: true, title: true }, xDomain, yDomain, insetX: 6, insetY: 6 });
-  const scatterXTicks = niceTicks(xDomain[0], xDomain[1], 4);
-  const scatterYTicks = niceTicks(yDomain[0], yDomain[1], 4);
-  const maxWeight = Math.max(...points.map((point) => point.weight), 1);
-  const toX = scatterFrame.xScale;
-  const toY = scatterFrame.yScale;
-  return (
-    <svg
-      className="scatterplot-svg"
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={`Scatterplot of ${xLabel} and ${yLabel}`}
-    >
-      <rect className="scatter-plot-background" x={scatterFrame.plot.x} y={scatterFrame.plot.y} width={scatterFrame.plot.width} height={scatterFrame.plot.height} />
-      <line className="scatter-axis" x1={scatterFrame.plot.x} y1={scatterFrame.plot.bottom} x2={scatterFrame.plot.right} y2={scatterFrame.plot.bottom} />
-      <line className="scatter-axis" x1={scatterFrame.plot.x} y1={scatterFrame.plot.y} x2={scatterFrame.plot.x} y2={scatterFrame.plot.bottom} />
-      {scatterYTicks.map((tick) => (
-        <g key={`sy${tick}`}>
-          <line className="scatter-grid" x1={scatterFrame.plot.x} x2={scatterFrame.plot.right} y1={toY(tick)} y2={toY(tick)} />
-          <text className="scatter-tick-label end" x={scatterFrame.anchors.ticks.yX} y={toY(tick) + 4}>{formatValue(tick)}</text>
-        </g>
-      ))}
-      {scatterXTicks.map((tick) => (
-        <text key={`sx${tick}`} className="scatter-tick-label" x={toX(tick)} y={scatterFrame.anchors.ticks.xY} textAnchor="middle">{formatValue(tick)}</text>
-      ))}
-      <SvgAxisName className="scatter-axis-label x" label={xLabel} x={scatterFrame.plot.cx} y={scatterFrame.anchors.title.xY} maxChars={28} />
-      <SvgAxisName className="scatter-axis-label y" label={yLabel} x={scatterFrame.anchors.title.yX} y={scatterFrame.plot.cy} transform={`rotate(-90 ${scatterFrame.anchors.title.yX} ${scatterFrame.plot.cy})`} maxChars={20} />
-      {points.map((point) => {
-        const normalizedWeight = Math.sqrt(Math.max(0, point.weight) / maxWeight);
-        // Fixed radius; opacity is the user's slider value, modulated mildly by importance weight.
-        const opacity = clamp(pointAlpha * (0.5 + 0.5 * normalizedWeight), 0.02, 1);
-          return (
-            <circle
-              className="scatter-point"
-              key={point.index}
-              cx={toX(point.x)}
-              cy={toY(point.y)}
-              r={2 + normalizedWeight * 1.4}
-              style={{ opacity }}
-            />
-          );
-        })}
-      {doseResponse ? (
-        <DoseResponseOverlay curves={doseResponse} toX={toX} toY={toY} />
-      ) : regression ? (
-        <line
-          className="scatter-regression"
-          x1={toX(regression.x1)}
-          y1={toY(regression.y1)}
-          x2={toX(regression.x2)}
-          y2={toY(regression.y2)}
-        />
-      ) : null}
-    </svg>
-  );
-}
-
-// Builds an SVG path through (grid[i], values[i]), lifting the pen across non-finite points.
-function doseCurvePath(grid: number[], values: number[], toX: (v: number) => number, toY: (v: number) => number): string {
-  let d = "";
-  let pen = false;
-  for (let i = 0; i < grid.length; i += 1) {
-    const value = values[i];
-    if (value === undefined || !Number.isFinite(value)) { pen = false; continue; }
-    d += `${pen ? "L" : "M"}${toX(grid[i]!).toFixed(2)},${toY(value).toFixed(2)} `;
-    pen = true;
+  const width = props.width ?? 280, height = props.height ?? 220;
+  const series = props.series ?? [{ id: "points", label: "Values", source: "observations" as const, values: props.points ?? [] }];
+  const curves = [...props.curves ?? []];
+  const bands = [...props.bands ?? []];
+  const dose = props.doseResponse;
+  if (dose) {
+    curves.push({ id: "crude", label: "Observed", source: "observations", values: curveValues(dose.grid, dose.observed) },
+      { id: "oracle", label: "Simulated intervention", source: "reference", values: curveValues(dose.grid, dose.oracle) });
+    if (dose.adjusted) curves.push({ id: "adjusted", label: "Adjusted", source: "estimate", values: curveValues(dose.grid, dose.adjusted) });
+    if (dose.adjustedLower && dose.adjustedUpper) bands.push({ id: "adjusted-ci", label: "Adjusted interval", source: "estimate", values: dose.grid.map((x, i) => ({ x, lower: dose.adjustedLower![i]!, upper: dose.adjustedUpper![i]! })) });
   }
-  return d.trim();
-}
-
-function doseBandPath(grid: number[], lower: number[], upper: number[], toX: (v: number) => number, toY: (v: number) => number): string {
-  const pts: Array<{ x: number; lo: number; hi: number }> = [];
-  for (let i = 0; i < grid.length; i += 1) {
-    if (Number.isFinite(lower[i]) && Number.isFinite(upper[i])) pts.push({ x: toX(grid[i]!), lo: toY(lower[i]!), hi: toY(upper[i]!) });
-  }
-  if (pts.length < 2) return "";
-  let d = `M${pts[0]!.x.toFixed(2)},${pts[0]!.hi.toFixed(2)} `;
-  for (let i = 1; i < pts.length; i += 1) d += `L${pts[i]!.x.toFixed(2)},${pts[i]!.hi.toFixed(2)} `;
-  for (let i = pts.length - 1; i >= 0; i -= 1) d += `L${pts[i]!.x.toFixed(2)},${pts[i]!.lo.toFixed(2)} `;
-  return `${d}Z`;
-}
-
-// Overlays the three dose-response curves on the continuous-exposure scatter:
-// crude (gray) vs re-simulated oracle (ochre) vs from-data adjusted (blue, with
-// a confidence band that widens where the dose is sparsely observed).
-function DoseResponseOverlay(props: { curves: DoseResponseCurves; toX: (v: number) => number; toY: (v: number) => number }) {
-  const { curves, toX, toY } = props;
-  const hasAdjusted = curves.adjusted !== null;
-  return (
-    <g className="dose-response-overlay" aria-hidden="true">
-      {hasAdjusted && curves.adjustedLower && curves.adjustedUpper && (
-        <path className="dose-band" d={doseBandPath(curves.grid, curves.adjustedLower, curves.adjustedUpper, toX, toY)} />
-      )}
-      <path className="dose-curve crude" d={doseCurvePath(curves.grid, curves.observed, toX, toY)} />
-      <path className="dose-curve oracle" d={doseCurvePath(curves.grid, curves.oracle, toX, toY)} />
-      {hasAdjusted && curves.adjusted && (
-        <path className="dose-curve adjusted" d={doseCurvePath(curves.grid, curves.adjusted, toX, toY)} />
-      )}
-      {curves.grid.map((x, index) => {
-        const value = curves.oracle[index];
-        if (value === undefined || !Number.isFinite(value)) return null;
-        return <circle key={`do${index}`} className="dose-dot" cx={toX(x)} cy={toY(value)} r={1.9} />;
-      })}
-    </g>
-  );
+  const all = [...series.flatMap(s => s.values), ...curves.flatMap(s => s.values), ...bands.flatMap(s => s.values.flatMap(p => [{ x: p.x, y: p.lower }, { x: p.x, y: p.upper }]))];
+  // Supplied domains align facets; always expand them to include all marks.
+  let xDomain = finiteDomain([...props.xDomain ?? [], ...all.map(p => p.x)], [-1, 1], props.xDomain ? 0 : .06);
+  let yDomain = finiteDomain([...props.yDomain ?? [], ...all.map(p => p.y)], [-1, 1], props.yDomain ? 0 : .06);
+  if (props.equalAxes) xDomain = yDomain = finiteDomain([...xDomain, ...yDomain], [-1, 1], 0);
+  const frame = chartFrame({ width, height, x: { ticks: true, title: true }, y: { ticks: true, title: true }, xDomain, yDomain, insetX: 6, insetY: 6 });
+  return <svg className="scatterplot-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={props.ariaLabel ?? `Scatterplot of ${props.xLabel} and ${props.yLabel}`}>
+    <rect className="scatter-plot-background" x={frame.plot.x} y={frame.plot.y} width={frame.plot.width} height={frame.plot.height} />
+    <PlotAxes frame={frame} xDomain={xDomain} yDomain={yDomain} xLabel={props.xLabel} yLabel={props.yLabel} />
+    {bands.map(s => <BandMarks key={s.id} values={s.values} x={frame.xScale} y={frame.yScale} color={s.color ?? SOURCE_COLORS[s.source]} />)}
+    {series.map(s => <PointMarks key={s.id} points={s.values} x={frame.xScale} y={frame.yScale} alpha={props.pointAlpha ?? .4} color={s.color ?? SOURCE_COLORS[s.source]} />)}
+    {curves.map(s => <CurveMarks key={s.id} values={s.values} x={frame.xScale} y={frame.yScale} color={s.color ?? SOURCE_COLORS[s.source]} dashed={s.dashed} />)}
+    {props.equalAxes && <CurveMarks values={curveValues(xDomain, xDomain)} x={frame.xScale} y={frame.yScale} color={SERIES_COLORS.observed} dashed />}
+    {props.regression && <line className="scatter-regression" x1={frame.xScale(props.regression.x1)} y1={frame.yScale(props.regression.y1)} x2={frame.xScale(props.regression.x2)} y2={frame.yScale(props.regression.y2)} />}
+  </svg>;
 }

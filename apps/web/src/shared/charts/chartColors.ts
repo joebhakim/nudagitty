@@ -8,6 +8,16 @@ export const SERIES_COLORS = {
   chosen: "var(--causal)"         // blue  — the chosen causal estimate
 } as const;
 
+// Source identity is independent of subgroup/arm identity. Amber is reserved
+// for an explicitly supplied reference, never arbitrary generated samples.
+export const SOURCE_COLORS = {
+  observations: SERIES_COLORS.observed,
+  simulation: "var(--chart-arm-treated)",
+  prediction: SERIES_COLORS.chosen,
+  estimate: SERIES_COLORS.chosen,
+  reference: SERIES_COLORS.truth
+} as const;
+
 // The pooled / standardized reference across subgroups — its OWN neutral, distinct from observed-gray,
 // so "marginal" and "observed" never share a swatch.
 export const MARGINAL_COLOR = "var(--chart-marginal)";

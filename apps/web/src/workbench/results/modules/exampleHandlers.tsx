@@ -1,3 +1,4 @@
+import { PlotFacets } from "../../../shared/charts/PlotMarks";
 import { analyzeAdjustment, cohortFromSimulationResult, deriveAdjustmentSpec, estimateInstrument, normalizeVariableModel, runSimulation } from "@nudagitty/core";
 import type { SimulatedNodeState } from "@nudagitty/core";
 import type React from "react";
@@ -89,16 +90,16 @@ export function renderModeratorEffectOutput(result: ModeratorEffectOutput): Reac
     <details className="output-box moderator-effect-output" open>
       <summary><strong>Effect by {result.moderatorLabel}</strong><span>per subgroup vs marginal</span></summary>
       <div className="what-if-effect-graph">
-        <div className="effect-facet-row">
+        <PlotFacets className="effect-facet-row">
           {result.facets.map((facet) => (
             <div className="effect-facet" key={facet.id}>
               <div className="effect-facet-head"><strong style={{ color: facet.color }}>{facet.title}</strong><span>{formatOutcomeDifference(facet.effect, scale, result.binary ? "" : result.outcomeUnit)}</span></div>
               <div className="effect-facet-body">
-                <CategoryOutcomePlot compact points={facet.points} summaries={facet.summaries} xLabel={result.treatmentLabel} yLabel={result.outcomeLabel} yDomain={yDomain} clampToDomain seriesColor={facet.color} outcomeKind={result.binary ? "binary" : "continuous"} />
+                <CategoryOutcomePlot compact points={facet.points} summaries={facet.summaries} xLabel={result.treatmentLabel} yLabel={result.outcomeLabel} yDomain={yDomain} sharedDomain seriesColor={facet.color} outcomeKind={result.binary ? "binary" : "continuous"} />
               </div>
             </div>
           ))}
-        </div>
+        </PlotFacets>
       </div>
     </details>
   );
@@ -162,12 +163,12 @@ export function renderInstrumentOutput(result: InstrumentOutput, options?: Compl
         <div className="instrument-grid">
           <div className="instrument-chart">
             <div className="instrument-chart-title">{result.outcomeLabel}</div>
-            <CategoryOutcomePlot compact points={result.reducedFormPoints} summaries={result.reducedFormSummaries} xLabel={result.instrumentLabel} yLabel={result.outcomeLabel} yDomain={result.reducedFormDomain} clampToDomain outcomeKind={result.binaryOutcome ? "binary" : "continuous"} />
+            <CategoryOutcomePlot compact points={result.reducedFormPoints} summaries={result.reducedFormSummaries} xLabel={result.instrumentLabel} yLabel={result.outcomeLabel} yDomain={result.reducedFormDomain} sharedDomain outcomeKind={result.binaryOutcome ? "binary" : "continuous"} />
             <p className="instrument-readout">reduced form = {rd(iv.reducedForm)}</p>
           </div>
           <div className="instrument-chart">
             <div className="instrument-chart-title">{result.treatmentLabel}</div>
-            <CategoryOutcomePlot compact points={result.firstStagePoints} summaries={result.firstStageSummaries} xLabel={result.instrumentLabel} yLabel={result.treatmentLabel} yDomain={result.firstStageDomain} clampToDomain outcomeKind={result.binaryTreatment ? "binary" : "continuous"} />
+            <CategoryOutcomePlot compact points={result.firstStagePoints} summaries={result.firstStageSummaries} xLabel={result.instrumentLabel} yLabel={result.treatmentLabel} yDomain={result.firstStageDomain} sharedDomain outcomeKind={result.binaryTreatment ? "binary" : "continuous"} />
             <p className="instrument-readout">first stage = {formatOutcomeDifference(iv.firstStage, result.binaryTreatment ? "risk" : "mean", "")}</p>
           </div>
         </div>

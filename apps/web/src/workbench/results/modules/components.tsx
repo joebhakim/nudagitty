@@ -1,3 +1,5 @@
+import { CurveMarks, BandMarks, IntervalMark, PlotFacets, PointMarks } from "../../../shared/charts/PlotMarks";
+import { finiteDomain } from "../../../shared/charts/plotData";
 import type { GMethodEstimate, GMethodsComparison, LegacyGraphDocument, OutcomeModelSpec } from "@nudagitty/core";
 import type React from "react";
 import { Fragment, memo, useId, useState } from "react";
@@ -133,12 +135,13 @@ export function renderCollegeOutput(output: CollegeCompletedOutput, options?: Co
 }
 
 export function CollegeBinnedAdjustmentGraph({ output }: { output: CollegeCompletedOutput }) {
-  const [minEarnings, maxEarnings] = output.earningsDomain;
+  const [minEarnings, maxEarnings] = finiteDomain([...output.earningsDomain, ...output.binnedBins.flatMap(b => [...b.noCollegeSamples, ...b.collegeSamples])]);
   const width = 360;
   const height = 210;
-  const plot = { x: 34, y: 36, width: 304, height: 116 };
+  const frame = chartFrame({ width, height, pad: 36, y: { size: 34 }, right: { size: 22 }, x: { size: 58 }, yDomain: [minEarnings, maxEarnings] });
+  const plot = frame.plot;
   const binWidth = plot.width / Math.max(output.binnedBins.length, 1);
-  const yScale = (earnings: number) => plot.y + plot.height - ((earnings - minEarnings) / Math.max(maxEarnings - minEarnings, 1)) * plot.height;
+  const yScale = frame.yScale;
   return (
     <div className="binned-adjustment-graph-card" aria-label="Binned adjustment graph">
       <div className="module-card-header">
@@ -156,12 +159,8 @@ export function CollegeBinnedAdjustmentGraph({ output }: { output: CollegeComple
           return (
             <g className={bin.warning ? "binned-bin warning" : "binned-bin"} key={bin.index}>
               <rect className="binned-bin-band" x={plot.x + bin.index * binWidth + 2} y={plot.y} width={Math.max(3, binWidth - 4)} height={plot.height} />
-              {sampleScoresForPlot(bin.noCollegeSamples).map((earnings, index) => (
-                <circle className="binned-strip-point no-college" cx={xNoCollege + deterministicBinnedJitter(index, bin.index, 0)} cy={yScale(earnings)} r="2" key={`n-${index}`} />
-              ))}
-              {sampleScoresForPlot(bin.collegeSamples).map((earnings, index) => (
-                <circle className="binned-strip-point college" cx={xCollege + deterministicBinnedJitter(index, bin.index, 1)} cy={yScale(earnings)} r="2" key={`c-${index}`} />
-              ))}
+              <PointMarks points={bin.noCollegeSamples.map((y, index) => ({ x: xNoCollege + deterministicBinnedJitter(index, bin.index, 0), y, index, weight: 1 }))} x={v => v} y={yScale} radius={2} className="binned-strip-point no-college" />
+              <PointMarks points={bin.collegeSamples.map((y, index) => ({ x: xCollege + deterministicBinnedJitter(index, bin.index, 1), y, index, weight: 1 }))} x={v => v} y={yScale} radius={2} className="binned-strip-point college" />
               {bin.noCollegeEarnings !== null && <circle className="binned-mean no-college" cx={xNoCollege} cy={yScale(bin.noCollegeEarnings)} r="5" />}
               {bin.collegeEarnings !== null && <circle className="binned-mean college" cx={xCollege} cy={yScale(bin.collegeEarnings)} r="5" />}
               {bin.gap !== null && bin.noCollegeEarnings !== null && bin.collegeEarnings !== null && <line
@@ -236,8 +235,9 @@ export function renderTutoringOutput(output: TutoringCompletedOutput, options?: 
 }
 
 export function TutoringAdjustedPairsGraph({ output }: { output: TutoringCompletedOutput }) {
-  const [minScore, maxScore] = output.scoreDomain;
-  const yScale = (score: number) => 150 - ((score - minScore) / Math.max(maxScore - minScore, 1)) * 106;
+  const [minScore, maxScore] = finiteDomain([...output.scoreDomain, ...output.adjustedPairs.flatMap(p => [...p.untutoredSamples, ...p.tutoredSamples, p.untutoredScore, p.tutoredScore])]);
+  const frame = chartFrame({ width: 340, height: 202, pad: 44, y: { size: 26 }, x: { size: 52 }, yDomain: [minScore, maxScore] });
+  const yScale = frame.yScale;
   const columns = output.adjustedPairs.flatMap((pair, pairIndex) => {
     const offset = pairIndex === 0 ? 0 : 166;
     return [
@@ -258,15 +258,7 @@ export function TutoringAdjustedPairsGraph({ output }: { output: TutoringComplet
         {columns.map((column) => (
           <g className="adjusted-strip-column" key={`${column.pair.needValue}-${column.treatment}`}>
             <line className="adjusted-strip-guide" x1={column.x} y1="44" x2={column.x} y2="150" />
-            {sampleScoresForPlot(column.samples).map((score, index) => (
-              <circle
-                className={column.treatment === "tutoring" ? "adjusted-strip-point treated" : "adjusted-strip-point untreated"}
-                cx={column.x + deterministicStripJitter(index, column.pair.needValue, column.treatment)}
-                cy={yScale(score)}
-                r="2.2"
-                key={`${score}-${index}`}
-              />
-            ))}
+            <PointMarks points={column.samples.map((y, index) => ({ x: column.x + deterministicStripJitter(index, column.pair.needValue, column.treatment), y, index, weight: 1 }))} x={v => v} y={yScale} radius={2.2} className={column.treatment === "tutoring" ? "adjusted-strip-point treated" : "adjusted-strip-point untreated"} />
             <circle className={column.treatment === "tutoring" ? "adjusted-pair-mean treated" : "adjusted-pair-mean untreated"} cx={column.x} cy={yScale(column.mean)} r="5.5" />
             <text className="adjusted-pair-value" x={column.x} y={yScale(column.mean) - 8}>{formatValue(column.mean)}</text>
             <text className="adjusted-strip-treatment-label" x={column.x} y="168">{column.treatment === "tutoring" ? "tutored" : "none"}</text>
@@ -453,25 +445,9 @@ export function defaultPrimaryMethod(comparison: GMethodsComparison): GMethodEst
 // The effect graph (redesign step 2): the REAL CategoryOutcomePlot, fed the observed (naïve) arms
 // as its base summaries, with the oracle (truth) and the selected method overlaid as point+CI
 // series — observed + every method's estimate in one chart, slope = the effect.
-// A y-scale shared across small-multiple facets so they're directly comparable. Continuous: span the
-// summary means/CIs plus the central bulk of the points (1st–99th percentile), so a heavy tail in one
-// facet can't blow up the common scale. Binary: a shared rate band cropped to where the proportions/CIs
-// live, clamped to [0,1]. Pair with the chart's `clampToDomain` so it honours this instead of auto-fitting.
+// Facets share the full range of rows, estimates and uncertainty.
 export function sharedFacetYDomain(facets: Array<{ points: ScatterPoint[]; summaries: CategoryOutcomeSummary[] }>, binary: boolean): [number, number] {
-  const finite = (vs: Array<number | null>) => vs.filter((v): v is number => v !== null && Number.isFinite(v));
-  const rates = finite(facets.flatMap((f) => f.summaries.flatMap((s) => [s.mean, s.lower, s.upper])));
-  if (binary) {
-    if (!rates.length) return [0, 1];
-    const lo = Math.min(...rates), hi = Math.max(...rates);
-    const pad = Math.max((hi - lo) * 0.14, 0.01);
-    return [Math.max(0, lo - pad), Math.min(1, hi + pad)];
-  }
-  const allPointYs = facets.flatMap((f) => f.points.map((p) => p.y)).filter(Number.isFinite).sort((a, b) => a - b);
-  const pctl = (q: number): number | null => allPointYs.length ? allPointYs[Math.min(allPointYs.length - 1, Math.max(0, Math.round(q * (allPointYs.length - 1))))]! : null;
-  const lo = Math.min(...(rates.length ? rates : [0]), pctl(0.01) ?? 0);
-  const hi = Math.max(...(rates.length ? rates : [1]), pctl(0.99) ?? 1);
-  const pad = Math.max((hi - lo) * 0.08, 1e-6);
-  return [lo - pad, hi + pad];
+  return finiteDomain(facets.flatMap(f => [...f.points.map(p => p.y), ...f.summaries.flatMap(s => [s.mean, s.lower, s.upper].filter((v): v is number => v !== null))]), binary ? [0, 1] : [-1, 1], .08);
 }
 
 export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; selectedId: GMethodEstimate["id"]; points?: ScatterPoint[]; treatmentId?: string; show?: Array<"observed" | "truth" | "selected"> }) {
@@ -561,17 +537,17 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   // than a -8pp one).
   const yDomain = sharedFacetYDomain(facets, binary);
   return (
-    <div className="effect-facet-row">
+    <PlotFacets className="effect-facet-row">
       {facets.map((f) => (
         <div className="effect-facet" key={f.id}>
           <div className="effect-facet-head"><strong style={{ color: f.color }} className={f.id === "truth" ? "facet-title-info" : undefined} title={f.id === "truth" ? ORACLE_EXPLANATION : undefined}>{f.title}</strong><span><OutcomeNumber value={f.effect} scale={props.outcomeScale} unit={""} difference /></span></div>
           <div className="effect-facet-formula"><code>{f.id === "observed" ? "E[Y | X]" : "E[Y | do(X)]"}</code></div>
           <div className="effect-facet-body">
-            <CategoryOutcomePlot compact points={f.points} summaries={f.summaries} xLabel={xLabel} yLabel={comparison.outcome} yDomain={yDomain} clampToDomain seriesColor={f.color} outcomeKind={binary ? "binary" : "continuous"} />
+            <CategoryOutcomePlot compact points={f.points} summaries={f.summaries} xLabel={xLabel} yLabel={comparison.outcome} yDomain={yDomain} sharedDomain seriesColor={f.color} outcomeKind={binary ? "binary" : "continuous"} />
           </div>
         </div>
       ))}
-    </div>
+    </PlotFacets>
   );
 }
 
@@ -850,13 +826,6 @@ export const WhatIfStrategySurvivalCurve = memo(function WhatIfStrategySurvivalC
   const x = (index: number) => plot.x + (pointCount <= 1 ? plot.width / 2 : (index / (pointCount - 1)) * plot.width);
   const y = frame.yScale;
   const yTicks = [0, 0.5, 1];
-  const path = (entry: WhatIfStrategySurvivalSummary) => entry.points.map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.survival)}`).join(" ");
-  // Greenwood 95% band: upper edge forward, lower edge back, closed.
-  const bandPath = (entry: WhatIfStrategySurvivalSummary) => {
-    const upper = entry.points.map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.survivalHi)}`).join(" ");
-    const lower = entry.points.map((point, index) => ({ index, point })).reverse().map(({ index, point }) => `L ${x(index)} ${y(point.survivalLo)}`).join(" ");
-    return `${upper} ${lower} Z`;
-  };
   return (
     <div className="what-if-survival-card">
       <div className="module-card-header">
@@ -871,11 +840,11 @@ export const WhatIfStrategySurvivalCurve = memo(function WhatIfStrategySurvivalC
           <text key={tick} className="huh-shift-axis-label" x={anchors.ticks.yX} y={y(tick) + 4} style={{ textAnchor: "end" }}>{formatPercent(tick)}</text>
         ))}
         {props.methodId !== "ipw" && series.map((entry, seriesIndex) => (
-          <path key={`band-${entry.strategyId}`} className={`what-if-survival-band series-${seriesIndex}`} d={bandPath(entry)} />
+          <BandMarks key={`band-${entry.strategyId}`} className={`what-if-survival-band series-${seriesIndex}`} values={entry.points.map((p, i) => ({ x: i, lower: p.survivalLo, upper: p.survivalHi }))} x={x} y={y} />
         ))}
         {series.map((entry, seriesIndex) => (
           <g key={entry.strategyId}>
-            <path className={`what-if-survival-line series-${seriesIndex}`} d={path(entry)} />
+            <CurveMarks className={`what-if-survival-line series-${seriesIndex}`} values={entry.points.map((p, i) => ({ x: i, y: p.survival }))} x={x} y={y} />
             {entry.points.map((point, index) => (
               <circle key={point.interval} className={`what-if-survival-dot series-${seriesIndex}`} cx={x(index)} cy={y(point.survival)} r="3.5" />
             ))}
@@ -1016,10 +985,7 @@ export function HuhShiftPlot(props: { shift: HuhShift }) {
             <g key={key}>
               <text className="huh-shift-row-label" x="8" y={y - 4}>{row.label}</text>
               {row.sublabel && <text className="huh-shift-row-sublabel" x="8" y={y + 9}>{row.sublabel}</text>}
-              {row.lower !== undefined && row.upper !== undefined && (
-                <line className="huh-shift-interval" x1={xScale(row.lower)} y1={y} x2={xScale(row.upper)} y2={y} />
-              )}
-              <circle className={`huh-shift-dot ${key}`} cx={xScale(row.numeric)} cy={y} r="5.5" />
+              <IntervalMark horizontal position={y} center={xScale(row.numeric)} lower={row.lower === undefined ? null : xScale(row.lower)} upper={row.upper === undefined ? null : xScale(row.upper)} radius={5.5} className={`huh-shift-dot ${key}`} />
               {/* Value sits on the toward-zero side of the dot so it always stays inside the plot. */}
               <text className="huh-shift-value" x={row.numeric < 0 ? xScale(row.numeric) + 10 : xScale(row.numeric) - 10} y={y + 4} style={{ textAnchor: row.numeric < 0 ? "start" : "end" }}>{row.value}</text>
             </g>
@@ -1103,12 +1069,6 @@ export function formatEss(estimate: GMethodEstimate | undefined): string {
   return values.length === 0 ? "NA" : formatWeightedCount(Math.min(...values));
 }
 
-export function sampleScoresForPlot(samples: number[]): number[] {
-  const maxPoints = 52;
-  if (samples.length <= maxPoints) return samples;
-  const stride = samples.length / maxPoints;
-  return Array.from({ length: maxPoints }, (_, index) => samples[Math.floor(index * stride)]).filter((value): value is number => value !== undefined);
-}
 
 export function deterministicStripJitter(index: number, needValue: 0 | 1, treatment: "no tutoring" | "tutoring"): number {
   // Byte-identical to the former inline hash: same salted seed, scale 10000, ±8.5px band.

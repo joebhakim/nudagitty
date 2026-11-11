@@ -10,27 +10,20 @@ import type {
 import { cohortFromSimulationResult, computeDoseResponseCurves, estimateInstrument, normalizeVariableModel } from "@nudagitty/core";
 import { useEffect, useMemo, useState } from "react";
 import { trackInfoOverlayOpened } from "../../../app/telemetry/analytics";
-import type { BinaryCell, BinaryOutcomeContrastSummary, PairDerivedSummary, SimulationDerivedCache } from "../../../shared/simulation/types";
+import type { PairDerivedSummary, SimulationDerivedCache } from "../../../shared/simulation/types";
 import type { ResultPendingState } from "../../../app/workers/useDerivedGraphs";
-import type { RiskBin, ScatterPoint } from "../../../shared/charts/CategoryOutcomePlot";
-import {
-  binaryOutcomeSummaries,
-  binnedBinaryRiskSummaries,
-  categoryOutcomeDomain,
-  CategoryOutcomePlot,
-  continuousOutcomeSummaries,
-  multiLevelContinuousSummaries,
-  RiskCurvePlot
-} from "../../../shared/charts/CategoryOutcomePlot";
+import type { RiskBin } from "../../../shared/charts/CategoryOutcomePlot";
+import { RiskCurvePlot } from "../../../shared/charts/CategoryOutcomePlot";
 import { paddedDomain } from "../../../shared/charts/chartFrame";
-import { ScatterChart } from "../../../shared/charts/ScatterChart";
+import { AdaptivePairPlot } from "../../../shared/charts/AdaptivePairPlot";
+import { adaptivePairKind } from "../../../shared/charts/plotData";
+import { PlotFacets } from "../../../shared/charts/PlotMarks";
 import { binaryAxisValueLabel, binaryShortLabel, nodeOutputLabel } from "../../../shared/labels";
 import { resultPendingActive, resultPendingDetail, shortNodeLabel } from "./relationSummary";
-import { binaryCells, binaryOutcomeContrastFromCells, pairDerivedSummary } from "../../../shared/simulation/scatterStats";
+import { pairDerivedSummary } from "../../../shared/simulation/scatterStats";
 import type { StratifiedRiskContrast } from "../adjustment/stratify";
 import { stratifyRiskCurves } from "../adjustment/stratify";
 import {
-  coerceBinary,
   formatPercent,
   formatPercentagePoints,
   formatSignedValue,
@@ -71,33 +64,20 @@ export function ScatterplotPanel(props: {
   const exposureOptions = nodes.filter((node) => exposureOptionIds.has(node.id) && node.id !== pair.y);
   const outcomeOptions = nodes.filter((node) => outcomeOptionIds.has(node.id) && node.id !== pair.x);
   const hasRolePairOptions = exposureOptions.length > 0 && outcomeOptions.length > 0;
-  const xState = props.simulation.nodeStates[pair.x];
-  const yState = props.simulation.nodeStates[pair.y];
   const pairSummary = pairDerivedSummary(props.derived, pair.x, pair.y);
   const points = pairSummary.points;
-  const xDomain = pairSummary.xDomain;
-  const yDomain = pairSummary.yDomain;
-  const stats = pairSummary.stats;
   const xNode = props.graph.nodes.find((node) => node.id === pair.x);
   const yNode = props.graph.nodes.find((node) => node.id === pair.y);
   const xLabel = xNode ? nodeOutputLabel(xNode) : pair.x;
   const yLabel = yNode ? nodeOutputLabel(yNode) : pair.y;
-  const xIsBinary = xNode !== undefined && normalizeVariableModel(xNode.variable).valueType === "binary";
-  const yIsBinary = yNode !== undefined && normalizeVariableModel(yNode.variable).valueType === "binary";
-  // A categorical / ordinal exposure (K small levels) × continuous outcome renders as K grouped
-  // means (the K-arm generalization of the binary-continuous view). Categorical outcomes and
-  // categorical × binary remain follow-ups.
   const xFamily = xNode ? normalizeVariableModel(xNode.variable) : null;
-  const categoricalExposureLevels = xFamily && (xFamily.valueType === "categorical" || xFamily.valueType === "ordinal")
-    ? Math.max(2, Math.min(8, Math.floor(xFamily.responseFamily.levels) || 0)) : 0;
-  const categoricalExposureContinuous = categoricalExposureLevels >= 2 && yNode !== undefined && !yIsBinary;
-  const categoricalSummaries = categoricalExposureContinuous && xFamily
-    ? multiLevelContinuousSummaries(points, Array.from({ length: categoricalExposureLevels }, (_, i) => xFamily.categories[i] ?? `${i}`))
-    : [];
-  const categoricalYDomain = categoricalExposureContinuous ? categoryOutcomeDomain(yDomain, categoricalSummaries, false) : yDomain;
-  const binaryPair = xIsBinary && yIsBinary;
-  const binaryContinuousPair = xIsBinary && !yIsBinary;
-  const continuousBinaryPair = !xIsBinary && yIsBinary;
+  const yFamily = yNode ? normalizeVariableModel(yNode.variable) : null;
+  const xType = xFamily?.valueType ?? "continuous", yType = yFamily?.valueType ?? "continuous";
+  const kind = adaptivePairKind(xType, yType);
+  const categories = xFamily ? Array.from({ length: Math.max(xFamily.categories.length, xFamily.responseFamily.levels || 0) }, (_, i) => xFamily.categories[i] ?? String(i)) : [];
+  const binaryPair = kind === "binary";
+  const binaryContinuousPair = kind === "groups" && xType === "binary";
+  const continuousBinaryPair = kind === "risk";
   // When a binary covariate is set to condition/adjust (roles.adjusted), stratify the
   // continuous-exposure risk curve by it instead of showing the single crude curve.
   const stratifyNode = props.graph.nodes.find((node) =>
@@ -117,19 +97,11 @@ export function ScatterplotPanel(props: {
     binaryContinuousPair,
     effectiveSampleSize: props.simulation.conditioning.effectiveSampleSize
   });
-  const regression = stats && Number.isFinite(stats.slope) && Number.isFinite(stats.intercept)
-    ? {
-      x1: xDomain[0],
-      y1: stats.intercept + stats.slope * xDomain[0],
-      x2: xDomain[1],
-      y2: stats.intercept + stats.slope * xDomain[1]
-    }
-    : null;
   // For a continuous exposure we intervene on, overlay the dose-response curves
   // (crude vs re-simulated oracle vs from-data adjusted). Returns null for any
   // other pairing, falling back to the ordinary crude scatter. Skipped in demo.
   const doseResponse = useMemo<DoseResponseCurves | null>(() => {
-    if (props.variant === "demo" || !props.simulationSpec) return null;
+    if (props.exploratory || kind !== "scatter" || props.variant === "demo" || !props.simulationSpec) return null;
     const gComputation = props.continuousEffect?.xId === pair.x && props.continuousEffect.yId === pair.y
       ? props.continuousEffect.methods.find((method) => method.id === "g-computation")
       : null;
@@ -138,7 +110,7 @@ export function ScatterplotPanel(props: {
         ? { grid: props.continuousEffect.grid, values: gComputation.curve }
         : undefined
     });
-  }, [props.variant, props.simulationSpec, props.graph, props.simulation, pair.x, pair.y, props.continuousEffect]);
+  }, [props.exploratory, kind, props.variant, props.simulationSpec, props.graph, props.simulation, pair.x, pair.y, props.continuousEffect]);
   const ivEstimate = useMemo(() => {
     if (props.plan?.view.kind !== "instrumental" || props.plan.treatments.length !== 1 || !props.plan.treatments[0]) return null;
     const cohort = cohortFromSimulationResult(props.simulation);
@@ -189,54 +161,13 @@ export function ScatterplotPanel(props: {
       )}
       <ResultsPendingNotice pending={props.pending} label={props.pendingLabel ?? "Updating pairwise output"} />
 
-      {binaryPair ? (
-        <BinaryPairView
-          summary={pairSummary}
-          xLabel={xLabel}
-          yLabel={yLabel}
-          effectiveSampleSize={props.simulation.conditioning.effectiveSampleSize}
-          showStats={demoVariant}
-        />
-      ) : binaryContinuousPair ? (
-        <BinaryContinuousPairView summary={pairSummary} xLabel={xLabel} yLabel={yLabel} showStats={demoVariant} />
-      ) : continuousBinaryPair && stratifiedContrast && stratifyOperation ? (
-        <StratifiedContrastView contrast={stratifiedContrast} operation={stratifyOperation} xLabel={xLabel} yLabel={yLabel} />
-      ) : continuousBinaryPair ? (
-        <ContinuousBinaryPairView summary={pairSummary} xLabel={xLabel} yLabel={yLabel} showStats={demoVariant} />
-      ) : categoricalExposureContinuous ? (
-        <CategoryOutcomePlot points={points} summaries={categoricalSummaries} xLabel={xLabel} yLabel={yLabel} yDomain={categoricalYDomain} outcomeKind="continuous" />
-      ) : (
-        <>
-          <ScatterChart
-            points={points}
-            xDomain={xDomain}
-            yDomain={yDomain}
-            regression={regression}
-            xLabel={xLabel}
-            yLabel={yLabel}
-            pointAlpha={pointAlpha}
-            doseResponse={doseResponse}
-          />
-          {doseResponse && (
-            <DoseResponseLegend
-              graph={props.graph}
-              curves={doseResponse}
-            />
-          )}
+      {continuousBinaryPair && stratifiedContrast && stratifyOperation
+        ? <StratifiedContrastView contrast={stratifiedContrast} operation={stratifyOperation} xLabel={xLabel} yLabel={yLabel} />
+        : <AdaptivePairPlot summary={pairSummary} xType={xType} yType={yType} xLabel={xLabel} yLabel={yLabel}
+          categories={categories} effectiveSampleSize={props.simulation.conditioning.effectiveSampleSize}
+          pointAlpha={pointAlpha} showStats={demoVariant} doseResponse={doseResponse} />}
+      {doseResponse && <DoseResponseLegend graph={props.graph} curves={doseResponse} />}
 
-          {points.length === 0 ? (
-            <p className="muted">No finite paired samples are available for this variable pair.</p>
-          ) : demoVariant ? (
-            <div className="scatter-stats">
-              <span>samples {points.length}</span>
-              <span>corr {stats?.correlation === null || stats?.correlation === undefined ? "n/a" : formatValue(stats.correlation)}</span>
-              <span>x mean {stats ? formatValue(stats.meanX) : "n/a"}</span>
-              <span>y mean {stats ? formatValue(stats.meanY) : "n/a"}</span>
-              {props.simulation.conditioning.effectiveSampleSize !== null && <span>ESS {formatValue(props.simulation.conditioning.effectiveSampleSize)}</span>}
-            </div>
-          ) : null}
-        </>
-      )}
     </div>
   );
 }
@@ -306,88 +237,6 @@ function pairwiseDetailRows(props: {
   return rows;
 }
 
-function BinaryContinuousPairView(props: {
-  summary: PairDerivedSummary;
-  xLabel: string;
-  yLabel: string;
-  showStats?: boolean;
-}) {
-  const points = props.summary.points;
-  const groups = props.summary.binaryContinuousGroups;
-  const groupZero = groups[0];
-  const groupOne = groups[1];
-  const totalWeight = groups.reduce((sum, group) => sum + group.weight, 0);
-  const gap = groupZero?.mean !== null && groupZero?.mean !== undefined && groupOne?.mean !== null && groupOne?.mean !== undefined
-    ? groupOne.mean - groupZero.mean
-    : null;
-  const summaries = continuousOutcomeSummaries(points, props.xLabel);
-
-  if (points.length === 0 || totalWeight <= 0) {
-    return <p className="muted">No finite paired samples are available for this variable pair.</p>;
-  }
-
-  return (
-    <div className="binary-continuous-pair-view">
-      <CategoryOutcomePlot
-        points={points}
-        summaries={summaries}
-        xLabel={props.xLabel}
-        yLabel={props.yLabel}
-        yDomain={categoryOutcomeDomain(props.summary.ySampleDomain, summaries, false)}
-        outcomeKind="continuous"
-      />
-
-      {props.showStats !== false && <div className="scatter-stats binary-continuous-stats">
-        <span>samples {points.length}</span>
-        <span>x=1 share {groupOne ? formatPercent(groupOne.share) : "n/a"}</span>
-        <span>x=0 mean {groupZero?.mean === null || groupZero?.mean === undefined ? "n/a" : formatValue(groupZero.mean)}</span>
-        <span>x=1 mean {groupOne?.mean === null || groupOne?.mean === undefined ? "n/a" : formatValue(groupOne.mean)}</span>
-        <span>x=0 n {groupZero ? formatWeightedCount(groupZero.weight) : "0"}</span>
-        <span>x=1 n {groupOne ? formatWeightedCount(groupOne.weight) : "0"}</span>
-        <span>difference 1-0 {gap === null ? "n/a" : formatSignedValue(gap)}</span>
-      </div>}
-    </div>
-  );
-}
-
-function ContinuousBinaryPairView(props: {
-  summary: PairDerivedSummary;
-  xLabel: string;
-  yLabel: string;
-  showStats?: boolean;
-}) {
-  const points = props.summary.points;
-  const bins = binnedBinaryRiskSummaries(points, 7);
-  const totalWeight = points.reduce((sum, point) => sum + point.weight, 0);
-  const successes = points.reduce((sum, point) => sum + coerceBinary(point.y) * point.weight, 0);
-  const overall = totalWeight > 0 ? successes / totalWeight : null;
-  const yPositiveLabel = binaryAxisValueLabel(props.yLabel, 1);
-  const firstBin: RiskBin | undefined = bins[0];
-  const lastBin: RiskBin | undefined = bins[bins.length - 1];
-  const tailGap = firstBin && lastBin ? lastBin.mean - firstBin.mean : null;
-
-  if (points.length === 0 || totalWeight <= 0 || bins.length === 0) {
-    return <p className="muted">No finite paired samples are available for this variable pair.</p>;
-  }
-
-  return (
-    <HighlightNames>
-    <div className="continuous-binary-pair-view">
-      <RiskCurvePlot bins={bins} xLabel={props.xLabel} yLabel={yPositiveLabel} />
-
-      {props.showStats !== false && <div className="scatter-stats">
-        <span>samples {points.length}</span>
-        <span>{binaryShortLabel(props.yLabel)} overall {overall === null ? "n/a" : formatPercent(overall)}</span>
-        <span>lowest band {firstBin ? formatPercent(firstBin.mean) : "n/a"}</span>
-        <span>highest band {lastBin ? formatPercent(lastBin.mean) : "n/a"}</span>
-        <span>bands {bins.length}</span>
-        <span>top-bottom {tailGap === null ? "n/a" : formatPercentagePoints(tailGap)}</span>
-      </div>}
-    </div>
-    </HighlightNames>
-  );
-}
-
 function StratifiedContrastView(props: {
   contrast: StratifiedRiskContrast;
   operation: "condition" | "adjust";
@@ -417,12 +266,12 @@ function StratifiedContrastView(props: {
   const rates = panels.flatMap((panel) => panel.bins.flatMap((bin) => [bin.mean, bin.lower, bin.upper]))
     .filter((value): value is number => value !== null && Number.isFinite(value));
   const sharedYDomain = rates.length > 0
-    ? paddedDomain(Math.min(...rates), Math.max(...rates), { pad: 0.12, clampMin: 0, clampMax: 1 })
+    ? paddedDomain(Math.min(...rates), Math.max(...rates), { pad: 0.12 })
     : ([0, 1] as [number, number]);
   return (
     <HighlightNames>
     <div className="stratified-contrast-view">
-      <div className="stratified-contrast-grid">
+      <PlotFacets className="stratified-contrast-grid">
         {panels.map((panel) => (
           <div className="stratified-contrast-panel" key={panel.label}>
             <div className="stratified-contrast-label">
@@ -432,7 +281,7 @@ function StratifiedContrastView(props: {
             <RiskCurvePlot bins={panel.bins} xLabel={props.xLabel} yLabel={yPositiveLabel} yDomain={sharedYDomain} compact />
           </div>
         ))}
-      </div>
+      </PlotFacets>
       <p className="stratified-contrast-note">
         {operation === "condition"
           ? `Conditioning on ${contrast.conditioningId}: each stratum is shown separately and not combined. Selecting only one is the bias — the strata disagree because it is a collider.`
@@ -440,58 +289,6 @@ function StratifiedContrastView(props: {
       </p>
     </div>
     </HighlightNames>
-  );
-}
-
-function BinaryPairView(props: {
-  summary?: PairDerivedSummary;
-  points?: ScatterPoint[];
-  cells?: BinaryCell[];
-  contrast?: BinaryOutcomeContrastSummary;
-  xLabel: string;
-  yLabel: string;
-  effectiveSampleSize: number | null;
-  showStats?: boolean;
-}) {
-  const points = props.summary?.points ?? props.points ?? [];
-  const cells = props.summary?.binaryCells ?? props.cells ?? binaryCells(points);
-  const totalWeight = cells.reduce((sum, cell) => sum + cell.weight, 0);
-  const cell = (x: 0 | 1, y: 0 | 1) => cells.find((candidate) => candidate.x === x && candidate.y === y) ?? { x, y, weight: 0, count: 0, percent: 0, columnPercent: 0 };
-  const yPositive = cell(1, 1).weight + cell(0, 1).weight;
-  const xPositive = cell(1, 1).weight + cell(1, 0).weight;
-  const contrast = props.summary?.binaryContrast ?? props.contrast ?? binaryOutcomeContrastFromCells(cells);
-  const yPositiveLabel = binaryAxisValueLabel(props.yLabel, 1);
-  const xZeroLabel = binaryAxisValueLabel(props.xLabel, 0);
-  const xOneLabel = binaryAxisValueLabel(props.xLabel, 1);
-  const xZeroRate = contrast.yAtX0 === null ? "n/a" : formatPercent(contrast.yAtX0);
-  const xOneRate = contrast.yAtX1 === null ? "n/a" : formatPercent(contrast.yAtX1);
-  const summaries = binaryOutcomeSummaries(points, props.xLabel);
-
-  if (points.length === 0 || totalWeight <= 0) {
-    return <p className="muted">No finite paired samples are available for this variable pair.</p>;
-  }
-
-  return (
-    <div className="binary-pair-view">
-      <CategoryOutcomePlot
-        points={points}
-        summaries={summaries}
-        xLabel={props.xLabel}
-        yLabel={yPositiveLabel}
-        yDomain={[0, 1]}
-        outcomeKind="binary"
-      />
-
-      {props.showStats !== false && <div className="scatter-stats">
-        <span>samples {points.length}</span>
-        <span>{binaryShortLabel(props.yLabel)} at {xZeroLabel} {xZeroRate}</span>
-        <span>{binaryShortLabel(props.yLabel)} at {xOneLabel} {xOneRate}</span>
-        <span>risk diff {contrast.diff === null ? "n/a" : formatPercentagePoints(contrast.diff)}</span>
-        <span>{xOneLabel} share {formatPercent(xPositive / totalWeight)}</span>
-        <span>{yPositiveLabel} share {formatPercent(yPositive / totalWeight)}</span>
-        {props.effectiveSampleSize !== null && <span>ESS {formatValue(props.effectiveSampleSize)}</span>}
-      </div>}
-    </div>
   );
 }
 

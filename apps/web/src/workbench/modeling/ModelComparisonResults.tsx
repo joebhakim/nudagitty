@@ -1,3 +1,6 @@
+import { ScatterChart } from "../../shared/charts/ScatterChart";
+import { PlotFacets } from "../../shared/charts/PlotMarks";
+import { finiteDomain } from "../../shared/charts/plotData";
 import { useMemo } from "react";
 import { modelFacetDocument, modelPredictionComparison, referenceDgpSignature } from "@nudagitty/core";
 import type { ModelDocument } from "@nudagitty/core";
@@ -12,13 +15,7 @@ export function ModelComparisonResults({ document, nodeId, onFit }: {
   if (!report || !target) return <section className="model-comparison-results"><h3>Model comparison</h3><p>Select a modeled response.</p></section>;
   const generator = modelSummary(modelFacetDocument(document, "dgp"), target), analyst = modelSummary(document, target);
   const value = (v: number | undefined) => v === undefined ? "—" : formatValue(v);
-  let low = Infinity, high = -Infinity;
-  for (const row of report.values) for (const value of [row.observed, ...Object.values(row.predictions)]) {
-    low = Math.min(low, value); high = Math.max(high, value);
-  }
-  const plotStride = Math.max(1, Math.ceil(report.values.length / 1500));
-  const plotted = report.values.filter((_, index) => index % plotStride === 0);
-  const coord = (v: number) => 24 + (v - low) / (high - low || 1) * 192;
+  const domain = finiteDomain(report.values.flatMap(row => [row.observed, ...Object.values(row.predictions)]));
   const attachment = document.data.attachments.find(a => a.nodeId === target);
   const sample = attachment ? document.data.datasets[attachment.datasetId]?.generatedFrom : undefined;
   return <section className="model-comparison-results" aria-label="Generator and analyst results">
@@ -39,17 +36,13 @@ export function ModelComparisonResults({ document, nodeId, onFit }: {
       </div>)}
     </details>
     {!!report.values.length && <details className="comparison-prediction-check"><summary>Observed vs predicted means</summary>
-      <div className="prediction-check-plots">{(["dgp", "analyst"] as const).map(facet => report.models[facet].reason ? null : <figure key={facet} className={`facet-${facet}`}>
+      <PlotFacets className="prediction-check-plots">{(["dgp", "analyst"] as const).map(facet => report.models[facet].reason ? null : <figure key={facet} className={`facet-${facet}`}>
         <figcaption>{facet === "dgp" ? "Generator" : "Analyst"}</figcaption>
-        <svg viewBox="0 0 240 250" role="img" aria-label={`${facet} conditional means against observed ${target}`}>
-          <path className="prediction-guide" d="M24 216L216 24 M24 24V216H216" />
-          {plotted.map((v, i) => v.predictions[facet] === undefined ? null : <circle key={i} cx={coord(v.observed)} cy={240 - coord(v.predictions[facet]!)} r="2" />)}
-          <text x="120" y="242" textAnchor="middle">Observed {target}</text><text x="8" y="120" transform="rotate(-90 8 120)" textAnchor="middle">Predicted mean</text>
-          <text x="24" y="229">{formatValue(low)}</text><text x="216" y="229" textAnchor="end">{formatValue(high)}</text>
-        </svg>
-      </figure>)}</div>
+        <ScatterChart series={[{ id: facet, label: facet === "dgp" ? "Generator conditional mean" : "Analyst conditional mean", source: facet === "dgp" ? "reference" : "prediction",
+          values: report.values.flatMap((v, index) => v.predictions[facet] === undefined ? [] : [{ x: v.observed, y: v.predictions[facet]!, index, weight: 1 }]) }]}
+          xDomain={domain} yDomain={domain} equalAxes xLabel={`Observed ${target}`} yLabel="Predicted mean" ariaLabel={`${facet} conditional means against observed ${target}`} />
+      </figure>)}</PlotFacets>
       <small>Conditional means at each row’s recorded inputs. The diagonal is exact agreement; observation noise remains.</small>
-      {plotStride > 1 && <small>Plot shows every {plotStride}th complete row ({plotted.length.toLocaleString()} points); the measures use all {report.rows.toLocaleString()} complete rows.</small>}
     </details>}
   </section>;
 }

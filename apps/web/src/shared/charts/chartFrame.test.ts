@@ -64,3 +64,55 @@ describe("chartFrame margin convention", () => {
     expect(frame.yScale(0)).toBeCloseTo(frame.plot.bottom - 8);
   });
 });
+
+// Display preparation must not change the supplied cohort or its statistical results.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { adaptivePairKind, distributionBins, finiteDomain, pairedPoints } from "./plotData";
+import { ScatterChart } from "./ScatterChart";
+import { curvePath } from "./PlotMarks";
+
+describe("shared plot data", () => {
+  it("preserves row identity, aligned missingness and weights", () => {
+    const rows = [[1, 2, NaN], [NaN, 8, 3], [4, 5, 6], [9, Infinity, 1]];
+    expect(pairedPoints(rows, 0, 1, [2, 3, 4, 5])).toEqual([
+      { x: 1, y: 2, index: 0, weight: 2 }, { x: 4, y: 5, index: 2, weight: 4 }
+    ]);
+    expect(rows[0]![2]).toBeNaN();
+  });
+  it("draws all 2501 supplied rows and extreme values without fitting a regression", () => {
+    const points = Array.from({ length: 2501 }, (_, index) => ({ x: index, y: index === 2500 ? 1e6 : index, weight: 1, index }));
+    const html = renderToStaticMarkup(createElement(ScatterChart, { points, xLabel: "A", yLabel: "B", xDomain: [0, 100], yDomain: [0, 100] }));
+    expect(html.match(/data-row=/g)).toHaveLength(2501);
+    expect(html).not.toContain("scatter-regression");
+    expect(html).not.toContain("NaN");
+    const last = html.match(/data-row="2500"[^>]*cx="([^"]+)" cy="([^"]+)"/)!;
+    expect(Number(last[1])).toBeLessThan(280);
+    expect(Number(last[2])).toBeGreaterThanOrEqual(10);
+  });
+  it("covers empty, constant and full finite domains", () => {
+    expect(finiteDomain([NaN, Infinity])).toEqual([-1, 1]);
+    const constant = finiteDomain([7, 7]);
+    expect(constant[0]).toBeLessThan(7); expect(constant[1]).toBeGreaterThan(7);
+    expect(finiteDomain([0, 1, -1e9, 1e9])).toEqual([-1.12e9, 1.12e9]);
+  });
+  it("normalizes density by bin width, mass by finite weight, and preserves counts", () => {
+    const values = [0, NaN, 2], weights = [1, 900, 3];
+    const density = distributionBins(values, [0, 2], "density", weights);
+    expect(density).toHaveLength(24);
+    expect(density.reduce((sum, b) => sum + b.value * (b.high - b.low), 0)).toBeCloseTo(1, 12);
+    expect(distributionBins(values, [-.5, 2.5], "probability", weights, 3).map(b => b.value)).toEqual([.25, 0, .75]);
+    expect(distributionBins(values, [-.5, 2.5], "count", weights, 3).map(b => b.value)).toEqual([1, 0, 3]);
+    expect(distributionBins([], [0, 1]).every(b => b.value === 0)).toBe(true);
+  });
+  it("does not interpret categorical codes as numeric outcomes", () => {
+    expect(adaptivePairKind("categorical", "continuous")).toBe("groups");
+    expect(adaptivePairKind("binary", "categorical")).toBe("unavailable");
+    expect(adaptivePairKind("categorical", "binary")).toBe("unavailable");
+    expect(adaptivePairKind("continuous", "binary")).toBe("risk");
+    expect(adaptivePairKind("count", "continuous")).toBe("scatter");
+  });
+  it("breaks lines across unavailable values", () => {
+    expect(curvePath([{ x: 1, y: 2 }, { x: 2, y: NaN }, { x: 3, y: 4 }], x => x, y => y)).toBe("M1,2  M3,4");
+  });
+});
