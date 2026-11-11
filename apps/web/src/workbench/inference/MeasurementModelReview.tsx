@@ -1,4 +1,5 @@
 import { calibratedMeasurementModel, measurementModelCandidate } from "@nudagitty/core";
+import { useState } from "react";
 import type { InferenceResponse, ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
 import { GraphFactorEditor, StatisticalRelationEditor } from "../editing/StatisticalModelEditor";
 import { ResultNumber } from "../../shared/ResultNumber";
@@ -7,14 +8,16 @@ export function MeasurementModelReview({ document, onChange }: {
   document: ModelDocument;
   onChange: (model: StatisticalModelIntent) => void;
 }) {
+  const [error, setError] = useState<string | null>(null);
   const candidate = measurementModelCandidate(document);
   if (!candidate) return null;
   const { latent, readings } = candidate;
   const model = document.dgp.statisticalModel;
   const hasLaws = Object.keys(model?.factors ?? {}).length > 0;
   return <div className="measurement-model-review">
-    <h3>{hasLaws ? "Measurement assumptions" : "1. Choose measurement assumptions"}</h3>
-    {!hasLaws ? <>
+    <h3>{candidate.unmodeled.length ? "Choose measurement assumptions" : "Measurement assumptions"}</h3>
+    {candidate.unmodeled.length ? <>
+      <p>No distribution specified for {candidate.unmodeled.map(n => n.label || n.id).join(", ")}.</p>
       <p>A simple model treats both instruments as calibrated measurements of {latent.label}:</p>
       <div className="measurement-equations">{readings.map(node => <div key={node.id}>{node.label} = {latent.label} + error</div>)}</div>
       <ul>
@@ -23,7 +26,12 @@ export function MeasurementModelReview({ document, onChange }: {
         <li>Rows are paired measurements from independent occasions.</li>
       </ul>
       <p>Estimate four quantities together: the latent mean and SD, and the two error SDs. Both free sensitivities and noise levels would need additional restrictions.</p>
-      <button type="button" className="run-button" onClick={() => onChange(calibratedMeasurementModel(document))}>Use these assumptions</button>
+      {hasLaws && <p>This replaces the existing laws and calibration for {Object.values(model!.factors).map(f => document.graph.nodes.find(n => n.id === f.nodeId)?.label ?? f.nodeId).join(", ")} and clears affected fits. To keep those choices, specify the missing distributions in their node editors instead.</p>}
+      <button type="button" className="run-button" onClick={() => {
+        try { onChange(calibratedMeasurementModel(document, { replaceExisting: hasLaws })); setError(null); }
+        catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)); }
+      }}>{hasLaws ? "Replace with these assumptions" : "Use these assumptions"}</button>
+      {error && <p role="alert">{error}</p>}
       <p className="muted">This specifies laws. It does not fit them or change the recorded readings. You can edit the assumptions afterward.</p>
     </> : <>
       <p>Fit the paired readings jointly. The latent law describes variation across occasions; each child law describes its reading conditional on the latent value.</p>

@@ -1,6 +1,6 @@
 # Two thermometers: observations, analyst model, and generator
 
-Updated 2026-11-10. All three starting points use the same primary node/edge editor.
+Updated 2026-11-11. All three starting points use the same primary node/edge editor.
 The larger [cars example](synthetic-cars-workshop.md) remains deferred.
 
 ## Start with the imported columns
@@ -40,7 +40,10 @@ remain paired by table identity and row order, never by coincidentally equal tab
    Or open **Examples → Two thermometers — latent model workshop** for this same checkpoint.
 2. Select a reading and **Specify and fit measurement model…**. Review the explicit calibration:
    both sensitivities fixed at 1, both offsets at 0, Normal temperature and independent Normal errors.
-   **Use these assumptions** specifies the laws but does not fit them.
+   **Use these assumptions** specifies the laws but does not fit them. If some nodes already have
+   laws, the dialog names the missing distributions and offers **Replace with these assumptions**:
+   an explicit replacement of the existing measurement laws/calibration, retiring affected fits.
+   To keep your existing choices, specify the missing distributions in their node editors instead.
 3. **Fit** estimates four parameters jointly from both recorded readings, integrating out temperature.
    Inspect the fitted parameters and inferred temperatures in the results panel. Temperature's
    observations remain empty. Unsupported unrestricted latent models report their limitations.

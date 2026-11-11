@@ -5,7 +5,7 @@ import { THERMOMETERS_DATASET, THERMOMETERS_ROWS, THERMOMETERS_SEED } from "../d
 import { addEdge, addNode, createNode } from "../graph/index";
 import { applyDgpCommand } from "../model/commands";
 import { gaussianMeasurementLikelihood } from "./gaussianMeasurement";
-import { bindInferenceRun, compileGraphInference, createInferenceRunArtifact } from "./graphDocument";
+import { bindInferenceRun, compileGraphInference, createInferenceRunArtifact, statisticalModelFromEquationDgp } from "./graphDocument";
 import { runInference } from "./inference";
 import { calibratedMeasurementModel, measurementModelCandidate } from "./measurementModel";
 import { generateReferenceSample } from "../simulation/referenceDgp";
@@ -55,6 +55,26 @@ describe("calibrated Gaussian measurement model", () => {
     expect(gaussianMeasurementLikelihood(compiled.model, compiled.data)).not.toBeNull();
     expect(Object.values(compiled.data)[0]!.rows[2]).toEqual(table.rows[3]);
     expect(specified.document.data).toEqual(imported.data);
+  });
+
+  it("requires explicit replacement to recover a partially specified measurement model", () => {
+    const original = thermometersComparisonDocument();
+    const partial = applyDgpCommand(original, { kind: "set_statistical_model", model: statisticalModelFromEquationDgp(original, ["thermometer_A"]) });
+    if (!partial.ok) throw new Error(partial.conflict.message);
+    const before = structuredClone(partial.document);
+    expect(measurementModelCandidate(before)!.unmodeled.map(n => n.id).sort()).toEqual(["temperature", "thermometer_B"]);
+    expect(() => compileGraphInference(before, ["thermometer_A", "thermometer_B"])).toThrow("Variable temperature has no probability factor");
+    expect(() => calibratedMeasurementModel(before)).toThrow("Probability laws already exist");
+    const model = calibratedMeasurementModel(before, { replaceExisting: true });
+    expect(before).toEqual(partial.document);
+    const specified = applyDgpCommand(before, { kind: "set_statistical_model", model });
+    if (!specified.ok) throw new Error(specified.conflict.message);
+    expect(measurementModelCandidate(specified.document)!.unmodeled).toEqual([]);
+    const compiled = compileGraphInference(specified.document, ["thermometer_A", "thermometer_B"]);
+    expect(gaussianMeasurementLikelihood(compiled.model, compiled.data)).not.toBeNull();
+    expect(compiled.model.parameters.filter(p => p.fixed === undefined)).toHaveLength(4);
+    expect(specified.document.data).toEqual(before.data);
+    expect(specified.document.referenceDgp).toEqual(before.referenceDgp);
   });
 
   it("integrates out the shared latent and agrees with the explicit bivariate Normal density", () => {

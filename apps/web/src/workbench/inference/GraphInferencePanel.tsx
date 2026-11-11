@@ -37,6 +37,7 @@ export function GraphInferencePanel(props: {
     }
   }, [props.selectedNodeIds, props.document]);
   const measurement = useMemo(() => measurementModelCandidate(props.document), [props.document]);
+  const needsMeasurementSetup = Boolean(measurement?.unmodeled.length);
   const marginal = useMemo(() => compilation.value ? gaussianMeasurementLikelihood(compilation.value.model, compilation.value.data) : null, [compilation.value]);
   const model = useMemo(() => compilation.value ? fitResultModel(props.document, compilation.value.model) : null, [compilation.value, props.document]);
   const inputs = model?.variables.filter(variable => variable.role === "input") ?? [];
@@ -128,7 +129,7 @@ export function GraphInferencePanel(props: {
         <button type="button" aria-label="Close inference" onClick={props.onClose}><X size={16} /></button>
       </div>
       <div className="graph-inference-body">
-        {measurement && (!hasLaws ? <MeasurementModelReview document={props.document} onChange={changeModel} /> :
+        {measurement && (needsMeasurementSetup ? <MeasurementModelReview document={props.document} onChange={changeModel} /> :
           <details className="fit-measurement-settings"><summary>Measurement assumptions</summary><MeasurementModelReview document={props.document} onChange={changeModel} /></details>)}
         {compilation.value && model ? <dl className="fit-scope">
           <dt>Outcome{selectedLabels.length > 1 ? "s" : ""}</dt><dd>{title}</dd>
@@ -139,7 +140,7 @@ export function GraphInferencePanel(props: {
           <dt>Recorded table</dt><dd>{props.document.data.datasets[model.defaultDatasetId ?? ""]?.name ?? model.defaultDatasetId}</dd>
           <dt>Data</dt><dd>{compilation.value.selection.includedRows.toLocaleString()} rows · {compilation.value.selection.excludedRows.toLocaleString()} excluded</dd>
           <dt>Estimate</dt><dd>{model.parameters.filter(parameter => parameter.fixed === undefined).map(parameter => parameter.label ?? parameter.id).join(", ") || "All parameters fixed"}</dd>
-        </dl> : (!measurement || hasLaws) && <p className="run-error" role="alert"><TriangleAlert size={15} />{hasLaws ? compilation.error : "Choose a probability law in the variable editor before fitting."}</p>}
+        </dl> : !needsMeasurementSetup && <p className="run-error" role="alert"><TriangleAlert size={15} />{hasLaws ? compilation.error : "Choose a probability law in the variable editor before fitting."}</p>}
         <details className="inference-method-options">
           <summary>Method · {method === "metropolis" ? "Posterior" : method.toUpperCase()}</summary>
           <div className="method-tabs" role="tablist" aria-label="Inference method">

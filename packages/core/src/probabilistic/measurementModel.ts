@@ -23,14 +23,19 @@ export function measurementModelCandidate(document: ModelDocument) {
   if (new Set(columns).size !== 2 || columns.some(c => c < 0)) return null;
   const rows = dataset.rows.map(row => columns.map(c => row[c]!)).filter(row => row.every(Number.isFinite));
   if (rows.length < 3) return null;
-  return { latent: latent[0]!, readings, edges, attachments, rows };
+  const modeled = new Set(Object.values(document.dgp.statisticalModel?.factors ?? {}).map(f => f.nodeId));
+  const unmodeled = nodes.filter(node => !modeled.has(node.id));
+  return { latent: latent[0]!, readings, edges, attachments, rows, unmodeled };
 }
 
 /** Explicitly accepted calibration assumptions, with data-based optimizer starts only. */
-export function calibratedMeasurementModel(document: ModelDocument): StatisticalModelIntent {
+export function calibratedMeasurementModel(document: ModelDocument, options: { replaceExisting?: boolean } = {}): StatisticalModelIntent {
   const candidate = measurementModelCandidate(document);
   if (!candidate) throw new Error("Choose two continuous readings of one latent common cause, paired in one table.");
-  if (Object.keys(document.dgp.statisticalModel?.factors ?? {}).length) throw new Error("Probability laws already exist. Edit them rather than replacing them with a preset.");
+  const existing = Object.values(document.dgp.statisticalModel?.factors ?? {});
+  if (existing.length && !options.replaceExisting) throw new Error("Probability laws already exist. Edit them rather than replacing them with a preset.");
+  const nodeIds = new Set([candidate.latent, ...candidate.readings].map(node => node.id));
+  if (existing.some(f => !nodeIds.has(f.nodeId))) throw new Error("Other variables have probability laws. Configure the measurement models individually to preserve those laws.");
   const { latent, readings, edges, attachments, rows } = candidate;
   const means = [0, 1].map(j => rows.reduce((sum, row) => sum + row[j]!, 0) / rows.length);
   const variances = means.map((mean, j) => rows.reduce((sum, row) => sum + (row[j]! - mean) ** 2, 0) / rows.length);

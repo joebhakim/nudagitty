@@ -108,3 +108,31 @@ test("measurement fitting stays usable on a phone", async ({ page }) => {
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   expect(await fit.evaluate(el => el.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+for (const partial of [false, true]) test(`measurement setup ${partial ? "recovers a partly specified model" : "starts from the latent scaffold"}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await page.goto("/examples/two-thermometers");
+  await page.locator('.react-flow__node[data-id="thermometer_A"]').click();
+  if (partial) await page.getByRole("button", { name: "Specify model…", exact: true }).click();
+  const snapshot = () => page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document);
+  let before = partial ? await snapshot() : null;
+  await page.getByRole("button", { name: partial ? "Fit thermometer A…" : "Specify and fit measurement model…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
+  await expect(dialog.getByRole("button", { name: "Fit", exact: true })).toBeDisabled();
+  const setup = dialog.getByRole("button", { name: partial ? "Replace with these assumptions" : "Use these assumptions", exact: true });
+  await expect(setup).toBeVisible();
+  if (partial) expect((await snapshot()).dgp.statisticalModel).toEqual(before.dgp.statisticalModel);
+  else expect(await page.evaluate(() => localStorage.getItem("nudagitty.workspace.v1"))).toBeNull();
+  await setup.click();
+  // Fresh examples are only autosaved after the first explicit model edit.
+  before ??= await snapshot();
+  await expect(dialog.getByText("160 rows · 0 excluded")).toBeVisible();
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  const fit = page.getByRole("region", { name: "Model fit results" });
+  await fit.getByText("Inferred latent values · 160 rows", { exact: true }).click();
+  await expect(fit.locator(".measurement-latent-table tbody tr")).toHaveCount(160);
+  const after = await snapshot();
+  expect(after.data).toEqual(before.data);
+  expect(after.referenceDgp).toEqual(before.referenceDgp);
+});
