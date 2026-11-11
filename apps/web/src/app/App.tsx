@@ -927,7 +927,7 @@ export function App() {
 
   const hasGraphFits = savedGraphFits.length > 0 || Object.keys(authoringDocument.dgp.statisticalModel?.factors ?? {}).length > 0;
   const distributionSourcesActive = activeDistributionSources(authoringDocument).length > 0;
-  const renderDistributionResultsPane = () => <Panel id="distribution-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel"><aside className="side-panel module-pane"><ObservedExploration key={computationalModel.id} document={computationalModel} onSelectNode={selectNode} /><DistributionResults document={authoringDocument} simulation={simulation}/></aside></Panel>;
+  const renderDistributionResultsPane = () => <aside className="side-panel module-pane"><DistributionResults document={authoringDocument} simulation={simulation}/></aside>;
 
   const renderAnalysisModels = () => <AnalysisModelsControls document={authoringDocument} plan={focusedPlan} onChange={updateFocusedPlan}
     onOpen={id => openModelPart(id, "analyst", "response")}
@@ -935,7 +935,6 @@ export function App() {
 
   const renderProResultsContent = () => (
       <div className="question-space-output-shell">
-      <ObservedExploration key={computationalModel.id} document={computationalModel} onSelectNode={selectNode} />
       <QuestionSpacePanel document={computationDocument} space={questionSpace} derived={analysisDerived} observedCohort={observedCohort} pair={estimatorPair} onPair={setScatterPair} />
       {observedSample?.diagnostics.map(message => <p className="muted" key={message}>{message}</p>)}
       <PanelGroup orientation="vertical" className="workspace-output-panel-group">
@@ -1056,9 +1055,7 @@ export function App() {
   </>;
 
   const renderFitResultsPane = () => (
-    <Panel id="model-results" defaultSize={30} minSize={22} className="workspace-panel outputs-panel">
       <aside className="fit-results-pane">
-        <ObservedExploration key={computationalModel.id} document={computationalModel} onSelectNode={selectNode} />
         {canvasCausalResults && renderCanvasCausalResults()}
         {authoringDocument.referenceDgp && (canvasCausalResults
           ? <details className="fit-other-results" open={predictionDiagnosticsOpen} onToggle={event => setPredictionDiagnosticsOpen(event.currentTarget.open)}>
@@ -1075,12 +1072,14 @@ export function App() {
             : renderProResultsContent()}</div>
         </details>}
       </aside>
-    </Panel>
   );
 
-  const renderProOutputsPane = (order: number) => hasGraphFits ? renderFitResultsPane() : distributionSourcesActive ? renderDistributionResultsPane() : (
+  const renderProOutputsPane = (order: number) => (
     <Panel id="outputs" defaultSize={compactWorkspace ? 28 : presentationActive ? 42 : 28} minSize={compactWorkspace ? 24 : 22} className="workspace-panel outputs-panel" key="outputs">
-      {renderProResultsContent()}
+      <div className="workspace-results-content">
+        <ObservedExploration key={computationalModel.id} document={computationalModel} onSelectNode={selectNode} />
+        {hasGraphFits ? renderFitResultsPane() : distributionSourcesActive ? renderDistributionResultsPane() : renderProResultsContent()}
+      </div>
     </Panel>
   );
 

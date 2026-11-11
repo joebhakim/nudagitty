@@ -7,6 +7,21 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Plot consolidation — 2026-11-11.**
+
+- [x] Shared XY, band, histogram, interval, axis, legend and facet primitives; distinct exploratory,
+  causal, joint, predictive, distribution and specialized views retain their own adapters.
+- [x] All finite supplied rows and interval endpoints; no display stride, percentile crop or
+  automatic pooled regression. Explicit categorical support matrix and distribution units.
+- [x] One observation explorer per workspace; independent axes survive model setup and fitting.
+  Validated with typecheck, ownership checks, 38 focused unit checks, the gallery at normal panel
+  sizes, and the thermometer setup/fit browser check. Tiny below-floor gallery fixtures still
+  report label overlap. Local isolated preview only; this pass does not publish to production.
+- [ ] Add general grouping/facet controls to the exploratory XY view after dogfooding the common
+  plot behavior. Do not add a control tailored only to severity.
+- [ ] Replace the categorical severity teaching dataset with the agreed human-readable continuous
+  example in a separate pass; preserve the existing count-based example until then.
+
 **Example review reset — 2026-11-10.** All existing workspace examples are WIP under the
 current observations / analyst / generator workflow. The verified list is empty; review and
 restore examples one at a time. Dataset imports remain available independently. The older

@@ -290,3 +290,30 @@ test("keeps the cars regression results in the right panel across activation, re
   await expect(fit.getByText("In use", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document.data)).toEqual(document.data);
 });
+
+test("keeps independent observation axes and one explorer through model setup and fitting", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await importReadings(page);
+  const explorer = page.getByLabel("Explore observations", { exact: true });
+  await expect(explorer).toHaveCount(1);
+  await page.getByLabel("Explore X", { exact: true }).selectOption("thermometer_B");
+  await page.getByLabel("Explore Y", { exact: true }).selectOption("thermometer_A");
+  const dataAndQuestion = () => page.evaluate(() => {
+    const doc = JSON.parse(localStorage.getItem("nudagitty.workspace.v1")!).document;
+    return { data: doc.data, analysis: doc.analysis, roles: doc.graph.nodes.map((n: { id: string; roles: unknown }) => [n.id, n.roles]) };
+  });
+  const before = await dataAndQuestion();
+  await page.getByRole("button", { name: "Specify model…", exact: true }).click();
+  await page.getByLabel("thermometer_A distribution", { exact: true }).selectOption("normal");
+  await expect(explorer).toHaveCount(1);
+  await expect(page.getByLabel("Explore X", { exact: true })).toHaveValue("thermometer_B");
+  await page.getByRole("button", { name: "Fit thermometer A…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Fit selected graph factors" });
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(explorer).toHaveCount(1);
+  await expect(page.getByLabel("Explore X", { exact: true })).toHaveValue("thermometer_B");
+  await expect(page.getByLabel("Explore Y", { exact: true })).toHaveValue("thermometer_A");
+  await expect(explorer.locator(".scatter-regression")).toHaveCount(0);
+  expect(await dataAndQuestion()).toEqual(before);
+});

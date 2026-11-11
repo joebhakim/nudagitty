@@ -11,13 +11,13 @@ export function ObservedExploration({ document, onSelectNode }: { document: Mode
   const [table, setTable] = useState<string | null>(null);
   const [axes, setAxes] = useState({ x: "", y: "" });
   const tables = Object.values(document.data.datasets).filter(d => document.data.attachments.some(a => a.datasetId === d.id));
-  const datasetId = tables.some(d => d.id === table) ? table! : document.data.attachments[0]?.datasetId;
+  const datasetId = tables.some(d => d.id === table) ? table! : tables[0]?.id;
   const plot = useMemo(() => {
     const attachments = document.data.attachments.filter(a => a.datasetId === datasetId);
     const ids = new Set(attachments.map(a => a.nodeId));
     const nodes = document.graph.nodes.filter(n => ids.has(n.id)).map(n => ({ ...n, roles: { ...n.roles, exposure: false, outcome: false, adjusted: false, instrument: false } }));
-    const x = ids.has(axes.x) ? axes.x : nodes[0]?.id ?? "";
-    const y = ids.has(axes.y) && axes.y !== x ? axes.y : nodes.find(n => n.id !== x)?.id ?? "";
+    const x = nodes.some(n => n.id === axes.x) ? axes.x : nodes[0]?.id ?? "";
+    const y = nodes.some(n => n.id === axes.y) && axes.y !== x ? axes.y : nodes.find(n => n.id !== x)?.id ?? "";
     const pair = { x, y };
     const graph = { ...document.graph, nodes, edges: [] };
     const sample = x && y ? observedAnalysisSample({ ...document, graph, data: { ...document.data, attachments }, scenario: { ...document.scenario, selections: {} } }, [x, y]) : null;
