@@ -777,12 +777,14 @@
 }
 
 /* Source keys and shared small-multiple layout. Group identity has its own palette. */
-.plot-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--text-muted); }
+.plot-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); }
 .plot-legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .plot-legend i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.plot-facets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.plot-facets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--plot-facet-min, 220px)), 1fr)); gap: 10px; }
 .plot-facets > * { min-width: 0; margin: 0; }
 .distribution-chart { display: block; width: 100%; height: auto; }
 .workspace-results-content { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; }
 .workspace-results-content > .question-space-output-shell { flex: 1; min-height: 240px; }
 .workspace-results-content > .observed-exploration { flex: none; }
+
+.plot-interval { stroke: var(--muted); stroke-width: 1.5px; }

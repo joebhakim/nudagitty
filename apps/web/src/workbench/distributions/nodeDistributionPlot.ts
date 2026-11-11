@@ -1,4 +1,5 @@
-import { histogram, probabilisticLogProbability, weightedMean, weightedVariance } from "@nudagitty/core";
+import { distributionBins } from "../../shared/charts/plotData";
+import { probabilisticLogProbability, weightedMean, weightedVariance } from "@nudagitty/core";
 import type { NodeDistributionView, NodeModelDistribution, VariableModel } from "@nudagitty/core";
 
 
@@ -32,20 +33,16 @@ export function nodeDistributionPlot(view: NodeDistributionView, variable: Varia
   if (empty) { low = -1; high = 1; }
   const discrete = view.model?.density?.discrete || view.referenceModel?.density?.discrete || ["binary", "categorical", "ordinal"].includes(variable.valueType)
     || variable.valueType === "count" && high - low <= 30;
-  if (variable.valueType === "binary") { low = 0; high = 1; }
+  if (variable.valueType === "binary") { low = empty ? 0 : Math.min(0, low); high = empty ? 1 : Math.max(1, high); }
   if (variable.valueType === "categorical" || variable.valueType === "ordinal") {
     low = empty ? 0 : Math.min(0, low);
     high = empty ? variable.responseFamily.levels - 1 : Math.max(variable.responseFamily.levels - 1, high);
   }
   if (discrete) { low = Math.floor(low) - 0.5; high = Math.ceil(high) + 0.5; }
   else if (high - low < 1e-9) { low -= 1; high += 1; }
-  const count = discrete ? Math.min(80, Math.round(high - low)) : 24;
+  const count = discrete ? Math.max(1, Math.round(high - low)) : 24;
   const binWidth = (high - low) / count;
-  const normalize = (samples: number[], weights?: number[]) => {
-    const total = weights ? weights.reduce((sum, w) => sum + w, 0) : samples.length;
-    return histogram(samples, [low, high], count, samples.map((_, i) =>
-      total > 0 ? (weights?.[i] ?? 1) / total / (discrete ? 1 : binWidth) : 0));
-  };
+  const normalize = (samples: number[], weights?: number[]) => distributionBins(samples, [low, high], discrete ? "probability" : "density", weights, count).map(bin => bin.value);
   const observed = normalize(view.observed);
   const series = (model: NodeModelDistribution | null | undefined) => {
     const density = model?.density;

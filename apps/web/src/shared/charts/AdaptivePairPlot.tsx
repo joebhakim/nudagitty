@@ -7,11 +7,12 @@ import { coerceBinary, formatPercent, formatPercentagePoints, formatSignedValue,
 import { HighlightNames } from "../NodeNames";
 import { ScatterChart } from "./ScatterChart";
 import type { DoseResponseCurves } from "@nudagitty/core";
+import type { PlotSource } from "./plotData";
 import { adaptivePairKind } from "./plotData";
 
 export function AdaptivePairPlot(props: {
   summary: PairDerivedSummary; xType: string; yType: string; xLabel: string; yLabel: string;
-  categories?: string[]; effectiveSampleSize: number | null; pointAlpha: number; showStats?: boolean;
+  source?: PlotSource; categories?: string[]; effectiveSampleSize: number | null; pointAlpha: number; showStats?: boolean;
   doseResponse?: DoseResponseCurves | null;
 }) {
   const kind = adaptivePairKind(props.xType, props.yType);
@@ -23,7 +24,7 @@ export function AdaptivePairPlot(props: {
     return <CategoryOutcomePlot points={props.summary.points} summaries={summaries} xLabel={props.xLabel} yLabel={props.yLabel} yDomain={categoryOutcomeDomain(props.summary.yDomain, summaries, false)} outcomeKind="continuous" />;
   }
   if (kind === "risk") return <ContinuousBinaryPairView {...props} />;
-  return props.summary.points.length ? <ScatterChart points={props.summary.points} xDomain={props.summary.xDomain} yDomain={props.summary.yDomain} xLabel={props.xLabel} yLabel={props.yLabel} pointAlpha={props.pointAlpha} doseResponse={props.doseResponse} />
+  return props.summary.points.length ? <ScatterChart series={[{ id: "pair", label: "Paired values", source: props.source ?? "observations", values: props.summary.points }]} xDomain={props.summary.xDomain} yDomain={props.summary.yDomain} xLabel={props.xLabel} yLabel={props.yLabel} pointAlpha={props.pointAlpha} doseResponse={props.doseResponse} />
     : <p className="muted">No finite paired samples are available for this variable pair.</p>;
 }
 

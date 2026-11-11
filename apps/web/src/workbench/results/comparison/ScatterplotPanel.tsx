@@ -89,7 +89,7 @@ export function ScatterplotPanel(props: {
   const stratifiedContrast = continuousBinaryPair && stratifyNode
     ? stratifyRiskCurves(props.simulation, pair.x, pair.y, stratifyNode.id, 7)
     : null;
-  const detailRows = pairwiseDetailRows({
+  const detailRows = ["categorical", "ordinal"].includes(xType) || kind === "unavailable" ? [`samples ${points.length}`] : pairwiseDetailRows({
     summary: pairSummary,
     xLabel,
     yLabel,
@@ -165,7 +165,7 @@ export function ScatterplotPanel(props: {
         ? <StratifiedContrastView contrast={stratifiedContrast} operation={stratifyOperation} xLabel={xLabel} yLabel={yLabel} />
         : <AdaptivePairPlot summary={pairSummary} xType={xType} yType={yType} xLabel={xLabel} yLabel={yLabel}
           categories={categories} effectiveSampleSize={props.simulation.conditioning.effectiveSampleSize}
-          pointAlpha={pointAlpha} showStats={demoVariant} doseResponse={doseResponse} />}
+          source={props.sampleSource === "observed" ? "observations" : "simulation"} pointAlpha={pointAlpha} showStats={demoVariant} doseResponse={doseResponse} />}
       {doseResponse && <DoseResponseLegend graph={props.graph} curves={doseResponse} />}
 
     </div>

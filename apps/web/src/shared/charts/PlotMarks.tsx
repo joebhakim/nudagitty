@@ -66,8 +66,8 @@ export function IntervalMark({ center, lower, upper, position, horizontal = fals
   const coords = (a: number, b: number) => horizontal ? { x1: a, x2: b, y1: position, y2: position } : { y1: a, y2: b, x1: position, x2: position };
   return <g className={className} style={{ stroke: color, fill: color }}>
     {lower != null && upper != null && Number.isFinite(lower) && Number.isFinite(upper) && <>
-      <line {...coords(lower, upper)} />
-      {[lower, upper].map((v, i) => <line key={i} {...(horizontal ? { x1: v, x2: v, y1: position - cap, y2: position + cap } : { y1: v, y2: v, x1: position - cap, x2: position + cap })} />)}
+      <line className="plot-interval" style={{ stroke: color }} {...coords(lower, upper)} />
+      {[lower, upper].map((v, i) => <line key={i} className="plot-interval" style={{ stroke: color }} {...(horizontal ? { x1: v, x2: v, y1: position - cap, y2: position + cap } : { y1: v, y2: v, x1: position - cap, x2: position + cap })} />)}
     </>}
     {Number.isFinite(center) && <circle cx={horizontal ? center : position} cy={horizontal ? position : center} r={radius} />}
   </g>;

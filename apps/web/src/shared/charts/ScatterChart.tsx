@@ -6,8 +6,7 @@ import { curveValues, finiteDomain } from "./plotData";
 import type { PlotSeries, XYValue } from "./plotData";
 import { SERIES_COLORS, SOURCE_COLORS } from "./chartColors";
 
-/** Explicit reference/estimator lines only: this renderer never fits a line. */
-export type ScatterRegression = { x1: number; y1: number; x2: number; y2: number };
+/** Explicit reference/estimator curves only: this renderer never fits a line. */
 export type PlotCurve = PlotSeries<XYValue> & { dashed?: boolean };
 export type PlotBand = PlotSeries<{ x: number; lower: number; upper: number }>;
 
@@ -18,7 +17,6 @@ export function ScatterChart(props: {
   bands?: PlotBand[];
   xDomain?: [number, number];
   yDomain?: [number, number];
-  regression?: ScatterRegression | null;
   xLabel: string;
   yLabel: string;
   pointAlpha?: number;
@@ -52,6 +50,5 @@ export function ScatterChart(props: {
     {series.map(s => <PointMarks key={s.id} points={s.values} x={frame.xScale} y={frame.yScale} alpha={props.pointAlpha ?? .4} color={s.color ?? SOURCE_COLORS[s.source]} />)}
     {curves.map(s => <CurveMarks key={s.id} values={s.values} x={frame.xScale} y={frame.yScale} color={s.color ?? SOURCE_COLORS[s.source]} dashed={s.dashed} />)}
     {props.equalAxes && <CurveMarks values={curveValues(xDomain, xDomain)} x={frame.xScale} y={frame.yScale} color={SERIES_COLORS.observed} dashed />}
-    {props.regression && <line className="scatter-regression" x1={frame.xScale(props.regression.x1)} y1={frame.yScale(props.regression.y1)} x2={frame.xScale(props.regression.x2)} y2={frame.yScale(props.regression.y2)} />}
   </svg>;
 }

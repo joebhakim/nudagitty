@@ -1,3 +1,5 @@
+import { DistributionChart } from "../../../shared/charts/DistributionChart";
+import { distributionBins } from "../../../shared/charts/plotData";
 import type { OverlapDiagnostic } from "@nudagitty/core";
 import { ARM_COLORS } from "../../../shared/charts/chartColors";
 
@@ -16,32 +18,10 @@ const OVERLAP_TREAT = ARM_COLORS.treated;
 // Propensity-score distribution by arm (share within arm so the two are comparable despite very
 // different N). A control pile near 0 that the treated never reach is the positivity violation.
 export function OverlapHistogram({ overlap }: { overlap: OverlapDiagnostic }) {
-  const bins = 20;
-  const W = 340, H = 132, padL = 6, padR = 6, padB = 18, padT = 6;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const share = (xs: number[]): number[] => {
-    const counts = new Array(bins).fill(0);
-    for (const p of xs) counts[Math.min(bins - 1, Math.max(0, Math.floor(p * bins)))] += 1;
-    const total = xs.length || 1;
-    return counts.map((c) => c / total);
-  };
-  const ctrl = share(overlap.controlPropensities);
-  const treat = share(overlap.treatedPropensities);
-  const maxShare = Math.max(0.0001, ...ctrl, ...treat);
-  const bw = plotW / bins;
-  const bar = (s: number, i: number, fill: string) => {
-    const h = (s / maxShare) * plotH;
-    return <rect key={`${fill}-${i}`} x={padL + i * bw} y={padT + plotH - h} width={Math.max(0.5, bw - 1)} height={h} style={{ fill, opacity: 0.55 }} />;
-  };
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="overlap-hist" role="img" aria-label="Propensity-score distribution by arm">
-      {ctrl.map((s, i) => bar(s, i, OVERLAP_CTRL))}
-      {treat.map((s, i) => bar(s, i, OVERLAP_TREAT))}
-      {[0, 0.5, 1].map((t) => (
-        <text key={t} x={padL + t * plotW} y={H - 5} textAnchor={t === 0 ? "start" : t === 1 ? "end" : "middle"} className="overlap-tick">{t}</text>
-      ))}
-    </svg>
-  );
+  return <DistributionChart xLabel="P(treatment)" unit="probability" height={164} ariaLabel="Propensity-score distribution by arm" series={[
+    { id: "control", label: "Control", source: "observations", color: OVERLAP_CTRL, values: distributionBins(overlap.controlPropensities, [0, 1], "probability", undefined, 20) },
+    { id: "treated", label: "Treated", source: "observations", color: OVERLAP_TREAT, values: distributionBins(overlap.treatedPropensities, [0, 1], "probability", undefined, 20) }
+  ]} />;
 }
 
 export function OverlapInspector(props: { overlap: OverlapDiagnostic | null }) {

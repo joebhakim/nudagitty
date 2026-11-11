@@ -6,7 +6,7 @@ import { clamp, formatPercent, formatValue } from "../formatting";
 import { SvgAxisName } from "../NodeNames";
 import { categoryOutcomeGroupTickLabel, deterministicCategoryOutcomeJitter, roundBandEdge } from "./categoryOutcomePlotHelpers";
 import type { CategoryOutcomeKind, CategoryOutcomeSummary, RiskBin, ScatterPoint } from "./categoryOutcomePlotTypes";
-import { chartFrame, niceTicks, paddedDomain } from "./chartFrame";
+import { chartFrame, niceTicks } from "./chartFrame";
 
 // Keep the type + helper exports resolvable from "../charts/CategoryOutcomePlot" for the many
 // existing importers, even though they now live in sibling files.
@@ -64,10 +64,8 @@ export function CategoryOutcomePlot(props: {
   const height = size.height;
   const isBinary = props.outcomeKind === "binary";
 
-  // Data-driven y-domain: crop to where the means/CIs (and, for continuous, the
-  // points) actually live, padded for headroom and clamped to [0,1] for a rate
-  // axis — so there's no empty 0–100% band, but 0/100 values still get spacing
-  // (via insetY) and the axis never shows negative / >100%.
+  // Include all finite points and uncertainty endpoints, including unbounded
+  // estimates on probability outcomes. Inset spacing keeps boundary marks visible.
   const domainValues: number[] = [];
   for (const summary of props.summaries) {
     if (summary.mean !== null) domainValues.push(summary.mean);
@@ -82,7 +80,7 @@ export function CategoryOutcomePlot(props: {
   }
   const binarySwarm = isBinary && props.summaries.some(summary => summary.points.length > 0);
   if (binarySwarm) domainValues.push(0, 1);
-  const [yMin, yMax] = finiteDomain([...domainValues, ...(props.sharedDomain ? props.yDomain : [])], props.yDomain, props.sharedDomain ? 0 : .1);
+  const [yMin, yMax] = finiteDomain([...domainValues, ...(props.sharedDomain ? props.yDomain : [])], props.yDomain, props.sharedDomain || binarySwarm ? 0 : .1);
 
   // Below ~132px there isn't room for the x-axis title band; drop it (the group
   // labels still identify the axis) and thin the y-ticks so nothing overlaps or
@@ -103,7 +101,7 @@ export function CategoryOutcomePlot(props: {
   const groupX = (group: number) => (props.summaries.length <= 2
     ? plot.x + plot.width * (group === 0 ? 0.32 : 0.68)
     : plot.x + plot.width * ((group + 1) / (props.summaries.length + 1)));
-  const maxWeight = Math.max(...props.points.map((point) => point.weight), 1);
+  const maxWeight = props.points.reduce((max, point) => Number.isFinite(point.weight) ? Math.max(max, point.weight) : max, 1);
   const formatOutcome = (value: number) => isBinary ? formatPercent(value) : formatValue(value);
   const ticks = niceTicks(yMin, yMax, shortChart || props.compact ? 2 : 3);
   const pointX = (point: ScatterPoint, group: number) => groupX(group) + deterministicCategoryOutcomeJitter(point.index, group, 29) * (props.compact ? 22 : 30);
@@ -226,8 +224,7 @@ export function RiskCurvePlot(props: {
   // overlapped). y stays 0–100% so stacked small-multiples are comparable.
   const xMin = bins.length ? Math.min(bins[0]!.loEdge, ...bins.map((bin) => bin.center)) : 0;
   const xMax = lastBin ? (lastBin.hiEdge ?? Math.max(...bins.map((bin) => bin.center))) : 1;
-  // A shared yDomain (small-multiples) wins; otherwise crop to the data so a
-  // "flat high" curve (90–99%) doesn't sit in an empty 0–100% band.
+  // Shared domains align facets and expand if a supplied interval goes beyond them.
   const rates = bins.flatMap((bin) => [bin.mean, bin.lower, bin.upper]).filter((value): value is number => value !== null && Number.isFinite(value));
   const [yMin, yMax] = finiteDomain([...rates, ...props.yDomain ?? []], [0, 1], props.yDomain ? 0 : .12);
   // Value labels are noise (and overlap) once there are many bins.

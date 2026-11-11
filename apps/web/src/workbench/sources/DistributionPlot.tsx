@@ -1,52 +1,40 @@
 import type { DistributionSource } from '@nudagitty/core';
-import { distributionSampler, histogram } from "@nudagitty/core";
+import { distributionSampler } from '@nudagitty/core';
 import { useMemo, useState } from 'react';
+import { ScatterChart } from '../../shared/charts/ScatterChart';
+import { DistributionChart } from '../../shared/charts/DistributionChart';
+import { PlotLegend } from '../../shared/charts/PlotMarks';
+import { distributionBins, finiteDomain, pairedPoints } from '../../shared/charts/plotData';
 
 export function DistributionPlot({ source, rows, generatedRows }: { source: DistributionSource; rows: number[][]; generatedRows?: number[][] }) {
   const [pair, setPair] = useState([0, 1]);
-  const observed = useMemo(() => rows.filter(row => row.every(Number.isFinite)), [rows]);
+  // This authoring preview explicitly generates its sample. Renderers only receive values.
   const generated = useMemo(() => {
-    if (generatedRows !== undefined) return generatedRows.filter(row => row.every(Number.isFinite)).slice(0, 600);
+    if (generatedRows !== undefined) return generatedRows;
     const sample = distributionSampler(source.fit, 173);
-    return Array.from({ length: Math.min(600, Math.max(200, observed.length)) }, sample);
-  }, [source.fit, observed.length, generatedRows]);
-  const d = source.members.length, xIndex = Math.min(pair[0]!, d - 1), yIndex = Math.min(pair[1]!, d - 1);
-  const all = [...observed, ...generated];
-  const extent = (j: number): [number, number] => {
-    const [lo, hi] = all.length ? all.reduce<[number, number]>(([lo, hi], r) => [Math.min(lo, r[j]!), Math.max(hi, r[j]!)], [Infinity, -Infinity]) : [-1, 1];
-    const pad = (hi! - lo! || 1) * 0.08;
-    return [lo! - pad, hi! + pad];
-  };
-  const [xlo, xhi] = extent(xIndex), [ylo, yhi] = extent(yIndex);
-  const x = (v: number) => 50 + (v - xlo) / (xhi - xlo) * 480;
-  const y = (v: number) => 325 - (v - ylo) / (yhi - ylo) * 280;
-  const probabilityBins = (data: number[][]) => histogram(data.map(row => row[0]!), [xlo, xhi], 24, data.map(() => 1 / data.length));
-  const histObserved = d === 1 ? probabilityBins(observed) : [], histGenerated = d === 1 ? probabilityBins(generated) : [];
-  const maxBin = Math.max(...histObserved, ...histGenerated, 0.01);
+    return Array.from({ length: Math.min(600, Math.max(200, rows.filter(row => row.every(Number.isFinite)).length)) }, sample);
+  }, [source.fit, rows, generatedRows]);
+  const d = source.members.length, xi = Math.min(pair[0]!, d - 1), yi = Math.min(pair[1]!, d - 1);
+  if (!d) return <p className="muted">No variables in this distribution.</p>;
+  const series = [
+    { id: 'observed', label: 'Observed', source: 'observations' as const, values: pairedPoints(rows, xi, d === 1 ? xi : yi), counts: { supplied: rows.length, finite: 0 } },
+    { id: 'generated', label: generatedRows ? 'Current simulation' : 'Fitted model draws', source: 'simulation' as const, values: pairedPoints(generated, xi, d === 1 ? xi : yi), counts: { supplied: generated.length, finite: 0 } }
+  ].map(s => ({ ...s, counts: { ...s.counts, finite: s.values.length } }));
+  const contours = xi === yi ? [] : source.fit.components.map((c, i) => {
+    const a = Math.sqrt(c.covariance[xi]![xi]!), b = a > 0 ? c.covariance[yi]![xi]! / a : 0;
+    const e = Math.sqrt(Math.max(0, c.covariance[yi]![yi]! - b * b));
+    return { id: `component-${i}`, label: `Fitted component ${i + 1} · 95% contour`, source: 'prediction' as const, values: Array.from({ length: 81 }, (_, j) => {
+      const t = j / 80 * Math.PI * 2, radius = Math.sqrt(5.991464547);
+      return { x: c.mean[xi]! + radius * a * Math.cos(t), y: c.mean[yi]! + radius * (b * Math.cos(t) + e * Math.sin(t)) };
+    }) };
+  });
+  const domain = finiteDomain(series.flatMap(s => s.values.map(p => p.x)));
   return <div className="distribution-plot">
     <h4>{d === 1 ? 'Observed and generated distributions' : 'Observed and generated joint distribution'}</h4>
     {d > 2 && <div className="distribution-pair">{['X', 'Y'].map((label, i) => <label key={label}>{label}<select aria-label={`Plot ${label} column`} value={pair[i]} onChange={e => setPair(p => p.map((v, j) => j === i ? Number(e.target.value) : v))}>{source.members.map((m, j) => <option key={m.nodeId} value={j}>{m.column}</option>)}</select></label>)}</div>}
-    <p><span className="observed-key">● Observed</span> · <span className="generated-key">● Generated</span>{d > 1 && ' · Orange: fitted component 95% contours'}</p>
-    <svg viewBox="0 0 570 380" role="img" aria-label={d === 1 ? 'Observed and generated histogram' : 'Joint scatterplot with fitted Gaussian contours'}>
-      <line x1="50" y1="325" x2="530" y2="325" stroke="#94a3b8"/><line x1="50" y1="45" x2="50" y2="325" stroke="#94a3b8"/>
-      {d === 1 ? <>{histObserved.map((v, i) => <rect key={`o${i}`} x={50 + i * 20} y={325 - v / maxBin * 275} width="18" height={v / maxBin * 275} fill="#64748b" opacity="0.5"/>)}{histGenerated.map((v, i) => <rect key={`g${i}`} x={54 + i * 20} y={325 - v / maxBin * 275} width="10" height={v / maxBin * 275} fill="#0f766e" opacity="0.65"/>)}</> : <>
-        {observed.filter((_, i) => i % Math.max(1, Math.ceil(observed.length / 600)) === 0).map((r, i) => <circle key={`o${i}`} cx={x(r[xIndex]!)} cy={y(r[yIndex]!)} r="2.4" fill="#64748b" opacity="0.5"/>)}
-        {generated.map((r, i) => <circle key={`g${i}`} cx={x(r[xIndex]!)} cy={y(r[yIndex]!)} r="1.8" fill="#0f766e" opacity="0.45"/>)}
-        {xIndex !== yIndex && source.fit.components.map((c, i) => {
-          const a = Math.sqrt(c.covariance[xIndex]![xIndex]!), b = c.covariance[yIndex]![xIndex]! / a;
-          const e = Math.sqrt(Math.max(0, c.covariance[yIndex]![yIndex]! - b * b));
-          const points = Array.from({ length: 81 }, (_, j) => {
-            const t = j / 80 * Math.PI * 2, radius = Math.sqrt(5.991464547);
-            return `${j ? 'L' : 'M'}${x(c.mean[xIndex]! + radius * a * Math.cos(t))},${y(c.mean[yIndex]! + radius * (b * Math.cos(t) + e * Math.sin(t)))}`;
-          }).join(' ');
-          return <path key={i} d={points + ' Z'} stroke="#b45309" strokeWidth="2" fill="none"/>;
-        })}
-      </>}
-      {[0, 0.5, 1].map(t => <text key={t} x={50 + t * 480} y="344" textAnchor="middle">{Number((xlo + t * (xhi - xlo)).toPrecision(3))}</text>)}
-      {d > 1 && [0, 0.5, 1].map(t => <text key={t} x="43" y={329 - t * 280} textAnchor="end">{Number((ylo + t * (yhi - ylo)).toPrecision(3))}</text>)}
-      <text x="290" y="371" textAnchor="middle">{source.members[xIndex]!.column}</text>
-      {d > 1 && <text x="18" y="175" textAnchor="middle" transform="rotate(-90 18 175)">{source.members[yIndex]!.column}</text>}
-    </svg>
-    <p className="muted">{generatedRows ? "Generated points show the current simulation, including interventions and sample filters." : "Generated preview uses fitted parameters, not resampled observed rows."} {d > 1 && 'Contours describe joint variation, not a causal relationship.'}</p>
+    <PlotLegend series={[...series, ...(contours.length ? [{ id: 'contours', label: 'Fitted components · 95% contours', source: 'prediction' as const }] : [])]} />
+    {d === 1 ? <DistributionChart series={series.map(s => ({ ...s, values: distributionBins(s.values.map(p => p.x), domain) }))} xLabel={source.members[xi]!.column} unit="density" width={570} height={320} />
+      : <ScatterChart series={series} curves={contours} xLabel={source.members[xi]!.column} yLabel={source.members[yi]!.column} width={570} height={380} />}
+    <p className="muted">{generatedRows ? 'Generated points show the current simulation, including interventions and sample filters.' : 'Generated preview uses fitted parameters, not resampled observed rows.'}</p>
   </div>;
 }

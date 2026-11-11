@@ -74,8 +74,8 @@
 .comparison-equation { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; border-left: 3px solid var(--model-color); padding: 7px; background: var(--model-soft); color: var(--model-color); font-size: 10px; border-radius: 3px; }
 .comparison-equation > span { text-align: right; }
 .comparison-equation code { grid-column: 1/-1; white-space: normal; overflow-wrap: anywhere; line-height: 1.7; }
-.prediction-check-plots { display: flex; flex-wrap: wrap; gap: 4px; }
-.prediction-check-plots figure { margin: 7px 0; flex: 1 1 120px; min-width: 0; color: var(--model-color); }
+.prediction-check-plots { --plot-facet-min: 160px; gap: 4px; }
+.prediction-check-plots figure { margin: 7px 0; color: var(--model-color); }
 .prediction-check-plots figcaption { text-align: center; font-weight: 600; }
 .prediction-check-plots svg { width: 100%; }
 .prediction-check-plots circle { fill: var(--model-color); opacity: .35; }

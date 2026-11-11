@@ -1,3 +1,6 @@
+import { chartFrame } from "../../../shared/charts/chartFrame";
+import { CurveMarks, HistogramMarks, IntervalMark, PlotLegend } from "../../../shared/charts/PlotMarks";
+import { SOURCE_COLORS, subgroupColor } from "../../../shared/charts/chartColors";
 import {
   niceTicks,
   paddedDomain,
@@ -75,7 +78,8 @@ function EstimateFacet(props: { scale: AnalysisEstimate["scale"]; unit: string; 
   const top = 12;
   const plotBottom = top + props.groups.reduce((height, group) => height + groupHeight + group.estimates.length * rowHeight, 0);
   const height = plotBottom + 38;
-  const scaleX = (value: number) => PLOT_LEFT + ((value - domainMin) / Math.max(domainMax - domainMin, 1e-9)) * (PLOT_RIGHT - PLOT_LEFT);
+  const frame = chartFrame({ width: WIDTH, height, pad: top, y: { size: PLOT_LEFT }, right: { size: WIDTH - PLOT_RIGHT }, x: { size: 38 }, xDomain: [domainMin, domainMax] });
+  const scaleX = frame.xScale;
   let cursor = top;
   return (
     <div className="literature-estimate-facet">
@@ -100,8 +104,7 @@ function EstimateFacet(props: { scale: AnalysisEstimate["scale"]; unit: string; 
               <g key={estimate.id} data-estimate-id={estimate.id}>
                 <text className="literature-row-label" x={8} y={y + 4}>{estimate.label}</text>
                 {value !== null && Number.isFinite(value) && <>
-                  {interval && <line className="literature-interval" x1={scaleX(interval[0])} x2={scaleX(interval[1])} y1={y} y2={y} />}
-                  {interval && <><line className="literature-interval-cap" x1={scaleX(interval[0])} x2={scaleX(interval[0])} y1={y - 4} y2={y + 4} /><line className="literature-interval-cap" x1={scaleX(interval[1])} x2={scaleX(interval[1])} y1={y - 4} y2={y + 4} /></>}
+                  <IntervalMark horizontal position={y} center={scaleX(value)} lower={interval && scaleX(interval[0])} upper={interval && scaleX(interval[1])} radius={0} color={estimate.origin === "computed" ? SOURCE_COLORS.estimate : SOURCE_COLORS.reference} />
                   {estimate.origin === "computed"
                     ? <circle className="literature-point computed" cx={scaleX(value)} cy={y} r={5} />
                     : <rect className="literature-point published" x={scaleX(value) - 4.5} y={y - 4.5} width={9} height={9} transform={`rotate(45 ${scaleX(value)} ${y})`} />}
@@ -121,7 +124,8 @@ function ExactRandomizationChart(props: { summary: Extract<LiteratureDesignSumma
   const { summary } = props;
   const width = 560;
   const height = 238;
-  const plot = { left: 52, right: 540, top: 20, bottom: 184 };
+  const frame = chartFrame({ width, height, pad: 20, y: { size: 52 }, right: { size: 20 }, x: { size: 54 } });
+  const plot = { left: frame.plot.x, right: frame.plot.right, top: frame.plot.y, bottom: frame.plot.bottom };
   const max = Math.max(...summary.support.map((item) => item.probability));
   const step = (plot.right - plot.left) / summary.support.length;
   const y = (value: number) => plot.bottom - (value / max) * (plot.bottom - plot.top);
@@ -135,7 +139,7 @@ function ExactRandomizationChart(props: { summary: Extract<LiteratureDesignSumma
           const x = plot.left + index * step + step * 0.18;
           const barWidth = step * 0.64;
           return <g key={item.value}>
-            <rect className={`literature-randomization-bar ${highlighted ? "highlighted" : ""}`} x={x} y={y(item.probability)} width={barWidth} height={plot.bottom - y(item.probability)} rx={3} />
+            <HistogramMarks bins={[{ low: x, high: x + barWidth, value: item.probability }]} x={v => v} y={y} inset={0} className={`literature-randomization-bar ${highlighted ? "highlighted" : ""}`} />
             <text className="literature-bar-value" x={x + barWidth / 2} y={Math.max(12, y(item.probability) - 5)} textAnchor="middle">{item.count}/70</text>
             <text className="literature-axis-text" x={x + barWidth / 2} y={plot.bottom + 17} textAnchor="middle">{item.value}</text>
           </g>;
@@ -151,7 +155,8 @@ function TwoPeriodChart(props: { summary: Extract<LiteratureDesignSummary, { kin
   const { summary } = props;
   const width = 560;
   const height = 258;
-  const plot = { left: 78, right: 486, top: 30, bottom: 188 };
+  const frame = chartFrame({ width, height, pad: 30, y: { size: 78 }, right: { size: 74 }, x: { size: 70 } });
+  const plot = { left: frame.plot.x, right: frame.plot.right, top: frame.plot.y, bottom: frame.plot.bottom };
   const values = summary.groups.flatMap((group) => group.means);
   const [min, max] = paddedDomain(Math.min(...values), Math.max(...values), { pad: 0.18 });
   const y = (value: number) => plot.bottom - ((value - min) / Math.max(max - min, 1e-9)) * (plot.bottom - plot.top);
@@ -164,8 +169,8 @@ function TwoPeriodChart(props: { summary: Extract<LiteratureDesignSummary, { kin
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${summary.outcomeLabel} before and after by group`}>
         {ticks.map((tick) => <g key={tick}><line className="literature-grid-line" x1={plot.left} x2={plot.right} y1={y(tick)} y2={y(tick)} /><text className="literature-axis-text" x={plot.left - 8} y={y(tick) + 4} textAnchor="end">{tick.toFixed(0)}</text></g>)}
         {summary.groups.map((group, index) => <g key={group.id} className={`literature-period-series series-${index}`}>
-          <line x1={xs[0]} x2={xs[1]} y1={y(group.means[0])} y2={y(group.means[1])} />
-          {group.means.map((value, period) => <circle key={period} cx={xs[period as 0 | 1]} cy={y(value)} r={5} />)}
+          <CurveMarks values={group.means.map((y, i) => ({ x: xs[i as 0 | 1], y }))} x={v => v} y={y} color={subgroupColor(index, summary.groups.length)} />
+          {group.means.map((value, period) => <circle key={period} cx={xs[period as 0 | 1]} cy={y(value)} r={5} style={{ fill: subgroupColor(index, summary.groups.length) }} />)}
         </g>)}
         {summary.periods.map((period, index) => <text className="literature-axis-text" key={period} x={xs[index as 0 | 1]} y={plot.bottom + 19} textAnchor="middle">{period}</text>)}
         <text className="literature-axis-title" x={14} y={(plot.top + plot.bottom) / 2} transform={`rotate(-90 14 ${(plot.top + plot.bottom) / 2})`} textAnchor="middle">{summary.unit}</text>
@@ -179,10 +184,11 @@ export function ArmOutcomeChart(props: { summary: Extract<LiteratureDesignSummar
   const { summary } = props;
   const width = 560;
   const height = 236;
-  const plot = { left: 74, right: 492, top: 28, bottom: 168 };
+  const frame = chartFrame({ width, height, pad: 28, y: { size: 74 }, right: { size: 68 }, x: { size: 68 } });
+  const plot = { left: frame.plot.x, right: frame.plot.right, top: frame.plot.y, bottom: frame.plot.bottom };
   const values = summary.comparisons.flatMap((comparison) => comparison.values);
   const probability = summary.unit === "probability";
-  const [min, max] = probability ? paddedDomain(Math.min(...values), Math.max(...values), { pad: 0.3, clampMin: 0, clampMax: 1 }) : paddedDomain(Math.min(...values), Math.max(...values), { pad: 0.2 });
+  const [min, max] = probability ? paddedDomain(Math.min(...values), Math.max(...values), { pad: 0.3 }) : paddedDomain(Math.min(...values), Math.max(...values), { pad: 0.2 });
   const y = (value: number) => plot.bottom - ((value - min) / Math.max(max - min, 1e-9)) * (plot.bottom - plot.top);
   const xs: [number, number] = [plot.left + 90, plot.right - 90];
   const ticks = niceTicks(min, max, 4);
@@ -192,11 +198,11 @@ export function ArmOutcomeChart(props: { summary: Extract<LiteratureDesignSummar
       <SeriesLegend items={summary.comparisons.map((comparison, index) => ({ id: comparison.id, label: `${comparison.label} (n=${comparison.sampleSize.toLocaleString()})`, index }))} />
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${summary.outcomeLabel} by treatment arm`}>
         {ticks.map((tick) => <g key={tick}><line className="literature-grid-line" x1={plot.left} x2={plot.right} y1={y(tick)} y2={y(tick)} /><text className="literature-axis-text" x={plot.left - 8} y={y(tick) + 4} textAnchor="end">{probability ? `${Math.round(tick * 100)}%` : tick.toFixed(1)}</text></g>)}
-        {summary.comparisons.map((comparison, index) => <g key={comparison.id} className={`literature-arm-series series-${index}`}>
-          <line x1={xs[0]} x2={xs[1]} y1={y(comparison.values[0])} y2={y(comparison.values[1])} />
+        {summary.comparisons.map((comparison, index) => <g key={comparison.id} className={`literature-arm-series series-${index}`} style={{ fill: subgroupColor(index, summary.comparisons.length) }}>
+          <CurveMarks values={comparison.values.map((y, i) => ({ x: xs[i as 0 | 1], y }))} x={v => v} y={y} color={subgroupColor(index, summary.comparisons.length)} />
           {comparison.values.map((value, arm) => comparison.origin === "computed"
-            ? <circle key={arm} cx={xs[arm as 0 | 1]} cy={y(value)} r={5} />
-            : <rect key={arm} x={xs[arm as 0 | 1] - 4.5} y={y(value) - 4.5} width={9} height={9} transform={`rotate(45 ${xs[arm as 0 | 1]} ${y(value)})`} />)}
+            ? <circle key={arm} cx={xs[arm as 0 | 1]} cy={y(value)} r={5} style={{ fill: subgroupColor(index, summary.comparisons.length), stroke: subgroupColor(index, summary.comparisons.length) }} />
+            : <rect key={arm} style={{ fill: subgroupColor(index, summary.comparisons.length), stroke: subgroupColor(index, summary.comparisons.length) }} x={xs[arm as 0 | 1] - 4.5} y={y(value) - 4.5} width={9} height={9} transform={`rotate(45 ${xs[arm as 0 | 1]} ${y(value)})`} />)}
         </g>)}
         {summary.arms.map((arm, index) => <text className="literature-axis-text" key={arm} x={xs[index as 0 | 1]} y={plot.bottom + 20} textAnchor="middle">{arm}</text>)}
       </svg>
@@ -205,7 +211,7 @@ export function ArmOutcomeChart(props: { summary: Extract<LiteratureDesignSummar
 }
 
 function SeriesLegend(props: { items: Array<{ id: string; label: string; index: number }> }) {
-  return <div className="literature-series-legend">{props.items.map((item) => <span key={item.id}><i className={`series-${item.index}`} />{item.label}</span>)}</div>;
+  return <PlotLegend series={props.items.map(item => ({ ...item, source: "estimate", color: subgroupColor(item.index, props.items.length) }))} />;
 }
 
 function estimateInterval(estimate: AnalysisEstimate): [number, number] | null {

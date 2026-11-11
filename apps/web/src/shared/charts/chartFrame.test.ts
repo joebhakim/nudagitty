@@ -68,7 +68,7 @@ describe("chartFrame margin convention", () => {
 // Display preparation must not change the supplied cohort or its statistical results.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { adaptivePairKind, distributionBins, finiteDomain, pairedPoints } from "./plotData";
+import { adaptivePairKind, distributionBins, finiteDomain, pairedPoints, sharedFacetYDomain } from "./plotData";
 import { ScatterChart } from "./ScatterChart";
 import { curvePath } from "./PlotMarks";
 
@@ -115,4 +115,14 @@ describe("shared plot data", () => {
   it("breaks lines across unavailable values", () => {
     expect(curvePath([{ x: 1, y: 2 }, { x: 2, y: NaN }, { x: 3, y: 4 }], x => x, y => y)).toBe("M1,2  M3,4");
   });
+});
+
+
+it("uses full shared facet scales even for estimates beyond probability bounds", () => {
+  const domain = sharedFacetYDomain([
+    { points: [{ x: 0, y: 100, index: 0, weight: 1 }], summaries: [] },
+    { points: [], summaries: [{ group: 0, label: "Estimated", tone: "untreated", mean: 1.2, lower: -.5, upper: 1.8, nEff: 20, points: [] }] }
+  ], true);
+  expect(domain[0]).toBeLessThan(-.5);
+  expect(domain[1]).toBeGreaterThan(100);
 });

@@ -37,7 +37,7 @@ describe('observed and model distributions', () => {
     expect(plot.curve[80]).toBeCloseTo(.5,12);
     expect(plot.curve.reduce((a,b)=>a+b,0)*(plot.high-plot.low)/160).toBeCloseTo(1,2);
     const binary = normalizeVariableModel({valueType:'binary'});
-    const mass = nodeDistributionPlot({...view, model:{components:[],samples:[],context:'model',method:'mass',
+    const mass = nodeDistributionPlot({...view, observed:[0,1,1], model:{components:[],samples:[],context:'model',method:'mass',
       density:{distribution:{family:'bernoulli',probability:{kind:'constant',value:.75}},parameters:{},inputs:[{}],range:[0,1],discrete:true}}},binary);
     expect(mass.curve).toEqual([]);
     expect(mass.modelBins).toEqual([.25,.75]);
@@ -150,4 +150,12 @@ describe('observed and model distributions', () => {
     expect(constant.observed.every(Number.isFinite)).toBe(true);
     expect(nodeDistributionPlot({...view,observed:[],model:null},variable).observed.every(x=>x===0)).toBe(true);
   });
+});
+
+
+it('keeps observed values visible even outside an authored binary support', () => {
+  const plot = nodeDistributionPlot({ observed: [0, 1, 3], observation: 'Recorded', model: null, modelUnavailable: 'No model' }, normalizeVariableModel({valueType:'binary'}));
+  expect(plot.low).toBeLessThan(0);
+  expect(plot.high).toBeGreaterThan(3);
+  expect(plot.observed).toEqual([1/3,1/3,0,1/3]);
 });

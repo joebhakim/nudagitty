@@ -1,3 +1,5 @@
+import { PointMarks } from "../../shared/charts/PlotMarks";
+import { chartFrame } from "../../shared/charts/chartFrame";
 import type {
   NodeDistributionView,
   EdgeMechanism,
@@ -365,8 +367,8 @@ function ResidualCheck({ d }: { d: ResidualDiagnostic }) {
   const fx = d.points.map((p) => p.fitted);
   const fmin = Math.min(...fx), fmax = Math.max(...fx);
   const rabs = Math.max(1e-9, ...d.points.map((p) => Math.abs(p.residual)));
-  const sx = (f: number) => mL + ((f - fmin) / Math.max(1e-9, fmax - fmin)) * plotW;
-  const sy = (r: number) => midY - (r / rabs) * ((plotBot - mT) / 2 - 2);
+  const frame = chartFrame({ width: W, height: H, pad: mT, y: { size: mL }, right: { size: mR }, x: { size: mB }, xDomain: [fmin, fmax], yDomain: [-rabs, rabs], insetY: 2 });
+  const sx = frame.xScale, sy = frame.yScale;
   // Axis ticks: on the log scale, show the DOLLAR equivalent (exp η) so the heavy tail is legible.
   const money = (v: number) => v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(0)}k` : `$${Math.round(v)}`;
   const axFmt = (v: number) => d.scale === "log" ? money(Math.exp(v)) : d.scale === "logit" ? (1 / (1 + Math.exp(-v))).toFixed(2) : (Math.abs(v) >= 1000 ? money(v) : v.toFixed(1));
@@ -414,7 +416,7 @@ function ResidualCheck({ d }: { d: ResidualDiagnostic }) {
         <text x={mL - 3} y={mT + 6} className="resid-tick" textAnchor="end">+{rabs.toFixed(1)}</text>
         <text x={mL - 3} y={plotBot} className="resid-tick" textAnchor="end">−{rabs.toFixed(1)}</text>
         <text transform={`translate(9 ${midY}) rotate(-90)`} className="resid-axlabel" textAnchor="middle">residual</text>
-        {d.points.map((p, i) => <circle key={i} cx={sx(p.fitted)} cy={sy(p.residual)} r={1.4} className="resid-dot" />)}
+        <PointMarks points={d.points.map((p, index) => ({ x: p.fitted, y: p.residual, index, weight: 1 }))} x={sx} y={sy} radius={1.4} className="resid-dot" />
       </svg>
       <div className="residual-bars">
         {d.parents.map((p) => (

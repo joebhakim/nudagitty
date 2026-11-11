@@ -99,3 +99,13 @@
   min-height: 0;
   height: 100%;
 }
+
+/* Fixed-size fixtures measure the chart region. Production cards put headings,
+   explanations and legends outside that region, in their scrolling result pane. */
+.g-chart > svg { width: 100%; height: 100%; min-height: 0; }
+.g-chart > .huh-shift-plot-card,
+.g-chart > .what-if-survival-card { display: flex; padding: 0; border: 0; }
+.g-chart > .huh-shift-plot-card > :not(svg),
+.g-chart > .what-if-survival-card > :not(svg) { display: none; }
+.g-chart > .huh-shift-plot-card > svg,
+.g-chart > .what-if-survival-card > svg { width: 100%; height: 100%; min-height: 0; }

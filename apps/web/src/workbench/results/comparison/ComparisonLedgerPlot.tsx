@@ -1,3 +1,5 @@
+import { chartFrame } from "../../../shared/charts/chartFrame";
+import { IntervalMark } from "../../../shared/charts/PlotMarks";
 import type { BasicComparisonLedgerRow } from "../types";
 import { metricTone } from "../format";
 import { formatPercentagePoints, formatSignedValue } from "../../../shared/formatting";
@@ -8,7 +10,8 @@ export function ComparisonLedgerPlot(props: { rows: BasicComparisonLedgerRow[] }
   const width = 320;
   const rowGap = 24;
   const height = 42 + rows.length * rowGap;
-  const plot = { left: 104, right: 24, top: 17 };
+  const frame = chartFrame({ width, height, pad: 17, y: { size: 104 }, right: { size: 24 }, x: { size: 18 } });
+  const plot = { left: frame.plot.x, right: frame.margin.right, top: frame.plot.y };
   const values = rows.map((row) => row.metric.numericValue).filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value));
   const maxAbs = Math.max(0.1, ...values.map((value) => Math.abs(value)));
   const domain = maxAbs * 1.18;
@@ -26,8 +29,8 @@ export function ComparisonLedgerPlot(props: { rows: BasicComparisonLedgerRow[] }
         return (
           <g key={row.id}>
             <text className="huh-shift-row-label" x="8" y={y + 4}>{row.label}</text>
-            <circle className={`huh-shift-dot ${row.status} ${metricTone(value)}`} cx={x(value)} cy={y} r="5" />
-            <text className="huh-shift-value" x={Math.min(width - 8, x(value) + 9)} y={y + 4}>{row.metric.value}</text>
+            <IntervalMark className={`huh-shift-dot ${row.status} ${metricTone(value)}`} horizontal center={x(value)} position={y} radius={5} />
+            <text className="huh-shift-value" x={x(value) + (value < 0 ? 9 : -9)} textAnchor={value < 0 ? "start" : "end"} y={y + 4}>{row.metric.value}</text>
           </g>
         );
       })}

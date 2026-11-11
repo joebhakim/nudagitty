@@ -1,3 +1,5 @@
+import { DistributionChart } from "../../shared/charts/DistributionChart";
+import { distributionBins } from "../../shared/charts/plotData";
 import type { ReactNode } from "react";
 import type { GraphNode, SimulatedNodeState, VariableModel } from "@nudagitty/core";
 import {
@@ -10,7 +12,7 @@ import {
 import { ScatterChart } from "../../shared/charts/ScatterChart";
 import type { DoseResponseCurves } from "@nudagitty/core";
 import { NodeNamesProvider } from "../../shared/NodeNames";
-import { CONTINUOUS_VARIABLE, binaryNodeState, binaryPoints, continuousNodeState, continuousPoints, doseCurvesFixture, huhShift, ledgerRows, riskPoints, scatter2d, scatterFit } from "./fixtures";
+import { CONTINUOUS_VARIABLE, binaryNodeState, binaryPoints, continuousNodeState, continuousPoints, doseCurvesFixture, huhShift, ledgerRows, riskPoints, scatter2d } from "./fixtures";
 import type { ScatterPoint } from "../../shared/charts/CategoryOutcomePlot";
 import { HuhShiftPlot, WhatIfStrategySurvivalCurve } from "../../workbench/results/modules/components";
 import { whatIfSurvival } from "./fixtures";
@@ -69,13 +71,9 @@ function riskFixture(name: string, risk: (x: number) => number, binCount: number
 }
 
 function scatterFixture(name: string, points: ScatterPoint[], doseResponse?: DoseResponseCurves): Fixture {
-  const fit = scatterFit(points);
   return { name, render: () => (
     <ScatterChart
       points={points}
-      xDomain={fit.xDomain}
-      yDomain={fit.yDomain}
-      regression={fit.regression}
       xLabel="fall height"
       yLabel="Posttest"
       pointAlpha={0.4}
@@ -144,6 +142,14 @@ const SECTIONS: Array<{ title: string; fixtures: Fixture[] }> = [
       scatterFixture("high noise", scatter2d(1.5, 30)),
       scatterFixture("tiny n", scatter2d(3, 6, { n: 6 })),
       scatterFixture("dose-response overlay", scatter2d(3, 8), doseCurvesFixture(3))
+    ]
+  },
+  {
+    title: "Shared distributions and agreement",
+    fixtures: [
+      { name: "density and PDF", render: () => <DistributionChart xLabel="reading" unit="density" series={[{ id: "obs", label: "Observed", source: "observations", values: distributionBins([-.7, -.5, -.1, 0, .2, .5, .9], [-3, 3]) }]} curves={[{ id: "pdf", label: "Normal PDF", source: "prediction", values: Array.from({ length: 121 }, (_, i) => { const x = -3 + i / 20; return { x, y: Math.exp(-x*x/2) / Math.sqrt(2*Math.PI) }; }) }]} /> },
+      { name: "exact discrete mass", render: () => <DistributionChart xLabel="category" unit="probability" series={[{ id: "obs", label: "Observed", source: "observations", values: distributionBins([0, 0, 1, 2, 2, 2], [-.5, 2.5], "probability", undefined, 3) }]} /> },
+      { name: "agreement and outlier", render: () => <ScatterChart points={[{ x: 1, y: 2, index: 0, weight: 1 }, { x: 100, y: 95, index: 1, weight: 1 }]} equalAxes xLabel="Observed" yLabel="Predicted mean" /> }
     ]
   },
   {

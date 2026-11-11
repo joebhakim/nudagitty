@@ -1,3 +1,4 @@
+import { CurveMarks } from "../../shared/charts/PlotMarks";
 import type {
   EdgeMechanism,
   EdgeMechanismKind,
@@ -268,7 +269,6 @@ export function EdgeTransferPlot(props: {
   const { plot, anchors } = frame;
   const sx = frame.xScale;
   const sy = frame.yScale;
-  const line = model.samples.filter((point) => point.finite).map((point) => `${sx(point.x).toFixed(1)},${sy(point.y).toFixed(1)}`).join(" ");
   const mean = emp?.mean;
 
   const toData = (clientX: number, clientY: number) => {
@@ -311,7 +311,7 @@ export function EdgeTransferPlot(props: {
         {mean !== null && mean !== undefined && mean >= x0 && mean <= x1 && (
           <line className="edge-transfer-mean" x1={sx(mean)} x2={sx(mean)} y1={plot.y} y2={plot.bottom} />
         )}
-        <polyline className="edge-transfer-line" points={line} />
+        <CurveMarks className="edge-transfer-line" values={model.samples} x={sx} y={sy} />
         {model.xTicks.map((tick, index) => (
           <text
             key={`x${index}`}

@@ -1,3 +1,4 @@
+import { sharedFacetYDomain } from "../../../shared/charts/plotData";
 import { PlotFacets } from "../../../shared/charts/PlotMarks";
 import { analyzeAdjustment, cohortFromSimulationResult, deriveAdjustmentSpec, estimateInstrument, normalizeVariableModel, runSimulation } from "@nudagitty/core";
 import type { SimulatedNodeState } from "@nudagitty/core";
@@ -10,7 +11,7 @@ import { MARGINAL_COLOR, subgroupColor } from "../../../shared/charts/chartColor
 import { CategoryOutcomePlot, binaryOutcomeSummaries, continuousOutcomeSummaries } from "../../../shared/charts/CategoryOutcomePlot";
 import type { CategoryOutcomeSummary, ScatterPoint } from "../../../shared/charts/CategoryOutcomePlot";
 import { correlation, filteredConditionalMean, filteredMeanDifferenceInterval, intervalDetail, quantile } from "./stats";
-import { formatOutcomeDifference, sharedFacetYDomain } from "./components";
+import { formatOutcomeDifference } from "./components";
 import type { CompletedOutputRenderOptions, OutputContext } from "../types";
 import type {
   CollegeBinnedAdjustmentBin, CollegeCompletedOutput, HuhCompletedOutput, IcuCompletedOutput,

@@ -1,5 +1,5 @@
 import { CurveMarks, BandMarks, IntervalMark, PlotFacets, PointMarks } from "../../../shared/charts/PlotMarks";
-import { finiteDomain } from "../../../shared/charts/plotData";
+import { finiteDomain, sharedFacetYDomain } from "../../../shared/charts/plotData";
 import type { GMethodEstimate, GMethodsComparison, LegacyGraphDocument, OutcomeModelSpec } from "@nudagitty/core";
 import type React from "react";
 import { Fragment, memo, useId, useState } from "react";
@@ -10,7 +10,7 @@ import {
   continuousOutcomeSummaries,
   wilsonInterval
 } from "../../../shared/charts/CategoryOutcomePlot";
-import { SERIES_COLORS } from "../../../shared/charts/chartColors";
+import { SERIES_COLORS, subgroupColor } from "../../../shared/charts/chartColors";
 import { chartFrame } from "../../../shared/charts/chartFrame";
 import { deterministicJitter } from "../../../shared/charts/jitter";
 import {
@@ -445,11 +445,6 @@ export function defaultPrimaryMethod(comparison: GMethodsComparison): GMethodEst
 // The effect graph (redesign step 2): the REAL CategoryOutcomePlot, fed the observed (naïve) arms
 // as its base summaries, with the oracle (truth) and the selected method overlaid as point+CI
 // series — observed + every method's estimate in one chart, slope = the effect.
-// Facets share the full range of rows, estimates and uncertainty.
-export function sharedFacetYDomain(facets: Array<{ points: ScatterPoint[]; summaries: CategoryOutcomeSummary[] }>, binary: boolean): [number, number] {
-  return finiteDomain(facets.flatMap(f => [...f.points.map(p => p.y), ...f.summaries.flatMap(s => [s.mean, s.lower, s.upper].filter((v): v is number => v !== null))]), binary ? [0, 1] : [-1, 1], .08);
-}
-
 export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; selectedId: GMethodEstimate["id"]; points?: ScatterPoint[]; treatmentId?: string; show?: Array<"observed" | "truth" | "selected"> }) {
   const { comparison } = props;
   const binary = (props.outcomeScale ?? "risk") === "risk";
@@ -840,13 +835,13 @@ export const WhatIfStrategySurvivalCurve = memo(function WhatIfStrategySurvivalC
           <text key={tick} className="huh-shift-axis-label" x={anchors.ticks.yX} y={y(tick) + 4} style={{ textAnchor: "end" }}>{formatPercent(tick)}</text>
         ))}
         {props.methodId !== "ipw" && series.map((entry, seriesIndex) => (
-          <BandMarks key={`band-${entry.strategyId}`} className={`what-if-survival-band series-${seriesIndex}`} values={entry.points.map((p, i) => ({ x: i, lower: p.survivalLo, upper: p.survivalHi }))} x={x} y={y} />
+          <BandMarks key={`band-${entry.strategyId}`} className={`what-if-survival-band series-${seriesIndex}`} color={subgroupColor(seriesIndex, series.length)} values={entry.points.map((p, i) => ({ x: i, lower: p.survivalLo, upper: p.survivalHi }))} x={x} y={y} />
         ))}
         {series.map((entry, seriesIndex) => (
           <g key={entry.strategyId}>
-            <CurveMarks className={`what-if-survival-line series-${seriesIndex}`} values={entry.points.map((p, i) => ({ x: i, y: p.survival }))} x={x} y={y} />
+            <CurveMarks className={`what-if-survival-line series-${seriesIndex}`} color={subgroupColor(seriesIndex, series.length)} values={entry.points.map((p, i) => ({ x: i, y: p.survival }))} x={x} y={y} />
             {entry.points.map((point, index) => (
-              <circle key={point.interval} className={`what-if-survival-dot series-${seriesIndex}`} cx={x(index)} cy={y(point.survival)} r="3.5" />
+              <circle key={point.interval} className={`what-if-survival-dot series-${seriesIndex}`} style={{ fill: subgroupColor(seriesIndex, series.length) }} cx={x(index)} cy={y(point.survival)} r="3.5" />
             ))}
           </g>
         ))}
@@ -859,7 +854,7 @@ export const WhatIfStrategySurvivalCurve = memo(function WhatIfStrategySurvivalC
       <div className="what-if-survival-legend">
         {series.map((entry, index) => (
           <div key={entry.strategyId}>
-            <span className={`what-if-survival-swatch series-${index}`} />
+            <span className={`what-if-survival-swatch series-${index}`} style={{ background: subgroupColor(index, series.length) }} />
             <strong>{entry.label}</strong>
             <small>risk {formatNullablePercent(entry.finalRisk)} / survival {formatNullablePercent(entry.finalSurvival)}</small>
           </div>

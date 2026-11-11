@@ -1,3 +1,7 @@
+import { chartFrame } from "../../../shared/charts/chartFrame";
+import { CurveMarks, PointMarks } from "../../../shared/charts/PlotMarks";
+import { finiteDomain, pairedPoints } from "../../../shared/charts/plotData";
+import { SOURCE_COLORS } from "../../../shared/charts/chartColors";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { buildDistributionQuantile, sampleDVineModerated, simpleEdge, normalizeEdgeMechanism, moderationTau, samplePair, copulaParam, tailDependence, ARCHIMEDEAN_FAMILIES } from "@nudagitty/core";
 import type { CopulaFamily, CopulaRotation, EdgeMechanism, EdgeMechanismKind, MixtureEdge, Moderation, NodeDistribution, PairCopula, PiecewisePoint } from "@nudagitty/core";
@@ -546,18 +550,14 @@ function domainMid(vals: number[]): { lo: number; mid: number; hi: number } {
 }
 function Scatter(props: { xs: number[]; ys: number[] }) {
   const { xs, ys } = props;
-  const [xl, xh] = domain(xs), [yl, yh] = domain(ys);
-  const px = (v: number) => 4 + ((Math.min(xh, Math.max(xl, v)) - xl) / (xh - xl + 1e-9)) * 92;
-  const py = (v: number) => 96 - ((Math.min(yh, Math.max(yl, v)) - yl) / (yh - yl + 1e-9)) * 92;
-  const pts: string[] = [];
-  for (let i = 0; i < xs.length; i += 2) pts.push(`${px(xs[i]!).toFixed(1)},${py(ys[i]!).toFixed(1)}`);
-  return (
-    <svg viewBox="0 0 100 100" className="ca-svg">
-      <rect x={2} y={2} width={96} height={96} className="ca-frame" />
-      {pts.map((p, i) => <circle key={i} cx={p.split(",")[0]} cy={p.split(",")[1]} r={0.7} className="ca-dot" />)}
-    </svg>
-  );
+  const points = pairedPoints(xs.map((x, i) => [x, ys[i]!]), 0, 1);
+  const frame = chartFrame({ width: 100, height: 100, pad: 4, xDomain: finiteDomain(points.map(p => p.x)), yDomain: finiteDomain(points.map(p => p.y)) });
+  return <svg viewBox="0 0 100 100" className="ca-svg" role="img" aria-label={`${points.length} generated paired values`}>
+    <rect x={2} y={2} width={96} height={96} className="ca-frame" />
+    <PointMarks points={points} x={frame.xScale} y={frame.yScale} radius={.7} className="ca-dot" color={SOURCE_COLORS.simulation} />
+  </svg>;
 }
+
 function RankDensity(props: { xs: number[]; ys: number[]; grid?: number }) {
   const { xs, ys } = props;
   const G = props.grid ?? 26;
@@ -599,7 +599,8 @@ function MiniCopula(props: { pc: PairCopula }) {
   return (
     <svg viewBox="0 0 100 100" className="ca-svg">
       <rect x={2} y={2} width={96} height={96} className="ca-frame" />
-      {u.map((ui, i) => <circle key={i} cx={(4 + ui * 92).toFixed(1)} cy={(96 - v[i]! * 92).toFixed(1)} r={0.8} className="ca-dot" />)}
+      <title>650 generated copula draws</title>
+      <PointMarks points={pairedPoints(u.map((x, i) => [x, v[i]!]), 0, 1)} x={v => 4 + v * 92} y={v => 96 - v * 92} radius={.8} className="ca-dot" color={SOURCE_COLORS.simulation} />
     </svg>
   );
 }
@@ -610,14 +611,15 @@ function ModerationCurve(props: {
 }) {
   const { moderation, family, dom } = props;
   const H = 100, m = 8;
-  const px = (x: number) => m + ((x - dom.lo) / (dom.hi - dom.lo + 1e-9)) * (100 - 2 * m);
-  const py = (t: number) => H - m - ((t + 1) / 2) * (H - 2 * m);        // τ ∈ [−1, 1]
+  const frame = chartFrame({ width: 100, height: H, pad: m, xDomain: [dom.lo, dom.hi], yDomain: [-1, 1] });
+  const px = frame.xScale;
+  const py = frame.yScale;        // τ ∈ [−1, 1]
   const invPy = (sy: number) => Math.min(1, Math.max(-1, ((H - m - sy) / (H - 2 * m)) * 2 - 1));
   const NS = 44;
-  const path = Array.from({ length: NS + 1 }, (_, i) => {
+  const curve = Array.from({ length: NS + 1 }, (_, i) => {
     const x = dom.lo + (i / NS) * (dom.hi - dom.lo);
-    return `${i === 0 ? "M" : "L"} ${px(x).toFixed(1)} ${py(moderationTau(moderation, family, x)).toFixed(1)}`;
-  }).join(" ");
+    return { x, y: moderationTau(moderation, family, x) };
+  });
   const mech = moderation.mechanism;
   const draggable = !!mech && (mech.kind === "piecewise_linear" || mech.kind === "monotone_spline");
   const points = mech?.points ?? [];
@@ -634,7 +636,7 @@ function ModerationCurve(props: {
       <rect x={m} y={m} width={100 - 2 * m} height={H - 2 * m} className="ca-frame" />
       <line x1={m} y1={py(0)} x2={100 - m} y2={py(0)} className="ca-curve-zero" />
       {props.frames.map((f) => <line key={f.p} x1={px(f.mv).toFixed(1)} y1={m} x2={px(f.mv).toFixed(1)} y2={H - m} className="ca-curve-mark" />)}
-      <path d={path} className="ca-curve-line" />
+      <CurveMarks values={curve} x={px} y={py} className="ca-curve-line" />
       {draggable && points.map((p, i) => (
         <circle key={i} cx={px(p.x).toFixed(1)} cy={py(moderationTau(moderation, family, p.x)).toFixed(1)} r={2.8} className="ca-curve-handle"
           onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as SVGCircleElement).setPointerCapture?.(e.pointerId); setDragI(i); }} />
@@ -710,14 +712,14 @@ function ModerationPanel(props: {
 // Fixed isometric projection (yaw/pitch are constants but factored so drag-rotation is a small
 // follow-up). Points get depth cueing (nearer = bigger/darker); density bins into depth-sorted
 // voxel splats. Each axis is normalized to [0,1] — rank space is already there, data space via a
-// robust 2–98% domain so outliers don't flatten the cloud.
+// full finite domain, with the same row inclusion rule as the 2D views.
 const ISO_YAW = -0.62;   // rotate about the vertical (up) axis
 const ISO_PITCH = 0.5;   // tilt the camera down
 function normAxis(vals: number[], rank: boolean): number[] {
   if (rank) return vals;
-  const [lo, hi] = domain(vals);
-  const span = hi - lo + 1e-9;
-  return vals.map((v) => Math.min(1, Math.max(0, (v - lo) / span)));
+  const [lo, hi] = finiteDomain(vals);
+  const span = hi - lo;
+  return vals.map(v => (v - lo) / span);
 }
 function Trivariate3D(props: {
   nameX: string; nameY: string; nameZ: string;
@@ -732,7 +734,9 @@ function Trivariate3D(props: {
   // normalize once per data/space change — dragging re-renders shouldn't redo the sort.
   const norm = useMemo(() => {
     const rank = space === "rank";
-    const nx = normAxis(xs, rank), ny = normAxis(ys, rank), nz = normAxis(zs, rank);
+    const rows = xs.map((x, i) => [x, ys[i]!, zs[i]!]);
+    const complete = pairedPoints(rows, 0, 1).filter(p => Number.isFinite(rows[p.index]![2]));
+    const nx = normAxis(complete.map(p => p.x), rank), ny = normAxis(complete.map(p => p.y), rank), nz = normAxis(complete.map(p => rows[p.index]![2]!), rank);
     return { nx, ny, nz, n: Math.min(nx.length, ny.length, nz.length) };
   }, [xs, ys, zs, space]);
 
@@ -750,7 +754,7 @@ function Trivariate3D(props: {
     ctx.clearRect(0, 0, W, H);
 
     const cs = getComputedStyle(canvas);
-    const accent = cs.getPropertyValue("--ca-accent").trim() || "#2f7d6b";
+    const accent = cs.getPropertyValue("--chart-arm-treated").trim() || "#2f7d6b";
     const line = cs.getPropertyValue("--ca-line").trim() || "#e2e5e9";
     const muted = cs.getPropertyValue("--ca-muted").trim() || "#5a6670";
 

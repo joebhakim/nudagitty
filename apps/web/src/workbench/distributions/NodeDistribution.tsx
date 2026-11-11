@@ -1,3 +1,5 @@
+import { CurveMarks, HistogramMarks } from "../../shared/charts/PlotMarks";
+import { binsFromValues } from "../../shared/charts/plotData";
 import { useMemo } from "react";
 import type { NodeDistributionView, VariableModel } from "@nudagitty/core";
 import { formatInputNumber, formatValue } from "../../shared/formatting";
@@ -18,8 +20,8 @@ export function NodeDistributionGraphic({ view, variable, width, height, compact
   const top = compact ? 13 : 18, bottom = height - (compact ? 16 : 27);
   const left = compact ? 2 : 28, right = width - 3, plotWidth = right - left;
   const y = (value: number) => bottom - value / plot.peak * (bottom - top - 3);
-  const path = plot.curve.map((d, i) => `${i ? "L" : "M"}${left + i / (plot.curve.length - 1) * plotWidth},${y(d)}`).join(" ");
-  const referencePath = plot.referenceCurve.map((d, i) => `${i ? "L" : "M"}${left + i / (plot.referenceCurve.length - 1) * plotWidth},${y(d)}`).join(" ");
+  const x = (value: number) => left + (value - plot.low) / (plot.high - plot.low) * plotWidth;
+  const curve = (values: number[]) => values.map((y, i) => ({ x: plot.low + i / (values.length - 1) * (plot.high - plot.low), y }));
   const title = `Observed: ${view.observed.length} finite values. ${view.observation}. ${comparison ? "Analyst" : "Model"}: ${view.model?.context ?? view.modelUnavailable}${moments ? `. Mean ${formatInputNumber(moments.mean)}, SD ${formatInputNumber(moments.sd)}` : ""}${view.model?.method === "draws" ? ". Binned model draws, not recorded data" : ""}.${comparison ? ` Generator: ${view.referenceModel?.context ?? "No distribution available"}.` : ""}`;
   const unavailable = !observed && !model && !view.referenceModel;
   const hasScale = view.observed.length > 0 || Boolean(view.model) || Boolean(view.referenceModel);
@@ -33,15 +35,11 @@ export function NodeDistributionGraphic({ view, variable, width, height, compact
       <line className="distribution-grid" x1={left} x2={right} y1={y(plot.peak / 2)} y2={y(plot.peak / 2)} />
       <line className="distribution-grid" x1={left} x2={right} y1={bottom} y2={bottom} />
     </>}
-    {observed && plot.observed.map((density, i) => <rect key={i} className="distribution-observed"
-      data-density={density} x={left + i * plotWidth / plot.observed.length + 0.4} y={y(density)}
-      width={Math.max(0, plotWidth / plot.observed.length - 0.8)} height={bottom - y(density)} />)}
-    {model && (plot.curve.length ? <path className="distribution-model" d={path} strokeDasharray="4 2" />
-      : plot.modelBins.map((density, i) => <path key={i} className="distribution-model distribution-model-bin" strokeDasharray="4 2"
-        d={`M${left + i * plotWidth / plot.modelBins.length},${bottom} V${y(density)} H${left + (i + 1) * plotWidth / plot.modelBins.length} V${bottom}`} />))}
-    {view.referenceModel && (plot.referenceCurve.length ? <path className="distribution-reference" d={referencePath} />
-      : plot.referenceBins.map((density, i) => <path key={i} className="distribution-reference"
-        d={`M${left + i * plotWidth / plot.referenceBins.length},${bottom} V${y(density)} H${left + (i + 1) * plotWidth / plot.referenceBins.length} V${bottom}`} />))}
+    {observed && <HistogramMarks bins={binsFromValues(plot.observed, [plot.low, plot.high])} x={x} y={y} className="distribution-observed" />}
+    {model && (plot.curve.length ? <CurveMarks values={curve(plot.curve)} x={x} y={y} className="distribution-model" dashed />
+      : <HistogramMarks bins={binsFromValues(plot.modelBins, [plot.low, plot.high])} x={x} y={y} className="distribution-model distribution-model-bin" outline dashed />)}
+    {view.referenceModel && (plot.referenceCurve.length ? <CurveMarks values={curve(plot.referenceCurve)} x={x} y={y} className="distribution-reference" />
+      : <HistogramMarks bins={binsFromValues(plot.referenceBins, [plot.low, plot.high])} x={x} y={y} className="distribution-reference" outline />)}
     {unavailable && <text className="distribution-empty" x={width / 2} y={(top + bottom) / 2 + 3} textAnchor="middle">
       No values yet
     </text>}

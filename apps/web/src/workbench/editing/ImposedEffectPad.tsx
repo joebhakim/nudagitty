@@ -1,3 +1,5 @@
+import { chartFrame } from "../../shared/charts/chartFrame";
+import { CurveMarks } from "../../shared/charts/PlotMarks";
 import type { ImposedEffect, ModelDocument, ParameterRef } from "@nudagitty/core";
 import {
   dataImpliedEffectV3,
@@ -173,17 +175,17 @@ export function ImposedEffectPad(props: {
   const gMax = Math.max(1e-6, ctx.solve(maxShare).gamma * 1.15 + 0.4);
   const dTop = ctx.deltaFor(0) * 1.10;                                     // all-intensive end (highest δ)
   const dBot = Math.min(ctx.deltaFloor * 0.5, ctx.deltaFloor - (dTop - ctx.deltaFloor) * 0.2);
-  const x = (g: number) => mL + (g / gMax) * plotW;
-  const y = (d: number) => mT + (1 - (d - dBot) / Math.max(1e-9, dTop - dBot)) * plotH;
+  const frame = chartFrame({ width: W, height: H, pad: mT, y: { size: mL }, right: { size: mR }, x: { size: mB }, xDomain: [0, gMax], yDomain: [dBot, dTop] });
+  const x = frame.xScale, y = frame.yScale;
   const gOfX = (px: number) => Math.max(0, Math.min(gMax, ((px - mL) / plotW) * gMax));
   const dOfY = (py: number) => dBot + (1 - (py - mT) / plotH) * (dTop - dBot);
 
   // ---- the iso-ATE contour: δ(γ) = ln((C₀+A)/S(γ)), in closed form ----
   const STEPS = 56;
-  const contourPath = Array.from({ length: STEPS + 1 }, (_, i) => {
+  const contour = Array.from({ length: STEPS + 1 }, (_, i) => {
     const g = (i / STEPS) * gMax;
-    return `${i === 0 ? "M" : "L"}${x(g).toFixed(1)} ${y(ctx.deltaFor(g)).toFixed(1)}`;
-  }).join(" ");
+    return { x: g, y: ctx.deltaFor(g) };
+  });
 
   // ---- the ATE field behind it (faint: the CONTOUR is the message) ----
   const COLS = 22, ROWS = 14;
@@ -267,7 +269,7 @@ export function ImposedEffectPad(props: {
         <line x1={mL} y1={mT + plotH} x2={W - mR} y2={mT + plotH} className="resid-axis" />
 
         {/* every point on this curve delivers EXACTLY the target */}
-        <path d={contourPath} className="ipad-contour" />
+        <CurveMarks values={contour} x={x} y={y} className="ipad-contour" />
         <circle cx={x(at.gamma)} cy={y(at.delta)} r={4} className={offTarget ? "ipad-handle off" : "ipad-handle"} />
 
         <text x={mL - 4} y={mT + 8} className="resid-axlabel" textAnchor="end">pay</text>

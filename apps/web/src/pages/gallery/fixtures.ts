@@ -5,7 +5,6 @@
 import { normalizeVariableModel } from "@nudagitty/core";
 import type { DoseResponseCurves, OverlapDiagnostic, SimulatedNodeState, SurvivalCurvePoint, VariableModel } from "@nudagitty/core";
 import type { ScatterPoint } from "../../shared/charts/CategoryOutcomePlot";
-import type { ScatterRegression } from "../../shared/charts/ScatterChart";
 import type { HuhShift, WhatIfStrategySurvivalSummary, WhatIfSurvivalSummary } from "../../workbench/results/modules/types";
 import type { BasicComparisonLedgerRow } from "../../workbench/results/types";
 
@@ -70,40 +69,6 @@ export function scatter2d(slope: number, sd: number, opts: { n?: number; interce
     out.push({ x, y: gaussian(rng, intercept + slope * x, sd), weight: 1, index });
   }
   return out;
-}
-
-// Sample domain (6% pad, degenerate-spread guard) + OLS regression endpoints — the same shape
-// scatterStats.scatterDomain / scatterPairStats produce, so the gallery scatter matches the real
-// panel's framing without any app state.
-export function scatterFit(points: ScatterPoint[]): { xDomain: [number, number]; yDomain: [number, number]; regression: ScatterRegression | null } {
-  const domain = (values: number[]): [number, number] => {
-    const finite = values.filter(Number.isFinite);
-    if (finite.length === 0) return [-1, 1];
-    let min = Math.min(...finite);
-    let max = Math.max(...finite);
-    if (Math.abs(max - min) < 1e-6) { min -= 1; max += 1; }
-    const pad = (max - min) * 0.06;
-    return [min - pad, max + pad];
-  };
-  const xDomain = domain(points.map((point) => point.x));
-  const yDomain = domain(points.map((point) => point.y));
-  const n = points.length;
-  if (n < 2) return { xDomain, yDomain, regression: null };
-  const meanX = points.reduce((sum, point) => sum + point.x, 0) / n;
-  const meanY = points.reduce((sum, point) => sum + point.y, 0) / n;
-  let covariance = 0;
-  let varianceX = 0;
-  for (const point of points) {
-    covariance += (point.x - meanX) * (point.y - meanY);
-    varianceX += (point.x - meanX) ** 2;
-  }
-  const slope = varianceX <= Number.EPSILON ? 0 : covariance / varianceX;
-  const intercept = meanY - slope * meanX;
-  return {
-    xDomain,
-    yDomain,
-    regression: { x1: xDomain[0], y1: intercept + slope * xDomain[0], x2: xDomain[1], y2: intercept + slope * xDomain[1] }
-  };
 }
 
 // A fabricated dose-response overlay (observed crude fit vs an attenuated re-simulated oracle vs a

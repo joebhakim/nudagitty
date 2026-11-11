@@ -519,7 +519,7 @@
 /* Effect-by-treatment graph (redesign): faceted by series (observed / truth / selected). */
 .what-if-effect-graph { margin-bottom: 14px; }
 .what-if-effect-graph .module-card-header { margin-bottom: 4px; }
-.effect-facet-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.effect-facet-row { gap: 14px; }
 .moderator-effect-note { margin: 10px 2px 2px; font-size: 12px; line-height: 1.5; color: #475d63; }
 .moderator-effect-note strong { color: var(--moderator); }
 

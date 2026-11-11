@@ -1,4 +1,5 @@
-import type { ScatterPoint } from "./categoryOutcomePlotTypes";
+import { histogram } from "@nudagitty/core";
+import type { CategoryOutcomeSummary, ScatterPoint } from "./categoryOutcomePlotTypes";
 
 /** Display metadata, not a request to fit or generate anything. */
 export type PlotSource = "observations" | "simulation" | "prediction" | "estimate" | "reference";
@@ -33,17 +34,17 @@ export function finiteDomain(values: Iterable<number>, fallback: [number, number
 export function distributionBins(values: readonly number[], domain: [number, number], unit: DistributionUnit = "density", weights?: readonly number[], count = 24): PlotBin[] {
   const [low, high] = domain;
   const width = (high - low) / count;
-  const bins = Array.from({ length: count }, (_, i) => ({ low: low + i * width, high: low + (i + 1) * width, value: 0 }));
+  const finiteValues: number[] = [], finiteWeights: number[] = [];
   let total = 0;
   values.forEach((value, index) => {
     const weight = weights?.[index] ?? 1;
     if (!Number.isFinite(value) || !Number.isFinite(weight) || weight < 0) return;
     total += weight;
     if (value < low || value > high || width <= 0) return;
-    bins[Math.min(count - 1, Math.floor((value - low) / width))]!.value += weight;
+    finiteValues.push(value); finiteWeights.push(weight);
   });
   const divisor = unit === "count" ? 1 : total * (unit === "density" ? width : 1);
-  return bins.map(bin => ({ ...bin, value: divisor > 0 ? bin.value / divisor : 0 }));
+  return binsFromValues(histogram(finiteValues, domain, count, finiteWeights).map(value => divisor > 0 ? value / divisor : 0), domain);
 }
 
 export function binsFromValues(values: readonly number[], domain: [number, number]): PlotBin[] {
@@ -62,4 +63,9 @@ export function adaptivePairKind(x: string, y: string): "binary" | "groups" | "r
   if (x === "binary" || categorical(x)) return "groups";
   if (y === "binary") return "risk";
   return "scatter";
+}
+
+/** Every facet uses the union of supplied rows and interval endpoints. */
+export function sharedFacetYDomain(facets: Array<{ points: ScatterPoint[]; summaries: CategoryOutcomeSummary[] }>, binary: boolean): [number, number] {
+  return finiteDomain(facets.flatMap(f => [...f.points.map(p => p.y), ...f.summaries.flatMap(s => [s.mean, s.lower, s.upper].filter((v): v is number => v !== null))]), binary ? [0, 1] : [-1, 1], .08);
 }
