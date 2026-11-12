@@ -16,7 +16,9 @@ completed plans and the old diary remain recoverable in Git.
 - [x] One observation explorer per workspace; independent axes survive model setup and fitting.
   Validated with typecheck, ownership checks, 38 focused unit checks, the gallery at normal panel
   sizes, and the thermometer setup/fit browser check. Tiny below-floor gallery fixtures still
-  report label overlap. Local isolated preview only; this pass does not publish to production.
+  report label overlap. Published on 2026-11-12 with the incomplete measurement-setup fix
+  (`b846747`); fresh and partly specified thermometer models both produced 160 inferred
+  temperatures in browser checks against the public site.
 - [ ] Add general grouping/facet controls to the exploratory XY view after dogfooding the common
   plot behavior. Do not add a control tailored only to severity.
 - [ ] Replace the categorical severity teaching dataset with the agreed human-readable continuous
@@ -74,6 +76,13 @@ Remaining extensions: arbitrary latent-input prediction comparisons, posterior-d
 comparisons, categorical-outcome XY views beyond the existing binary adaptation, and retiring the
 remaining specialized equation controls once the common likelihood editor implements those forms.
 No additional mode, implicit population fitting, or automatic generator assertion is planned.
+
+**Release validation follow-up — 2026-11-12:** the routine suite passed 551 tests but failed both
+`results/longitudinal-estimators.test.ts` cases with `stratified estimate is null`. Both failures
+were reproduced from the previously deployed commit `ea260dd` in an isolated temporary checkout.
+Reconcile these legacy teaching fixtures with the explicit support/data policy; do not restore
+implicit simulation or smoothing just to recover their old numeric targets. Typecheck, production
+build, and the public thermometer setup/fit checks passed.
 
 **Cleanup validation follow-up:** `examples/dependenceExamples.test.ts` has two existing scientific
 failures, reproduced against pre-cleanup commit `21b747f`: “TAIL & OVERLAP” expects a numeric IPW
