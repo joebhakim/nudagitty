@@ -13,6 +13,10 @@ completed plans and the old diary remain recoverable in Git.
   arrows or saved parent terms; **Use parents** restores them. Parameter settings remain explicit.
   Canvas equations, labels, densities and generator sampling respect the current conditioning.
   The missing-distribution shortcut now says **Add to selection** and retains existing selections.
+  Published as `dad8787`; 32 focused unit checks and four browser workflows pass, including
+  conditional → marginal → conditional, joint replacement, undo/reload and generation. Typecheck,
+  ownership and production build pass. Public bundle and marginal/family/selection operations
+  verified; A's marginal mean is 19.775 and MLE SD 1.9392. Full suite not rerun.
 - Canvas selection determines fit/edit scope, including explicitly selected latents. Observed
   parents remain inputs; missing latent parameters require selection. No implicit select-all.
 - One compact editor for nodes, edges and multiselect; direct Fit, collapsed settings, compact
