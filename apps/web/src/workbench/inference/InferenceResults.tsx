@@ -1,41 +1,41 @@
 import type { InferenceResponse, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
-import { MeasurementLatentEstimates } from "./MeasurementModelReview";
+import { LatentEstimates } from "./LatentEstimates";
 import { PredictiveHistogram } from "./PredictiveHistogram";
 import { ResultNumber } from "../../shared/ResultNumber";
 
-export function InferenceResults({ response, document, model, datasetName }: {
+export function InferenceResults({ response, document, model, datasetName, active = true }: {
   response: InferenceResponse;
   document: ModelDocument;
   model?: ProbabilisticModel;
   datasetName?: string;
+  active?: boolean;
 }) {
   const { run } = response;
   const observed = model?.variables.filter(variable => variable.observation);
   const label = (id: string) => model?.variables.find(variable => variable.id === id)?.label ?? id;
   return <div className="inference-results">
-    {run.selection && <div className="fit-sample">
-      <p><strong>{run.selection.includedRows.toLocaleString()} rows used</strong> · {run.selection.excludedRows.toLocaleString()} incomplete rows excluded</p>
-      {datasetName && <p>Data: {datasetName}</p>}
-      {observed && <p>Uses: {observed.map(variable => label(variable.id)).join(", ")}</p>}
-      <p>{(observed?.length ?? run.selection.attachmentIds.length) > 1 ? "Columns matched by row. " : ""}Rows treated as independent.</p>
-    </div>}
-    <table className="inference-result-table"><thead><tr><th>Parameter</th><th>Estimate</th><th>{run.method === "metropolis" ? "90% interval" : "SE (approx.)"}</th></tr></thead><tbody>
-      {run.estimates.map(estimate => {
+    {run.selection && <details className="fit-sample"><summary>{run.selection.includedRows.toLocaleString()} {(observed?.length ?? 0) > 1 ? "paired " : ""}rows · {run.selection.excludedRows} excluded</summary>
+      <p>{datasetName}</p><p>{observed?.map(variable => label(variable.id)).join(", ")} · independent rows</p>
+    </details>}
+    <table className="inference-result-table fit-estimates"><thead><tr><th>Parameter</th><th>Estimate</th></tr></thead><tbody>
+      {run.estimates.filter(estimate => model?.parameters.find(p => p.id === estimate.parameterId)?.fixed === undefined).map(estimate => {
         const parameter = model?.parameters.find(candidate => candidate.id === estimate.parameterId);
         const name = parameter?.label ?? estimate.label;
         return <tr key={`${estimate.parameterId}:${estimate.index}`}>
           <td title={estimate.parameterId}>{name}{parameter && (parameter.size ?? 1) > 1 ? ` [${estimate.index + 1}]` : ""}</td>
           <td><ResultNumber value={estimate.value}>{estimate.value.toPrecision(5)}</ResultNumber></td>
-          <td>{parameter?.fixed !== undefined ? "Fixed" : estimate.lower90 !== undefined ? <>
-            <ResultNumber value={estimate.lower90}>{estimate.lower90.toPrecision(3)}</ResultNumber>–<ResultNumber value={estimate.upper90}>{estimate.upper90?.toPrecision(3)}</ResultNumber>
-          </> : <ResultNumber value={estimate.standardDeviation}>{estimate.standardDeviation?.toPrecision(3) ?? "—"}</ResultNumber>}</td>
         </tr>;
       })}
     </tbody></table>
-    {run.latentSummaries && <MeasurementLatentEstimates response={response} document={document} />}
+    <details className="fit-uncertainty"><summary>Uncertainty and checks</summary>
+      <table className="inference-result-table"><thead><tr><th>Parameter</th><th>{run.method === "metropolis" ? "90% interval" : "SE (approx.)"}</th></tr></thead><tbody>
+        {run.estimates.map(estimate => { const p = model?.parameters.find(p => p.id === estimate.parameterId); return <tr key={`${estimate.parameterId}:${estimate.index}`}><td>{p?.label ?? estimate.label}</td><td>
+          {p?.fixed !== undefined ? "Fixed" : estimate.lower90 !== undefined ? <><ResultNumber value={estimate.lower90}>{estimate.lower90?.toPrecision(3) ?? "—"}</ResultNumber> – <ResultNumber value={estimate.upper90}>{estimate.upper90?.toPrecision(3) ?? "—"}</ResultNumber></> : <ResultNumber value={estimate.standardDeviation}>{estimate.standardDeviation?.toPrecision(3) ?? "—"}</ResultNumber>}
+        </td></tr>; })}
+      </tbody></table>
     {run.diagnostics.warnings.map(warning => <p className="inference-warning" key={warning}>{warning}</p>)}
     {run.error && <p className="inference-warning">{run.error}</p>}
-    {response.predictive?.series.length ? <details className="fit-model-checks" open>
+    {active && response.predictive?.series.length ? <details className="fit-model-checks">
       <summary>Model checks</summary>
       <p>{response.predictive.kind === "posterior_predictive" ? "Replications include posterior parameter uncertainty." : "Replications use the fitted parameter estimates."} Compared with the rows used for fitting.</p>
       {response.predictive.series.map(series => <article className="graph-predictive-card" key={series.variableId}>
@@ -45,6 +45,8 @@ export function InferenceResults({ response, document, model, datasetName }: {
           <ResultNumber value={Math.min(...series.replicatedMeans)}>{Math.min(...series.replicatedMeans).toFixed(3)}</ResultNumber>–<ResultNumber value={Math.max(...series.replicatedMeans)}>{Math.max(...series.replicatedMeans).toFixed(3)}</ResultNumber>
         </> : "—"}</strong></span></div>
       </article>)}
-    </details> : <p className="fit-checks-empty">No model checks saved with this run.</p>}
+    </details> : null}
+    </details>
+    {active && run.latentSummaries && <LatentEstimates response={response} document={document} />}
   </div>;
 }

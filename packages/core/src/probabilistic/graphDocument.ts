@@ -404,6 +404,9 @@ export function compileGraphInference(
   const usedParameterIds = new Set<string>();
   for (const factor of includedFactors.values()) for (const id of factorParameterIds(factor)) usedParameterIds.add(id);
   const parameters = parameterClosure(document.dgp.statisticalModel?.parameters ?? [], usedParameterIds);
+  const free = new Set(parameters.filter(p => p.fixed === undefined).map(p => p.id));
+  const shared = Object.values(factors).find(factor => !includedFactors.has(factor.id) && [...factorParameterIds(factor)].some(id => free.has(id)));
+  if (shared) throw new Error(`${shared.nodeId}: select this variable too; its model shares estimated parameters.`);
   const variables: RandomVariableSpec[] = [...requiredNodes].map((nodeId) => {
     const node = document.graph.nodes.find((candidate) => candidate.id === nodeId);
     const factor = factorByNode.get(nodeId);

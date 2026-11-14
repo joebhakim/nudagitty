@@ -1,7 +1,7 @@
 import type { ModelDocument } from "@nudagitty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InferenceResults } from "./InferenceResults";
-import { applyFit, fitInUse, fitMatchesDocument, fitTitle, inspectFit, selectedFit } from "./fitResults";
+import { fitInUse, fitMatchesDocument, fitTitle, inspectFit, selectedFit } from "./fitResults";
 import { listInferenceResults, subscribeInferenceResults } from "./runStore";
 import type { StoredInferenceResult } from "./runStore";
 
@@ -21,53 +21,32 @@ export function useGraphFitResults(document: ModelDocument) {
   return useMemo(() => results.filter(result => fitMatchesDocument(result, document)), [results, document]);
 }
 
-export function GraphFitResults({ document, results, selectedNodeId, focusRunId, onCommit, onOpenFit }: {
-  document: ModelDocument;
-  results: StoredInferenceResult[];
-  selectedNodeId?: string;
-  focusRunId?: string;
-  onCommit: (document: ModelDocument) => void;
-  onOpenFit: (nodeIds: string[], result: StoredInferenceResult) => void;
+export function GraphFitResults({ document, results, selectedNodeId, selectedNodeIds, focusRunId }: {
+  document: ModelDocument; results: StoredInferenceResult[]; selectedNodeId?: string;
+  selectedNodeIds?: string[]; focusRunId?: string;
 }) {
-  const result = selectedFit(results, selectedNodeId);
-  const inspection = useMemo(() => result ? inspectFit(document, result.response.run) : null, [document, result]);
+  const ids = selectedNodeIds ?? (selectedNodeId ? [selectedNodeId] : []);
+  const shown = [...new Map((ids.length ? ids.map(id => selectedFit(results, id, document)) :
+    [results.find(result => result.id === focusRunId) ?? results[0]])
+    .flatMap(result => result ? [[result.id, result] as const] : [])).values()];
+  return <section className="graph-fit-results" aria-label="Model fit results">
+    {!shown.length ? <p className="muted">No fit yet.</p> : shown.map(result =>
+      <FitResult key={result.id} document={document} result={result} focus={result.id === focusRunId} />)}
+  </section>;
+}
+
+function FitResult({ document, result, focus }: { document: ModelDocument; result: StoredInferenceResult; focus: boolean }) {
+  const inspection = useMemo(() => inspectFit(document, result.response.run), [document, result]);
   const root = useRef<HTMLElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setError(null); }, [result?.id, document]);
   useEffect(() => {
-    if (focusRunId && result?.id === focusRunId) {
-      root.current?.scrollIntoView({ block: "nearest" });
-      root.current?.focus({ preventScroll: true });
-    }
-  }, [focusRunId, result?.id]);
-  if (!result) return <section className="graph-fit-results" aria-label="Model fit results">
-    <h3>Model fit</h3><p>{selectedNodeId ? `No fit for ${document.graph.nodes.find(node => node.id === selectedNodeId)?.label ?? selectedNodeId} yet.` : "No fit results yet."} Choose a probability law in the variable editor, then fit it to the observed data.</p>
-  </section>;
+    if (focus) { root.current?.scrollIntoView({ block: "nearest" }); root.current?.focus({ preventScroll: true }); }
+  }, [focus]);
   const { run } = result.response;
-  const model = result.model ?? inspection?.model;
-  const current = inspection?.current;
-  const inUse = current && fitInUse(document, run);
-  const previousInUse = !inUse && results.some(candidate => candidate.id !== result.id &&
-    candidate.response.run.selection?.factorIds.some(id => run.selection?.factorIds.includes(id)) &&
-    fitInUse(document, candidate.response.run) && inspectFit(document, candidate.response.run).current);
-  const canUse = current && run.status === "completed" && run.diagnostics.converged;
-  const families = [...new Set(model?.variables.filter(variable => variable.distribution).map(variable => variable.distribution!.family.replaceAll("_", " ")))];
-  const useFit = () => {
-    if (!canUse) return;
-    try { onCommit(applyFit(document, result)); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)); }
-  };
-  return <section ref={root} tabIndex={-1} className="graph-fit-results" aria-label="Model fit results">
-    <h3>Model fit</h3>
-    <h4>{fitTitle(run, model)}</h4>
-    <p className="fit-status">{families.length ? `${families.join(", ")} · ` : ""}{run.method === "metropolis" ? "Posterior" : run.method.toUpperCase()} · {run.status === "failed" ? "failed" : !run.diagnostics.converged ? "check diagnostics" : current ? "fitted" : "previous fit"}</p>
-    {!current && <p className="inference-warning" role="status">Previous fit · model or data changed. Refit to update these results.</p>}
-    <div className="fit-result-actions">
-      {current && <span className="fit-use-status">{inUse ? "In use" : previousInUse ? "Not in use · previous fit still active" : "Not in use"}</span>}
-      {current && !inUse && <button type="button" disabled={!canUse} onClick={useFit}>Use fit</button>}
-      <button type="button" className="secondary-button" onClick={() => onOpenFit(run.selection?.nodeIds ?? [], result)}>Refit…</button>
-    </div>
-    {error && <p className="inference-warning" role="alert">{error}</p>}
-    <InferenceResults response={result.response} document={document} model={model} datasetName={result.datasetName ?? model?.defaultDatasetId} />
-  </section>;
+  const model = result.model ?? inspection.model;
+  const active = inspection.current && fitInUse(document, run);
+  return <article ref={root} tabIndex={-1} className="fit-result-card">
+    <header><strong>Fit · {fitTitle(run, model)}</strong><small>{run.method === "metropolis" ? "Posterior" : run.method.toUpperCase()} · {active ? "Fitted" : "Needs refit"}</small></header>
+    {!active && <p className="fit-impact" role="status">Previous estimates · not active</p>}
+    <InferenceResults response={result.response} document={document} model={model} active={active} datasetName={result.datasetName ?? model?.defaultDatasetId} />
+  </article>;
 }

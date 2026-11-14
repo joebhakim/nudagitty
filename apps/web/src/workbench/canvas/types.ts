@@ -80,6 +80,7 @@ export interface GraphCanvasProps {
   onSelect: (selection: Selection) => void;
   /** Mirrors the canvas' shift/marquee selection for graph-scoped operations such as inference. */
   onMultiSelectionChange?: (ids: string[]) => void;
+  selectedNodeIds?: string[];
   onAddNode: (point: Point) => void;
   onMoveNode: (id: string, position: Point) => void;
   onNodeClick: (id: string) => void;

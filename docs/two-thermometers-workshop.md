@@ -1,6 +1,6 @@
 # Two thermometers: observations, analyst model, and generator
 
-Updated 2026-11-11. All three starting points use the same primary node/edge editor.
+Updated 2026-11-14. All three starting points use the same primary node/edge editor.
 The larger [cars example](synthetic-cars-workshop.md) remains deferred.
 
 ## Start with the imported columns
@@ -11,16 +11,18 @@ The larger [cars example](synthetic-cars-workshop.md) remains deferred.
    all finite pairs from that recorded table. Pearson r is about 0.76; mean B − A is about
    −0.01 °C. Swap the axes without changing any causal roles or adjustment settings.
    Correlation describes association; a small mean difference alone does not establish agreement.
-3. Select A. Its grey Observations block identifies the table, column and row count.
-   **Specify model…** opens a visible Normal starting specification. Change its family and
-   parameters as needed; free parameters display `?` until fitted, with optimizer starts inside
-   the parameter rows. Fixed values are labeled separately.
-4. **Fit thermometer A… → Fit** estimates its marginal from the named recorded table.
-   The completed fit is applied immediately. Rows and B's model remain unchanged.
-5. Alternatively, start again and draw **A → B**. Select B or the arrow, **Specify model…**,
-   then **Fit thermometer B…**. The scope says B given observed A. No fitted A marginal is
-   required. The same compact editor shows the response distribution, intercept, parent
-   contributions, and residual scale. All free coefficients are fitted together.
+3. Select A. **Data** identifies the table, column and row count. Choose **Normal** in the
+   Distribution control. Parameters start at **Estimate** and display `?`; starting values and
+   priors live inside the parameter rows. **Fixed** values are explicit assumptions.
+4. **Fit thermometer A** estimates its marginal and applies the fit immediately. There is no
+   intermediate modal or activation step. Rows and B's model remain unchanged.
+5. Alternatively, draw **A → B**. Select B or the arrow, choose its distribution, and press
+   **Fit thermometer B**. The same editor shows the intercept, parent contribution and residual
+   scale. Observed A is an input; no fitted A marginal is required.
+
+Selection is the operation's scope. Multiselect shows the same cards for each variable;
+selecting several independent models fits each using its own available rows. Selection alone
+never deletes a dependency or adds another variable to the fit.
 
 Node plots retain observed histograms and supported model densities/probabilities. They do not
 turn posterior predictions or inferred latent values into recorded observations. Imported rows
@@ -38,33 +40,41 @@ remain paired by table identity and row order, never by coincidentally equal tab
 1. From the imported data, add V, mark **Variable → Latent variable**, and connect V to A and B.
    V starts unassigned: no assumed Normal law, generated column, or inferred temperature.
    Or open **Examples → Two thermometers — latent model workshop** for this same checkpoint.
-2. Select a reading and **Specify and fit measurement model…**. Review the explicit calibration:
-   both sensitivities fixed at 1, both offsets at 0, Normal temperature and independent Normal errors.
-   **Use these assumptions** specifies the laws but does not fit them. If some nodes already have
-   laws, the dialog names the missing distributions and offers **Replace with these assumptions**:
-   an explicit replacement of the existing measurement laws/calibration, retiring affected fits.
-   To keep your existing choices, specify the missing distributions in their node editors instead.
-3. **Fit** estimates four parameters jointly from both recorded readings, integrating out temperature.
-   Inspect the fitted parameters and inferred temperatures in the results panel. Temperature's
-   observations remain empty. Unsupported unrestricted latent models report their limitations.
-4. Refit reuses the same rows. Undo restores the preceding model state and its fits.
+2. Choose **Normal** for each of T, A, and B through their ordinary editors. Configure this
+   candidate explicitly: A and B intercepts **Fixed = 0**; their T contributions **Fixed = 1**.
+   Leave T's mean and SD, and A/B residual SDs, at **Estimate**. These calibration choices and
+   independent Normal residuals are substantive assumptions, not consequences of the arrows.
+3. Select **T, A, and B** on the canvas. **Fit selection** jointly estimates the four free
+   parameters from the paired readings, integrating out T. Results appear on the right;
+   **Inferred values** contains the per-occasion estimates. T's observations remain empty.
+4. Select only A without changing anything: the joint model and fit remain intact. A's Fit is
+   unavailable while it requires unselected latent parameters. To replace A with a marginal,
+   remove its T contribution, change its intercept to **Estimate**, and fit A. The old joint
+   fit is retired together; B and T retain their specifications. Observations never change.
+5. Undo restores the preceding model and bindings. An unchanged-model refit replaces estimates
+   only after success; a failed or obsolete result cannot overwrite the current state.
+
+No measurement wizard replaces existing choices. Missing distributions are named in the editor.
+Unsupported latent models report the fitting limitation; they are not silently calibrated.
 
 ## Supply or edit a generator
 
 Open **Two thermometers — generator vs analyst** for the calibrated analyst model plus the
-known generator, or use **Supply a generator → Add generator** to author a separate specification.
+known generator, or use **Generator → Add generator** to author a separate specification.
 Adding a generator to imported data does not claim that it produced those observations.
 New generator parameters start unspecified. Enter their values explicitly; optimizer starting
 values do not supply a generator. Incomplete laws show no density curve and cannot generate observations.
 
 - Blue denotes analyst membership, amber generator membership, and grey recorded observations.
-  Memberships coexist. **Variable → Belongs to** edits membership independently.
+  Memberships coexist. **Variable** edits membership independently.
 - Add an analyst-only V: the supplied generator does not acquire it or require its distribution.
   Editing or removing one specification does not erase the other or the recorded columns.
-- **Generate recorded observations** takes an explicit row count and seed. It creates and selects
-  a new table, stores the generating specification with it, and clears affected active fits.
-  Earlier tables remain available under **Observation table**. The exploration table selector
-  changes only the plot; the node's observation table chooses the fitting attachments.
+- Select the observed outputs and open **Generate** in the Generator editor. **Record** lists
+  the selected outputs; **Also simulate** lists required ancestors. Supply row count and seed,
+  then **Generate new table**. It stores the generator snapshot and clears affected fits.
+  Earlier tables remain under **Data**. Generating only B does not replace A's attachment;
+  fitting their joint model then requires choosing a common table, not silently pairing rows.
+  The observation explorer's table selector changes only that plot.
 - Editing a generator leaves every recorded table intact. A table sampled from an earlier version
   says so. Known-generator benchmarks use its saved generator, not subsequent edits.
 - With no recorded data, Fit is unavailable. Generation never runs implicitly inside Fit.

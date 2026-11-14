@@ -7,6 +7,22 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Selection-driven model editing — 2026-11-14.**
+
+- Canvas selection determines fit/edit scope, including explicitly selected latents. Observed
+  parents remain inputs; missing latent parameters require selection. No implicit select-all.
+- One compact editor for nodes, edges and multiselect; direct Fit, collapsed settings, compact
+  results. The special measurement-assumption replacement wizard is removed. Supplied examples
+  may still contain authored calibration choices.
+- Overlapping refits retire whole affected runs, preserving model specifications and independent
+  fits. Shared estimated parameters require selecting their owners. Undo restores active results.
+- Selected generator outputs are recorded in a new table, with required ancestors simulated as
+  intermediates. Generator edits, analyst edits and recorded observations remain independent.
+- Independent MLE fits use each factor's own complete rows. Joint models still require explicit
+  pairing in one table. The [thermometer walkthrough](docs/two-thermometers-workshop.md) documents
+  marginal, conditional, latent, replacement, undo and generation transitions.
+
+
 **Plot consolidation — 2026-11-11.**
 
 - [x] Shared XY, band, histogram, interval, axis, legend and facet primitives; distinct exploratory,

@@ -45,7 +45,6 @@ import { useMediaQuery } from "../../shared/useMediaQuery";
 import type { JointSourceCloud, CopulaCoupling, GraphCanvasProps } from "./types";
 import { MultiSelectBar } from "./MultiSelectBar";
 import { GraphLegend } from "./GraphLegend";
-import { ModelFacetControls } from "../modeling/ModelFacetControls";
 import { ModelJunctions, modelJunctionPoint } from "../modeling/ModelJunctions";
 import { hasModelJunction, modelEdgeLabel } from "../modeling/modelSummary";
 
@@ -105,6 +104,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   // Selection is owned by our click/marquee handlers and read into each node's `selected`.
   // React Flow selection changes are ignored below. `wireArmed` = the pick-a-target step.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  useEffect(() => { if (props.selectedNodeIds) setSelectedIds(new Set(props.selectedNodeIds)); }, [props.selectedNodeIds]);
   const [wireArmed, setWireArmed] = useState(false);
   const selectedRef = useRef<Set<string>>(selectedIds);
   selectedRef.current = selectedIds;
@@ -408,7 +408,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   return (
     <section className="canvas-shell flow-canvas-shell" aria-label="Graph editor">
       <div className="canvas-distribution-controls">
-        {props.comparison && <><ModelFacetControls hasGenerator={Boolean(props.comparison.document.referenceDgp)} value={props.comparison.facet} onChange={props.comparison.onFacet} /><span className="shared-model-key">{props.comparison.document.referenceDgp && <><i />Both models · </>}<span className="observation-key">● Observations</span></span></>}
+        {props.comparison && <><span className="shared-model-key">{props.comparison.document.referenceDgp && <><i />Both models · </>}<span className="observation-key">● Observations</span></span></>}
         <label>Model<select aria-label="Model distribution context" value={props.distributionContext} onChange={e => props.onDistributionContext(e.target.value as GraphCanvasProps["distributionContext"])}>
           <option value="reference">Reference inputs</option><option value="scenario">Current scenario</option>
         </select></label>

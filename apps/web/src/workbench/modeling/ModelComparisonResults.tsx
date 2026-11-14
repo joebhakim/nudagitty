@@ -19,7 +19,7 @@ export function ModelComparisonResults({ document, nodeId, onFit }: {
   const attachment = document.data.attachments.find(a => a.nodeId === target);
   const sample = attachment ? document.data.datasets[attachment.datasetId]?.generatedFrom : undefined;
   return <section className="model-comparison-results" aria-label="Generator and analyst results">
-    <div className="comparison-result-heading"><h3>Predicting <code>{target}</code></h3>{analyst?.factor.form && <button type="button" className="facet-analyst" disabled={!report.rows} title={!report.rows ? "Record observations before fitting." : undefined} onClick={() => onFit(target)}>{report.models.analyst.reason ? "Fit model…" : "Refit…"}</button>}</div>
+    <div className="comparison-result-heading"><h3>Predicting <code>{target}</code></h3>{analyst?.factor.form && <button type="button" className="facet-analyst" disabled={!report.rows} title={!report.rows ? "Record observations before fitting." : undefined} onClick={() => onFit(target)}>Edit model</button>}</div>
     <p className="comparison-row-count">{report.rows.toLocaleString()} paired observed rows · in-sample{report.excludedRows ? ` · ${report.excludedRows} incomplete rows excluded` : ""}</p>
     <table className="model-metric-table"><thead><tr><th>Measure</th><th className="facet-dgp">Generator</th><th className="facet-analyst">Analyst</th></tr></thead>
       <tbody>{([

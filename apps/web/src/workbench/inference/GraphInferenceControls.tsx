@@ -1,0 +1,144 @@
+import type { InferencePlan, InferenceRequest, ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
+import { applyDgpCommand, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood } from "@nudagitty/core";
+import { Play } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { runInferenceTask } from "./runInferenceTask";
+import { saveInferenceResult } from "./runStore";
+import { applyFit, fitResultModel, compileFitSelection } from "./fitResults";
+import type { StoredInferenceResult } from "./runStore";
+import { displayNodeName } from "../../shared/labels";
+
+export function GraphInferenceControls(props: {
+  document: ModelDocument;
+  selectedNodeIds: string[];
+  onCommit: (document: ModelDocument) => void;
+  onEditNode?: (nodeId: string) => void;
+  onComplete: (result: StoredInferenceResult) => void;
+}) {
+  const [method, setMethod] = useState<InferencePlan["method"]>("mle");
+  const [seed, setSeed] = useState(props.document.scenario.seed || 1);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [modelJson, setModelJson] = useState(() => JSON.stringify(props.document.dgp.statisticalModel, null, 2));
+  const [editorMessage, setEditorMessage] = useState<string | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const latestDocument = useRef(props.document);
+  latestDocument.current = props.document;
+  useEffect(() => () => pending.current?.abort(), []);
+  const compilation = useMemo(() => {
+    try {
+      const values = compileFitSelection(props.document, props.selectedNodeIds, method);
+      values.forEach(value => compileProbabilisticModel(value.model, value.data));
+      return { value: values[0]!, values, error: null };
+    } catch (caught) {
+      return { value: null, values: [], error: caught instanceof Error ? caught.message : String(caught) };
+    }
+  }, [props.selectedNodeIds, props.document, method]);
+  const marginal = useMemo(() => compilation.value ? gaussianMeasurementLikelihood(compilation.value.model, compilation.value.data) : null, [compilation.value]);
+  const model = useMemo(() => compilation.value ? fitResultModel(props.document, compilation.value.model) : null, [compilation.value, props.document]);
+  const variables = compilation.values.flatMap(value => value.model.variables);
+  const inputs = [...new Map(variables.filter(variable => variable.role === "input" && !props.selectedNodeIds.includes(variable.id)).map(v => [v.id, v])).values()];
+  const latents = [...new Map(variables.filter(variable => variable.role === "latent").map(v => [v.id, v])).values()];
+  const unsupportedMethod = latents.length > 0 && !marginal && method !== "metropolis";
+  const normalMeasurement = latents.length === 1 && latents[0]?.distribution?.family === "normal" &&
+    variables.filter(v => v.role === "observed").every(v => v.distribution?.family === "normal");
+  const missingNode = props.document.graph.nodes.find(node => compilation.error === `${node.id}: distribution missing.`);
+  const selectedLabels = props.selectedNodeIds.map(id => displayNodeName(props.document.graph.nodes.find(node => node.id === id)?.label ?? id));
+  const title = selectedLabels.length ? selectedLabels.join(", ") : "selected variables";
+
+  const execute = async () => {
+    if (!compilation.value || unsupportedMethod || running) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setRunning(true);
+    setError(null);
+    const plan: InferencePlan = {
+      id: `${props.document.id}:${method}:${Date.now()}`, method, seed,
+      optimization: { starts: 3, maxIterations: 3_000 },
+      sampling: { chains: 4, warmup: 500, draws: 1_000, stepScale: 0.3 },
+      predictive: { variableIds: compilation.value.model.variables.filter(variable => variable.role === "observed").map(variable => variable.id), draws: 50 },
+      latentRetention: "summaries"
+    };
+    try {
+      const requests: InferenceRequest[] = compilation.values.map((part, i) => ({ ...part,
+        plan: { ...plan, id: `${plan.id}:${i}`, predictive: { variableIds: part.model.variables.filter(v => v.role === "observed").map(v => v.id), draws: 50 } }
+      }));
+      const results: StoredInferenceResult[] = [];
+      for (const task of requests) {
+        const response = await runInferenceTask(task, controller.signal);
+        controller.signal.throwIfAborted();
+        if (response.run.status === "failed") throw new Error(response.run.error ?? "Fitting failed. Check the model and try again.");
+        if (response.run.diagnostics.converged === false) throw new Error("The fit did not converge; parameters were not activated.");
+        const artifact = createInferenceRunArtifact(response.run, response.latentTrajectories);
+        const result: StoredInferenceResult = {
+          id: response.run.id, modelTitle: props.document.title, response, artifact,
+          model: fitResultModel(props.document, task.model), datasetName: props.document.data.datasets[task.model.defaultDatasetId!]?.name
+        };
+        results.push(result);
+      }
+      let next = latestDocument.current;
+      for (const result of results) next = applyFit(next, result);
+      for (const result of results) await saveInferenceResult(result);
+      controller.signal.throwIfAborted();
+      // IndexedDB writes yield: validate again so a concurrent edit cannot be overwritten.
+      next = latestDocument.current;
+      for (const result of results) next = applyFit(next, result);
+      props.onCommit(next);
+      props.onComplete(results.at(-1)!);
+    } catch (caught) {
+      if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      if (!controller.signal.aborted) setRunning(false);
+    }
+  };
+
+  const applyModelJson = () => {
+    try {
+      const model = JSON.parse(modelJson) as StatisticalModelIntent;
+      const result = applyDgpCommand(props.document, { kind: "set_statistical_model", model });
+      if (!result.ok) throw new Error(result.conflict.message);
+      props.onCommit(result.document);
+      setEditorMessage("Model updated.");
+    } catch (caught) {
+      setEditorMessage(caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+
+  const selectionKey = props.selectedNodeIds.join("\0");
+  useEffect(() => { pending.current?.abort(); setRunning(false); setError(null); }, [props.document.id, selectionKey]);
+  useEffect(() => { setModelJson(JSON.stringify(props.document.dgp.statisticalModel, null, 2)); }, [props.document.dgp.statisticalModel]);
+  const parameters = [...new Map(compilation.values.flatMap(value => value.model.parameters.map(p => [p.id, p] as const))).values()];
+  const count = parameters.filter(parameter => parameter.fixed === undefined).length;
+  const fixedCount = parameters.length - count;
+  return <section className="graph-inference-controls" aria-label="Fit selection">
+    {compilation.value && <div className="fit-scope-compact">
+      {compilation.values.length > 1 ? <details><summary>{compilation.values.length} separate fits</summary>
+        {compilation.values.map(value => <div key={value.model.id}>{value.selection.nodeIds.map(id => props.document.graph.nodes.find(n => n.id === id)?.label ?? id).join(", ")}: {value.selection.includedRows} rows · {value.selection.excludedRows} excluded</div>)}
+      </details> : <span>{compilation.value.selection.includedRows.toLocaleString()} {inputs.length + model!.variables.filter(v => v.role === "observed").length > 1 ? "paired " : ""}rows · {compilation.value.selection.excludedRows} excluded</span>}
+      <span>{count} estimated · {fixedCount} fixed</span>
+      {inputs.length > 0 && <span>Inputs: {inputs.map(v => v.label ?? v.id).join(", ")}</span>}
+      {latents.length > 0 && <span>{marginal ? "Integrate" : "Latent"}: {latents.map(v => v.label ?? v.id).join(", ")}</span>}
+      {marginal && <span>Independent Normal residuals</span>}
+    </div>}
+    {!compilation.value && <p className="fit-issue" role="status">{compilation.error} {missingNode && props.onEditNode && <button type="button" onClick={() => props.onEditNode!(missingNode.id)}>Edit</button>}</p>}
+    {unsupportedMethod && <p className="fit-issue" role="status">{normalMeasurement ? `${method.toUpperCase()}: needs ≥2 linear Normal measurements with fixed offsets and coefficients.` : `${method.toUpperCase()}: not implemented for this latent model.`}</p>}
+    <details className="inference-settings"><summary>Settings · {method === "metropolis" ? "Posterior" : method.toUpperCase()}</summary>
+      <fieldset disabled={running}>
+        <label className="field"><span>Method</span><select aria-label="Inference method" value={method} onChange={event => setMethod(event.target.value as InferencePlan["method"])}>
+          <option value="mle">MLE</option><option value="map">MAP</option><option value="metropolis">Posterior</option>
+        </select></label>
+        <label className="field"><span>Seed</span><input type="number" value={seed} onChange={event => setSeed(Number(event.target.value))} /></label>
+        <details className="inference-model-contract"><summary>Model JSON</summary>
+          <textarea aria-label="Model JSON" spellCheck={false} value={modelJson} onChange={event => setModelJson(event.target.value)} />
+          <div className="editor-actions"><button type="button" onClick={() => { setModelJson(JSON.stringify(props.document.dgp.statisticalModel, null, 2)); setEditorMessage(null); }}>Reset</button>
+            <button type="button" onClick={applyModelJson}>Apply model</button></div>
+          {editorMessage && <p role="status">{editorMessage}</p>}
+        </details>
+      </fieldset>
+    </details>
+    <button type="button" className="run-button" disabled={running || !compilation.value || unsupportedMethod} onClick={() => void execute()}>
+      <Play size={15} />{running ? "Fitting…" : props.selectedNodeIds.length === 1 ? `Fit ${title}` : "Fit selection"}
+    </button>
+    {error && <p className="fit-issue" role="alert">{error}</p>}
+  </section>;
+}

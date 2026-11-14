@@ -1,6 +1,23 @@
 import { bindInferenceRun, compileGraphInference, compileProbabilisticModel, createInferenceRunArtifact } from "@nudagitty/core";
-import type { InferenceRun, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
+import type { InferenceRun, InferencePlan, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
 import type { StoredInferenceResult } from "./runStore";
+
+/** Independent marginal/conditional fits keep their own complete-row cohorts. */
+export function compileFitSelection(document: ModelDocument, nodeIds: string[], method: InferencePlan["method"]) {
+  const observed = new Set(document.data.attachments.map(a => a.nodeId));
+  if (method === "mle" && nodeIds.length > 1 && nodeIds.every(id => observed.has(id))) {
+    try {
+      const parts = nodeIds.map(id => compileGraphInference(document, [id]));
+      const parameters = new Set<string>();
+      const independent = parts.every(part => !part.model.variables.some(v => v.role === "latent") && part.selection.parameterIds.every(id => {
+        if (parameters.has(id)) return false;
+        parameters.add(id); return true;
+      }));
+      if (independent) return parts;
+    } catch { /* Shared parameters or latent dependencies require joint compilation. */ }
+  }
+  return [compileGraphInference(document, nodeIds)];
+}
 
 /** Display snapshot only: never used to reconstitute or execute a model. */
 export function fitResultModel(document: ModelDocument, model: ProbabilisticModel): ProbabilisticModel {
@@ -32,9 +49,12 @@ export function fitMatchesDocument(result: StoredInferenceResult, document: Mode
 }
 
 /** Results follow the outcome (or a latent in a joint fit), never an unrelated recent run. */
-export function selectedFit(results: StoredInferenceResult[], nodeId?: string): StoredInferenceResult | undefined {
-  return nodeId ? results.find(result => result.response.run.selection?.nodeIds.includes(nodeId) ||
-    result.model?.variables.some(variable => variable.id === nodeId && variable.role === "latent")) : results[0];
+export function selectedFit(results: StoredInferenceResult[], nodeId?: string, document?: ModelDocument): StoredInferenceResult | undefined {
+  const matches = nodeId ? results.filter(result => result.response.run.selection?.nodeIds.includes(nodeId) ||
+    result.model?.variables.some(variable => variable.id === nodeId && variable.role === "latent")) : results;
+  // Undo can restore an older binding. Its compatible active result takes precedence
+  // over a newer run that belonged to the state the user just undid.
+  return (document && matches.find(result => fitInUse(document, result.response.run))) || matches[0];
 }
 
 export function inspectFit(document: ModelDocument, run: InferenceRun) {

@@ -40,8 +40,8 @@ it.each([
   const node = fitted.graph.nodes.find(n => n.id === name)!;
   expect(node.variable.categories).toEqual(labels);
   expect(nodeDistributionViews(fitted)[name]!.model?.method).toBe("mass");
-  const html = renderToStaticMarkup(<GraphFactorEditor document={fitted} node={node} onChange={() => {}} onFit={() => {}} />);
-  expect(html).toContain("Category probabilities");
+  const html = renderToStaticMarkup(<GraphFactorEditor document={fitted} node={node} onChange={() => {}} />);
+  expect(html).toContain("probabilities");
   expect(html).toContain("fitted");
   expect(html).not.toContain("Custom expression");
   expect(html).not.toContain("Normal");
@@ -63,11 +63,11 @@ it("new generator values stay unspecified after fitting imported A and B, withou
   expect(() => generateReferenceSample(incomplete, 160, 1)).toThrow("Specify all generator parameter values");
   expect(nodeDistributionViews(modelFacetDocument(incomplete, "dgp")).thermometer_B!.model).toBeNull();
   const html = renderToStaticMarkup(<ModelComparisonEditor document={incomplete} facet="dgp" selection={{ kind: "node", id: "thermometer_B" }}
-    focus={null} onFacet={() => {}} onCommit={() => {}} onFit={() => {}} />);
+    focus={null} onFacet={() => {}} onCommit={() => {}} />);
   expect(html).toContain("unspecified");
   expect(html).toContain('placeholder="?" value=""');
   expect(html).not.toContain("Estimate from data");
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Generate observations<\/button>/);
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Generate new table<\/button>/);
 
   const factor = Object.values(model.factors)[0]!;
   if (factor.form?.kind !== "linear_response" || !factor.form.scaleParameterId) throw new Error("Expected a Normal model.");

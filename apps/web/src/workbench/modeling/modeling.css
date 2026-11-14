@@ -83,8 +83,6 @@
 .prediction-guide { stroke: var(--line-strong); stroke-width: 1; fill: none; }
 .comparison-fit-details { border-left: 3px solid var(--model-color); padding-left: 8px; }
 .comparison-fit-details > summary { padding: 10px; cursor: pointer; font-size: 12px; color: var(--model-color); }
-.comparison-inference .explanation-modal-header { border-bottom: 2px solid var(--model-color); color: var(--model-color); }
-.comparison-inference button.run-button { background: var(--model-color); }
 @media (max-width: 850px) { .shared-model-key { display: none; } }
 
 .comparison-start { padding: 10px; border-left: 3px solid var(--model-dgp); background: var(--model-dgp-soft); font-size: 12px; }
@@ -123,3 +121,38 @@
 
 .observed-exploration > summary { cursor: pointer; }
 .observed-exploration-body { display: grid; gap: 8px; padding-top: 8px; }
+
+/* One selection editor; cards share the same controls for nodes and arrows. */
+.model-selection { display: flex; flex-wrap: wrap; gap: 4px; }
+.model-selection code, .model-node-card > summary code { color: var(--model-color); background: var(--model-soft); padding: 2px 4px; border-radius: 3px; overflow-wrap: anywhere; font-size: 11px; }
+.model-node-card { border: 1px solid var(--line); border-radius: 5px; padding: 7px; display: grid; gap: 6px; min-width: 0; }
+details.model-node-card:not([open]) { display: block; }
+.model-node-card > summary { cursor: pointer; font-size: 11px; }
+.model-node-card > summary > span { float: right; color: var(--muted); font-size: 10px; }
+.model-status { color: var(--muted); font-size: 10px; }
+.model-comparison-editor .observation-attachment { padding: 5px 7px; font-size: 11px; }
+.model-comparison-editor .observation-attachment > summary { cursor: pointer; }
+.model-comparison-editor .observation-attachment > div { display: grid; gap: 4px; margin-top: 5px; }
+.model-comparison-editor .observation-attachment button { justify-self: start; }
+.model-comparison-editor .shared-model-editor .sem-parameter > summary { grid-template-columns: 9px minmax(25px, 1fr) 85px auto; align-items: center; }
+.sem-parameter > summary select { font-size: 11px; padding: 2px 5px; width: 85px; min-height: 24px; }
+.model-comparison-editor .model-parent-list { max-height: none; overflow: visible; }
+.model-comparison-editor .model-centering { color: var(--muted); font-size: 10px; }
+.model-comparison-editor .remove-parent { justify-self: start; font-size: 10px; padding: 3px 6px; }
+.model-comparison-editor .model-variable-settings, .model-comparison-editor .model-topology { font-size: 11px; color: var(--muted); }
+.graph-inference-controls { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; }
+.fit-scope-compact { display: flex; flex-wrap: wrap; gap: 3px 10px; color: var(--muted); }
+.fit-scope-compact span { overflow-wrap: anywhere; }
+.graph-inference-controls .run-button { width: 100%; background: var(--model-color); color: white; justify-content: center; }
+.graph-inference-controls fieldset { border: 0; padding: 5px 0; margin: 0; min-width: 0; }
+.graph-inference-controls .field { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 6px; align-items: center; }
+.graph-inference-controls textarea { width: 100%; height: 180px; font: 11px ui-monospace, monospace; box-sizing: border-box; }
+.graph-inference-controls summary { cursor: pointer; }
+.fit-issue, .fit-impact { margin: 0; padding: 5px 7px; border-left: 2px solid var(--line-strong); font-size: 11px; overflow-wrap: anywhere; }
+.fit-impact button { padding: 1px 5px; font-size: 10px; }
+.fit-result-card { padding: 8px 0; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.fit-result-card > header { display: grid; gap: 3px; font-size: 12px; }
+.fit-result-card > header small { color: var(--muted); font-size: 10px; }
+.fit-result-card .fit-sample { font-size: 10px; color: var(--muted); }
+.fit-result-card .fit-sample p { margin: 3px 0; }
+.fit-result-card details > summary { cursor: pointer; font-size: 11px; }

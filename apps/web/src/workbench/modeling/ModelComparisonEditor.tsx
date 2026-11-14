@@ -1,21 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { DgpAuthoringCommand, ModelDocument, ModelFacet, StatisticalModelIntent } from "@nudagitty/core";
+import type { DgpAuthoringCommand, ModelDocument, ModelFacet, StatisticalModelIntent, EditableStatisticalFamily } from "@nudagitty/core";
 import {
   addEdge, addReferenceDgp, applyModelFacetCommand, copyReferenceModelForm, documentObservedData, emptyStatisticalModel, mergeStatisticalModels,
   modelFacetDocument, modelFacetGraph, modelNodeFacets, referenceDgpSignature, regenerateReferenceObservations, setModelNodeMembership,
-  statisticalModelFromEquationDgp, updateNode, useObservationDataset, measurementModelCandidate, referenceGenerationIssue
+  statisticalModelFromEquationDgp, updateNode, useObservationDataset, referenceGenerationIssue, referenceGenerationScope, replaceStatisticalFactorFamily
 } from "@nudagitty/core";
 import { GraphFactorEditor } from "../editing/StatisticalModelEditor";
 import { ModelFacetControls } from "./ModelFacetControls";
+import { selectedFit, fitInUse, fitTitle } from "../inference/fitResults";
+import type { StoredInferenceResult } from "../inference/runStore";
 import type { Selection } from "../canvas/types";
 
 export type ModelPart = "contributions" | "joint" | "response" | "noise";
 export type ModelFocus = { nodeId: string; part: ModelPart; nonce: number };
 
-export function specifyFacetModel(document: ModelDocument, facet: ModelFacet, id: string): ModelDocument {
+export function specifyFacetModel(document: ModelDocument, facet: ModelFacet, id: string, family?: EditableStatisticalFamily): ModelDocument {
   const base = setModelNodeMembership(document, facet, id, true);
-  const addition = statisticalModelFromEquationDgp(modelFacetDocument(base, facet), [id]);
+  let addition = statisticalModelFromEquationDgp(modelFacetDocument(base, facet), [id]);
+  if (family) addition = replaceStatisticalFactorFamily(addition, id, family);
   // Optimizer starts are not supplied generator values.
   const model = mergeStatisticalModels(modelFacetDocument(base, facet).dgp.statisticalModel ?? emptyStatisticalModel(), addition);
   const result = applyModelFacetCommand(base, facet, { kind: "set_statistical_model", model });
@@ -27,30 +30,35 @@ export function specifyFacetModel(document: ModelDocument, facet: ModelFacet, id
   return source.document;
 }
 
-export function ModelComparisonEditor({ document, facet, onFacet, selection, onCommit, onFit, focus, extras }: {
+export function ModelComparisonEditor({ document, facet, onFacet, selection, selectedNodeIds, onCommit, focus, extras,
+  fitControls, results = [], onUndo, onOpenData }: {
   document: ModelDocument; facet: ModelFacet; onFacet: (facet: ModelFacet) => void; selection: Selection;
-  onCommit: (document: ModelDocument) => void; onFit: (nodeId: string) => void; focus: ModelFocus | null; extras?: ReactNode;
+  selectedNodeIds?: string[]; onCommit: (document: ModelDocument) => void; focus: ModelFocus | null; extras?: ReactNode;
+  fitControls?: ReactNode; results?: StoredInferenceResult[]; onUndo?: () => void;
+  onOpenData?: (datasetId: string, column: string) => void;
 }) {
   const view = modelFacetDocument(document, facet);
   const graph = modelFacetGraph(document);
   const editingGraph = { ...view.graph, nodes: graph.nodes.map(n => view.graph.nodes.find(member => member.id === n.id) ?? n) };
-  const edge = selection?.kind === "edge" ? graph.edges.find(e => e.id === selection.id) : undefined;
-  const nodeId = edge?.target ?? (selection?.kind === "node" ? selection.id : undefined);
-  const node = view.graph.nodes.find(n => n.id === nodeId) ?? graph.nodes.find(n => n.id === nodeId);
-  const membership = node ? modelNodeFacets(document)[node.id] : undefined;
+  const edge = selection?.kind === "edge" ? view.graph.edges.find(e => e.id === selection.id) : undefined;
+  const ids = edge ? [edge.target] : selectedNodeIds ?? (selection?.kind === "node" ? [selection.id] : []);
+  const nodes = ids.flatMap(id => { const n = graph.nodes.find(n => n.id === id); return n ? [n] : []; });
   const root = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [seed, setSeed] = useState(document.referenceDgp?.sample?.seed ?? 1);
   const [rows, setRows] = useState(document.referenceDgp?.sample?.rows ?? 500);
-  useEffect(() => { setError(null); }, [document, facet, nodeId]);
+  const selectionKey = ids.join("\0");
+  useEffect(() => { setError(null); }, [document, facet, selectionKey]);
   useEffect(() => {
-    if (focus?.nodeId !== nodeId) return;
-    const target = root.current?.querySelector<HTMLElement>(`[data-model-part="${focus?.part}"]`);
+    if (!focus || !ids.includes(focus.nodeId)) return;
+    const card = root.current?.querySelector<HTMLElement>(`[data-model-node="${CSS.escape(focus.nodeId)}"]`);
+    if (card instanceof HTMLDetailsElement) card.open = true;
+    const target = card?.querySelector<HTMLElement>(`[data-model-part="${focus.part}"]`);
     if (target instanceof HTMLDetailsElement) target.open = true;
     target?.scrollIntoView({ block: "nearest" });
-  }, [focus, nodeId]);
+  }, [focus]);
   const safely = (action: () => ModelDocument) => {
-    try { onCommit(action()); } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)); }
+    try { onCommit(action()); setError(null); } catch (caught) { setError(caught instanceof Error ? caught.message : String(caught)); }
   };
   const command = (commands: DgpAuthoringCommand[]) => safely(() => {
     let next = document;
@@ -62,80 +70,101 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, onC
     return next;
   });
   const changeModel = (model: StatisticalModelIntent) => command([{ kind: "set_statistical_model", model }]);
-  const addModel = (id: string) => safely(() => specifyFacetModel(document, facet, id));
-  const generationIssue = useMemo(() => referenceGenerationIssue(document), [document.referenceDgp, document.data]);
-  const toggleParent = (source: string, included: boolean) => {
-    const existing = view.graph.edges.find(e => e.source === source && e.target === nodeId && e.kind === "directed");
-    const shared = editingGraph;
-    const next = included ? addEdge(shared, source, nodeId!, "directed") : { ...shared, edges: shared.edges.filter(e => e !== existing) };
-    const added = next.edges.find(e => e.source === source && e.target === nodeId && e.kind === "directed");
-    command([{ kind: "replace_graph", graph: next }, ...(included && added ? [{ kind: "set_relation_semantics" as const, edgeId: added.id, statistical: true, causal: true }] : [])]);
-  };
+  const addModel = (id: string, family?: EditableStatisticalFamily) => safely(() => specifyFacetModel(document, facet, id, family));
   const observed = useMemo(() => documentObservedData(document), [document.data]);
-  const binding = node ? observed.column(node.id) : null;
-  const asset = binding ? observed.resolve(binding) : null;
-  const measurement = measurementModelCandidate(document);
-  const fitIds = measurement?.readings.map(n => n.id) ?? (nodeId ? [nodeId] : []);
-  const hasFitRows = fitIds.some(id => { const b = observed.column(id); return b && (observed.resolve(b)?.dataset.rows.length ?? 0) > 0; });
-  const descriptor = binding ? document.data.datasets[binding.datasetId] : undefined;
-  const provenance = descriptor?.generatedFrom;
-  const earlier = provenance && document.referenceDgp && provenance.signature !== referenceDgpSignature(document.referenceDgp);
-  const currentFactor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === nodeId);
-  const legacyEquation = node && !currentFactor && view.dgp.nodeSources[node.id]?.kind === "equation" &&
-    (!view.scenario.valueSources?.[node.id] || view.scenario.valueSources[node.id]?.kind === "equation") && facet === "analyst";
-  return <div ref={root} className={`model-comparison-editor facet-${facet}`}>
-    <ModelFacetControls value={facet} onChange={onFacet} hasGenerator={Boolean(document.referenceDgp)} />
-    {!node && <p>Select a variable, arrow, or input junction to edit its model.</p>}
-    {node && <>
-      <div className="observation-attachment">
-        <strong>Observations</strong>{binding && asset ? <>
-          <span>{asset.dataset.rows.length.toLocaleString()} rows · <code>{binding.column}</code></span>
-          <label>Table<select aria-label="Observation table" value={binding.datasetId} onChange={event => safely(() => useObservationDataset(document, event.target.value))}>
-            {[...new Set(document.data.attachments.filter(a => a.nodeId === node.id).map(a => a.datasetId))].map(id => <option key={id} value={id}>{document.data.datasets[id]?.name ?? id}</option>)}
-          </select></label>
-          {provenance && <small>Sampled · seed {provenance.seed} · generator {provenance.signature}{earlier ? " · earlier specification" : ""}</small>}
-        </> : <span>{node.roles.latent ? "Unobserved · latent" : "No recorded observations"}</span>}
-      </div>
-      {legacyEquation ? <div className="legacy-equation-editor"><small>Authored equation · existing SEM</small>{extras}
-        <button type="button" onClick={() => addModel(node.id)}>Specify a likelihood for fitting…</button></div> : <>
-        <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.id} generator={facet === "dgp"}
+  const bindings = nodes.flatMap(node => { const b = observed.column(node.id); return b ? [b] : []; });
+  const tables = [...new Set(bindings.map(b => b.datasetId))];
+  const generationScope = useMemo(() => referenceGenerationScope(document, ids), [document.referenceDgp, selectionKey]);
+  const generationIssue = useMemo(() => referenceGenerationIssue(document, ids), [document.referenceDgp, document.data, selectionKey]);
+  const lastFits = [...new Map(nodes.flatMap(node => { const result = selectedFit(results, node.id, document); return result ? [[result.id, result] as const] : []; })).values()];
+  const inactiveFits = lastFits.filter(result => !fitInUse(document, result.response.run));
+  const activeJoint = (document.scenario.runBindings ?? []).find(binding => binding.factorIds.length > 1 &&
+    binding.factorIds.some(id => ids.includes(view.dgp.statisticalModel?.factors[id]?.nodeId ?? "")));
+  const names = (nodeIds: string[]) => nodeIds.map(id => graph.nodes.find(n => n.id === id)?.label ?? id).join(", ");
+  const removeEdge = (edgeId: string) => command([{ kind: "replace_graph", graph: { ...view.graph, edges: view.graph.edges.filter(e => e.id !== edgeId) } }]);
+  const renderNode = (node: typeof nodes[number]) => {
+    const membership = modelNodeFacets(document)[node.id];
+    const factor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === node.id);
+    const legacyEquation = !factor && view.dgp.nodeSources[node.id]?.kind === "equation" &&
+      (!view.scenario.valueSources?.[node.id] || view.scenario.valueSources[node.id]?.kind === "equation") && facet === "analyst";
+    const toggleParent = (source: string, included: boolean) => {
+      const existing = view.graph.edges.find(e => e.source === source && e.target === node.id && e.kind === "directed");
+      const next = included ? addEdge(editingGraph, source, node.id, "directed") : { ...editingGraph, edges: editingGraph.edges.filter(e => e.id !== existing?.id) };
+      command([{ kind: "replace_graph", graph: next }]);
+    };
+    return <>
+      {legacyEquation ? <div className="legacy-equation-editor">{nodes.length === 1 && extras}
+        <button type="button" onClick={() => addModel(node.id)}>Specify likelihood…</button></div> :
+        <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.target === node.id ? edge.id : undefined} generator={facet === "dgp"}
           viewKey={`${document.id}:${facet}:${node.id}`} onChange={changeModel} onAdd={addModel}
-          onFit={facet === "analyst" ? () => onFit(node.id) : undefined} fitDisabledReason={hasFitRows ? undefined : "Record observations before fitting."}
           onRelationSemantics={facet === "analyst" ? (edgeId, statistical, causal) => command([{ kind: "set_relation_semantics", edgeId, statistical, causal }]) : undefined}
-          onDeleteEdge={edgeId => command([{ kind: "replace_graph", graph: { ...view.graph, edges: view.graph.edges.filter(e => e.id !== edgeId) } }])} />
-        {facet === "analyst" && measurement && !currentFactor && <button type="button" disabled={!hasFitRows} onClick={() => onFit(node.id)}>Specify and fit measurement model…</button>}
-      </>}
+          onDeleteEdge={removeEdge} />}
       <details className="model-variable-settings"><summary>Variable</summary>
-        <label className="field"><span>Name</span><input aria-label="Variable display name" value={node.label || node.id}
+        <label className="field"><span>Name</span><input aria-label={`${node.id} display name`} value={node.label || node.id}
           onChange={event => command([{ kind: "replace_graph", graph: updateNode(editingGraph, node.id, { label: event.target.value }) }])} /></label>
         <label className="field"><span>Unit</span><input value={node.variable.unit}
           onChange={event => command([{ kind: "replace_graph", graph: updateNode(editingGraph, node.id, { variable: { ...node.variable, unit: event.target.value } }) }])} /></label>
-        <label><input type="checkbox" checked={node.roles.latent} onChange={event => command([{ kind: "replace_graph", graph: updateNode(editingGraph, node.id, { roles: { ...node.roles, latent: event.target.checked } }) }])} /> Latent variable</label>
-        <div className="model-membership"><span>Belongs to</span>{(["analyst", ...(document.referenceDgp ? ["dgp"] : [])] as ModelFacet[]).map(member =>
+        <label><input type="checkbox" checked={node.roles.latent} onChange={event => command([{ kind: "replace_graph", graph: updateNode(editingGraph, node.id, { roles: { ...node.roles, latent: event.target.checked } }) }])} />Latent</label>
+        <div className="model-membership">{(["analyst", ...(document.referenceDgp ? ["dgp"] : [])] as ModelFacet[]).map(member =>
           <label key={member} className={`facet-${member}`}><input type="checkbox" checked={membership?.[member] ?? false}
             onChange={event => safely(() => setModelNodeMembership(document, member, node.id, event.target.checked))} />{member === "dgp" ? "Generator" : "Analyst"}</label>)}</div>
       </details>
-      <details className="model-topology"><summary>Parents · {view.graph.edges.filter(e => e.target === node.id && view.dgp.edgeRealizations[e.id]?.kind !== "source_relation").length}</summary>
-        <div className="model-parent-grid">{graph.nodes.filter(n => n.id !== node.id && !Object.values(document.dgp.empiricalBlocks).some(b => b.sourceNodeId === n.id)).map(parent => {
-          const included = view.graph.edges.some(e => e.kind === "directed" && e.source === parent.id && e.target === node.id);
-          return <label key={parent.id}><input type="checkbox" checked={included} onChange={event => toggleParent(parent.id, event.target.checked)} /><code>{parent.label || parent.id}</code></label>;
-        })}</div>
-      </details>
+      <details className="model-topology"><summary>Parents</summary><div className="model-parent-grid">
+        {graph.nodes.filter(n => n.id !== node.id && !Object.values(document.dgp.empiricalBlocks).some(b => b.sourceNodeId === n.id)).map(parent =>
+          <label key={parent.id}><input type="checkbox" checked={view.graph.edges.some(e => e.kind === "directed" && e.source === parent.id && e.target === node.id)}
+            onChange={event => toggleParent(parent.id, event.target.checked)} /><code>{parent.label || parent.id}</code></label>)}
+      </div></details>
       {facet === "analyst" && document.referenceDgp && <details><summary>Compare specifications</summary>
         <button type="button" onClick={() => safely(() => copyReferenceModelForm(document, node.id))}>Copy generator form</button>
-        <small>Copies parents and functions; coefficients remain to be estimated.</small>
+        <small>Replaces parents and functions; parameters remain to estimate.</small>
       </details>}
-      {!legacyEquation && facet === "analyst" && extras}
+      {!legacyEquation && facet === "analyst" && nodes.length === 1 && extras}
+    </>;
+  };
+  return <div ref={root} className={`model-comparison-editor facet-${facet}`}>
+    <ModelFacetControls value={facet} onChange={onFacet} hasGenerator={Boolean(document.referenceDgp)} />
+    {!nodes.length ? <p className="muted">Select variables.</p> : <>
+      <div className="model-selection" aria-label="Selected variables">{nodes.map(node => <code key={node.id}>{node.label || node.id}</code>)}</div>
+      <details className="observation-attachment"><summary>Data · {bindings.length ? tables.length === 1 ? `${observed.resolve(bindings[0]!)?.dataset.rows.length ?? 0} rows` : `${tables.length} tables` : "unobserved"}</summary>
+        {tables.map(datasetId => <div key={datasetId}>
+          <span>{document.data.datasets[datasetId]?.name ?? datasetId}</span>
+          <small>{names(bindings.filter(b => b.datasetId === datasetId).map(b => b.nodeId))}{bindings.filter(b => b.datasetId === datasetId).length > 1 ? " · paired by row" : ""}</small>
+          {onOpenData && <button type="button" onClick={() => onOpenData(datasetId, bindings.find(b => b.datasetId === datasetId)!.column)}>Open</button>}
+          {document.data.datasets[datasetId]?.generatedFrom && <small>Generated · seed {document.data.datasets[datasetId]!.generatedFrom!.seed}
+            {document.referenceDgp && document.data.datasets[datasetId]!.generatedFrom!.signature !== referenceDgpSignature(document.referenceDgp) ? " · earlier specification" : ""}</small>}
+        </div>)}
+        {nodes.map(node => {
+          const choices = [...new Set(document.data.attachments.filter(a => a.nodeId === node.id).map(a => a.datasetId))];
+          return choices.length > 1 && <label key={node.id}>{node.label}<select aria-label={`${node.id} observation table`} value={observed.column(node.id)?.datasetId}
+            onChange={event => safely(() => useObservationDataset(document, event.target.value))}>{choices.map(id => <option key={id} value={id}>{document.data.datasets[id]?.name ?? id}</option>)}</select></label>;
+        })}
+      </details>
+      {nodes.map(node => {
+        const factor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === node.id);
+        const active = factor && document.scenario.runBindings?.some(binding => binding.factorIds.includes(factor.id));
+        const status = !factor ? "Unspecified" : facet === "dgp" ? "" : active ? "Fitted" : selectedFit(results, node.id, document) ? "Needs refit" : "Unfitted";
+        return nodes.length === 1 ? <div key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><small className="model-status">{status}</small>{renderNode(node)}</div> :
+          <details key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><summary>
+            <code>{node.label || node.id}{factor?.conditionalOn.length ? ` | ${names(factor.conditionalOn)}` : ""}</code><span>{factor?.distribution.family ?? ""} · {status}</span>
+          </summary>{renderNode(node)}</details>;
+      })}
+      {facet === "analyst" && <>
+        {inactiveFits.map(result => <p className="fit-impact" role="status" key={result.id}>Needs refit: {fitTitle(result.response.run, result.model)} {onUndo && <button type="button" onClick={onUndo}>Undo</button>}</p>)}
+        {!inactiveFits.length && activeJoint && <small className="fit-impact">Joint fit: {names(activeJoint.factorIds.flatMap(id => view.dgp.statisticalModel?.factors[id] ? [view.dgp.statisticalModel.factors[id]!.nodeId] : []))} · edits require refitting</small>}
+      </>}
     </>}
-    {document.referenceDgp ? <details className="generator-sample-controls"><summary>Generate recorded observations</summary>
+    <div hidden={facet !== "analyst" || nodes.length === 0}>{fitControls}</div>
+    {facet === "dgp" && document.referenceDgp && <details className="generator-sample-controls"><summary>Generate</summary>
+      <small>Record: {names(generationScope.recordIds) || "select observed variables"}</small>
+      {generationScope.requiredIds.length > generationScope.recordIds.length && <small>Also simulate: {names(generationScope.requiredIds.filter(id => !generationScope.recordIds.includes(id)))}</small>}
       <div className="sample-inputs"><label>Rows<input type="number" min={1} max={100000} value={rows} onChange={event => setRows(Number(event.target.value))} /></label>
         <label>Seed<input type="number" value={seed} onChange={event => setSeed(Number(event.target.value))} /></label></div>
-      <button type="button" className="facet-dgp" disabled={Boolean(generationIssue)} title={generationIssue ?? undefined}
-        onClick={() => safely(() => regenerateReferenceObservations(document, rows, seed))}>Generate observations</button>
-      {generationIssue && <small>{generationIssue}</small>}
-      <small>Creates and selects a new table. Earlier tables remain available; affected fits must be rerun.</small>
-    </details> : <details className="generator-sample-controls"><summary>Supply a generator</summary>
-      <p>An authored generator is a separate specification. It does not establish how imported observations were produced.</p>
+      <button type="button" className="facet-dgp" disabled={Boolean(generationIssue)}
+        onClick={() => safely(() => regenerateReferenceObservations(document, rows, seed, ids))}>Generate new table</button>
+      {generationIssue && <small role="status">{generationIssue}</small>}
+      <small>Selects the new table; affected fits need refitting.</small>
+    </details>}
+    {!document.referenceDgp && <details className="generator-sample-controls"><summary>Generator</summary>
       <button type="button" onClick={() => { safely(() => addReferenceDgp(document)); onFacet("dgp"); }}>Add generator</button>
     </details>}
     {error && <p role="alert" className="error">{error}</p>}

@@ -129,9 +129,21 @@ type ParameterEditorProps = {
   generator?: boolean;
   showPrior?: boolean;
   compact?: boolean;
+  hideAuthority?: boolean;
   onChange: (model: StatisticalModelIntent) => void;
   model: StatisticalModelIntent;
 };
+
+function CommittedNumberInput({ value, label, onCommit }: { value: number; label: string; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => { setDraft(String(value)); }, [value]);
+  return <input aria-label={label} type="number" step="any" value={draft} onChange={event => setDraft(event.target.value)}
+    onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={() => {
+      const next = Number(draft);
+      if (!draft.trim() || !Number.isFinite(next)) { setDraft(String(value)); return; }
+      if (next !== value) onCommit(next);
+    }} />;
+}
 
 function GeneratorParameterEditor(props: ParameterEditorProps) {
   const { parameter } = props;
@@ -153,10 +165,12 @@ function GeneratorParameterEditor(props: ParameterEditorProps) {
         const next = draft.slice();
         next[index] = event.target.value;
         setDraft(next);
-        const values = next.map(Number);
-        const fixed = next.every(entry => entry.trim() !== "") && values.every(Number.isFinite)
+      }} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={() => {
+        const values = draft.map(Number);
+        const fixed = draft.every(entry => entry.trim() !== "") && values.every(Number.isFinite)
           ? parameter.size ? values : values[0] : undefined;
         // Partial vectors stay in the editor; they cannot become a supplied generator value.
+        if (JSON.stringify(parameter.fixed) === JSON.stringify(fixed)) return;
         committed.current = JSON.stringify([parameter.id, parameter.size, fixed]);
         props.onChange(updateStatisticalParameter(props.model, parameter.id, { fixed, initial: undefined }));
       }} /></label>)}</div>
@@ -181,27 +195,20 @@ export function ParameterEditor(props: ParameterEditorProps) {
       : { initial: value, fixed: undefined }));
   };
   const inputs = <div className="stat-parameter-values">
-        {values.map((value, index) => <label key={index}>{props.valueLabels?.[index] && <span>{props.valueLabels[index]}</span>}<input
-          aria-label={`${props.parameter.label ?? props.parameter.id}${props.valueLabels?.[index] ? ` · ${props.valueLabels[index]}` : values.length > 1 ? ` ${index + 1}` : ""}`}
-          type="number"
-          step="any"
-          value={Number.isFinite(value) ? value : 0}
-          onChange={(event) => {
-            const next = values.slice();
-            next[index] = Number(event.target.value);
-            updateValues(next);
-          }}
-        /></label>)}
-      </div>;
+    {values.map((value, index) => <label key={index}>{props.valueLabels?.[index] && <span>{props.valueLabels[index]}</span>}
+      <CommittedNumberInput label={`${props.parameter.label ?? props.parameter.id}${props.valueLabels?.[index] ? ` · ${props.valueLabels[index]}` : values.length > 1 ? ` ${index + 1}` : ""}`}
+        value={value} onCommit={value => { const next = values.slice(); next[index] = value; updateValues(next); }} />
+    </label>)}
+  </div>;
   return (
     <div className={`stat-parameter-row${props.compact ? " compact-parameter" : ""}`}>
-      <div className="stat-parameter-heading">
+      {!props.hideAuthority && <div className="stat-parameter-heading">
         <label>{props.compact ? "Value" : props.parameter.label ?? props.parameter.id}</label>
         <select aria-label={`${props.parameter.label ?? props.parameter.id} authority`} value={fixed ? "fixed" : "estimate"} onChange={(event) => changeMode(event.target.value === "fixed")}>
-          <option value="estimate">{props.compact ? "Estimate from data" : "estimate"}</option>
-          <option value="fixed">{props.compact ? "Fix a value" : "fixed"}</option>
+          <option value="estimate">{props.compact ? "Estimate" : "estimate"}</option>
+          <option value="fixed">{props.compact ? "Fixed" : "fixed"}</option>
         </select>
-      </div>
+      </div>}
       {props.compact && !fixed ? <details className="stat-starting-value"><summary>Starting value</summary>{inputs}</details> : <>
         {!fixed && <span className="muted">Starting value{values.length > 1 ? "s" : ""} for fitting</span>}{inputs}
       </>}
@@ -299,8 +306,15 @@ export function StatisticalEquationEditor(props: {
     return <details className="sem-row sem-parameter" key={id} data-parameter-id={id}
       data-model-part={factor.form?.kind === "linear_response" && id !== factor.form.interceptParameterId && parameterIds(factor).includes(id) ? "noise" : undefined}
       open={view.expanded.includes(id)} onToggle={event => toggle(id, event.currentTarget.open)}>
-      <summary><span>{name}</span><span>{state.value} <small>· {state.status}</small></span></summary>
-      <ParameterEditor compact generator={props.generator} parameter={state.parameter} model={model} showPrior={props.showPrior}
+      <summary><span title={name}>{name.split(" ").at(-1)}</span>
+        {!props.generator && <select aria-label={`${state.parameter.label ?? id} authority`} value={state.parameter.fixed !== undefined ? "fixed" : "estimate"}
+          onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} onChange={event => {
+            const value = state.parameter.size ? workingValues(state.parameter) : workingValues(state.parameter)[0]!;
+            props.onChange(updateStatisticalParameter(model, id, event.target.value === "fixed" ? { fixed: value, initial: undefined } : { fixed: undefined, initial: value }));
+          }}><option value="estimate">Estimate</option><option value="fixed">Fixed</option></select>}
+        <span>{state.value}{state.status === "fitted" && <small> · fitted</small>}{props.generator && state.status === "unspecified" && <small> · unspecified</small>}</span>
+      </summary>
+      <ParameterEditor compact hideAuthority generator={props.generator} parameter={state.parameter} model={model} showPrior={props.showPrior}
         valueLabels={id === probabilities?.id ? categories : undefined} onChange={props.onChange} />
     </details>;
   };
@@ -329,7 +343,6 @@ export function StatisticalEquationEditor(props: {
       exponential_log_mean: "Log mean α", beta_logit_mean: "Logit mean α" })[form.family];
   const filtered = relations.filter(relation => label(relation.sourceNodeId).toLowerCase().includes(view.query.trim().toLowerCase()));
   return <div className="shared-model-editor" aria-label={`Model for ${label(factor.nodeId)}`}>
-    <div className="shared-model-heading"><strong>Model for {label(factor.nodeId)}</strong>{!conditional && <small>No parents</small>}</div>
     <div className="shared-model-equation" data-model-part="response" aria-label={`${factor.nodeId} model equation`}>
       <div className="shared-model-family"><span>{label(factor.nodeId)} ~</span>{props.familyControl ?? <span>{form?.kind === "normal_mixture" ? FAMILY_LABELS.normal_mixture : form ? FAMILY_LABELS[form.family] : factor.distribution.family}</span>}</div>
       <code>{equation}</code>
@@ -337,7 +350,7 @@ export function StatisticalEquationEditor(props: {
     </div>
     {form?.kind === "linear_response" && parameterRow(form.interceptParameterId, interceptName)}
     {relations.length > 0 && <section className="model-parents" data-model-part="contributions" aria-label="Parent contributions">
-      <div className="model-parents-heading"><strong>{jointTerms.length ? "Separate contributions" : "Parent contributions"} · {relations.length}</strong>
+      <div className="model-parents-heading"><strong>{jointTerms.length ? "Separate contributions" : "Parents"} · {relations.length}</strong>
         {relations.length > 6 && <input type="search" aria-label="Find parent" placeholder="Find parent…" value={view.query}
           onChange={event => setView(key, { ...view, query: event.target.value })} />}
       </div>
@@ -359,11 +372,11 @@ export function StatisticalEquationEditor(props: {
                 <option value="square">Square · β(x − center)²</option>
                 <option value="saturating" disabled>Saturating · not implemented</option><option value="threshold" disabled>Threshold · not implemented</option>
               </select></label>
-              <label className="field"><span>Center {label(relation.sourceNodeId)}</span>
+              <details className="model-centering"><summary>Centering</summary><label className="field"><span>Center</span>
                 <input aria-label={`${relation.edgeId} center`} type="number" step="any" value={relation.basis.center}
                   onChange={event => props.onChange(updateStatisticalRelation(model, { ...relation, basis: { ...relation.basis, center: Number(event.target.value) } }))} />
-              </label>
-              {relation.coefficientParameterIds.map(id => parameterRow(id, `Coefficient ${beta(id)}`))}
+              </label></details>
+              {relation.coefficientParameterIds.map(id => parameterRow(id, beta(id)))}
               {jointTerms.some(t => t.sourceNodeIds.includes(relation.sourceNodeId)) && <button type="button"
                 onClick={() => props.onChange(removeStatisticalRelation(model, relation.edgeId))}>Remove separate contribution</button>}
               {props.arrowControls?.(relation)}
@@ -419,7 +432,7 @@ export function GraphFactorEditor(props: {
   generator?: boolean;
   defaultMean?: number;
   defaultSd?: number;
-  onAdd?: (nodeId: string) => void;
+  onAdd?: (nodeId: string, family?: EditableStatisticalFamily) => void;
   selectedEdgeId?: string;
   viewKey?: string;
   fitDisabledReason?: string;
@@ -432,8 +445,10 @@ export function GraphFactorEditor(props: {
   const factor = Object.values(model?.factors ?? {}).find(candidate => candidate.nodeId === props.node.id);
   const label = displayNodeName(props.node.label || props.node.id);
   if (!factor || !model) return <div className="shared-model-editor">
-    <strong>Model for {label}</strong><p className="muted">No distribution specified.</p>
-    {props.onAdd && <button type="button" onClick={() => props.onAdd!(props.node.id)}>Specify model…</button>}
+    {props.onAdd && <label className="shared-model-family"><span>Distribution</span><select aria-label={`${props.node.id} distribution`} value="" onChange={event => props.onAdd!(props.node.id, event.target.value === "categorical" ? undefined : event.target.value as EditableStatisticalFamily)}>
+      <option value="" disabled>Choose distribution…</option>
+      {props.node.variable.valueType === "categorical" ? <option value="categorical">Categorical</option> : allowedFamilies(props.node, props.document.graph.edges.some(e => e.target === props.node.id && e.kind === "directed")).map(family => <option key={family} value={family}>{FAMILY_LABELS[family]}</option>)}
+    </select></label>}
   </div>;
   const probabilities = categoricalProbabilities(model, factor);
   const familyControl = <select aria-label={`${props.node.id} distribution`}
@@ -487,19 +502,18 @@ export function GraphFactorEditor(props: {
         const assertion = props.document.metadata.causal.edgeAssertions[relation.edgeId];
         const note = assertion?.note;
         const sources = assertion?.sourceIds.map(id => props.document.metadata.sources.find(source => source.id === id)?.label ?? id) ?? [];
-        return <details className="model-arrow-settings"><summary>Arrow settings</summary>
+        return <>{props.onDeleteEdge && <button type="button" className="remove-parent" aria-label={`Remove ${relation.sourceNodeId} contribution`} onClick={() => props.onDeleteEdge?.(relation.edgeId)}>Remove parent</button>}<details className="model-arrow-settings"><summary>Arrow settings</summary>
           {props.onRelationSemantics && <div className="edge-meaning-row"><span>Meaning</span><div role="group" aria-label="Arrow meaning">
             {[false, true].map(causal => <button type="button" key={String(causal)} aria-pressed={semantics.causal === causal}
               onClick={() => { if (causal !== semantics.causal) props.onRelationSemantics!(relation.edgeId, true, causal); }}>{causal ? "Causal" : "Statistical"}</button>)}
           </div></div>}
           {note && !["Causal interpretation chosen explicitly in the workbench.", "Arrow added in the workbench; numerical parameter authority is tracked separately."].includes(note) && <p>{note}</p>}
           {sources.length > 0 && <p>Sources: {sources.join(", ")}</p>}
-          {props.onDeleteEdge && <button type="button" onClick={() => props.onDeleteEdge!(relation.edgeId)}>Delete arrow</button>}
-        </details>;
+        </details></>;
       } : undefined}
       point={suppliedModelParameters(props.document)}
       onChange={props.onChange} familyControl={familyControl} />
-    {!factor.form && !probabilities && <p className="muted">Custom expression. Edit it in Fit model → Settings.</p>}
+    {!factor.form && !probabilities && <p className="muted">Custom expression · Settings → Model JSON</p>}
     {missingRelation && factor.form?.kind === "linear_response" && <button type="button" onClick={() => props.onChange(addStatisticalRelation(model, missingRelation))}>Add contribution from {displayNodeName(missingRelation.source)}</button>}
     {props.onFit && <><button type="button" className="generation-fit" disabled={Boolean(props.fitDisabledReason)} title={props.fitDisabledReason} onClick={props.onFit}>Fit {label}…</button>
       {props.fitDisabledReason && <small>{props.fitDisabledReason}</small>}</>}
@@ -511,7 +525,7 @@ export function StatisticalRelationEditor(props: {
   edge: GraphEdge;
   onChange: (model: StatisticalModelIntent) => void;
   onFit?: () => void;
-  onAdd?: (nodeId: string) => void;
+  onAdd?: (nodeId: string, family?: EditableStatisticalFamily) => void;
   onRelationSemantics?: (edgeId: string, statistical: boolean, causal: boolean) => void;
   onDeleteEdge?: (edgeId: string) => void;
 }) {

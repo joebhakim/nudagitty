@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { compileGraphInference, exampleModelDocument, runInference, statisticalModelFromEquationDgp, documentFromDataFrameV3, parseCsvToDataFrame } from "@nudagitty/core";
-import { applyFit } from "./fitResults";
+import { applyFit, compileFitSelection, selectedFit } from "./fitResults";
 
 it("applies a compatible fit and preserves the active model when a later result fails or uses stale inputs", () => {
   const document = exampleModelDocument("synthetic-cars")!;
@@ -45,4 +45,14 @@ it("a partial refit retires the whole overlapping run while preserving the other
   expect(replaced.dgp).toEqual(active.dgp);
   expect(replaced.data).toEqual(active.data);
   expect(active.scenario.runBindings).toHaveLength(1);
+  const runs = [{ id: next.run.id, modelTitle: document.title, response: next }, { id: response.run.id, modelTitle: document.title, response }];
+  expect(selectedFit(runs, "A", active)?.id).toBe(response.run.id);
+});
+
+
+it("independent fits retain each variable's available observations instead of listwise deleting across selections", () => {
+  const document = documentFromDataFrameV3(parseCsvToDataFrame("A,B\n1,2\n2,\n3,4\n,5"));
+  document.dgp.statisticalModel = statisticalModelFromEquationDgp(document, ["A", "B"]);
+  const parts = compileFitSelection(document, ["A", "B"], "mle");
+  expect(parts.map(p => [p.selection.nodeIds, p.selection.includedRows])).toEqual([[["A"], 3], [["B"], 3]]);
 });

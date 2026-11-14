@@ -122,10 +122,9 @@ import { useOverlapDiagnostic } from "../workbench/results/diagnostics/useOverla
 import { useUnifiedAdjustment } from "../workbench/results/adjustment/useUnifiedAdjustment";
 import { ExampleInsightModal } from "../workbench/examples/ExampleInsightModal";
 import { exampleInsight } from "../workbench/examples/exampleInsights";
-import { GraphInferencePanel } from "../workbench/inference/GraphInferencePanel";
+import { GraphInferenceControls } from "../workbench/inference/GraphInferenceControls";
 import { GraphFitResults, useGraphFitResults } from "../workbench/inference/GraphFitResults";
 import { loadInferenceArtifacts, saveInferenceArtifact } from "../workbench/inference/runStore";
-import type { StoredInferenceResult } from "../workbench/inference/runStore";
 import { DgpInspector } from "../workbench/results/diagnostics/DgpInspector";
 import { DisambiguationMap } from "../workbench/examples/glossary/DisambiguationMap";
 import { displayNodeName } from "../shared/labels";
@@ -304,11 +303,8 @@ export function App() {
   const [paperNetworkOpen, setPaperNetworkOpen] = useState(() => hashMatchesPaperNetwork(window.location.hash));
   const [showExplanation, setShowExplanation] = useState(false);
   const [showDgp, setShowDgp] = useState(false);
-  const [showInference, setShowInference] = useState(false);
   const [inferenceSelectionIds, setInferenceSelectionIds] = useState<string[]>([]);
-  const [inferencePanelNodeIds, setInferencePanelNodeIds] = useState<string[]>([]);
   const [completedFitId, setCompletedFitId] = useState<string>();
-  const [inferenceResult, setInferenceResult] = useState<StoredInferenceResult | undefined>();
   const [inferenceArtifacts, setInferenceArtifacts] = useState<Record<string, InferenceRunArtifact>>({});
   const savedGraphFits = useGraphFitResults(computationalModel);
   const [predictionDiagnosticsOpen, setPredictionDiagnosticsOpen] = useState(false);
@@ -496,17 +492,20 @@ export function App() {
     setCouplingHint
   } = useCanvasEditing(editingDocument, focusedPlan, focusedQuestion, updateFocusedPlan);
 
+  const selectModelNodes = useCallback((ids: string[]) => {
+    setInferenceSelectionIds(ids);
+    setSelection(ids.length ? { kind: "node", id: ids[ids.length - 1]! } : null);
+  }, [setSelection]);
+  useEffect(() => { selectModelNodes([]); }, [authoringDocument.id, selectModelNodes]);
+  const modelSelectionIds = selection?.kind === "edge"
+    ? unionGraph.edges.filter(e => e.id === selection.id).map(e => e.target)
+    : inferenceSelectionIds;
   const openModelPart = (nodeId: string, facet: ModelFacet, part: ModelPart) => {
     setModelFacet(facet);
-    selectNode(nodeId);
+    selectModelNodes([nodeId]);
     setModelFocus(previous => ({ nodeId, part, nonce: (previous?.nonce ?? 0) + 1 }));
   };
-  const fitComparisonNode = (nodeId: string) => {
-    setModelFacet("analyst");
-    setInferencePanelNodeIds([nodeId]);
-    setInferenceResult(undefined);
-    setShowInference(true);
-  };
+  const fitComparisonNode = (nodeId: string) => openModelPart(nodeId, "analyst", "response");
 
   // Shared source descriptors. Observed row sources use local dataset references on the canvas;
   // parametric sources retain their joint cloud. Both keep the underlying model wiring.
@@ -671,16 +670,6 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const openGraphInference = useCallback(() => {
-    setInferenceResult(undefined);
-    let chosen = inferenceSelectionIds;
-    if (selection?.kind === "edge") {
-      const target = authoringDocument.graph.edges.find(edge => edge.id === selection.id)?.target;
-      chosen = target ? [target] : [];
-    }
-    setInferencePanelNodeIds(chosen);
-    setShowInference(true);
-  }, [authoringDocument, inferenceSelectionIds, selection]);
   const {
     setStatisticalModel,
     addStatisticalFactor,
@@ -782,12 +771,18 @@ export function App() {
         <ModuleFrame
           tone="edit"
           label="Edit"
-          title={selectedNode ? "Node editor" : selectedEdge ? "Connection editor" : "DAG editor"}
-          detail={selectedNode ? nodeDisplayName(selectedNode) : selectedEdge ? `${displayNodeName(selectedEdge.source)} → ${displayNodeName(selectedEdge.target)}` : "Select a node or arrow"}
+          title="Model" detail=""
         >
 
           <ModelComparisonEditor document={authoringDocument} facet={modelFacet} onFacet={setModelFacet}
-            selection={selection} onCommit={commitAuthoring} onFit={fitComparisonNode} focus={modelFocus} extras={<SelectionEditor
+            selection={selection} selectedNodeIds={modelSelectionIds} onCommit={commitAuthoring} focus={modelFocus}
+            results={savedGraphFits} onUndo={undo} onOpenData={openDataset}
+            fitControls={<GraphInferenceControls document={authoringDocument} selectedNodeIds={modelSelectionIds}
+              onEditNode={nodeId => {
+                if (!modelSelectionIds.includes(nodeId)) selectModelNodes([nodeId]);
+                setModelFocus(previous => ({ nodeId, part: "response", nonce: (previous?.nonce ?? 0) + 1 }));
+              }}
+              onCommit={commitAuthoring} onComplete={result => setCompletedFitId(result.id)} />} extras={<SelectionEditor
             node={selectedNode}
             edge={selectedEdge}
             simulation={simulation}
@@ -882,7 +877,8 @@ export function App() {
         showNoiseNodes={showNoiseNodes}
         pending={resultsPending}
         onSelect={setSelection}
-        onMultiSelectionChange={setInferenceSelectionIds}
+        selectedNodeIds={modelSelectionIds}
+        onMultiSelectionChange={selectModelNodes}
         onAddNode={addNodeAt}
         onMoveNode={moveNode}
         onNodeClick={(id) => tool === "edge" ? createOrSelectEdge(id) : tool === "couple" ? createOrSelectCoupling(id) : selectNode(id)}
@@ -918,7 +914,7 @@ export function App() {
 
   const renderAnalysisModels = () => <AnalysisModelsControls document={authoringDocument} plan={focusedPlan} onChange={updateFocusedPlan}
     onOpen={id => openModelPart(id, "analyst", "response")}
-    onFit={ids => { setModelFacet("analyst"); setInferencePanelNodeIds(ids); setInferenceResult(undefined); setShowInference(true); }} />;
+    onFit={ids => { setModelFacet("analyst"); selectModelNodes(ids); }} />;
 
   const renderProResultsContent = () => (
       <div className="question-space-output-shell">
@@ -1028,9 +1024,8 @@ export function App() {
   );
 
   const renderGraphFitDetails = () => <GraphFitResults document={authoringDocument} results={savedGraphFits}
-    selectedNodeId={selectedEdge?.target ?? selectedNode?.id}
-    focusRunId={completedFitId} onCommit={commitAuthoring}
-    onOpenFit={(nodeIds, result) => { setInferencePanelNodeIds(nodeIds); setInferenceResult(result); setShowInference(true); }} />;
+    selectedNodeId={modelSelectionIds.length === 1 ? modelSelectionIds[0] : undefined} selectedNodeIds={modelSelectionIds}
+    focusRunId={completedFitId} />;
 
   const canvasCausalResults = authoringDocument.referenceDgp && unifiedAdjustment;
   const renderCanvasCausalResults = () => unifiedAdjustment && <>
@@ -1104,7 +1099,6 @@ export function App() {
             {!presentationActive && <IconButton label="New" onClick={createNewDocument}><FilePlus2 size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Import data (CSV → nodes)" onClick={() => setShowImport(true)}><FileUp size={18} /></IconButton>}
             {!presentationActive && <IconButton label="Distribution sources" pressed={showDistributionSources} onClick={() => setShowDistributionSources(true)}><FlaskConical size={18} /></IconButton>}
-            {!presentationActive && <button type="button" className="fit-model-button" disabled={!hasRecordedData} title="Fit the analyst model to recorded observations" onClick={openGraphInference}><FlaskConical size={16} /> Fit model…</button>}
             {!presentationActive && <IconButton label="Take the tour" pressed={tutorialStep !== null} onClick={() => setTutorialStep((step) => (step === null ? 0 : null))}><GraduationCap size={18} /></IconButton>}
             <ExampleMenu activeExampleId={activeExampleId} workspaceModified={workspaceModified} onSelect={loadExample} onSelectDataset={(id) => importDataDocument(builtInDatasetDocument(id))} onOpenGlossary={() => setShowGlossary(true)} />
             <IconButton label="Explain this example" pressed={showExplanation} onClick={() => setShowExplanation((open) => { if (!open) trackInfoOverlayOpened("explanation"); return !open; })}><Info size={18} /></IconButton>
@@ -1172,21 +1166,6 @@ export function App() {
         <ExampleInsightModal insight={activeInsight} onClose={() => setShowInsight(false)} />
       )}
       {showDistributionSources && <DistributionSourcePanel document={authoringDocument} selectedNodeIds={inferenceSelectionIds} onCommit={commitAuthoring} onClose={() => setShowDistributionSources(false)} onImport={() => { setShowDistributionSources(false); setShowImport(true); }} />}
-      {showInference && (
-        <GraphInferencePanel
-          document={authoringDocument}
-          selectedNodeIds={inferencePanelNodeIds}
-          initialResult={inferenceResult}
-          onCommit={commitAuthoring}
-          onComplete={result => {
-            setShowInference(false);
-            setCompletedFitId(result.id);
-            const outcomes = result.response.run.selection?.nodeIds ?? [];
-            if (!outcomes.includes(selectedEdge?.target ?? selectedNode?.id ?? "") && outcomes[0]) selectNode(outcomes[0]);
-          }}
-          onClose={() => setShowInference(false)}
-        />
-      )}
       {showGlossary && (
         <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Glossary" onClick={() => setShowGlossary(false)}>
           <div className="explanation-modal disambiguation-map-modal" onClick={(event) => event.stopPropagation()}>

@@ -17,8 +17,8 @@ export function AnalysisModelsControls(props: {
     </header>
     {canvas ? <>
       <div className="analysis-model-actions">{ids.map(id => <button key={id} type="button" onClick={() => props.onOpen(id)}><NodeText>{id}</NodeText> model</button>)}
-        <button type="button" disabled={!ready} onClick={() => props.onFit(ids)}>Fit analysis models</button></div>
-      <small>{ready ? "Fixed or fitted canvas parameters · edits require refitting · no clipping" : "Specify the treatment and outcome models on their nodes, then fit them here."}</small>
+        <button type="button" disabled={!ready} onClick={() => props.onFit(ids)}>Edit analysis models</button></div>
+      <small>{ready ? "Fixed or fitted canvas parameters · edits require refitting · no clipping" : "Specify and fit the selected models in the editor."}</small>
     </> : <small>Outcome specification in the method details; treatment probabilities from joint covariate bins. These settings are separate from the canvas models. Smoothing is explicit; clipping is off.</small>}
     <label className="analysis-ipw-normalization">IPW normalization <select aria-label="IPW normalization" value={plan.ipwNormalization ?? "hajek"} onChange={event => props.onChange({ ...plan, ipwNormalization: event.target.value as "hajek" | "horvitz_thompson" })}>
       <option value="hajek">Hájek · divide by arm weight</option><option value="horvitz_thompson">Horvitz–Thompson · divide by population weight</option>
