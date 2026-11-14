@@ -103,8 +103,15 @@ test("selection-driven model editing, joint fit, marginal replacement, and undo"
 
 test("generator edits and selected generation keep analyst choices and old data", async ({ page }) => {
   await page.goto("/examples/two-thermometers-comparison");
-  await page.locator('.react-flow__node[data-id="thermometer_B"]').click();
   const editor = page.getByRole("complementary", { name: "Editor", exact: true });
+  for (const [i, id] of ["temperature", "thermometer_A", "thermometer_B"].entries()) {
+    await page.locator(`.react-flow__node[data-id="${id}"]`).click({ modifiers: i ? ["Shift"] : [] });
+  }
+  await editor.getByRole("button", { name: "Fit selection", exact: true }).click();
+  const results = page.getByRole("region", { name: "Model fit results" });
+  await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(4);
+  await expect(results.getByText("Inferred values · 160 rows", { exact: true })).toBeVisible();
+  await page.locator('.react-flow__node[data-id="thermometer_B"]').click();
   await editor.getByRole("button", { name: "Generator", exact: true }).click();
   const sd = editor.locator('[data-parameter-id="sem:thermometer_B:sd"]');
   await sd.locator("summary").click();

@@ -782,7 +782,7 @@ export function App() {
                 if (!modelSelectionIds.includes(nodeId)) selectModelNodes([nodeId]);
                 setModelFocus(previous => ({ nodeId, part: "response", nonce: (previous?.nonce ?? 0) + 1 }));
               }}
-              onCommit={commitAuthoring} onComplete={result => setCompletedFitId(result.id)} />} extras={<SelectionEditor
+              onCommit={commitAuthoring} onComplete={result => { setCompletedFitId(result.id); setFitDetailsOpen(true); }} />} extras={<SelectionEditor
             node={selectedNode}
             edge={selectedEdge}
             simulation={simulation}
