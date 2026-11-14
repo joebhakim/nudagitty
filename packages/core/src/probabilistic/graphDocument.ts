@@ -339,24 +339,44 @@ export function compileGraphInference(
   const includedFactors = new Map<string, StatisticalFactorIntent>();
   const requiredNodes = new Set<string>();
 
-  const include = (nodeId: string, explicitlySelected: boolean) => {
+  const include = (nodeId: string) => {
     const factor = factorByNode.get(nodeId);
-    if (!factor) throw new Error(`Variable ${nodeId} has no probability factor to fit.`);
+    if (!factor) throw new Error(`${nodeId}: distribution missing.`);
     const unspecified = unspecifiedFactorParents(document, factor);
     if (unspecified.length) throw new Error(`${nodeId}: specify contributions for ${unspecified.join(", ")} or remove their arrows before fitting.`);
-    if (explicitlySelected && !attachments.has(nodeId)) {
-      throw new Error(`Selected variable ${nodeId} has no observed column; select an observed descendant whose likelihood identifies it.`);
-    }
     if (includedFactors.has(factor.id)) return;
     includedFactors.set(factor.id, factor);
     requiredNodes.add(nodeId);
     for (const parentId of factorVariableIds(factor)) {
       requiredNodes.add(parentId);
-      if (!attachments.has(parentId)) include(parentId, false);
+      if (!attachments.has(parentId)) include(parentId);
     }
   };
-  for (const nodeId of selected) include(nodeId, true);
-  if (includedFactors.size === 0) throw new Error("Select at least one modeled variable before fitting.");
+  for (const nodeId of selected) include(nodeId);
+  if (includedFactors.size === 0) throw new Error("Select variables to fit.");
+  const allParameters = document.dgp.statisticalModel?.parameters ?? [];
+  for (const factor of includedFactors.values()) {
+    if (selected.has(factor.nodeId) || attachments.has(factor.nodeId)) continue;
+    const dependencies = parameterClosure(allParameters, factorParameterIds(factor));
+    if (dependencies.some(parameter => parameter.fixed === undefined)) {
+      throw new Error(`${factor.nodeId}: select this latent variable to estimate its parameters.`);
+    }
+  }
+  const observedTargets = [...selected].filter(id => attachments.has(id));
+  if (!observedTargets.length) throw new Error("Select observed variables to fit alongside the latent variables.");
+  // Every selected latent must contribute to a selected observation. Otherwise its
+  // population parameters have no likelihood, even if another selected node has data.
+  const ancestors = new Set<string>();
+  const visit = (id: string) => {
+    if (ancestors.has(id)) return;
+    ancestors.add(id);
+    const factor = factorByNode.get(id);
+    if (factor) for (const parent of factorVariableIds(factor)) visit(parent);
+  };
+  observedTargets.forEach(visit);
+  for (const id of selected) if (!attachments.has(id) && !ancestors.has(id)) {
+    throw new Error(`${id}: select an observed descendant to fit this latent model.`);
+  }
 
   const datasetIds = new Set<string>();
   for (const nodeId of requiredNodes) {
@@ -491,12 +511,10 @@ export function bindInferenceRun(
   // Explicit activation replaces a previous fit of the same model. Keep joint
   // bindings indivisible so a partial refit cannot orphan other fitted factors
   // or mix parameter vectors from independently sampled posterior runs.
-  const partial = overlaps.find((binding) =>
-    !binding.factorIds.every((id) => selection.factorIds.includes(id)) ||
-    !binding.parameterIds.every((id) => selection.parameterIds.includes(id)));
-  if (partial) {
-    return { ok: false, document: input, conflict: "The active fit also supplies other factors or parameters. Select all variables from that fit before replacing it." };
-  }
+  const shared = Object.values(factorMap(input)).find(factor => !selection.factorIds.includes(factor.id) &&
+    [...factorParameterIds(factor)].some(id => selection.parameterIds.includes(id) &&
+      input.dgp.statisticalModel?.parameters.find(parameter => parameter.id === id)?.fixed === undefined));
+  if (shared) return { ok: false, document: input, conflict: `Select ${shared.nodeId} too: its model shares estimated parameters.` };
   const document = structuredClone(input);
   const binding: ScenarioRunBinding = {
     id: `binding:${run.id}`,
@@ -511,6 +529,15 @@ export function bindInferenceRun(
   document.scenario.runBindings = [...existing.filter((candidate) => !overlaps.includes(candidate) && candidate.runId !== run.id), binding];
   document.scenario.valueSources ??= {};
   const factors = factorMap(document);
+  // Retire each overlapping run in full, including members outside this refit.
+  // Their specifications survive, but their old parameter vector is no longer active.
+  const retired = new Set(overlaps.flatMap(previous => previous.factorIds));
+  for (const [nodeId, source] of Object.entries(document.scenario.valueSources)) {
+    if (source.kind !== "fitted_model" || !retired.has(source.factorId)) continue;
+    const attachment = document.data.attachments.find(item => item.nodeId === nodeId);
+    document.scenario.valueSources[nodeId] = attachment
+      ? { kind: "preserve_rows", attachmentId: attachment.id } : { kind: "unassigned" };
+  }
   for (const factorId of selection.factorIds) {
     const factor = factors[factorId];
     if (factor) document.scenario.valueSources[factor.nodeId] = { kind: "fitted_model", factorId };

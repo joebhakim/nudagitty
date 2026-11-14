@@ -15,10 +15,22 @@ function setup(original = thermometersDocument()) {
     model: Object.keys(original.dgp.statisticalModel!.factors).length ? original.dgp.statisticalModel! : calibratedMeasurementModel(original) });
   if (!result.ok) throw new Error(result.conflict.message);
   const document = result.document;
-  return { original, document, ...compileGraphInference(document, ["thermometer_A", "thermometer_B"]) };
+  return { original, document, ...compileGraphInference(document, ["temperature", "thermometer_A", "thermometer_B"]) };
 }
 
 describe("calibrated Gaussian measurement model", () => {
+  it("keeps latent fitting scope explicit and refuses disconnected or data-free selections", () => {
+    const { document } = setup();
+    expect(() => compileGraphInference(document, [])).toThrow("Select variables");
+    expect(() => compileGraphInference(document, ["thermometer_A"])).toThrow("select this latent");
+    expect(() => compileGraphInference(document, ["temperature"])).toThrow("Select observed variables");
+    const paired = compileGraphInference(document, ["temperature", "thermometer_A", "thermometer_B"]);
+    expect(paired.selection.nodeIds).toEqual(["temperature", "thermometer_A", "thermometer_B"]);
+    const fixed = structuredClone(document);
+    fixed.dgp.statisticalModel!.parameters.forEach(p => { if (p.id.startsWith("sem:temperature:")) p.fixed = p.initial; });
+    expect(compileGraphInference(fixed, ["thermometer_A"]).selection.nodeIds).toEqual(["thermometer_A"]);
+  });
+
   it("keeps comparison observations identical and generator truth separate from the unfitted analyst model", () => {
     const document = thermometersComparisonDocument();
     expect(Object.values(document.data.datasets).map(d => d.data)).toEqual(Object.values(thermometersDocument().data.datasets).map(d => d.data));
@@ -50,7 +62,7 @@ describe("calibrated Gaussian measurement model", () => {
     expect(measurementModelCandidate(added.document)?.rows).toHaveLength(159);
     const specified = applyDgpCommand(added.document, { kind: "set_statistical_model", model: calibratedMeasurementModel(added.document) });
     if (!specified.ok) throw new Error(specified.conflict.message);
-    const compiled = compileGraphInference(specified.document, ["reading_one", "reading_two"]);
+    const compiled = compileGraphInference(specified.document, ["shared", "reading_one", "reading_two"]);
     expect(compiled.selection.excludedRows).toBe(1);
     expect(gaussianMeasurementLikelihood(compiled.model, compiled.data)).not.toBeNull();
     expect(Object.values(compiled.data)[0]!.rows[2]).toEqual(table.rows[3]);
@@ -63,14 +75,14 @@ describe("calibrated Gaussian measurement model", () => {
     if (!partial.ok) throw new Error(partial.conflict.message);
     const before = structuredClone(partial.document);
     expect(measurementModelCandidate(before)!.unmodeled.map(n => n.id).sort()).toEqual(["temperature", "thermometer_B"]);
-    expect(() => compileGraphInference(before, ["thermometer_A", "thermometer_B"])).toThrow("Variable temperature has no probability factor");
+    expect(() => compileGraphInference(before, ["temperature", "thermometer_A", "thermometer_B"])).toThrow("temperature: distribution missing");
     expect(() => calibratedMeasurementModel(before)).toThrow("Probability laws already exist");
     const model = calibratedMeasurementModel(before, { replaceExisting: true });
     expect(before).toEqual(partial.document);
     const specified = applyDgpCommand(before, { kind: "set_statistical_model", model });
     if (!specified.ok) throw new Error(specified.conflict.message);
     expect(measurementModelCandidate(specified.document)!.unmodeled).toEqual([]);
-    const compiled = compileGraphInference(specified.document, ["thermometer_A", "thermometer_B"]);
+    const compiled = compileGraphInference(specified.document, ["temperature", "thermometer_A", "thermometer_B"]);
     expect(gaussianMeasurementLikelihood(compiled.model, compiled.data)).not.toBeNull();
     expect(compiled.model.parameters.filter(p => p.fixed === undefined)).toHaveLength(4);
     expect(specified.document.data).toEqual(before.data);
@@ -110,7 +122,7 @@ describe("calibrated Gaussian measurement model", () => {
     expect(document.scenario.valueSources).toEqual(original.scenario.valueSources);
     expect(model.parameters.filter(p => p.fixed === undefined)).toHaveLength(4);
     const response = runInference({ model, data, selection, compatibilitySignature, plan: {
-      id: "measurement-test", method: "mle", seed: 12, predictive: { variableIds: selection.nodeIds, draws: 10 }
+      id: "measurement-test", method: "mle", seed: 12, predictive: { variableIds: model.variables.filter(v => v.role === "observed").map(v => v.id), draws: 10 }
     } });
     expect(response.run.diagnostics.converged).toBe(true);
     // Independent SciPy multivariate_normal.logpdf + BFGS reference, same paired rows.

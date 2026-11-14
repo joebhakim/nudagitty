@@ -196,7 +196,7 @@ describe("graph-native probability factors", () => {
       factorIds: ["factor:X"], nodeIds: ["X"], parameterIds, attachmentIds: [], includedRows: 0, excludedRows: 0
     }, signature, "partial");
     expect(partial.ok).toBe(false);
-    expect(partial.conflict).toContain("Select all variables");
+    expect(partial.conflict).toContain("shares estimated parameters");
     expect(partial.document).toBe(bound.document);
   });
 

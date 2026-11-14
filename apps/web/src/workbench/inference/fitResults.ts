@@ -40,7 +40,11 @@ export function selectedFit(results: StoredInferenceResult[], nodeId?: string): 
 export function inspectFit(document: ModelDocument, run: InferenceRun) {
   try {
     if (!run.selection) return { current: false, model: undefined };
-    const compilation = compileGraphInference(document, run.selection.nodeIds);
+    const nodeIds = [...new Set([...run.selection.nodeIds, ...run.selection.factorIds.flatMap(id => {
+      const factor = document.dgp.statisticalModel?.factors[id];
+      return factor ? [factor.nodeId] : [];
+    })])];
+    const compilation = compileGraphInference(document, nodeIds);
     const compiled = compileProbabilisticModel(compilation.model, compilation.data);
     const current = run.compatibilitySignature === compilation.compatibilitySignature && run.dataFingerprint === compiled.dataFingerprint;
     return { current, model: current ? fitResultModel(document, compilation.model) : undefined };

@@ -57,7 +57,7 @@ export function GraphInferencePanel(props: {
       id: `${props.document.id}:${method}:${Date.now()}`, method, seed,
       optimization: { starts: 3, maxIterations: 3_000 },
       sampling: { chains: 4, warmup: 500, draws: 1_000, stepScale: 0.3 },
-      predictive: { variableIds: compilation.value.selection.nodeIds, draws: 50 },
+      predictive: { variableIds: compilation.value.model.variables.filter(variable => variable.role === "observed").map(variable => variable.id), draws: 50 },
       latentRetention: "summaries"
     };
     const request: InferenceRequest = {

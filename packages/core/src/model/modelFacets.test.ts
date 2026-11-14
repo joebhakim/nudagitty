@@ -53,7 +53,7 @@ describe("observations and independent model membership", () => {
 
   it("copies fitted values into a generator independently of its training table", () => {
     const document = thermometersComparisonDocument();
-    const request = compileGraphInference(document, ["thermometer_A", "thermometer_B"]);
+    const request = compileGraphInference(document, ["temperature", "thermometer_A", "thermometer_B"]);
     const { run } = runInference({ ...request, plan: { id: "generator-copy", method: "mle", seed: 1 } });
     const bound = bindInferenceRun(document, run, request.selection, request.compatibilitySignature, "artifact:generator-copy");
     if (!bound.ok) throw new Error(bound.conflict ?? "Could not bind the fit.");
@@ -73,7 +73,7 @@ describe("observations and independent model membership", () => {
     expect(sampled.data.datasets[oldId]).toEqual(original.data.datasets[oldId]);
     expect(sampled.data.datasets[newId]!.generatedFrom?.signature).toBe(referenceDgpSignature(original.referenceDgp!));
     expect(sampled.data.datasets[newId]!.generatedFrom?.generator.dgp).toEqual(original.referenceDgp!.dgp);
-    expect(compileGraphInference(sampled, ["thermometer_A", "thermometer_B"]).selection.includedRows).toBe(37);
+    expect(compileGraphInference(sampled, ["temperature", "thermometer_A", "thermometer_B"]).selection.includedRows).toBe(37);
     expect(observedAnalysisSample(sampled, ["thermometer_A", "thermometer_B"])!.conditioning.totalSamples).toBe(37);
     const edited = structuredClone(sampled);
     edited.referenceDgp!.dgp.statisticalModel!.parameters[0]!.fixed = 999;
@@ -81,11 +81,11 @@ describe("observations and independent model membership", () => {
     const restored = hydrateModelDocument(JSON.parse(JSON.stringify(edited)))!.document;
     expect(recordedGeneratorDocument(restored, "thermometer_A")!.dgp).toEqual(original.referenceDgp!.dgp);
     const selected = useObservationDataset(sampled, oldId);
-    expect(compileGraphInference(selected, ["thermometer_A", "thermometer_B"]).selection.includedRows).toBe(160);
+    expect(compileGraphInference(selected, ["temperature", "thermometer_A", "thermometer_B"]).selection.includedRows).toBe(160);
     expect(observedAnalysisSample(selected, ["thermometer_A", "thermometer_B"])!.nodeStates.thermometer_A!.empirical.samples)
       .toEqual(original.data.datasets[oldId]!.data!.rows.map(row => row[0]));
     const noData = structuredClone(original);
     noData.data = { attachments: [], datasets: {}, derivations: [] };
-    expect(() => compileGraphInference(noData, ["thermometer_A", "thermometer_B"])).toThrow();
+    expect(() => compileGraphInference(noData, ["temperature", "thermometer_A", "thermometer_B"])).toThrow();
   });
 });
