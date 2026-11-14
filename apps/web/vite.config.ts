@@ -34,7 +34,8 @@ export default defineConfig({
         modeling: resolve(root, "modeling.html"),
         "setup-summary": resolve(root, "setup-summary.html"),
         // Prototype-only: side-by-side design variants for editor chrome (see src/pages/uilab/).
-        "ui-lab": resolve(root, "ui-lab.html")
+        "ui-lab": resolve(root, "ui-lab.html"),
+        "fit-designer": resolve(root, "fit-designer.html")
       }
     }
   },

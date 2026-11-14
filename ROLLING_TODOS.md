@@ -7,6 +7,13 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Fit designer study — 2026-11-14.** `/fit-designer.html` compares an expandable formula,
+formula inspector and model worksheet. Each has independent editable specifications for a marginal
+reading, a latent measurement and 26-input IHDP; terms, parameter choices, nested latent laws and
+batch edits are interactive. Fit previews a request only. Review the candidates before integrating
+one into the workbench. Checked add/remove inputs, forms, centering, batch changes, nested parameters,
+340/420px cards and mobile overflow; typecheck and isolated build pass. No inference behavior changed.
+
 **Selection-driven model editing — 2026-11-14.**
 
 - Follow-up dogfood: **Use marginal model** fits a connected observation without deleting its
