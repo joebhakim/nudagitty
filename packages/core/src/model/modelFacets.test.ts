@@ -9,6 +9,7 @@ import { generateReferenceSample, referenceGenerationScope, referenceGenerationI
 import { bindInferenceRun, compileGraphInference } from "../probabilistic/graphDocument";
 import { runInference } from "../probabilistic/inference";
 import { observedAnalysisSample } from "../analysis/observedSample";
+import { setStatisticalFactorMarginal } from "./statisticalModel";
 
 describe("observations and independent model membership", () => {
   it("records only selected outputs, simulates their ancestors, and leaves unrelated specifications intact", () => {
@@ -28,6 +29,14 @@ describe("observations and independent model membership", () => {
     expect(sampled.dgp).toEqual(original.dgp);
     expect(sampled.referenceDgp!.dgp).toEqual(original.referenceDgp!.dgp);
     expect(original).toEqual(before);
+    const marginal = applyModelFacetCommand(original, "dgp", { kind: "set_statistical_model",
+      model: setStatisticalFactorMarginal(original.referenceDgp!.dgp.statisticalModel!, "thermometer_B", true) });
+    if (!marginal.ok) throw new Error(marginal.conflict.message);
+    expect(referenceGenerationScope(marginal.document, ["thermometer_B"]).requiredIds).toEqual(["thermometer_B"]);
+    expect(generateReferenceSample(marginal.document, 17, 9, ["thermometer_B"]).rows).toHaveLength(17);
+    expect(marginal.document.dgp).toEqual(original.dgp);
+    expect(marginal.document.data).toEqual(original.data);
+    expect(marginal.document.referenceDgp!.graph).toEqual(original.referenceDgp!.graph);
   });
 
   it("imports only observations; an analyst latent and a supplied generator are independent", () => {

@@ -375,7 +375,7 @@ export function compileGraphInference(
   };
   observedTargets.forEach(visit);
   for (const id of selected) if (!attachments.has(id) && !ancestors.has(id)) {
-    throw new Error(`${id}: select an observed descendant to fit this latent model.`);
+    throw new Error(`${id}: no selected observation model uses this latent variable.`);
   }
 
   const datasetIds = new Set<string>();

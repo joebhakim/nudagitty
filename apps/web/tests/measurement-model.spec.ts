@@ -43,10 +43,23 @@ test("selection-driven model editing, joint fit, marginal replacement, and undo"
   const before = await snapshot();
   await expect(editor.getByRole("button", { name: "Fit thermometer A", exact: true })).toBeDisabled();
   await expect(editor.locator(".fit-issue")).toContainText("temperature");
-  for (const id of ["temperature", "thermometer_B"]) {
-    await clickNode(id);
-    await editor.getByLabel(`${id} distribution`, { exact: true }).selectOption("normal");
-  }
+  await editor.getByRole("button", { name: "Use marginal model", exact: true }).click();
+  await expect(editor.getByLabel("thermometer_A model equation")).toContainText("mean = μ; SD = σ");
+  await editor.getByRole("button", { name: "Fit thermometer A", exact: true }).click();
+  const results = page.getByRole("region", { name: "Model fit results" });
+  await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(2);
+  expect((await snapshot()).graph).toEqual(before.graph);
+  expect((await snapshot()).data).toEqual(before.data);
+  await page.reload();
+  await clickNode("thermometer_A");
+  await expect(editor.getByRole("button", { name: "Use parents", exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Use parents", exact: true }).click();
+  await expect(editor.getByRole("button", { name: "Fit thermometer A", exact: true })).toBeDisabled();
+  await editor.getByRole("button", { name: "Add to selection", exact: true }).click();
+  await expect(editor.getByLabel("Selected variables").locator("code")).toHaveText(["thermometer A", "room temperature"]);
+  await editor.getByLabel("temperature distribution", { exact: true }).selectOption("normal");
+  await clickNode("thermometer_B");
+  await editor.getByLabel("thermometer_B distribution", { exact: true }).selectOption("normal");
   for (const id of ["thermometer_A", "thermometer_B"]) {
     await clickNode(id);
     await editor.locator(`[data-parameter-id="sem:${id}:intercept"] > summary select`).selectOption("fixed");
@@ -64,7 +77,6 @@ test("selection-driven model editing, joint fit, marginal replacement, and undo"
   await expect(editor.getByRole("button", { name: "Fit selection", exact: true })).toBeEnabled();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await editor.getByRole("button", { name: "Fit selection", exact: true }).click();
-  const results = page.getByRole("region", { name: "Model fit results" });
   await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(4);
   const estimate = async (name: string) => Number(await results.locator(".fit-estimates tr").filter({ has: page.getByRole("cell", { name, exact: true }) }).locator("td").nth(1).innerText());
   expect(await estimate("room temperature · Mean")).toBeCloseTo(19.7743, 3);
@@ -81,17 +93,19 @@ test("selection-driven model editing, joint fit, marginal replacement, and undo"
   await clickNode("thermometer_A");
   expect((await snapshot()).dgp).toEqual(joint.dgp);
   await expect(editor.getByRole("button", { name: "Fit thermometer A", exact: true })).toBeDisabled();
-  await editor.getByRole("button", { name: "Remove temperature contribution" }).click();
+  await editor.getByRole("button", { name: "Use marginal model", exact: true }).click();
   await expect(results.getByText("Needs refit", { exact: false }).first()).toBeVisible();
   await expect(results.locator(".measurement-latent-estimates")).toHaveCount(0);
   const changed = await snapshot();
+  expect(changed.graph).toEqual(joint.graph);
+  expect(changed.dgp.statisticalModel.relations).toEqual(joint.dgp.statisticalModel.relations);
   expect(changed.dgp.statisticalModel.factors["factor:thermometer_B"]).toEqual(joint.dgp.statisticalModel.factors["factor:thermometer_B"]);
   expect(changed.scenario.runBindings).toHaveLength(0);
   await editor.locator(`[data-parameter-id="sem:thermometer_A:intercept"] > summary select`).selectOption("estimate");
   await editor.getByRole("button", { name: "Fit thermometer A", exact: true }).click();
   await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(2);
   expect((await snapshot()).data).toEqual(before.data);
-  // Undo the marginal fit, intercept edit, and edge removal.
+  // Undo the marginal fit, intercept edit, and conditioning change.
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   expect((await snapshot()).dgp).toEqual(joint.dgp);
   expect((await snapshot()).scenario.runBindings).toEqual(joint.scenario.runBindings);
@@ -157,6 +171,17 @@ test("imported marginals and observed-parent fits use the same editor and preser
   const conditional = await snapshot();
   expect(conditional.scenario.runBindings[0]).toEqual(fittedA.scenario.runBindings[0]);
   expect(conditional.data).toEqual(fittedA.data);
+  await editor.getByRole("button", { name: "Use marginal model", exact: true }).click();
+  await editor.getByRole("button", { name: "Fit thermometer B", exact: true }).click();
+  await expect.poll(async () => (await snapshot()).scenario.runBindings.length).toBe(2);
+  const marginal = await snapshot();
+  expect(marginal.graph).toEqual(conditional.graph);
+  expect(marginal.scenario.runBindings[0]).toEqual(fittedA.scenario.runBindings[0]);
+  await editor.getByRole("button", { name: "Use parents", exact: true }).click();
+  await editor.getByRole("button", { name: "Fit thermometer B", exact: true }).click();
+  await expect.poll(async () => (await snapshot()).scenario.runBindings.length).toBe(2);
+  expect((await snapshot()).dgp).toEqual(conditional.dgp);
+  expect((await snapshot()).scenario.runBindings[1].point).toEqual(conditional.scenario.runBindings[1].point);
   await a.click();
   await b.click({ modifiers: ["Shift"] });
   await expect(editor.locator(".graph-inference-controls")).toContainText("2 separate fits");

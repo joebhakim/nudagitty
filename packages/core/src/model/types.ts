@@ -95,6 +95,8 @@ export interface StatisticalFactorIntent {
   description?: string;
   /** Contributions involving several parents, evaluated once at their common target. */
   jointTerms?: StatisticalJointTermIntent[];
+  /** Fit/use a marginal law while retaining the authored arrows and parent contributions. */
+  omitParents?: boolean;
 }
 
 export interface StatisticalJointTermIntent {

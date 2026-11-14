@@ -779,7 +779,7 @@ export function App() {
             results={savedGraphFits} onUndo={undo} onOpenData={openDataset}
             fitControls={<GraphInferenceControls document={authoringDocument} selectedNodeIds={modelSelectionIds} results={savedGraphFits}
               onEditNode={nodeId => {
-                if (!modelSelectionIds.includes(nodeId)) selectModelNodes([nodeId]);
+                if (!modelSelectionIds.includes(nodeId)) selectModelNodes([...modelSelectionIds, nodeId]);
                 setModelFocus(previous => ({ nodeId, part: "response", nonce: (previous?.nonce ?? 0) + 1 }));
               }}
               onCommit={commitAuthoring} onComplete={result => { setCompletedFitId(result.id); setFitDetailsOpen(true); }} />} extras={<SelectionEditor

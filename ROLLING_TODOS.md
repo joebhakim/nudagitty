@@ -9,6 +9,10 @@ completed plans and the old diary remain recoverable in Git.
 
 **Selection-driven model editing — 2026-11-14.**
 
+- Follow-up dogfood: **Use marginal model** fits a connected observation without deleting its
+  arrows or saved parent terms; **Use parents** restores them. Parameter settings remain explicit.
+  Canvas equations, labels, densities and generator sampling respect the current conditioning.
+  The missing-distribution shortcut now says **Add to selection** and retains existing selections.
 - Canvas selection determines fit/edit scope, including explicitly selected latents. Observed
   parents remain inputs; missing latent parameters require selection. No implicit select-all.
 - One compact editor for nodes, edges and multiselect; direct Fit, collapsed settings, compact

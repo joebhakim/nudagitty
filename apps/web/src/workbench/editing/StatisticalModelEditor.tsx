@@ -21,6 +21,7 @@ import {
   updateStatisticalParameter,
   updateStatisticalRelation,
   setStatisticalJointTerm,
+  setStatisticalFactorMarginal,
   removeStatisticalRelation,
   materializeStatisticalModel,
   suppliedModelParameters,
@@ -327,8 +328,11 @@ export function StatisticalEquationEditor(props: {
   };
   const jointLabel = (term: typeof jointTerms[number]) => term.form === "sine_product"
     ? `sin(π·${term.sourceNodeIds.map(label).join("·")})` : term.sourceNodeIds.map(label).join("·");
-  const fullPredictor = [interceptSymbol, ...relations.map(term), ...jointTerms.map(t => `${beta(t.coefficientParameterId)}·${jointLabel(t)}`)].join(" + ");
-  const predictor = relations.length > 3 ? `${interceptSymbol} + parent contributions` : fullPredictor;
+  const activeRelations = factor.omitParents ? [] : relations;
+  const activeJointTerms = factor.omitParents ? [] : jointTerms;
+  const ParentContainer = factor.omitParents ? "details" : "div";
+  const fullPredictor = [interceptSymbol, ...activeRelations.map(term), ...activeJointTerms.map(t => `${beta(t.coefficientParameterId)}·${jointLabel(t)}`)].join(" + ");
+  const predictor = activeRelations.length > 3 ? `${interceptSymbol} + parent contributions` : fullPredictor;
   const equation = probabilities ? `p = [${categories!.map(category => `P(${category})`).join(", ")}]; Σp = 1`
     : form?.kind === "normal_mixture" ? "w Normal(μ₁, σ₁) + (1 − w) Normal(μ₂, σ₂)"
     : form?.kind !== "linear_response" ? "Custom expression"
@@ -346,9 +350,19 @@ export function StatisticalEquationEditor(props: {
     <div className="shared-model-equation" data-model-part="response" aria-label={`${factor.nodeId} model equation`}>
       <div className="shared-model-family"><span>{label(factor.nodeId)} ~</span>{props.familyControl ?? <span>{form?.kind === "normal_mixture" ? FAMILY_LABELS.normal_mixture : form ? FAMILY_LABELS[form.family] : factor.distribution.family}</span>}</div>
       <code>{equation}</code>
-      {relations.length > 3 && <details className="full-model-equation"><summary>Full predictor</summary><code>{fullPredictor}</code></details>}
+      {activeRelations.length > 3 && <details className="full-model-equation"><summary>Full predictor</summary><code>{fullPredictor}</code></details>}
+      {form && (conditional || factor.omitParents || Boolean(props.parentIds?.length)) && <div className="model-conditioning">
+        <span>{factor.omitParents ? "Marginal · parents not used" : "Conditional on parents"}</span>
+        <button type="button" disabled={factor.omitParents && form.kind === "normal_mixture"}
+          title={factor.omitParents && form.kind === "normal_mixture" ? "Choose a response family that supports parents first." : undefined}
+          onClick={() => props.onChange(setStatisticalFactorMarginal(model, factor.nodeId, !factor.omitParents))}>
+          {factor.omitParents ? "Use parents" : "Use marginal model"}
+        </button>
+      </div>}
     </div>
     {form?.kind === "linear_response" && parameterRow(form.interceptParameterId, interceptName)}
+    <ParentContainer className={factor.omitParents ? "saved-parent-contributions" : undefined}>
+    {factor.omitParents && <summary>Saved parent contributions</summary>}
     {relations.length > 0 && <section className="model-parents" data-model-part="contributions" aria-label="Parent contributions">
       <div className="model-parents-heading"><strong>{jointTerms.length ? "Separate contributions" : "Parents"} · {relations.length}</strong>
         {relations.length > 6 && <input type="search" aria-label="Find parent" placeholder="Find parent…" value={view.query}
@@ -416,6 +430,7 @@ export function StatisticalEquationEditor(props: {
         </div>
       </details>}
     </section>}
+    </ParentContainer>
     {parameterIds(factor).filter(id => form?.kind !== "linear_response" || id !== form.interceptParameterId).map(id => {
       const name = form?.kind === "normal_mixture" ? id === form.weightParameterId ? "Mixture weight w" : id === form.meansParameterId ? "Means μ₁, μ₂" : "SDs σ₁, σ₂"
         : form?.kind !== "linear_response" ? id === probabilities?.id ? "Category probabilities" : model.parameters.find(p => p.id === id)?.label ?? id : id === form.scaleParameterId
@@ -470,7 +485,7 @@ export function GraphFactorEditor(props: {
     }}>
     {!factor.form && factor.distribution.family !== "uniform" && <option value={factor.distribution.family}>{probabilities ? "Categorical" : `Custom ${factor.distribution.family}`}</option>}
     {allowedFamilies(props.node, factor.conditionalOn.length > 0).map(family => <option value={family} key={family}>{FAMILY_LABELS[family]}</option>)}
-    {!factor.conditionalOn.length && props.node.variable.valueType === "continuous" && <option value="uniform">Uniform · fixed bounds</option>}
+    {!factor.conditionalOn.length && !factor.omitParents && props.node.variable.valueType === "continuous" && <option value="uniform">Uniform · fixed bounds</option>}
   </select>;
   const uniform = factor.distribution.family === "uniform" ? factor.distribution : null;
   if (props.generator && uniform && uniform.lower.kind === "parameter" && uniform.upper.kind === "parameter") return <section className="shared-model-editor" data-model-part="response">

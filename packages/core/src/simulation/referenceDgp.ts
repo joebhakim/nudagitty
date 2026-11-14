@@ -47,8 +47,8 @@ export function referenceGenerationScope(document: ModelDocument, selectedNodeId
   const visit = (id: string) => {
     if (required.has(id)) return;
     required.add(id);
-    generator.graph.edges.filter(edge => edge.target === id).forEach(edge => visit(edge.source));
     const factor = Object.values(generator.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === id);
+    if (!factor?.omitParents) generator.graph.edges.filter(edge => edge.target === id).forEach(edge => visit(edge.source));
     factor?.conditionalOn.forEach(visit);
   };
   recordIds.forEach(visit);

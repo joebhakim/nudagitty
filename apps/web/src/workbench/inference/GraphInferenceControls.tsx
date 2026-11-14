@@ -129,7 +129,12 @@ export function GraphInferenceControls(props: {
       {latents.length > 0 && <span>{marginal ? "Integrate" : "Latent"}: {latents.map(v => v.label ?? v.id).join(", ")}</span>}
       {marginal && <span>Independent Normal residuals</span>}
     </div>}
-    {!compilation.value && <p className="fit-issue" role="status">{compilation.error} {missingNode && props.onEditNode && <button type="button" onClick={() => props.onEditNode!(missingNode.id)}>Edit</button>}</p>}
+    {!compilation.value && <p className="fit-issue" role="status">
+      {missingNode ? `${displayNodeName(missingNode.label || missingNode.id)} needs a distribution.` : compilation.error}
+      {missingNode && props.onEditNode && <> <button type="button" onClick={() => props.onEditNode!(missingNode.id)}>
+        {props.selectedNodeIds.includes(missingNode.id) ? "Edit" : "Add to selection"}
+      </button></>}
+    </p>}
     {unsupportedMethod && <p className="fit-issue" role="status">{normalMeasurement ? `${method.toUpperCase()}: needs ≥2 linear Normal measurements with fixed offsets and coefficients.` : `${method.toUpperCase()}: not implemented for this latent model.`}</p>}
     {mixedMethods && <p className="fit-issue">Different previous methods · choose a method in Settings.</p>}
     <details className="inference-settings"><summary>Settings · {mixedMethods ? "Choose method" : method === "metropolis" ? "Posterior" : method.toUpperCase()}</summary>

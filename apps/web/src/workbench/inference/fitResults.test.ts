@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
-import { compileGraphInference, exampleModelDocument, runInference, statisticalModelFromEquationDgp, documentFromDataFrameV3, parseCsvToDataFrame } from "@nudagitty/core";
+import { applyDgpCommand, compileGraphInference, exampleModelDocument, hydrateModelDocument, nodeDistributionViews, replaceStatisticalFactorFamily, runInference, setStatisticalFactorMarginal, statisticalModelFromEquationDgp, documentFromDataFrameV3, parseCsvToDataFrame } from "@nudagitty/core";
 import { applyFit, compileFitSelection, selectedFit } from "./fitResults";
+import { modelEdgeLabel, modelSummary } from "../modeling/modelSummary";
+import { statisticalEdgeDisplays } from "../canvas/statisticalEdgeDisplay";
 
 it("applies a compatible fit and preserves the active model when a later result fails or uses stale inputs", () => {
   const document = exampleModelDocument("synthetic-cars")!;
@@ -55,4 +57,43 @@ it("independent fits retain each variable's available observations instead of li
   document.dgp.statisticalModel = statisticalModelFromEquationDgp(document, ["A", "B"]);
   const parts = compileFitSelection(document, ["A", "B"], "mle");
   expect(parts.map(p => [p.selection.nodeIds, p.selection.includedRows])).toEqual([[["A"], 3], [["B"], 3]]);
+});
+
+it("fits a marginal beside an unspecified latent without deleting the graph or parent choices", () => {
+  const original = exampleModelDocument("two-thermometers")!;
+  original.dgp.statisticalModel = statisticalModelFromEquationDgp(original, ["thermometer_A"]);
+  const model = original.dgp.statisticalModel;
+  expect(() => compileGraphInference(original, ["thermometer_A"])).toThrow("temperature: distribution missing");
+  const edited = applyDgpCommand(original, { kind: "set_statistical_model", model: setStatisticalFactorMarginal(model, "thermometer_A", true) });
+  if (!edited.ok) throw new Error(edited.conflict.message);
+  const compilation = compileGraphInference(edited.document, ["thermometer_A"]);
+  expect(compilation.model.variables.map(v => v.id)).toEqual(["thermometer_A"]);
+  expect(compilation.model.parameters).toHaveLength(2);
+  const response = runInference({ ...compilation, plan: { id: "connected-marginal", method: "mle", seed: 1 } });
+  const active = applyFit(edited.document, { id: response.run.id, modelTitle: original.title, response });
+  const data = compilation.data[compilation.model.defaultDatasetId!]!;
+  const column = data.columns.indexOf("thermometer_A"), values = data.rows.map(row => row[column]!);
+  const mean = values.reduce((sum, x) => sum + x, 0) / values.length;
+  const sd = Math.sqrt(values.reduce((sum, x) => sum + (x - mean) ** 2, 0) / values.length);
+  expect(response.run.point["sem:thermometer_A:intercept"]![0]).toBeCloseTo(mean, 6);
+  expect(response.run.point["sem:thermometer_A:sd"]![0]).toBeCloseTo(sd, 6);
+  expect(active.graph).toEqual(original.graph);
+  expect(active.data).toEqual(original.data);
+  expect(active.dgp.statisticalModel!.relations).toEqual(model.relations);
+  expect(active.dgp.statisticalModel!.parameters).toEqual(model.parameters);
+  const edge = active.graph.edges.find(edge => edge.target === "thermometer_A")!.id;
+  expect(modelSummary(active, "thermometer_A")!.terms).toEqual([]);
+  expect(modelEdgeLabel(active, edge)).toBe("not used");
+  expect(statisticalEdgeDisplays(active, {})[edge]!.value).toBe("not used");
+  const density = nodeDistributionViews(active).thermometer_A!.model!;
+  expect(density.method).toBe("density");
+  expect(density.components[0]!.mean).toBeCloseTo(mean, 6);
+  expect(density.components[0]!.variance).toBeCloseTo(sd ** 2, 6);
+  const reloaded = hydrateModelDocument(JSON.parse(JSON.stringify(active)))!.document;
+  expect(compileGraphInference(reloaded, ["thermometer_A"]).model.variables).toEqual(compilation.model.variables);
+  expect(setStatisticalFactorMarginal(reloaded.dgp.statisticalModel!, "thermometer_A", false)).toEqual(model);
+  const mixture = replaceStatisticalFactorFamily(active.dgp.statisticalModel!, "thermometer_A", "normal_mixture");
+  expect(mixture.factors["factor:thermometer_A"]!.conditionalOn).toEqual([]);
+  expect(mixture.relations).toEqual(model.relations);
+  expect(() => setStatisticalFactorMarginal(mixture, "thermometer_A", false)).toThrow("supports parent contributions");
 });

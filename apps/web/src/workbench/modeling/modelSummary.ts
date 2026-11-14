@@ -15,13 +15,13 @@ export function modelSummary(document: ModelDocument, nodeId: string) {
   const link = form?.kind !== "linear_response" ? "—" : ["bernoulli_logit", "beta_logit_mean"].includes(form.family) ? "logistic"
     : ["poisson_log", "gamma_log_mean", "exponential_log_mean"].includes(form.family) ? "exp"
     : form.family === "lognormal" ? "log location" : "identity";
-  const relations = Object.values(model.relations ?? {}).filter(r => r.factorId === factor.id);
+  const relations = factor.omitParents ? [] : Object.values(model.relations ?? {}).filter(r => r.factorId === factor.id);
   const terms = relations.map(r => {
     const x = r.basis.center === 0 ? r.sourceNodeId : `(${r.sourceNodeId} − ${r.basis.center})`;
     const expression = r.coefficientParameterIds.map((id, i) => `${value(id)}·${x}${r.basis.kind === "square" || i === 1 ? "²" : ""}`).join(" + ");
     return { id: r.edgeId, expression };
   });
-  const joints = (factor.jointTerms ?? []).map(t => ({ id: t.id, expression: `${value(t.coefficientParameterId)}·${jointFunctionLabel(t)}` }));
+  const joints = (factor.omitParents ? [] : factor.jointTerms ?? []).map(t => ({ id: t.id, expression: `${value(t.coefficientParameterId)}·${jointFunctionLabel(t)}` }));
   const noise = form?.kind !== "linear_response" ? family === "uniform" ? "range" : "distribution"
     : form.scaleParameterId ? `σ ${value(form.scaleParameterId)}`
     : form.shapeParameterId ? `shape ${value(form.shapeParameterId)}`
@@ -34,6 +34,7 @@ export function modelEdgeLabel(document: ModelDocument, edgeId: string): string 
   const edge = document.graph.edges.find(e => e.id === edgeId);
   if (!edge) return "";
   const summary = modelSummary(document, edge.target);
+  if (summary?.factor.omitParents) return "not used";
   const term = document.dgp.statisticalModel?.relations?.[edgeId];
   const joint = summary?.factor.jointTerms?.find(t => t.sourceNodeIds.includes(edge.source));
   const point = suppliedModelParameters(document);

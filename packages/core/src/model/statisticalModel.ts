@@ -14,6 +14,7 @@ import type {
 
 /** Dependency arrows without a numerical contribution remain unspecified, not zero. */
 export function unspecifiedFactorParents(document: ModelDocument, factor: StatisticalFactorIntent): string[] {
+  if (factor.omitParents && factor.form) return [];
   return document.graph.edges.filter(edge => edge.kind === "directed" && edge.target === factor.nodeId
     && document.dgp.edgeRealizations[edge.id]?.kind !== "source_relation"
     && !factor.conditionalOn.includes(edge.source)).map(edge => edge.source);
@@ -149,8 +150,8 @@ export function materializeStatisticalModel(input: StatisticalModelIntent): Stat
   model.relations ??= {};
   for (const factor of Object.values(model.factors)) {
     if (!factor.form) continue;
-    const relations = factorRelations(model, factor);
-    const jointTerms = factor.jointTerms ?? [];
+    const relations = factor.omitParents ? [] : factorRelations(model, factor);
+    const jointTerms = factor.omitParents ? [] : factor.jointTerms ?? [];
     factor.conditionalOn = [...new Set([...relations.map(r => r.sourceNodeId), ...jointTerms.flatMap(t => t.sourceNodeIds)])];
     factor.relationIds = [...new Set([...relations.map(r => r.edgeId), ...jointTerms.flatMap(t => t.sourceNodeIds.map(id => edgeId(id, factor.nodeId, "directed")))])];
     if (factor.form.kind === "normal_mixture") {
@@ -162,6 +163,19 @@ export function materializeStatisticalModel(input: StatisticalModelIntent): Stat
     factor.distribution = responseDistribution(factor.form, eta);
   }
   return model;
+}
+
+/** Change the law's conditioning without deleting arrows, contributions or parameter choices. */
+export function setStatisticalFactorMarginal(input: StatisticalModelIntent, nodeId: string, marginal: boolean): StatisticalModelIntent {
+  const model = structuredClone(input);
+  const factor = Object.values(model.factors).find(candidate => candidate.nodeId === nodeId);
+  if (!factor?.form) throw new Error("Marginal switching is not implemented for custom expressions.");
+  if (!marginal && factor.form.kind === "normal_mixture" && (factorRelations(model, factor).length || factor.jointTerms?.length)) {
+    throw new Error("Choose a response family that supports parent contributions first.");
+  }
+  if (marginal) factor.omitParents = true;
+  else delete factor.omitParents;
+  return materializeStatisticalModel(model);
 }
 
 function parameterId(expression: Expression | undefined): string | null {
@@ -345,7 +359,7 @@ export function replaceStatisticalFactorFamily(
   if (!factor) throw new Error(`Variable ${nodeId} has no probability factor.`);
   const relations = factorRelations(model, factor);
   if (family === "normal_mixture") {
-    if (relations.length > 0 || factor.jointTerms?.length) throw new Error("A marginal Normal mixture cannot retain incoming predictor terms.");
+    if (!factor.omitParents && (relations.length > 0 || factor.jointTerms?.length)) throw new Error("A marginal Normal mixture cannot use incoming predictor terms.");
     const mean = defaults.mean ?? 0;
     const sd = Math.max(0.001, defaults.sd ?? 1);
     const weightParameterId = `factor:${nodeId}:mixture-weight`;

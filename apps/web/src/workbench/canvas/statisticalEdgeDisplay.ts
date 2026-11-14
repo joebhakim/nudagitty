@@ -76,7 +76,13 @@ export function statisticalEdgeDisplays(
       };
     }
   }
+  const factorByNode = new Map(Object.values(model?.factors ?? {}).map(f => [f.nodeId, f]));
   for (const edge of document.graph.edges) {
+    const factor = factorByNode.get(edge.target);
+    if (edge.kind === "directed" && factor?.omitParents) {
+      result[edge.id] = { mechanism: normalizeEdgeMechanism({ kind: "linear", coefficient: 0 }), context: "marginal model", value: "not used", hasCoefficients: false,
+        title: "The target uses a marginal model. This arrow and its contribution settings are retained; Use parents restores them." };
+    }
     if (edge.kind === "directed" && document.scenario.valueSources?.[edge.target]?.kind === "distribution_source") {
       result[edge.id] = { mechanism: normalizeEdgeMechanism({ kind: "linear", coefficient: 0 }), context: "joint source", value: "inactive", hasCoefficients: false,
         title: "This edge is inactive for generation: the target is supplied by a fitted joint distribution. Authored SEM coefficients are retained." };

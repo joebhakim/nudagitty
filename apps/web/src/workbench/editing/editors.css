@@ -945,6 +945,10 @@ button.prov-chip { cursor: pointer; }
 .shared-model-family > span { overflow-wrap: anywhere; }
 .shared-model-family select { flex: 1; width: 0; min-width: 90px; padding: 4px 20px 4px 6px; font-size: 11px; }
 .shared-model-equation code { white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 1.6; }
+.model-conditioning { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: 10px; }
+.model-conditioning button { padding: 3px 6px; font-size: 10px; }
+.saved-parent-contributions > summary { color: var(--muted); font-size: 11px; cursor: pointer; }
+.saved-parent-contributions[open] > .model-parents { margin-top: 6px; }
 .full-model-equation { font-size: 10px; }
 .full-model-equation summary { cursor: pointer; }
 .model-parents { min-width: 0; display: grid; gap: 5px; }

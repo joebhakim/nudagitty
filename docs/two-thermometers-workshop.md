@@ -48,13 +48,18 @@ remain paired by table identity and row order, never by coincidentally equal tab
    parameters from the paired readings, integrating out T. Results appear on the right;
    **Inferred values** contains the per-occasion estimates. T's observations remain empty.
 4. Select only A without changing anything: the joint model and fit remain intact. A's Fit is
-   unavailable while it requires unselected latent parameters. To replace A with a marginal,
-   remove its T contribution, change its intercept to **Estimate**, and fit A. The old joint
-   fit is retired together; B and T retain their specifications. Observations never change.
+   unavailable while it requires unselected latent parameters. Choose **Use marginal model**
+   to fit A alone without removing the arrow. The equation now shows a mean and SD; parent
+   contributions are retained under **Saved parent contributions** and labelled **not used**
+   on the canvas. Parameter settings remain explicit: change the mean from **Fixed = 0** to
+   **Estimate** if it was fixed for calibration. Fit A. The old joint fit is retired together;
+   B and T retain their specifications. **Use parents** restores the conditional form and its
+   saved contributions. Neither operation changes observations or the generator.
 5. Undo restores the preceding model and bindings. An unchanged-model refit replaces estimates
    only after success; a failed or obsolete result cannot overwrite the current state.
 
 No measurement wizard replaces existing choices. Missing distributions are named in the editor.
+**Add to selection** includes a required latent without dropping the variables already selected.
 Unsupported latent models report the fitting limitation; they are not silently calibrated.
 
 ## Supply or edit a generator
