@@ -5,12 +5,30 @@ import { documentFromDataFrameV3 } from "../data/import";
 import { parseCsvToDataFrame } from "../data/frame";
 import { hydrateModelDocument } from "./lifecycle";
 import { addReferenceDgp, applyModelFacetCommand, modelNodeFacets, recordedGeneratorDocument, referenceDgpSignature, setModelNodeMembership } from "./modelFacets";
-import { generateReferenceSample, generatorFromModel, regenerateReferenceObservations, useObservationDataset } from "../simulation/referenceDgp";
+import { generateReferenceSample, referenceGenerationScope, referenceGenerationIssue, generatorFromModel, regenerateReferenceObservations, useObservationDataset } from "../simulation/referenceDgp";
 import { bindInferenceRun, compileGraphInference } from "../probabilistic/graphDocument";
 import { runInference } from "../probabilistic/inference";
 import { observedAnalysisSample } from "../analysis/observedSample";
 
 describe("observations and independent model membership", () => {
+  it("records only selected outputs, simulates their ancestors, and leaves unrelated specifications intact", () => {
+    const original = thermometersComparisonDocument();
+    // An incomplete, unselected sibling must not block this sample.
+    delete original.referenceDgp!.dgp.statisticalModel!.parameters.find(p => p.id === "sem:thermometer_A:sd")!.fixed;
+    const before = structuredClone(original);
+    expect(referenceGenerationIssue(original, ["thermometer_B"])).toBeNull();
+    expect(referenceGenerationScope(original, ["thermometer_B"])).toEqual({ recordIds: ["thermometer_B"], requiredIds: ["thermometer_B", "temperature"] });
+    expect(referenceGenerationIssue(original, ["temperature"])).toContain("Select observed");
+    const sampled = regenerateReferenceObservations(original, 17, 9, ["thermometer_B"]);
+    const recorded = sampled.data.datasets[sampled.referenceDgp!.sample!.datasetId]!.data!;
+    expect(recorded.columns).toEqual(["thermometer_B"]);
+    expect(recorded.rows).toHaveLength(17);
+    expect(sampled.data.attachments.find(a => a.nodeId === "thermometer_A")!.datasetId).toBe(original.data.attachments.find(a => a.nodeId === "thermometer_A")!.datasetId);
+    expect(sampled.dgp).toEqual(original.dgp);
+    expect(sampled.referenceDgp!.dgp).toEqual(original.referenceDgp!.dgp);
+    expect(original).toEqual(before);
+  });
+
   it("imports only observations; an analyst latent and a supplied generator are independent", () => {
     const original = documentFromDataFrameV3(parseCsvToDataFrame("A,B\n1,2\n2,4\n3,6"));
     expect(modelNodeFacets(original).A).toEqual({ observed: true, analyst: false, dgp: false });

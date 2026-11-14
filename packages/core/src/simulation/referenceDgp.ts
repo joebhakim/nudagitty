@@ -36,10 +36,50 @@ export function generatorFromModel(document: ModelDocument) {
   return reference;
 }
 
-/** Shared by the generation button and execution; starting values never make a generator ready. */
-export function referenceGenerationIssue(document: ModelDocument): string | null {
-  if (!document.referenceDgp) return "No generator has been supplied.";
+/** Recorded outputs are selected explicitly; ancestors are simulation inputs only. */
+export function referenceGenerationScope(document: ModelDocument, selectedNodeIds?: string[]) {
   const generator = modelFacetDocument(document, "dgp");
+  const recordIds = (selectedNodeIds ?? generator.graph.nodes.map(node => node.id)).filter(id => {
+    const node = generator.graph.nodes.find(node => node.id === id) ?? document.graph.nodes.find(node => node.id === id);
+    return node && !node.roles.latent;
+  });
+  const required = new Set<string>();
+  const visit = (id: string) => {
+    if (required.has(id)) return;
+    required.add(id);
+    generator.graph.edges.filter(edge => edge.target === id).forEach(edge => visit(edge.source));
+    const factor = Object.values(generator.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === id);
+    factor?.conditionalOn.forEach(visit);
+  };
+  recordIds.forEach(visit);
+  // Preserve graph order for deterministic seeded generation.
+  const requiredIds = [...generator.graph.nodes.filter(node => required.has(node.id)).map(node => node.id),
+    ...[...required].filter(id => !generator.graph.nodes.some(node => node.id === id))];
+  return { recordIds: [...new Set(recordIds)], requiredIds };
+}
+
+function scopedGenerator(document: ModelDocument, selectedNodeIds?: string[]) {
+  const generator = structuredClone(modelFacetDocument(document, "dgp"));
+  if (!selectedNodeIds) return generator;
+  const { requiredIds } = referenceGenerationScope(document, selectedNodeIds);
+  const required = new Set(requiredIds);
+  generator.graph.nodes = generator.graph.nodes.filter(node => required.has(node.id));
+  generator.graph.edges = generator.graph.edges.filter(edge => required.has(edge.source) && required.has(edge.target));
+  if (generator.dgp.statisticalModel) generator.dgp.statisticalModel.factors = Object.fromEntries(
+    Object.entries(generator.dgp.statisticalModel.factors).filter(([, factor]) => required.has(factor.nodeId)));
+  generator.dgp.copulaBlocks = generator.dgp.copulaBlocks.filter(block => block.nodes.some(id => required.has(id)));
+  generator.scenario.valueSources = Object.fromEntries(Object.entries(generator.scenario.valueSources ?? {}).filter(([id]) => required.has(id)));
+  return generator;
+}
+
+/** Shared by the generation button and execution; starting values never make a generator ready. */
+export function referenceGenerationIssue(document: ModelDocument, selectedNodeIds?: string[]): string | null {
+  if (!document.referenceDgp) return "No generator has been supplied.";
+  const scope = referenceGenerationScope(document, selectedNodeIds);
+  const generator = scopedGenerator(document, selectedNodeIds);
+  if (!scope.recordIds.length) return "Select observed variables to record.";
+  const missing = scope.requiredIds.find(id => !generator.graph.nodes.some(node => node.id === id));
+  if (missing) return `${missing}: generator distribution missing.`;
   if (!generator.graph.nodes.some(node => !node.roles.latent)) return "Add an observed variable to the generator before recording observations.";
   if (generator.dgp.copulaBlocks.length || generator.graph.edges.some(edge => edge.kind !== "directed")) {
     return "Generating comparison observations with copulas or non-directed dependencies is not implemented. Use directed probability factors here.";
@@ -65,12 +105,12 @@ export function referenceGenerationIssue(document: ModelDocument): string | null
   return null;
 }
 
-export function generateReferenceSample(document: ModelDocument, rows: number, seed: number): CovariateDataset {
-  const issue = referenceGenerationIssue(document);
+export function generateReferenceSample(document: ModelDocument, rows: number, seed: number, selectedNodeIds?: string[]): CovariateDataset {
+  const issue = referenceGenerationIssue(document, selectedNodeIds);
   if (issue) throw new Error(issue);
   if (!Number.isInteger(rows) || rows < 1 || rows > 100_000) throw new Error("Choose between 1 and 100,000 rows.");
   if (!Number.isSafeInteger(seed)) throw new Error("The seed must be an integer.");
-  const generator = modelFacetDocument(document, "dgp");
+  const generator = scopedGenerator(document, selectedNodeIds);
   const factors = Object.values(generator.dgp.statisticalModel?.factors ?? {});
   const point = suppliedModelParameters(generator);
   const used = new Set(factors.flatMap(f => distributionExpressions(f.distribution).flatMap(e => [...expressionParameterIds(e)])));
@@ -84,7 +124,7 @@ export function generateReferenceSample(document: ModelDocument, rows: number, s
   };
   const compiled = compileProbabilisticModel(model, {});
   const samples = compiled.simulate(point, createRandomSource(seed));
-  const columns = generator.graph.nodes.filter(n => !n.roles.latent).map(n => n.id);
+  const columns = referenceGenerationScope(document, selectedNodeIds).recordIds;
   const values = Array.from({ length: rows }, (_, i) => columns.map(id => samples[id]?.[i] ?? NaN));
   if (values.some(row => row.some(x => !Number.isFinite(x)))) throw new Error("The generator produced non-finite values. Check its distributions and parameters.");
   return { name: `${document.title} · observations`, source: `Explicit generator; seed ${seed}; ${rows} paired rows`, columns, rows: values,
@@ -107,8 +147,8 @@ export function useObservationDataset(input: ModelDocument, datasetId: string): 
 }
 
 /** Explicit sampling creates a recorded table. Ordinary model edits never call this. */
-export function regenerateReferenceObservations(input: ModelDocument, rows: number, seed: number): ModelDocument {
-  const dataset = generateReferenceSample(input, rows, seed);
+export function regenerateReferenceObservations(input: ModelDocument, rows: number, seed: number, selectedNodeIds?: string[]): ModelDocument {
+  const dataset = generateReferenceSample(input, rows, seed, selectedNodeIds);
   const document = structuredClone(input);
   const prefix = `dataset:${document.id}:generated`;
   let index = 1;
