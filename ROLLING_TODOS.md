@@ -26,6 +26,9 @@ completed plans and the old diary remain recoverable in Git.
 - Validation: typecheck, ownership checks, 35 focused unit checks and all four thermometer browser
   workflows pass. The calibrated latent fit matches the reference estimates and produces 160
   inferred temperatures. Production build passes; the full suite was not rerun (known failures below).
+- Published through `f3066cd` on 2026-11-14. Public bundle verified against the local build; the live
+  supplied-model fit automatically revealed four estimates and 160 inferred temperatures, with no
+  browser exceptions. The generator workflow also passed against the deployed build.
 
 **Plot consolidation — 2026-11-11.**
 
