@@ -777,7 +777,7 @@ export function App() {
           <ModelComparisonEditor document={authoringDocument} facet={modelFacet} onFacet={setModelFacet}
             selection={selection} selectedNodeIds={modelSelectionIds} onCommit={commitAuthoring} focus={modelFocus}
             results={savedGraphFits} onUndo={undo} onOpenData={openDataset}
-            fitControls={<GraphInferenceControls document={authoringDocument} selectedNodeIds={modelSelectionIds}
+            fitControls={<GraphInferenceControls document={authoringDocument} selectedNodeIds={modelSelectionIds} results={savedGraphFits}
               onEditNode={nodeId => {
                 if (!modelSelectionIds.includes(nodeId)) selectModelNodes([nodeId]);
                 setModelFocus(previous => ({ nodeId, part: "response", nonce: (previous?.nonce ?? 0) + 1 }));

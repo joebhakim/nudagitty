@@ -21,7 +21,11 @@ completed plans and the old diary remain recoverable in Git.
 - Independent MLE fits use each factor's own complete rows. Joint models still require explicit
   pairing in one table. The [thermometer walkthrough](docs/two-thermometers-workshop.md) documents
   marginal, conditional, latent, replacement, undo and generation transitions.
-
+- Previous fitting methods are retained for refitting; a selection containing different prior
+  methods requires an explicit method choice. Numeric parameter edits commit on blur or Enter.
+- Validation: typecheck, ownership checks, 35 focused unit checks and all four thermometer browser
+  workflows pass. The calibrated latent fit matches the reference estimates and produces 160
+  inferred temperatures. Production build passes; the full suite was not rerun (known failures below).
 
 **Plot consolidation — 2026-11-11.**
 
@@ -76,7 +80,7 @@ measurement scaffold, and the supplied generator/analyst example. See the update
   Adding V does not create data, a law, inferred values, or a member of the other specification.
   Removing membership preserves attached rows and the other specification.
 - [x] Fits use recorded data only. The target table and included/excluded rows are named in the
-  fit dialog; no-data Fit is disabled. Imported and generated tables use the same compiler and
+  model editor; no-data Fit is disabled. Imported and generated tables use the same compiler and
   attachment selection. Conditional fitting needs observed parent inputs, not fitted parent marginals.
 - [x] Explicit generation saves a new table with seed, row count and an immutable generator snapshot.
   Earlier tables remain selectable, and model edits never regenerate rows. Switching the fitting

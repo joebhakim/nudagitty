@@ -21,6 +21,7 @@ test("imported readings have no implicit outcome or causal-path highlight", asyn
     await expect(page.getByRole("checkbox", { name: "outcome", exact: true })).not.toBeChecked();
   }
   await a.click();
+  if (await page.locator(".node-causal-section").getAttribute("open") === null) await page.locator(".node-causal-section > summary").click();
   await page.getByRole("checkbox", { name: "outcome", exact: true }).check();
   await expect(a.locator("rect.node-base")).toHaveCount(1);
   await expect(b.locator("circle.node-base")).toHaveCount(1);

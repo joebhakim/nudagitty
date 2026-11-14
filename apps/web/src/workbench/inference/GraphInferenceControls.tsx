@@ -4,18 +4,27 @@ import { Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { runInferenceTask } from "./runInferenceTask";
 import { saveInferenceResult } from "./runStore";
-import { applyFit, fitResultModel, compileFitSelection } from "./fitResults";
+import { applyFit, fitResultModel, compileFitSelection, selectedFit } from "./fitResults";
 import type { StoredInferenceResult } from "./runStore";
 import { displayNodeName } from "../../shared/labels";
 
 export function GraphInferenceControls(props: {
   document: ModelDocument;
   selectedNodeIds: string[];
+  results?: StoredInferenceResult[];
   onCommit: (document: ModelDocument) => void;
   onEditNode?: (nodeId: string) => void;
   onComplete: (result: StoredInferenceResult) => void;
 }) {
-  const [method, setMethod] = useState<InferencePlan["method"]>("mle");
+  const scopeKey = `${props.document.id}:${JSON.stringify([...props.selectedNodeIds].sort())}`;
+  const [methods, setMethods] = useState<Record<string, InferencePlan["method"]>>({});
+  const previousMethods = [...new Set(props.selectedNodeIds.flatMap(id => {
+    const result = selectedFit(props.results ?? [], id, props.document);
+    return result ? [result.response.run.method] : [];
+  }))];
+  const mixedMethods = previousMethods.length > 1 && !methods[scopeKey];
+  const method = methods[scopeKey] ?? (previousMethods.length === 1 ? previousMethods[0]! : "mle");
+  const setMethod = (value: InferencePlan["method"]) => setMethods(previous => ({ ...previous, [scopeKey]: value }));
   const [seed, setSeed] = useState(props.document.scenario.seed || 1);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +56,7 @@ export function GraphInferenceControls(props: {
   const title = selectedLabels.length ? selectedLabels.join(", ") : "selected variables";
 
   const execute = async () => {
-    if (!compilation.value || unsupportedMethod || running) return;
+    if (!compilation.value || unsupportedMethod || mixedMethods || running) return;
     const controller = new AbortController();
     pending.current = controller;
     setRunning(true);
@@ -122,9 +131,11 @@ export function GraphInferenceControls(props: {
     </div>}
     {!compilation.value && <p className="fit-issue" role="status">{compilation.error} {missingNode && props.onEditNode && <button type="button" onClick={() => props.onEditNode!(missingNode.id)}>Edit</button>}</p>}
     {unsupportedMethod && <p className="fit-issue" role="status">{normalMeasurement ? `${method.toUpperCase()}: needs ≥2 linear Normal measurements with fixed offsets and coefficients.` : `${method.toUpperCase()}: not implemented for this latent model.`}</p>}
-    <details className="inference-settings"><summary>Settings · {method === "metropolis" ? "Posterior" : method.toUpperCase()}</summary>
+    {mixedMethods && <p className="fit-issue">Different previous methods · choose a method in Settings.</p>}
+    <details className="inference-settings"><summary>Settings · {mixedMethods ? "Choose method" : method === "metropolis" ? "Posterior" : method.toUpperCase()}</summary>
       <fieldset disabled={running}>
-        <label className="field"><span>Method</span><select aria-label="Inference method" value={method} onChange={event => setMethod(event.target.value as InferencePlan["method"])}>
+        <label className="field"><span>Method</span><select aria-label="Inference method" value={mixedMethods ? "" : method} onChange={event => setMethod(event.target.value as InferencePlan["method"])}>
+          {mixedMethods && <option value="" disabled>Choose method…</option>}
           <option value="mle">MLE</option><option value="map">MAP</option><option value="metropolis">Posterior</option>
         </select></label>
         <label className="field"><span>Seed</span><input type="number" value={seed} onChange={event => setSeed(Number(event.target.value))} /></label>
@@ -136,7 +147,7 @@ export function GraphInferenceControls(props: {
         </details>
       </fieldset>
     </details>
-    <button type="button" className="run-button" disabled={running || !compilation.value || unsupportedMethod} onClick={() => void execute()}>
+    <button type="button" className="run-button" disabled={running || !compilation.value || unsupportedMethod || mixedMethods} onClick={() => void execute()}>
       <Play size={15} />{running ? "Fitting…" : props.selectedNodeIds.length === 1 ? `Fit ${title}` : "Fit selection"}
     </button>
     {error && <p className="fit-issue" role="alert">{error}</p>}
