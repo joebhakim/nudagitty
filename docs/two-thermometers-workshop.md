@@ -44,7 +44,7 @@ remain paired by table identity and row order, never by coincidentally equal tab
    candidate explicitly: A and B intercepts **Fixed = 0**; their T contributions **Fixed = 1**.
    Leave T's mean and SD, and A/B residual SDs, at **Estimate**. These calibration choices and
    independent Normal residuals are substantive assumptions, not consequences of the arrows.
-3. Select **T, A, and B** on the canvas. **Fit selection** jointly estimates the four free
+3. Select **T, A, and B** on the canvas. **Fit room temperature, thermometer A, thermometer B** jointly estimates the four free
    parameters from the paired readings, integrating out T. Results appear on the right;
    **Inferred values** contains the per-occasion estimates. T's observations remain empty.
 4. Select only A without changing anything: the joint model and fit remain intact. A's Fit is

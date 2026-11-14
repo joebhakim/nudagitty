@@ -74,9 +74,9 @@ test("selection-driven model editing, joint fit, marginal replacement, and undo"
   await clickNode("thermometer_A", true);
   await clickNode("thermometer_B", true);
   await expect(editor.locator(".model-node-card")).toHaveCount(3);
-  await expect(editor.getByRole("button", { name: "Fit selection", exact: true })).toBeEnabled();
+  await expect(editor.getByRole("button", { name: "Fit room temperature, thermometer A, thermometer B", exact: true })).toBeEnabled();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await editor.getByRole("button", { name: "Fit selection", exact: true }).click();
+  await editor.getByRole("button", { name: "Fit room temperature, thermometer A, thermometer B", exact: true }).click();
   await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(4);
   const estimate = async (name: string) => Number(await results.locator(".fit-estimates tr").filter({ has: page.getByRole("cell", { name, exact: true }) }).locator("td").nth(1).innerText());
   expect(await estimate("room temperature · Mean")).toBeCloseTo(19.7743, 3);
@@ -121,7 +121,7 @@ test("generator edits and selected generation keep analyst choices and old data"
   for (const [i, id] of ["temperature", "thermometer_A", "thermometer_B"].entries()) {
     await page.locator(`.react-flow__node[data-id="${id}"]`).click({ modifiers: i ? ["Shift"] : [] });
   }
-  await editor.getByRole("button", { name: "Fit selection", exact: true }).click();
+  await editor.getByRole("button", { name: "Fit room temperature, thermometer A, thermometer B", exact: true }).click();
   const results = page.getByRole("region", { name: "Model fit results" });
   await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(4);
   await expect(results.getByText("Inferred values · 160 rows", { exact: true })).toBeVisible();
@@ -185,7 +185,7 @@ test("imported marginals and observed-parent fits use the same editor and preser
   await a.click();
   await b.click({ modifiers: ["Shift"] });
   await expect(editor.locator(".graph-inference-controls")).toContainText("2 separate fits");
-  await editor.getByRole("button", { name: "Fit selection", exact: true }).click();
+  await editor.getByRole("button", { name: "Fit thermometer A, thermometer B", exact: true }).click();
   const results = page.getByRole("region", { name: "Model fit results" });
   await expect(results.locator(".fit-result-card")).toHaveCount(2);
   await expect.poll(async () => (await snapshot()).scenario.runBindings.map((b: { runId: string }) => b.runId).join(",")).not.toBe(conditional.scenario.runBindings.map((b: { runId: string }) => b.runId).join(","));

@@ -143,7 +143,8 @@ details.model-node-card:not([open]) { display: block; }
 .graph-inference-controls { display: grid; gap: 7px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; }
 .fit-scope-compact { display: flex; flex-wrap: wrap; gap: 3px 10px; color: var(--muted); }
 .fit-scope-compact span { overflow-wrap: anywhere; }
-.graph-inference-controls .run-button { width: 100%; background: var(--model-color); color: white; justify-content: center; }
+.graph-inference-controls .run-button { width: 100%; background: var(--model-color); color: white; justify-content: center; white-space: normal; overflow-wrap: anywhere; }
+.graph-inference-controls .run-button svg { flex-shrink: 0; }
 .graph-inference-controls fieldset { border: 0; padding: 5px 0; margin: 0; min-width: 0; }
 .graph-inference-controls .field { display: grid; grid-template-columns: 65px minmax(0, 1fr); gap: 6px; align-items: center; }
 .graph-inference-controls textarea { width: 100%; height: 180px; font: 11px ui-monospace, monospace; box-sizing: border-box; }

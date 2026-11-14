@@ -28,7 +28,7 @@ export const THERMOMETERS_DENOUEMENT: ExampleDenouement = {
   estimand: "Estimate shared temperature variation and each instrument's measurement noise, then infer temperature from paired readings under explicit calibration assumptions.",
   primaryOutput: "Two observed histograms, an empty latent node, and two unestimated arrows. This checkpoint contains data and graph structure, with no chosen probability laws.",
   validity: "Fictional paired measurements. A latent common-cause model is a proposed explanation, not something established by correlation. Two unrestricted loadings and two noise variances are not jointly identified from two observed variables even after fixing the latent scale.",
-  nextAction: "Specify Normal distributions in the three node editors. Fix each reading’s intercept at 0 and temperature coefficient at 1. Select all three nodes and press Fit selection.",
+  nextAction: "Specify Normal distributions in the three node editors. Fix each reading’s intercept at 0 and temperature coefficient at 1. Select all three nodes; the Fit button names the variables it will fit.",
   sections: [
     {
       title: "You have already imported and drawn this",
@@ -113,7 +113,7 @@ export const THERMOMETERS_COMPARISON_DENOUEMENT: ExampleDenouement = {
   estimand: "Population temperature mean and SD, each thermometer's noise SD, and inferred temperature for each recorded occasion.",
   primaryOutput: "Generator and fitted analyst marginal curves, joint parameter estimates, and inferred latent temperatures. The 160 paired observations remain attached.",
   validity: "The analyst starts with explicit calibration assumptions: both sensitivities fixed at 1, both offsets fixed at 0, and independent Normal measurement errors. Four remaining parameters are estimated. This is a supplied candidate model, not an automatic consequence of importing data.",
-  nextAction: "Inspect Generator and Analyst, select room temperature and both thermometers, then press Fit selection. The fit integrates out room temperature.",
+  nextAction: "Inspect Generator and Analyst, select room temperature and both thermometers, then press Fit room temperature, thermometer A, thermometer B. The fit integrates out room temperature.",
   sections: [
     {
       title: "Two specifications, the same observations",
@@ -128,7 +128,7 @@ export const THERMOMETERS_COMPARISON_DENOUEMENT: ExampleDenouement = {
     {
       title: "Fit and inspect",
       items: [
-        "Select room temperature and both thermometers, then Fit selection. Results show estimates and inferred temperatures. Selecting one reading never silently includes the other.",
+        "Select room temperature and both thermometers; the Fit button names all three. Results show estimates and inferred temperatures. Selecting one reading never silently includes the other.",
         "Approximate MLE reference values for these rows: temperature mean 19.7743 °C, temperature SD 1.81145 °C, A noise SD 0.69220 °C, B noise SD 1.31930 °C.",
         "Node curves describe population marginal distributions. Inferred temperatures describe the recorded occasions, conditional on fitted parameters.",
         "Per-row generator-versus-analyst prediction scores with latent inputs are not implemented. The comparison panel reports this limitation; fitted parameters and latent summaries remain available.",

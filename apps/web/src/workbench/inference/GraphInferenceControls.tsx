@@ -119,7 +119,7 @@ export function GraphInferenceControls(props: {
   const parameters = [...new Map(compilation.values.flatMap(value => value.model.parameters.map(p => [p.id, p] as const))).values()];
   const count = parameters.filter(parameter => parameter.fixed === undefined).length;
   const fixedCount = parameters.length - count;
-  return <section className="graph-inference-controls" aria-label="Fit selection">
+  return <section className="graph-inference-controls" aria-label={`Fit ${title}`}>
     {compilation.value && <div className="fit-scope-compact">
       {compilation.values.length > 1 ? <details><summary>{compilation.values.length} separate fits</summary>
         {compilation.values.map(value => <div key={value.model.id}>{value.selection.nodeIds.map(id => props.document.graph.nodes.find(n => n.id === id)?.label ?? id).join(", ")}: {value.selection.includedRows} rows · {value.selection.excludedRows} excluded</div>)}
@@ -153,7 +153,7 @@ export function GraphInferenceControls(props: {
       </fieldset>
     </details>
     <button type="button" className="run-button" disabled={running || !compilation.value || unsupportedMethod || mixedMethods} onClick={() => void execute()}>
-      <Play size={15} />{running ? "Fitting…" : props.selectedNodeIds.length === 1 ? `Fit ${title}` : "Fit selection"}
+      <Play size={15} />{running ? `Fitting ${title}…` : `Fit ${title}`}
     </button>
     {error && <p className="fit-issue" role="alert">{error}</p>}
   </section>;
