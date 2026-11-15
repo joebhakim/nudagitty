@@ -1,6 +1,6 @@
 # Two thermometers: observations, analyst model, and generator
 
-Updated 2026-11-14. All three starting points use the same primary node/edge editor.
+Updated 2026-11-15. All three starting points use the same primary node/edge editor.
 The larger [cars example](synthetic-cars-workshop.md) remains deferred.
 
 ## Start with the imported columns
@@ -12,13 +12,24 @@ The larger [cars example](synthetic-cars-workshop.md) remains deferred.
    −0.01 °C. Swap the axes without changing any causal roles or adjustment settings.
    Correlation describes association; a small mean difference alone does not establish agreement.
 3. Select A. **Data** identifies the table, column and row count. Choose **Normal** in the
-   Distribution control. Parameters start at **Estimate** and display `?`; starting values and
-   priors live inside the parameter rows. **Fixed** values are explicit assumptions.
+   Distribution control. The complete equation stays visible; unknown parameters display `?`.
+   Numerical guesses live under **Settings → Optimizer initial values**. Fixed calibration and
+   priors remain under **Settings → Parameter constraints and priors**.
 4. **Fit thermometer A** estimates its marginal and applies the fit immediately. There is no
    intermediate modal or activation step. Rows and B's model remain unchanged.
-5. Alternatively, draw **A → B**. Select B or the arrow, choose its distribution, and press
-   **Fit thermometer B**. The same editor shows the intercept, parent contribution and residual
-   scale. Observed A is an input; no fitted A marginal is required.
+5. Alternatively, draw **A → B**, or select B and click **Add parent → thermometer A +**.
+   The arrow specifies a visible Normal conditional model for these continuous readings, with an
+   unfitted linear contribution. Select B or the arrow to edit that same equation, then
+   **Fit thermometer B**. Observed A is an input; no fitted A marginal is required.
+
+Each argument has compact contribution rows. **μ · Mean** edits the mean; **σ · SD** edits the
+SD. To model varying noise, select SD, add a parent and explicitly choose **exp(Sum)** to keep
+the SD positive. A parent can contribute to both arguments through one arrow. Removing its SD
+contribution preserves its mean contribution. The **⋯** control reveals optional input centering.
+With B's editor open, **Connect → A → σ · SD** also adds A directly to SD.
+**Choose variables…** adds several parents at once; declared categorical inputs use indicators,
+with their first level as reference. Long models show six rows initially and offer **Show all**;
+the complete equation always includes every active contribution.
 
 Selection is the operation's scope. Multiselect shows the same cards for each variable;
 selecting several independent models fits each using its own available rows. Selection alone
@@ -41,7 +52,8 @@ remain paired by table identity and row order, never by coincidentally equal tab
    V starts unassigned: no assumed Normal law, generated column, or inferred temperature.
    Or open **Examples → Two thermometers — latent model workshop** for this same checkpoint.
 2. Choose **Normal** for each of T, A, and B through their ordinary editors. Configure this
-   candidate explicitly: A and B intercepts **Fixed = 0**; their T contributions **Fixed = 1**.
+   candidate explicitly in **Settings → Parameter constraints and priors**: A and B intercepts
+   **Fixed = 0**; their T contributions **Fixed = 1**.
    Leave T's mean and SD, and A/B residual SDs, at **Estimate**. These calibration choices and
    independent Normal residuals are substantive assumptions, not consequences of the arrows.
 3. Select **T, A, and B** on the canvas. **Fit room temperature, thermometer A, thermometer B** jointly estimates the four free
@@ -50,8 +62,8 @@ remain paired by table identity and row order, never by coincidentally equal tab
 4. Select only A without changing anything: the joint model and fit remain intact. A's Fit is
    unavailable while it requires unselected latent parameters. Choose **Use marginal model**
    to fit A alone without removing the arrow. The equation now shows a mean and SD; parent
-   contributions are retained under **Saved parent contributions** and labelled **not used**
-   on the canvas. Parameter settings remain explicit: change the mean from **Fixed = 0** to
+   contributions are retained but omitted from the equation and labelled **not used**
+   on the canvas. In parameter constraints, change the mean from **Fixed = 0** to
    **Estimate** if it was fixed for calibration. Fit A. The old joint fit is retired together;
    B and T retain their specifications. **Use parents** restores the conditional form and its
    saved contributions. Neither operation changes observations or the generator.

@@ -1,5 +1,5 @@
 import type { InferencePlan, InferenceRequest, ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
-import { applyDgpCommand, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood } from "@nudagitty/core";
+import { applyDgpCommand, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood, statisticalFactorParameterIds } from "@nudagitty/core";
 import { Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { runInferenceTask } from "./runInferenceTask";
@@ -7,6 +7,7 @@ import { saveInferenceResult } from "./runStore";
 import { applyFit, fitResultModel, compileFitSelection, selectedFit } from "./fitResults";
 import type { StoredInferenceResult } from "./runStore";
 import { displayNodeName } from "../../shared/labels";
+import { StatisticalFitSettings } from "../editing/StatisticalModelEditor";
 
 export function GraphInferenceControls(props: {
   document: ModelDocument;
@@ -117,6 +118,9 @@ export function GraphInferenceControls(props: {
   useEffect(() => { pending.current?.abort(); setRunning(false); setError(null); }, [props.document.id, selectionKey]);
   useEffect(() => { setModelJson(JSON.stringify(props.document.dgp.statisticalModel, null, 2)); }, [props.document.dgp.statisticalModel]);
   const parameters = [...new Map(compilation.values.flatMap(value => value.model.parameters.map(p => [p.id, p] as const))).values()];
+  const statisticalModel = props.document.dgp.statisticalModel;
+  const selectedParameters = new Set(Object.values(statisticalModel?.factors ?? {}).filter(f => props.selectedNodeIds.includes(f.nodeId)).flatMap(f => [...statisticalFactorParameterIds(f)]));
+  const editableParameters = statisticalModel?.parameters.filter(p => selectedParameters.has(p.id)) ?? [];
   const count = parameters.filter(parameter => parameter.fixed === undefined).length;
   const fixedCount = parameters.length - count;
   return <section className="graph-inference-controls" aria-label={`Fit ${title}`}>
@@ -144,6 +148,10 @@ export function GraphInferenceControls(props: {
           <option value="mle">MLE</option><option value="map">MAP</option><option value="metropolis">Posterior</option>
         </select></label>
         <label className="field"><span>Seed</span><input type="number" value={seed} onChange={event => setSeed(Number(event.target.value))} /></label>
+        {statisticalModel && <StatisticalFitSettings model={statisticalModel} parameters={editableParameters} onChange={model => {
+          const result = applyDgpCommand(props.document, { kind: "set_statistical_model", model });
+          if (result.ok) props.onCommit(result.document); else setError(result.conflict.message);
+        }} />}
         <details className="inference-model-contract"><summary>Model JSON</summary>
           <textarea aria-label="Model JSON" spellCheck={false} value={modelJson} onChange={event => setModelJson(event.target.value)} />
           <div className="editor-actions"><button type="button" onClick={() => { setModelJson(JSON.stringify(props.document.dgp.statisticalModel, null, 2)); setEditorMessage(null); }}>Reset</button>

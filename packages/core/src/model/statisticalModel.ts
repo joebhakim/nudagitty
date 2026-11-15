@@ -1,5 +1,5 @@
 import type { DistributionSpec, Expression, ParameterSpec } from "../probabilistic/types";
-import type { GraphModel } from "../graph/types";
+import type { GraphModel, GraphNode } from "../graph/types";
 import { edgeId } from "../graph/index";
 import type {
   LinearResponseFactorIntent,
@@ -35,6 +35,9 @@ function centeredVariable(sourceNodeId: string, center: number): Expression {
 }
 
 function relationExpression(relation: StatisticalRelationIntent): Expression {
+  if (relation.basis.kind === "indicator") return { kind: "add", values: relation.basis.levels.map((level, index) => ({
+    kind: "multiply", values: [parameter(relation.coefficientParameterIds[index]!), { kind: "indicator", value: variable(relation.sourceNodeId), level }]
+  })) };
   const centered = centeredVariable(relation.sourceNodeId, relation.basis.center);
   if (relation.basis.kind === "square") return {
     kind: "multiply", values: [parameter(relation.coefficientParameterIds[0]!), { kind: "power", left: centered, right: constant(2) }]
@@ -90,21 +93,22 @@ function factorRelations(model: StatisticalModelIntent, factor: StatisticalFacto
   ];
 }
 
-function responseDistribution(form: LinearResponseFactorIntent, eta: Expression): DistributionSpec {
+function responseDistribution(form: LinearResponseFactorIntent, eta: Expression, scale?: Expression): DistributionSpec {
+  if (form.locationTransform === "exp") eta = { kind: "exp", value: eta };
   switch (form.family) {
     case "normal":
-      return { family: "normal", location: eta, scale: parameter(form.scaleParameterId!) };
+      return { family: "normal", location: eta, scale: scale ?? parameter(form.scaleParameterId!) };
     case "student_t":
       return {
         family: "student_t",
         degreesOfFreedom: parameter(form.degreesOfFreedomParameterId!),
         location: eta,
-        scale: parameter(form.scaleParameterId!)
+        scale: scale ?? parameter(form.scaleParameterId!)
       };
     case "laplace":
-      return { family: "laplace", location: eta, scale: parameter(form.scaleParameterId!) };
+      return { family: "laplace", location: eta, scale: scale ?? parameter(form.scaleParameterId!) };
     case "lognormal":
-      return { family: "lognormal", logLocation: eta, logScale: parameter(form.scaleParameterId!) };
+      return { family: "lognormal", logLocation: eta, logScale: scale ?? parameter(form.scaleParameterId!) };
     case "bernoulli_logit":
       return { family: "bernoulli", probability: { kind: "sigmoid", value: eta } };
     case "poisson_log":
@@ -152,15 +156,22 @@ export function materializeStatisticalModel(input: StatisticalModelIntent): Stat
     if (!factor.form) continue;
     const relations = factor.omitParents ? [] : factorRelations(model, factor);
     const jointTerms = factor.omitParents ? [] : factor.jointTerms ?? [];
-    factor.conditionalOn = [...new Set([...relations.map(r => r.sourceNodeId), ...jointTerms.flatMap(t => t.sourceNodeIds)])];
-    factor.relationIds = [...new Set([...relations.map(r => r.edgeId), ...jointTerms.flatMap(t => t.sourceNodeIds.map(id => edgeId(id, factor.nodeId, "directed")))])];
+    const scaleRelations = factor.omitParents ? [] : factor.scaleRelations ?? [];
+    factor.conditionalOn = [...new Set([...relations, ...scaleRelations].map(r => r.sourceNodeId).concat(jointTerms.flatMap(t => t.sourceNodeIds)))];
+    factor.relationIds = [...new Set([...relations, ...scaleRelations].map(r => r.edgeId).concat(jointTerms.flatMap(t => t.sourceNodeIds.map(id => edgeId(id, factor.nodeId, "directed")))))];
     if (factor.form.kind === "normal_mixture") {
       factor.distribution = mixtureDistribution(factor.form);
       continue;
     }
     const etaTerms: Expression[] = [parameter(factor.form.interceptParameterId), ...relations.map(relationExpression), ...jointTerms.map(jointTermExpression)];
     const eta: Expression = etaTerms.length === 1 ? etaTerms[0]! : { kind: "add", values: etaTerms };
-    factor.distribution = responseDistribution(factor.form, eta);
+    let scale: Expression | undefined;
+    if (factor.form.scaleParameterId) {
+      const terms = [parameter(factor.form.scaleParameterId), ...scaleRelations.map(relationExpression)];
+      scale = terms.length === 1 ? terms[0]! : { kind: "add", values: terms };
+      if (factor.form.scaleTransform === "exp") scale = { kind: "exp", value: scale };
+    }
+    factor.distribution = responseDistribution(factor.form, eta, scale);
   }
   return model;
 }
@@ -358,6 +369,7 @@ export function replaceStatisticalFactorFamily(
   const factor = Object.values(model.factors).find((candidate) => candidate.nodeId === nodeId);
   if (!factor) throw new Error(`Variable ${nodeId} has no probability factor.`);
   const relations = factorRelations(model, factor);
+  if (factor.scaleRelations?.length && !["normal", "student_t", "laplace", "lognormal"].includes(family)) throw new Error("Remove scale contributions before choosing a family without a scale argument.");
   if (family === "normal_mixture") {
     if (!factor.omitParents && (relations.length > 0 || factor.jointTerms?.length)) throw new Error("A marginal Normal mixture cannot use incoming predictor terms.");
     const mean = defaults.mean ?? 0;
@@ -379,11 +391,13 @@ export function replaceStatisticalFactorFamily(
     domain: { kind: "real" },
     initial: defaults.mean ?? 0
   });
-  const form: LinearResponseFactorIntent = { kind: "linear_response", family, interceptParameterId };
   const scaleNeeded = family === "normal" || family === "student_t" || family === "laplace" || family === "lognormal";
+  const form: LinearResponseFactorIntent = { kind: "linear_response", family, interceptParameterId,
+    ...(scaleNeeded && previous?.locationTransform ? { locationTransform: previous.locationTransform } : {}),
+    ...(scaleNeeded && previous?.scaleParameterId && previous.scaleTransform ? { scaleTransform: previous.scaleTransform } : {}) };
   if (scaleNeeded) {
     form.scaleParameterId = previous?.scaleParameterId ?? `factor:${nodeId}:scale`;
-    model.parameters = upsertParameter(model.parameters, model.parameters.find((item) => item.id === form.scaleParameterId) ?? {
+    model.parameters = upsertParameter(model.parameters, (previous?.scaleParameterId && model.parameters.find((item) => item.id === form.scaleParameterId)) || {
       id: form.scaleParameterId,
       label: `${nodeId} ${family === "lognormal" ? "log SD" : "scale"}`,
       domain: { kind: "positive" },
@@ -438,51 +452,93 @@ export function updateStatisticalRelation(
   relation: StatisticalRelationIntent
 ): StatisticalModelIntent {
   const model = materializeStatisticalModel(input);
-  model.relations![relation.edgeId] = structuredClone(relation);
+  if (relation.target === "scale_predictor") {
+    const factor = model.factors[relation.factorId]!;
+    factor.scaleRelations = [...(factor.scaleRelations ?? []).filter(r => r.edgeId !== relation.edgeId), structuredClone(relation)];
+  } else model.relations![relation.edgeId] = structuredClone(relation);
   return materializeStatisticalModel(model);
+}
+
+/** Numeric codes are not assumed categorical; only declared categories/binary inputs get indicators. */
+export function defaultStatisticalBasis(source?: GraphNode): StatisticalRelationIntent["basis"] {
+  if (source?.variable.valueType === "categorical" || source?.variable.valueType === "binary") {
+    const count = source.variable.valueType === "binary" ? 2 : source.variable.categories.length;
+    if (count >= 2) return { kind: "indicator", center: 0, levels: Array.from({ length: count - 1 }, (_, i) => i + 1) };
+  }
+  return { kind: "linear", center: 0 };
+}
+
+export function statisticalRelations(model: StatisticalModelIntent): StatisticalRelationIntent[] {
+  return [...Object.values(model.relations ?? {}), ...Object.values(model.factors).flatMap(f => f.scaleRelations ?? [])];
 }
 
 export function addStatisticalRelation(
   input: StatisticalModelIntent,
-  edge: { id: string; source: string; target: string }
+  edge: { id: string; source: string; target: string },
+  source?: GraphNode,
+  target: StatisticalRelationIntent["target"] = "linear_predictor"
 ): StatisticalModelIntent {
   const model = materializeStatisticalModel(input);
-  const factor = Object.values(model.factors).find((candidate) => candidate.nodeId === edge.target);
-  if (!factor?.form || factor.form.kind !== "linear_response") {
-    throw new Error(`Variable ${edge.target} needs an editable response factor before this relation can supply a term.`);
+  const factor = Object.values(model.factors).find(candidate => candidate.nodeId === edge.target);
+  if (factor?.form?.kind !== "linear_response" || target === "scale_predictor" && !factor.form.scaleParameterId) {
+    throw new Error(`Variable ${edge.target} needs an editable ${target === "scale_predictor" ? "scale" : "response"} argument.`);
   }
-  const existing = model.relations?.[edge.id];
+  const existing = target === "scale_predictor" ? factor.scaleRelations?.find(r => r.edgeId === edge.id) : model.relations?.[edge.id];
   if (existing) return model;
-  const coefficientParameterId = `factor:${edge.id}:coefficient`;
-  model.parameters = upsertParameter(model.parameters, {
-    id: coefficientParameterId,
-    label: `${edge.source} → ${edge.target} coefficient`,
-    domain: { kind: "real" },
-    initial: 0
+  const basis = defaultStatisticalBasis(source);
+  const ids = Array.from({ length: basis.kind === "indicator" ? basis.levels.length : 1 }, (_, i) =>
+    `factor:${edge.id}:${target === "scale_predictor" ? "scale-" : ""}coefficient${i ? `:${i}` : ""}`);
+  for (const [i, id] of ids.entries()) model.parameters = upsertParameter(model.parameters, {
+    id, label: `${edge.source} → ${edge.target}${target === "scale_predictor" ? " scale" : ""} coefficient${basis.kind === "indicator" ? ` (${source?.variable.categories[i + 1] ?? i + 1})` : ""}`,
+    domain: { kind: "real" }, initial: 0
   });
-  model.relations![edge.id] = {
-    edgeId: edge.id,
-    factorId: factor.id,
-    sourceNodeId: edge.source,
-    targetNodeId: edge.target,
-    target: "linear_predictor",
-    basis: { kind: "linear", center: 0 },
-    coefficientParameterIds: [coefficientParameterId]
-  };
+  const relation: StatisticalRelationIntent = { edgeId: edge.id, factorId: factor.id, sourceNodeId: edge.source,
+    targetNodeId: edge.target, target, basis, coefficientParameterIds: ids };
+  if (target === "scale_predictor") factor.scaleRelations = [...(factor.scaleRelations ?? []), relation];
+  else model.relations![edge.id] = relation;
+  delete factor.omitParents;
+  return materializeStatisticalModel(model);
+}
+
+/** The selected function is model specification; no values or priors are silently transformed. */
+export function setStatisticalParameterFunction(input: StatisticalModelIntent, nodeId: string, target: "location" | "scale", transform: "identity" | "exp") {
+  const model = materializeStatisticalModel(input);
+  const factor = Object.values(model.factors).find(f => f.nodeId === nodeId);
+  if (factor?.form?.kind !== "linear_response") throw new Error("Choose an editable response distribution first.");
+  const form = factor.form;
+  if (target === "location" && !["normal", "student_t", "laplace", "lognormal"].includes(form.family)) throw new Error("This family's parameter function is specified by its response family.");
+  if (target === "scale") {
+    const p = model.parameters.find(p => p.id === form.scaleParameterId);
+    if (!p) throw new Error("This distribution has no scale argument.");
+    if (transform === "identity" && p.fixed !== undefined && !(Number(p.fixed) > 0)) throw new Error("A constant scale must be positive. Change its supplied value first.");
+    p.domain = transform === "exp" ? { kind: "real" } : { kind: "positive" };
+    p.label = `${nodeId} ${transform === "exp" ? "log scale intercept" : "scale intercept"}`;
+    if (transform === "identity" && p.initial !== undefined && !(Number(p.initial) > 0)) p.initial = 1;
+    form.scaleTransform = transform === "exp" ? "exp" : undefined;
+  } else form.locationTransform = transform === "exp" ? "exp" : undefined;
   return materializeStatisticalModel(model);
 }
 
 export function replaceStatisticalRelationBasis(
   input: StatisticalModelIntent,
   edgeId: string,
-  kind: StatisticalRelationIntent["basis"]["kind"]
+  kind: StatisticalRelationIntent["basis"]["kind"],
+  target: StatisticalRelationIntent["target"] = "linear_predictor",
+  source?: GraphNode
 ): StatisticalModelIntent {
   const model = materializeStatisticalModel(input);
-  const relation = model.relations?.[edgeId];
+  const relation = statisticalRelations(model).find(r => r.edgeId === edgeId && r.target === target);
   if (!relation) throw new Error(`Statistical relation ${edgeId} does not exist.`);
+  if (kind === "indicator") {
+    const basis = defaultStatisticalBasis(source);
+    if (basis.kind !== "indicator") throw new Error("Declare category levels before choosing indicator contributions.");
+    const ids = basis.levels.map((_, i) => relation.coefficientParameterIds[i] ?? `factor:${edgeId}:${target}:level:${i + 1}`);
+    for (const id of ids) if (!model.parameters.some(p => p.id === id)) model.parameters.push({ id, domain: { kind: "real" }, initial: 0 });
+    return updateStatisticalRelation(model, { ...relation, basis, coefficientParameterIds: ids });
+  }
   const coefficientParameterIds = [relation.coefficientParameterIds[0] ?? `factor:${edgeId}:coefficient`];
   if (kind === "quadratic") {
-    const quadraticId = relation.coefficientParameterIds[1] ?? `factor:${edgeId}:quadratic-coefficient`;
+    const quadraticId = relation.coefficientParameterIds[1] ?? `factor:${edgeId}:${target}:quadratic-coefficient`;
     coefficientParameterIds.push(quadraticId);
     model.parameters = upsertParameter(model.parameters, model.parameters.find((item) => item.id === quadraticId) ?? {
       id: quadraticId,
@@ -491,20 +547,22 @@ export function replaceStatisticalRelationBasis(
       initial: 0
     });
   }
-  model.relations![edgeId] = {
+  return updateStatisticalRelation(model, {
     ...relation,
     basis: { kind, center: relation.basis.center },
     coefficientParameterIds
-  };
-  return materializeStatisticalModel(model);
+  });
 }
 
 export function removeStatisticalRelation(
   input: StatisticalModelIntent,
-  edgeId: string
+  edgeId: string,
+  target?: StatisticalRelationIntent["target"]
 ): StatisticalModelIntent {
   const model = materializeStatisticalModel(input);
-  if (!model.relations?.[edgeId]) return model;
-  delete model.relations[edgeId];
+  if (!target || target === "linear_predictor") delete model.relations![edgeId];
+  if (!target || target === "scale_predictor") for (const factor of Object.values(model.factors)) {
+    if (factor.scaleRelations) factor.scaleRelations = factor.scaleRelations.filter(r => r.edgeId !== edgeId);
+  }
   return materializeStatisticalModel(model);
 }

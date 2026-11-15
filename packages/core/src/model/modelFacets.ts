@@ -4,6 +4,8 @@ import type { ModelDocument, ModelFacet, ReferenceDgp } from "./types";
 import { fingerprint } from "../probabilistic/math";
 import type { GraphModel } from "../graph/types";
 import { createModelDocument } from "./document";
+import { statisticalModelFromEquationDgp } from "../probabilistic/graphDocument";
+import { mergeStatisticalModels } from "./statisticalModel";
 
 export function captureDgp(document: ModelDocument): ReferenceDgp {
   return structuredClone({ graph: document.graph, dgp: document.dgp, scenario: document.scenario, materialization: document.materialization });
@@ -125,8 +127,26 @@ export function applyModelFacetCommand(document: ModelDocument, facet: ModelFace
       command = { ...command, graph: { ...command.graph, nodes: command.graph.nodes.filter(n => ids.has(n.id) || !originalIds.has(n.id)) } };
     }
   }
-  const result = applyDgpCommand(view, command);
+  let result = applyDgpCommand(view, command);
   if (!result.ok || !result.changed) return { ...result, document };
+  // A new analyst arrow into recorded data chooses a visible default conditional law.
+  // The parent (including a proposed latent) receives no invented distribution.
+  if (facet === "analyst" && requestedGraph) {
+    const targets = [...new Set(requestedGraph.edges.filter(e => e.kind === "directed" &&
+      !view.graph.edges.some(old => old.id === e.id) && document.data.attachments.some(a => a.nodeId === e.target) &&
+      !Object.values(result.document.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === e.target)).map(e => e.target))];
+    if (targets.length) {
+      try {
+        const addition = statisticalModelFromEquationDgp(result.document, targets);
+        const base = result.document.dgp.statisticalModel ?? { schemaVersion: 2 as const, parameters: [], factors: {}, plates: [], relations: {} };
+        const specified = applyDgpCommand(result.document, { kind: "set_statistical_model", model: mergeStatisticalModels(base, addition) });
+        if (!specified.ok) return { ...specified, document };
+        result = specified;
+      } catch (error) {
+        return { ok: false, document, conflict: { code: "invalid_command", message: error instanceof Error ? error.message : String(error) } };
+      }
+    }
+  }
   if (facet === "dgp") {
     const reference = { ...captureDgp(result.document), sample: document.referenceDgp?.sample };
     const updated = new Map(result.document.graph.nodes.map(n => [n.id, n]));

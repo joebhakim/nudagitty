@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { DgpAuthoringCommand, ModelDocument, ModelFacet, StatisticalModelIntent, EditableStatisticalFamily } from "@nudagitty/core";
+import type { DgpAuthoringCommand, ModelDocument, ModelFacet, StatisticalModelIntent, EditableStatisticalFamily, StatisticalRelationIntent } from "@nudagitty/core";
 import {
   addEdge, addReferenceDgp, applyModelFacetCommand, copyReferenceModelForm, documentObservedData, emptyStatisticalModel, mergeStatisticalModels,
   modelFacetDocument, modelFacetGraph, modelNodeFacets, referenceDgpSignature, regenerateReferenceObservations, setModelNodeMembership,
-  statisticalModelFromEquationDgp, updateNode, useObservationDataset, referenceGenerationIssue, referenceGenerationScope, replaceStatisticalFactorFamily
+  statisticalModelFromEquationDgp, updateNode, useObservationDataset, referenceGenerationIssue, referenceGenerationScope, replaceStatisticalFactorFamily,
+  addStatisticalRelation, removeStatisticalRelation, statisticalRelations
 } from "@nudagitty/core";
 import { GraphFactorEditor } from "../editing/StatisticalModelEditor";
 import { ModelFacetControls } from "./ModelFacetControls";
 import { selectedFit, fitInUse, fitTitle } from "../inference/fitResults";
 import type { StoredInferenceResult } from "../inference/runStore";
 import type { Selection } from "../canvas/types";
+import { useWorkbenchStore } from "../../app/state/workbenchStore";
 
 export type ModelPart = "contributions" | "joint" | "response" | "noise";
 export type ModelFocus = { nodeId: string; part: ModelPart; nonce: number };
@@ -28,6 +30,29 @@ export function specifyFacetModel(document: ModelDocument, facet: ModelFacet, id
     source: { kind: "statistical_model", factorId: Object.values(model.factors).find(f => f.nodeId === id)!.id } });
   if (!source.ok) throw new Error(source.conflict.message);
   return source.document;
+}
+
+/** One undoable operation for a single quick-add, a batch, or a connection to a specific argument. */
+export function connectModelParents(document: ModelDocument, facet: ModelFacet, targetId: string, sourceIds: string[], target: StatisticalRelationIntent["target"] = "linear_predictor"): ModelDocument {
+  const view = modelFacetDocument(document, facet);
+  const descendants = new Set([targetId]);
+  for (let changed = true; changed;) { changed = false; for (const edge of view.graph.edges) if (edge.kind === "directed" && descendants.has(edge.source) && !descendants.has(edge.target)) { descendants.add(edge.target); changed = true; } }
+  if (sourceIds.some(id => descendants.has(id))) throw new Error("This connection would create a directed cycle.");
+  let graph = { ...view.graph, nodes: modelFacetGraph(document).nodes };
+  for (const source of sourceIds) graph = addEdge(graph, source, targetId, "directed");
+  const connected = applyModelFacetCommand(document, facet, { kind: "replace_graph", graph });
+  if (!connected.ok) throw new Error(connected.conflict.message);
+  let next = connected.document;
+  if (!Object.values(modelFacetDocument(next, facet).dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === targetId)) next = specifyFacetModel(next, facet, targetId);
+  let model = modelFacetDocument(next, facet).dgp.statisticalModel!;
+  for (const source of sourceIds) {
+    const edge = graph.edges.find(e => e.kind === "directed" && e.source === source && e.target === targetId)!;
+    if (target === "scale_predictor" && !view.dgp.statisticalModel?.relations?.[edge.id]) model = removeStatisticalRelation(model, edge.id, "linear_predictor");
+    model = addStatisticalRelation(model, edge, graph.nodes.find(n => n.id === source), target);
+  }
+  const result = applyModelFacetCommand(next, facet, { kind: "set_statistical_model", model });
+  if (!result.ok) throw new Error(result.conflict.message);
+  return result.document;
 }
 
 export function ModelComparisonEditor({ document, facet, onFacet, selection, selectedNodeIds, onCommit, focus, extras,
@@ -55,6 +80,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
     if (card instanceof HTMLDetailsElement) card.open = true;
     const target = card?.querySelector<HTMLElement>(`[data-model-part="${focus.part}"]`);
     if (target instanceof HTMLDetailsElement) target.open = true;
+    if (target instanceof HTMLButtonElement) target.click();
     target?.scrollIntoView({ block: "nearest" });
   }, [focus]);
   const safely = (action: () => ModelDocument) => {
@@ -92,11 +118,27 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
       const next = included ? addEdge(editingGraph, source, node.id, "directed") : { ...editingGraph, edges: editingGraph.edges.filter(e => e.id !== existing?.id) };
       command([{ kind: "replace_graph", graph: next }]);
     };
+    const unavailable = new Set([node.id]);
+    for (let changed = true; changed;) { changed = false; for (const edge of view.graph.edges) if (edge.kind === "directed" && unavailable.has(edge.source) && !unavailable.has(edge.target)) { unavailable.add(edge.target); changed = true; } }
+    for (const block of Object.values(document.dgp.empiricalBlocks)) if (block.sourceNodeId) unavailable.add(block.sourceNodeId);
+    const removeContribution = (relation: StatisticalRelationIntent) => safely(() => {
+      const model = removeStatisticalRelation(view.dgp.statisticalModel!, relation.edgeId, relation.target);
+      let result = applyModelFacetCommand(document, facet, { kind: "set_statistical_model", model });
+      if (!result.ok) throw new Error(result.conflict.message);
+      const stillUsed = statisticalRelations(model).some(r => r.edgeId === relation.edgeId) || Object.values(model.factors).some(f => f.nodeId === relation.targetNodeId && f.jointTerms?.some(t => t.sourceNodeIds.includes(relation.sourceNodeId)));
+      if (!stillUsed) result = applyModelFacetCommand(result.document, facet, { kind: "replace_graph", graph: { ...view.graph, edges: view.graph.edges.filter(e => e.id !== relation.edgeId) } });
+      if (!result.ok) throw new Error(result.conflict.message);
+      if (selection?.kind === "edge" && selection.id === relation.edgeId && !stillUsed) useWorkbenchStore.getState().setSelection({ kind: "node", id: node.id });
+      return result.document;
+    });
     return <>
       {legacyEquation ? <div className="legacy-equation-editor">{nodes.length === 1 && extras}
         <button type="button" onClick={() => addModel(node.id)}>Specify likelihood…</button></div> :
         <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.target === node.id ? edge.id : undefined} generator={facet === "dgp"}
           viewKey={`${document.id}:${facet}:${node.id}`} onChange={changeModel} onAdd={addModel}
+          availableParents={graph.nodes.filter(n => !unavailable.has(n.id))}
+          onAddParents={(ids, target) => safely(() => connectModelParents(document, facet, node.id, ids, target))}
+          onRemoveContribution={removeContribution}
           onRelationSemantics={facet === "analyst" ? (edgeId, statistical, causal) => command([{ kind: "set_relation_semantics", edgeId, statistical, causal }]) : undefined}
           onDeleteEdge={removeEdge} />}
       <details className="model-variable-settings"><summary>Variable</summary>
@@ -109,11 +151,11 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
           <label key={member} className={`facet-${member}`}><input type="checkbox" checked={membership?.[member] ?? false}
             onChange={event => safely(() => setModelNodeMembership(document, member, node.id, event.target.checked))} />{member === "dgp" ? "Generator" : "Analyst"}</label>)}</div>
       </details>
-      <details className="model-topology"><summary>Parents</summary><div className="model-parent-grid">
+      {legacyEquation && <details className="model-topology"><summary>Parents</summary><div className="model-parent-grid">
         {graph.nodes.filter(n => n.id !== node.id && !Object.values(document.dgp.empiricalBlocks).some(b => b.sourceNodeId === n.id)).map(parent =>
           <label key={parent.id}><input type="checkbox" checked={view.graph.edges.some(e => e.kind === "directed" && e.source === parent.id && e.target === node.id)}
             onChange={event => toggleParent(parent.id, event.target.checked)} /><code>{parent.label || parent.id}</code></label>)}
-      </div></details>
+      </div></details>}
       {facet === "analyst" && document.referenceDgp && <details><summary>Compare specifications</summary>
         <button type="button" onClick={() => safely(() => copyReferenceModelForm(document, node.id))}>Copy generator form</button>
         <small>Replaces parents and functions; parameters remain to estimate.</small>

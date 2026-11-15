@@ -43,13 +43,13 @@ export function statisticalEdgeDisplays(
     const point = fitted ? (compatible ? binding.point ?? artifact?.run.point : undefined) : undefined;
     const prefix = fitted ? (artifact?.run.method === "metropolis" ? "posterior mean" : "fitted") : active ? "working" : "fixed";
     for (const edgeId of factor.relationIds) {
-      const relation = model!.relations?.[edgeId];
+      const relation = model!.relations?.[edgeId] ?? factor.scaleRelations?.find(r => r.edgeId === edgeId);
       const allFixed = relation?.coefficientParameterIds.every(id => model!.parameters.find(p => p.id === id)?.fixed !== undefined);
       const relationPrefix = allFixed ? "fixed" : prefix;
       const coefficients = relation?.coefficientParameterIds.map((id) => {
         const parameter = model!.parameters.find((candidate) => candidate.id === id);
         if (fitted && parameter?.fixed === undefined) return point?.[id]?.[0];
-        const value = parameter?.fixed ?? (active ? parameter?.initial : undefined);
+        const value = parameter?.fixed;
         return Array.isArray(value) ? value[0] : value;
       });
       const available = Boolean(relation && coefficients?.length && coefficients.every((value) => value !== undefined && Number.isFinite(value)));
@@ -60,7 +60,7 @@ export function statisticalEdgeDisplays(
         continue;
       }
       const mechanism = normalizeEdgeMechanism({
-        kind: available && relation?.basis.kind !== "linear" ? "quadratic" : "linear",
+        kind: available && (relation?.basis.kind === "quadratic" || relation?.basis.kind === "square") ? "quadratic" : "linear",
         coefficient: available ? coefficients![0]! : 0,
         beta1: available && relation?.basis.kind !== "square" ? coefficients![0]! : 0,
         beta2: available ? relation?.basis.kind === "square" ? coefficients![0]! : coefficients![1] ?? 0 : 0

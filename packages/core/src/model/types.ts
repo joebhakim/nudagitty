@@ -95,6 +95,8 @@ export interface StatisticalFactorIntent {
   description?: string;
   /** Contributions involving several parents, evaluated once at their common target. */
   jointTerms?: StatisticalJointTermIntent[];
+  /** Contributions to the scale argument; an edge can contribute to both location and scale. */
+  scaleRelations?: StatisticalRelationIntent[];
   /** Fit/use a marginal law while retaining the authored arrows and parent contributions. */
   omitParents?: boolean;
 }
@@ -125,6 +127,8 @@ export interface LinearResponseFactorIntent {
   degreesOfFreedomParameterId?: string;
   shapeParameterId?: string;
   precisionParameterId?: string;
+  locationTransform?: "exp";
+  scaleTransform?: "exp";
 }
 
 export interface NormalMixtureFactorIntent {
@@ -143,11 +147,12 @@ export interface StatisticalRelationIntent {
   factorId: string;
   sourceNodeId: string;
   targetNodeId: string;
-  target: "linear_predictor";
+  target: "linear_predictor" | "scale_predictor";
   basis:
     | { kind: "linear"; center: number }
     | { kind: "quadratic"; center: number }
-    | { kind: "square"; center: number };
+    | { kind: "square"; center: number }
+    | { kind: "indicator"; center: number; levels: number[] };
   coefficientParameterIds: string[];
 }
 

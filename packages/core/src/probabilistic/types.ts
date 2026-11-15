@@ -23,6 +23,7 @@ export type Expression =
   | { kind: "constant"; value: number }
   | { kind: "parameter"; parameterId: string; index?: Expression }
   | { kind: "variable"; variableId: string }
+  | { kind: "indicator"; value: Expression; level: number }
   | { kind: "add" | "multiply"; values: Expression[] }
   | { kind: "subtract" | "divide" | "power"; left: Expression; right: Expression }
   | { kind: "negate" | "exp" | "log" | "log1p" | "sqrt" | "abs" | "sin" | "sigmoid" | "softplus"; value: Expression };

@@ -42,9 +42,9 @@ describe("statistical edge display", () => {
     expect(statisticalEdgeDisplays(bound.document, {})[edgeId]).toBeUndefined();
   });
 
-  it("labels authored statistical terms as working and follows quadratic basis edits", () => {
+  it("never displays optimizer starts as supplied coefficients and follows explicitly fixed quadratic terms", () => {
     const { document, edgeId } = fixture();
-    expect(statisticalEdgeDisplays(document, {})[edgeId]?.context).toBe("working β");
+    expect(statisticalEdgeDisplays(document, {})[edgeId]).toMatchObject({ value: "?", unestimated: true });
     const model = document.dgp.statisticalModel!;
     const relation = model.relations![edgeId]!;
     model.parameters.push({ id: "quadratic", domain: { kind: "real" }, initial: -0.2 });
@@ -52,10 +52,8 @@ describe("statistical edge display", () => {
       ...relation, basis: { kind: "quadratic", center: 70 }, coefficientParameterIds: ["beta", "quadratic"]
     });
     const display = statisticalEdgeDisplays(document, {})[edgeId]!;
-    expect(display.context).toBe("working β₁, β₂");
-    expect(display.mechanism.kind).toBe("quadratic");
-    expect(display.mechanism.beta2).toBe(-0.2);
-    expect(display.value).toBe("+0.06, -0.2");
+    expect(display.context).toBe("β₁, β₂");
+    expect(display.value).toBe("?");
     document.scenario.valueSources!.eruptions = { kind: "preserve_rows", attachmentId: document.data.attachments.find(a => a.nodeId === "eruptions")!.id };
     expect(statisticalEdgeDisplays(document, {})[edgeId]).toMatchObject({ value: "?", unestimated: true });
     // An optimizer starting value is not an estimate. Explicit fixed coefficients are supplied values.
@@ -64,6 +62,7 @@ describe("statistical edge display", () => {
       parameter.fixed = parameter.initial;
     }
     expect(statisticalEdgeDisplays(document, {})[edgeId]).toMatchObject({ context: "fixed β₁, β₂", value: "+0.06, -0.2" });
+    expect(statisticalEdgeDisplays(document, {})[edgeId]?.mechanism).toMatchObject({ kind: "quadratic", beta2: -0.2 });
   });
 
   it("labels posterior summaries and never substitutes an old SEM number for an unavailable fit", () => {

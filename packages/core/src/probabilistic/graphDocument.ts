@@ -2,7 +2,7 @@ import { describeDatasetAsset } from "../data/assets";
 import { lookupDataset } from "../data/registry";
 import { createNode, edgeId, normalizeEdgeMechanism, normalizeNodeMechanism } from "../graph/index";
 import { createModelDocument } from "../model/document";
-import { materializeStatisticalModel, migrateStatisticalModelToV2, unspecifiedFactorParents } from "../model/statisticalModel";
+import { materializeStatisticalModel, migrateStatisticalModelToV2, unspecifiedFactorParents, defaultStatisticalBasis, replaceStatisticalRelationBasis } from "../model/statisticalModel";
 import type {
   ModelDocument,
   ParameterRealizationPolicy,
@@ -273,13 +273,18 @@ export function statisticalModelFromEquationDgp(
       description: "Promoted from the graph SEM; parameter priors remain explicit and initially unspecified."
     };
   }
-  return materializeStatisticalModel({
+  let model = materializeStatisticalModel({
     schemaVersion: 2,
     parameters,
     factors,
     plates: [...plates.values()],
     relations
   });
+  for (const relation of Object.values(relations)) {
+    const source = document.graph.nodes.find(n => n.id === relation.sourceNodeId);
+    if (defaultStatisticalBasis(source).kind === "indicator") model = replaceStatisticalRelationBasis(model, relation.edgeId, "indicator", "linear_predictor", source);
+  }
+  return model;
 }
 
 function attachmentByNode(document: ModelDocument) {
@@ -287,7 +292,7 @@ function attachmentByNode(document: ModelDocument) {
   return new Map([...document.data.attachments].reverse().map((attachment) => [attachment.nodeId, attachment]));
 }
 
-function factorParameterIds(factor: StatisticalFactorIntent): Set<string> {
+export function factorParameterIds(factor: StatisticalFactorIntent): Set<string> {
   const ids = new Set<string>();
   for (const expression of distributionExpressions(factor.distribution)) {
     for (const id of expressionParameterIds(expression)) ids.add(id);

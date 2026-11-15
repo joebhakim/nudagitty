@@ -7,6 +7,18 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Compact editor in the workbench — 2026-11-15.** C2 now underlies the shared node, arrow and
+generator editor. The complete compiled equation is always visible, with dense contribution rows,
+one-click and batch parent additions, optional centering, and optimizer starts in fitting Settings.
+Calibration constraints and priors remain available there. Arrows add unfitted contributions;
+declared categorical inputs use indicators. Mean and SD can use the same parent independently,
+including explicit exp functions, actual heteroskedastic fitting and conditional density averaging.
+The [thermometer walkthrough](docs/two-thermometers-workshop.md) covers the controls. The earlier
+studies remain for comparison; shared/per-observation parameters and their naming remain deferred.
+Validated with typecheck and ownership checks, 40 focused unit checks and five thermometer browser
+workflows. Independent numerical targets cover OLS, categorical group means and unequal variances;
+browser dogfooding also covers 25 IHDP parents and connecting directly to SD without adding a mean term.
+
 **C2 compact editor study — 2026-11-15.** `/fit-designer.html?study=c2` compares C with C2
 (now the default review). C2 has one contribution column, inline centering/removal, input-function
 menu headings, and a parameter-function selector showing `Sum` / `exp(Sum)`. It removes expression

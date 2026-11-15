@@ -24,7 +24,7 @@ import type { GraphModel } from "../graph/types";
 import { normalizeAnalysisIntent, stripLegacyAnalysisRoles, validateAnalysisIntent } from "./analysisPlan";
 import type { DistributionSource } from "./sources/distribution";
 import { activateDistributionSource, deactivateDistributionSource } from "./sources/distribution";
-import { addStatisticalRelation, materializeStatisticalModel, removeStatisticalRelation } from "./statisticalModel";
+import { addStatisticalRelation, materializeStatisticalModel, removeStatisticalRelation, statisticalRelations } from "./statisticalModel";
 import type {
   ColumnAttachment,
   DatasetDescriptor,
@@ -215,12 +215,12 @@ function editIntent(document: ModelDocument, command: DgpAuthoringCommand): DgpC
         }
         const model = document.dgp.statisticalModel;
         const targetFactor = Object.values(model?.factors ?? {}).find((factor) => factor.nodeId === edge.target);
-        if (model && targetFactor?.form?.kind === "linear_response" && !model.relations?.[edge.id]) {
-          installStatisticalModel(document, addStatisticalRelation(model, edge), previousStatisticalModel);
+        if (model && targetFactor?.form?.kind === "linear_response" && !statisticalRelations(model).some(r => r.edgeId === edge.id)) {
+          installStatisticalModel(document, addStatisticalRelation(model, edge, document.graph.nodes.find(n => n.id === edge.source)), previousStatisticalModel);
         }
       } else {
         document.dgp.edgeRealizations[edge.id] = { kind: "structural_only", edgeId: edge.id };
-        if (document.dgp.statisticalModel?.relations?.[edge.id]) {
+        if (document.dgp.statisticalModel && statisticalRelations(document.dgp.statisticalModel).some(r => r.edgeId === edge.id)) {
           installStatisticalModel(document, removeStatisticalRelation(document.dgp.statisticalModel, edge.id), previousStatisticalModel);
         }
       }
@@ -282,9 +282,9 @@ function editIntent(document: ModelDocument, command: DgpAuthoringCommand): DgpC
         }
       }
       const statisticalParameterIds = new Set(nextModel.parameters.map((parameter) => parameter.id));
-      for (const relation of Object.values(nextModel.relations ?? {})) {
+      for (const relation of statisticalRelations(nextModel)) {
         const edge = document.graph.edges.find((candidate) => candidate.id === relation.edgeId);
-        const requiredCoefficients = relation.basis.kind === "quadratic" ? 2 : 1;
+        const requiredCoefficients = relation.basis.kind === "indicator" ? relation.basis.levels.length : relation.basis.kind === "quadratic" ? 2 : 1;
         if (!edge || edge.source !== relation.sourceNodeId || edge.target !== relation.targetNodeId ||
             nextModel.factors[relation.factorId]?.nodeId !== relation.targetNodeId ||
             relation.coefficientParameterIds.length < requiredCoefficients ||
@@ -715,7 +715,7 @@ function replaceGraphIntent(document: ModelDocument, graph: GraphModel): void {
       item.ref.kind !== "edge_coefficient" || item.ref.edgeId !== edgeId);
   }
   if (document.dgp.statisticalModel) {
-    const model = clone(document.dgp.statisticalModel);
+    let model = clone(document.dgp.statisticalModel);
     model.factors = Object.fromEntries(Object.entries(model.factors)
       .filter(([, factor]) => nextNodes.has(factor.nodeId)));
     const factorIds = new Set(Object.keys(model.factors));
@@ -725,6 +725,12 @@ function replaceGraphIntent(document: ModelDocument, graph: GraphModel): void {
     for (const factor of Object.values(model.factors)) {
       if (factor.jointTerms) factor.jointTerms = factor.jointTerms.filter(term => term.sourceNodeIds.every(source =>
         nextNodes.has(source) && nextEdges.has(edgeId(source, factor.nodeId, "directed"))));
+      if (factor.scaleRelations) factor.scaleRelations = factor.scaleRelations.filter(r => nextEdges.has(r.edgeId) && nextNodes.has(r.sourceNodeId));
+    }
+    // Every newly drawn dependency supplies a visible, unfitted contribution, regardless of entry point.
+    for (const edge of graph.edges) if (edge.kind === "directed" && !previousEdges.has(edge.id) &&
+      Object.values(model.factors).some(f => f.nodeId === edge.target && f.form?.kind === "linear_response")) {
+      model = addStatisticalRelation(model, edge, graph.nodes.find(n => n.id === edge.source));
     }
     installStatisticalModel(document, materializeStatisticalModel(model), previousStatisticalModel);
   }

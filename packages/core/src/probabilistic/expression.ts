@@ -23,6 +23,7 @@ export function evaluateExpression(expression: Expression, context: EvaluationCo
       if (value === undefined) throw new Error(`Variable ${expression.variableId} is unavailable in this row.`);
       return value;
     }
+    case "indicator": return evaluateExpression(expression.value, context) === expression.level ? 1 : 0;
     case "add": return expression.values.reduce((sum, value) => sum + evaluateExpression(value, context), 0);
     case "multiply": return expression.values.reduce((product, value) => product * evaluateExpression(value, context), 1);
     case "subtract": return evaluateExpression(expression.left, context) - evaluateExpression(expression.right, context);

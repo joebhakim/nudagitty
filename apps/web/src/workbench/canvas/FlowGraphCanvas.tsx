@@ -121,6 +121,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   // while wire-armed, a click picks the target and wires all selected into it.
   const handleNodeSelect = useCallback((id: string, event: React.MouseEvent) => {
     if (wireArmedRef.current) { props.onWireMany?.([...selectedRef.current], id); clearMulti(); return; }
+    // Picking a connection source must not replace the target's open model editor.
+    if (props.tool === "edge" || props.tool === "couple") { props.onNodeClick(id); return; }
     if (event.shiftKey || event.metaKey || event.ctrlKey) {
       setSelectedIds((prev) => {
         const next = new Set(prev);
@@ -133,7 +135,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
     setSelectedIds(new Set([id]));
     props.onMultiSelectionChange?.([id]);
     props.onNodeClick(id);
-  }, [clearMulti, props.onMultiSelectionChange, props.onWireMany, props.onNodeClick]);
+  }, [clearMulti, props.onMultiSelectionChange, props.onWireMany, props.onNodeClick, props.tool]);
   const computedNodes = useMemo<FlowGraphNode[]>(() => props.graph.nodes.map((node) => {
     const selected = selectedIds.has(node.id);
     return {

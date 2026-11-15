@@ -14,16 +14,16 @@ export function modelSummary(document: ModelDocument, nodeId: string) {
   const family = factor.distribution.family.replaceAll("_", " ");
   const link = form?.kind !== "linear_response" ? "—" : ["bernoulli_logit", "beta_logit_mean"].includes(form.family) ? "logistic"
     : ["poisson_log", "gamma_log_mean", "exponential_log_mean"].includes(form.family) ? "exp"
-    : form.family === "lognormal" ? "log location" : "identity";
+    : form.locationTransform ?? (form.family === "lognormal" ? "log location" : "identity");
   const relations = factor.omitParents ? [] : Object.values(model.relations ?? {}).filter(r => r.factorId === factor.id);
   const terms = relations.map(r => {
     const x = r.basis.center === 0 ? r.sourceNodeId : `(${r.sourceNodeId} − ${r.basis.center})`;
-    const expression = r.coefficientParameterIds.map((id, i) => `${value(id)}·${x}${r.basis.kind === "square" || i === 1 ? "²" : ""}`).join(" + ");
+    const expression = r.coefficientParameterIds.map((id, i) => r.basis.kind === "indicator" ? `${value(id)}·I(${r.sourceNodeId} = ${r.basis.levels[i]})` : `${value(id)}·${x}${r.basis.kind === "square" || i === 1 ? "²" : ""}`).join(" + ");
     return { id: r.edgeId, expression };
   });
   const joints = (factor.omitParents ? [] : factor.jointTerms ?? []).map(t => ({ id: t.id, expression: `${value(t.coefficientParameterId)}·${jointFunctionLabel(t)}` }));
   const noise = form?.kind !== "linear_response" ? family === "uniform" ? "range" : "distribution"
-    : form.scaleParameterId ? `σ ${value(form.scaleParameterId)}`
+    : form.scaleParameterId ? `σ ${factor.scaleRelations?.length ? "f(parents)" : form.scaleTransform ? `exp(${value(form.scaleParameterId)})` : value(form.scaleParameterId)}`
     : form.shapeParameterId ? `shape ${value(form.shapeParameterId)}`
     : form.precisionParameterId ? `precision ${value(form.precisionParameterId)}` : family;
   return { factor, form, family, link, noise, terms, joints, intercept: form?.kind === "linear_response" ? value(form.interceptParameterId) : null,
@@ -36,8 +36,10 @@ export function modelEdgeLabel(document: ModelDocument, edgeId: string): string 
   const summary = modelSummary(document, edge.target);
   if (summary?.factor.omitParents) return "not used";
   const term = document.dgp.statisticalModel?.relations?.[edgeId];
+  const scale = summary?.factor.scaleRelations?.find(r => r.edgeId === edgeId);
   const joint = summary?.factor.jointTerms?.find(t => t.sourceNodeIds.includes(edge.source));
   const point = suppliedModelParameters(document);
+  if (scale) return [term && `μ ${term.coefficientParameterIds.map(id => point[id] ? Number(point[id]![0]!.toPrecision(3)) : "?").join(", ")}`, `σ ${scale.coefficientParameterIds.map(id => point[id] ? Number(point[id]![0]!.toPrecision(3)) : "?").join(", ")}`].filter(Boolean).join(" · ");
   if (term) return `${term.coefficientParameterIds.map(id => point[id] ? Number(point[id]![0]!.toPrecision(3)) : "?").join(", ")}${term.basis.kind === "square" ? " · x²" : term.basis.kind === "quadratic" ? " · x,x²" : ""}`;
   return joint ? "joint ↳" : "?";
 }

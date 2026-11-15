@@ -1288,3 +1288,66 @@ button.prov-chip { cursor: pointer; }
 .stat-equation-body .eq-parent-link { text-align: left; white-space: normal; }
 
 .stat-equation-body .eq-term > .eq-cell { flex: 0 0 auto; text-align: left; }
+
+/* Inline distribution call and contributions: shared by node and edge selection. */
+.compact-model-editor .shared-model-equation { gap: 3px; padding: 6px; }
+.compact-model-editor .shared-model-family { gap: 4px; flex-wrap: wrap; }
+.compact-model-editor .shared-model-family code { color: inherit; font-size: 11px; }
+.compact-model-editor .shared-model-family select { flex: 0 1 auto; width: auto; max-width: 100%; font-size: 11px; padding: 3px 20px 3px 4px; }
+.compact-model-editor .compact-live-equation { display: block; font-size: 10px; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; }
+.compact-arguments { display: flex; flex-wrap: wrap; gap: 4px; }
+.compact-arguments button { font-size: 10px; padding: 4px 6px; min-height: 24px; border-color: var(--line); color: var(--muted); }
+.compact-arguments button[aria-pressed="true"] { color: var(--model-color, #365e99); background: var(--model-soft, #eef4fc); border-color: var(--model-color, #9db5dc); }
+.compact-contributions { border-left: 2px solid color-mix(in srgb, var(--model-color, #7c95bb) 35%, white); padding-left: 6px; min-width: 0; }
+.compact-expression-tools { display: flex; align-items: center; gap: 5px; font-size: 11px; padding-bottom: 4px; }
+.compact-expression-tools select { width: auto; min-width: 0; padding: 2px 3px; font-size: 10px; }
+.compact-expression-tools input { margin-left: auto; width: 110px; min-width: 0; font-size: 10px; padding: 3px 5px; }
+.compact-base { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.compact-coefficient { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--model-soft, #f2f6fc); border-radius: 3px; padding: 1px 4px; line-height: 18px; color: var(--model-color, #42618d); font: 10px ui-monospace, monospace; vertical-align: middle; }
+.compact-coefficient .is-unknown { color: var(--muted); }
+.compact-coefficient .is-fitted { font-weight: 600; }
+.compact-coefficient small { font: 8px system-ui, sans-serif; color: var(--muted); }
+.compact-coefficient .stat-parameter-row { padding: 0; margin: 0; border: 0; background: none; display: inline; }
+.compact-coefficient .stat-parameter-heading { display: none; }
+.compact-coefficient .stat-parameter-values { display: inline-flex; gap: 3px; }
+.compact-coefficient .stat-parameter-values input { width: 53px; min-height: 21px; padding: 2px 3px; font-size: 10px; }
+.compact-model-editor .model-parent-list { display: block; overflow: visible; max-height: none; padding: 0; }
+.compact-parent { display: grid; grid-template-columns: minmax(0, 1fr) 17px; align-items: start; border-bottom: 1px solid var(--line); min-width: 0; }
+.compact-parent-row { display: grid; grid-template-columns: minmax(0, 1fr) 77px 17px; align-items: center; gap: 3px; min-height: 30px; padding: 3px 0; }
+.compact-term { min-width: 0; font: 10px ui-monospace, monospace; line-height: 2.1; overflow-wrap: anywhere; }
+.compact-term code, .compact-joint-row code { background: var(--model-soft, #eef4fc); color: var(--model-color, #42618d); padding: 1px 3px; border-radius: 3px; font-size: 10px; }
+.compact-parent-row select, .compact-joint-row select { width: 77px; min-width: 0; padding: 3px 1px; font-size: 10px; min-height: 24px; }
+.compact-parent-row .compact-remove, .compact-joint-row > button { padding: 0; border: 0; background: none; font-size: 14px; min-height: 24px; color: var(--muted); }
+.compact-term-settings { display: contents; }
+.compact-term-settings > summary { grid-column: 2; grid-row: 1; font-size: 14px; cursor: pointer; list-style: none; text-align: center; padding: 5px 0; }
+.compact-term-settings > summary::-webkit-details-marker { display: none; }
+.compact-term-settings > :not(summary) { grid-column: 1 / -1; margin: 4px; font-size: 10px; }
+.compact-term-settings > label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.compact-term-settings input { width: 65px; min-height: 24px; font-size: 10px; padding: 3px; }
+.compact-marginal { color: var(--muted); font-size: 10px; }
+.compact-show, .compact-conditioning { border-color: transparent; background: none; font-size: 10px; padding: 4px 0; text-align: left; color: var(--model-color, #42618d); }
+.compact-add-parents { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; padding: 5px 0; font-size: 10px; color: var(--muted); }
+.compact-add-parents > button { padding: 3px 5px; min-height: 23px; font-size: 10px; }
+.compact-add-parents code { font-size: 10px; overflow-wrap: anywhere; }
+.compact-add-parents > details { flex-basis: 100%; }
+.compact-add-parents summary { cursor: pointer; padding: 3px 0; }
+.compact-parent-picker { display: grid; gap: 5px; padding: 6px; border: 1px solid var(--line); border-radius: 4px; }
+.compact-parent-picker > input { width: 100%; min-height: 26px; font-size: 11px; }
+.compact-parent-picker > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.compact-parent-picker label { display: flex; gap: 5px; align-items: center; font-size: 10px; min-width: 0; }
+.compact-parent-picker input[type="checkbox"] { width: 12px; height: 12px; min-height: 0; margin: 0; }
+.compact-parent-picker button { font-size: 11px; }
+.compact-joints { display: grid; gap: 4px; }
+.compact-joint-row { display: grid; grid-template-columns: minmax(0, 1fr) 77px 17px; align-items: center; gap: 4px; font-size: 10px; line-height: 1.8; }
+.compact-add-interaction { font-size: 10px; color: var(--muted); }
+.compact-add-interaction summary { cursor: pointer; padding: 3px 0; }
+.compact-add-interaction button, .compact-add-interaction select { font-size: 10px; width: auto; padding: 4px; }
+.compact-extra-parameter { display: grid; gap: 4px; font-size: 10px; min-width: 0; }
+.optimizer-starts, .parameter-constraints { margin: 7px 0; font-size: 11px; }
+.optimizer-starts small { display: block; color: var(--muted); font-size: 10px; padding: 4px 0; }
+.optimizer-start { display: flex; align-items: center; gap: 5px; padding: 4px 0; }
+.optimizer-start > span { margin-right: auto; overflow-wrap: anywhere; }
+.optimizer-start input { width: 65px; min-height: 24px; font-size: 11px; padding: 3px; }
+.parameter-constraints > details { padding: 5px; margin: 4px 0; border: 1px solid var(--line); border-radius: 4px; }
+.compact-probabilities { display: flex; flex-wrap: wrap; gap: 5px 10px; font: 10px ui-monospace, monospace; color: var(--model-color, #42618d); }
+.compact-probabilities small { color: var(--muted); font: 9px system-ui, sans-serif; }

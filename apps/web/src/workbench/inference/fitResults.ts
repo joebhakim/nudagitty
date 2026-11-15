@@ -1,4 +1,4 @@
-import { bindInferenceRun, compileGraphInference, compileProbabilisticModel, createInferenceRunArtifact } from "@nudagitty/core";
+import { bindInferenceRun, compileGraphInference, compileProbabilisticModel, createInferenceRunArtifact, statisticalRelations } from "@nudagitty/core";
 import type { InferenceRun, InferencePlan, ModelDocument, ProbabilisticModel } from "@nudagitty/core";
 import type { StoredInferenceResult } from "./runStore";
 
@@ -30,13 +30,14 @@ export function fitResultModel(document: ModelDocument, model: ProbabilisticMode
     const prefix = `${label(factor.nodeId)} · `;
     const conditional = factor.conditionalOn.length > 0;
     if (form.family === "normal") {
-      labels.set(form.interceptParameterId, prefix + (conditional ? "Intercept" : "Mean"));
-      if (form.scaleParameterId) labels.set(form.scaleParameterId, prefix + (conditional ? "Residual SD" : "SD"));
+      labels.set(form.interceptParameterId, prefix + (form.locationTransform ? "Log mean intercept" : conditional ? "Intercept" : "Mean"));
+      if (form.scaleParameterId) labels.set(form.scaleParameterId, prefix + (form.scaleTransform ? "Log SD" : "") +
+        (!factor.omitParents && factor.scaleRelations?.length ? form.scaleTransform ? " intercept" : "SD intercept" : form.scaleTransform ? "" : conditional ? "Residual SD" : "SD"));
     }
   }
-  for (const relation of Object.values(document.dgp.statisticalModel?.relations ?? {})) {
+  for (const relation of document.dgp.statisticalModel ? statisticalRelations(document.dgp.statisticalModel) : []) {
     relation.coefficientParameterIds.forEach((id, index) => labels.set(id,
-      `${label(relation.sourceNodeId)} → ${label(relation.targetNodeId)}${relation.basis.kind === "quadratic" ? index === 0 ? " · linear" : " · quadratic" : ""}`));
+      `${label(relation.sourceNodeId)} → ${label(relation.targetNodeId)}${relation.target === "scale_predictor" ? " · scale" : ""}${relation.basis.kind === "indicator" ? ` · ${document.graph.nodes.find(n => n.id === relation.sourceNodeId)?.variable.categories[relation.basis.levels[index]!] ?? relation.basis.levels[index]}` : relation.basis.kind === "quadratic" ? index === 0 ? " · linear" : " · quadratic" : ""}`));
   }
   snapshot.parameters = snapshot.parameters.map(parameter => ({ ...parameter, label: labels.get(parameter.id) ?? parameter.label ?? parameter.id }));
   return snapshot;

@@ -99,6 +99,7 @@ export function factorDistribution(document: ModelDocument, nodeId: string): Nod
     if (d.family !== "normal") return null;
     const parents = [...new Set(distributionExpressions(d).flatMap(e => [...expressionVariableIds(e)]))];
     const form = factor.form;
+    if (factor.scaleRelations?.length || factor.jointTerms?.length || form?.kind === "linear_response" && form.locationTransform) return null;
     if (parents.length && (form?.kind !== "linear_response" || factor.relationIds.some(edge => model.relations?.[edge]?.basis.kind !== "linear"))) return null;
     const next = new Set(visiting).add(id), variables: Record<string, number> = {}, innovations: Record<string, number> = {};
     for (const parentId of parents) {

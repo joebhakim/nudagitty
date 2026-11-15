@@ -7,7 +7,7 @@ export {
   bindInferenceRun,
   compileGraphInference,
   createInferenceRunArtifact,
-  probabilisticModelToGraphDocument, statisticalCompatibilitySignature, statisticalModelFromEquationDgp
+  probabilisticModelToGraphDocument, statisticalCompatibilitySignature, statisticalModelFromEquationDgp, factorParameterIds as statisticalFactorParameterIds
 } from "./graphDocument";
 export type { BindRunResult, GraphInferenceCompilation } from "./graphDocument";
 export { generatePredictiveCheck, runInference } from "./inference";

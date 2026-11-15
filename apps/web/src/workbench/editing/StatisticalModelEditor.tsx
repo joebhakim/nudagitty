@@ -15,7 +15,6 @@ import type {
 } from "@nudagitty/core";
 import {
   marginalFamilies,
-  addStatisticalRelation,
   replaceStatisticalFactorFamily,
   replaceStatisticalRelationBasis,
   updateStatisticalParameter,
@@ -25,7 +24,7 @@ import {
   removeStatisticalRelation,
   materializeStatisticalModel,
   suppliedModelParameters,
-  relationSemantics
+  relationSemantics, statisticalRelations, defaultStatisticalBasis, setStatisticalParameterFunction
 } from "@nudagitty/core";
 
 const FAMILY_LABELS: Record<EditableStatisticalFamily, string> = {
@@ -243,202 +242,184 @@ export function ParameterEditor(props: ParameterEditorProps) {
 
 const EMPTY_VIEW = { expanded: [] as string[], query: "" };
 const subscript = (n: number) => String(n).replace(/\d/g, digit => "₀₁₂₃₄₅₆₇₈₉"[Number(digit)]!);
+type ContributionTarget = StatisticalRelationIntent["target"];
 
-/** One editor for the complete target model, whether reached from a variable or an arrow. */
+export function ParentPicker({ nodes, target, onAdd }: { nodes: GraphNode[]; target: string; onAdd: (ids: string[]) => void }) {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const matches = nodes.filter(n => (n.label || n.id).toLowerCase().includes(query.toLowerCase()));
+  const selected = nodes.filter(n => picked.includes(n.id));
+  if (!nodes.length) return null;
+  return <div className="compact-add-parents" aria-label={`Add parents to ${target}`}>
+    <span>Add parent</span>{nodes.slice(0, 3).map(node => <button type="button" key={node.id} aria-label={`Add ${displayNodeName(node.label || node.id)} to ${target}`} onClick={() => onAdd([node.id])}><code>{displayNodeName(node.label || node.id)}</code> +</button>)}
+    <details><summary>Choose variables…</summary><div className="compact-parent-picker">
+      <input type="search" aria-label={`Find parents for ${target}`} placeholder="Find variable…" value={query} onChange={e => setQuery(e.target.value)} />
+      <label><input type="checkbox" aria-label={`Select matching parents for ${target}`} checked={matches.length > 0 && matches.every(n => picked.includes(n.id))} onChange={e => setPicked(e.target.checked ? [...new Set([...picked, ...matches.map(n => n.id)])] : picked.filter(id => !matches.some(n => n.id === id)))} />All matching</label>
+      <div>{matches.map(node => <label key={node.id}><input type="checkbox" checked={picked.includes(node.id)} onChange={e => setPicked(e.target.checked ? [...picked, node.id] : picked.filter(id => id !== node.id))} /><code>{displayNodeName(node.label || node.id)}</code></label>)}</div>
+      <button type="button" disabled={!selected.length} onClick={() => { onAdd(selected.map(n => n.id)); setPicked([]); }}>Add selected parents</button>
+    </div></details>
+  </div>;
+}
+
+/** Same compiled equation and contribution controls for variable, arrow and generator selection. */
 export function StatisticalEquationEditor(props: {
-  model: StatisticalModelIntent;
-  factor: StatisticalFactorIntent;
-  generator?: boolean;
-  point?: Record<string, number[]> | null;
-  showPrior?: boolean;
-  viewKey?: string;
-  nodes?: GraphNode[];
-  familyControl?: ReactNode;
-  selectedEdgeId?: string;
-  parentIds?: string[];
+  model: StatisticalModelIntent; factor: StatisticalFactorIntent; generator?: boolean;
+  point?: Record<string, number[]> | null; showPrior?: boolean; viewKey?: string; nodes?: GraphNode[];
+  familyControl?: ReactNode; selectedEdgeId?: string; parentIds?: string[];
+  availableParents?: GraphNode[]; onAddParents?: (ids: string[], target: ContributionTarget) => void;
+  onRemoveContribution?: (relation: StatisticalRelationIntent) => void;
   arrowControls?: (relation: StatisticalRelationIntent) => ReactNode;
   onChange: (model: StatisticalModelIntent) => void;
 }) {
-  const { model, factor } = props;
-  const probabilities = categoricalProbabilities(model, factor);
-  const categories = probabilities ? Array.from({ length: probabilities.size! }, (_, index) =>
-    props.nodes?.find(node => node.id === factor.nodeId)?.variable.categories[index] ?? String(index)) : undefined;
+  const { model, factor } = props, form = factor.form;
   const key = props.viewKey ?? factor.id;
   const view = useWorkbenchStore(state => state.modelEditorViews[key] ?? EMPTY_VIEW);
   const setView = useWorkbenchStore(state => state.setModelEditorView);
-  const list = useRef<HTMLDivElement>(null);
-  const selectedRow = useRef<HTMLDetailsElement>(null);
-  const revealed = useRef<string | undefined>(undefined);
-  const label = (id: string) => displayNodeName(props.nodes?.find(node => node.id === id)?.label ?? id);
-  const relations = Object.values(model.relations ?? {}).filter(relation => relation.factorId === factor.id);
-  const jointTerms = factor.jointTerms ?? [];
-  const coefficientIds = [...relations.flatMap(relation => relation.coefficientParameterIds), ...jointTerms.map(t => t.coefficientParameterId)];
+  const pendingParent = useWorkbenchStore(state => state.tool === "edge" ? state.edgeSource : null);
+  const [argument, setArgument] = useState<"location" | "scale" | "other">("location");
+  const [showAll, setShowAll] = useState(false);
   const [jointParents, setJointParents] = useState<string[]>([]);
   const [jointForm, setJointForm] = useState<"product" | "sine_product">("product");
-  useEffect(() => { setJointParents([]); }, [key]);
-  const beta = (id: string) => coefficientIds.length === 1 ? "β" : `β${subscript(coefficientIds.indexOf(id) + 1)}`;
+  const label = (id: string) => displayNodeName(props.nodes?.find(n => n.id === id)?.label ?? id);
+  const relations = statisticalRelations(model).filter(r => r.factorId === factor.id);
+  const jointTerms = factor.jointTerms ?? [];
+  const coefficientIds = [...relations.flatMap(r => r.coefficientParameterIds), ...jointTerms.map(t => t.coefficientParameterId)];
+  const symbol = (id: string): string => {
+    const index = coefficientIds.indexOf(id);
+    if (index >= 0) return `β${subscript(index + 1)}`;
+    if (form?.kind === "linear_response") return id === form.interceptParameterId ? "α" : id === form.scaleParameterId ? "s" : id === form.degreesOfFreedomParameterId ? "ν" : id === form.shapeParameterId ? "k" : "φ";
+    if (form?.kind === "normal_mixture") return id === form.weightParameterId ? "w" : id === form.meansParameterId ? "μ" : "σ";
+    return "p";
+  };
+  const state = (id: string) => {
+    const p = model.parameters.find(p => p.id === id)!;
+    const values = p?.fixed !== undefined ? workingValues(p) : props.point?.[id];
+    return { p, values, text: values?.map(v => Number(v.toPrecision(5))).join(", ") ?? "?", status: p?.fixed !== undefined ? "fixed" : values ? "fitted" : props.generator ? "unspecified" : "estimate" };
+  };
+  const parameter = (id: string) => {
+    const { p, text, status } = state(id);
+    if (!p) return null;
+    const categoryLabels = p.domain.kind === "simplex" ? props.nodes?.find(n => n.id === factor.nodeId)?.variable.categories : undefined;
+    if (categoryLabels && !props.generator && p.fixed === undefined) return <span className="compact-probabilities" data-parameter-id={id}>{categoryLabels.map((name, i) => <span key={name} aria-label={`${p.label ?? id} · ${name}`}><code>{name}</code> {state(id).values?.[i]?.toPrecision(4) ?? "?"}<small>{status === "fitted" ? " fitted" : ""}</small></span>)}</span>;
+    return <span className="compact-coefficient" data-parameter-id={id} title={`${p.label ?? id} · ${status}${p.prior ? ` · prior: ${p.prior.distribution.family}` : ""}`}>
+      <span>{symbol(id)}</span>{props.generator || p.fixed !== undefined ? <ParameterEditor generator parameter={p} valueLabels={categoryLabels} model={model} onChange={props.onChange} /> : <span className={status === "fitted" ? "is-fitted" : "is-unknown"}>{text}</span>}
+      {p.fixed !== undefined && !props.generator && <small>fixed</small>}
+    </span>;
+  };
+  const format = (e: Expression): string => {
+    switch (e.kind) {
+      case "constant": return String(e.value);
+      case "parameter": {
+        const value = state(e.parameterId);
+        if (e.index?.kind === "constant") return value.values ? String(Number(value.values[e.index.value]!.toPrecision(5))) : `${symbol(e.parameterId)}${subscript(e.index.value + 1)}`;
+        return value.values ? value.values.length === 1 ? value.text : `[${value.text}]` : symbol(e.parameterId);
+      }
+      case "variable": return label(e.variableId);
+      case "indicator": {
+        const id = e.value.kind === "variable" ? e.value.variableId : undefined;
+        return `I(${format(e.value)} = ${props.nodes?.find(n => n.id === id)?.variable.categories[e.level] ?? e.level})`;
+      }
+      case "add": return e.values.map(format).join(" + ");
+      case "multiply": return e.values.map(v => v.kind === "add" || v.kind === "subtract" ? `(${format(v)})` : format(v)).join("·");
+      case "subtract": return `${format(e.left)} − ${format(e.right)}`;
+      case "divide": return `(${format(e.left)}) / (${format(e.right)})`;
+      case "power": return `(${format(e.left)})${e.right.kind === "constant" && e.right.value === 2 ? "²" : `^${format(e.right)}`}`;
+      case "negate": return `−(${format(e.value)})`;
+      default: return `${e.kind === "sigmoid" ? "logistic" : e.kind}(${format(e.value)})`;
+    }
+  };
+  const distributionText = (d: StatisticalFactorIntent["distribution"]): string => {
+    if (d.family === "mixture") return d.components.map((component, i) => `${format(d.weights[i]!)}·${component.family}(${distributionText(component)})`).join(" + ");
+    const args: [string, Expression][] = d.family === "normal" || d.family === "laplace" ? [["μ", d.location], ["σ", d.scale]]
+      : d.family === "student_t" ? [["μ", d.location], ["σ", d.scale], ["ν", d.degreesOfFreedom]]
+      : d.family === "lognormal" ? [["μlog", d.logLocation], ["σlog", d.logScale]]
+      : d.family === "bernoulli" ? [["p", d.probability]] : d.family === "poisson" ? [["λ", d.rate]]
+      : d.family === "gamma" ? [["shape", d.shape], ["rate", d.rate]] : d.family === "exponential" ? [["rate", d.rate]]
+      : d.family === "beta" ? [["a", d.alpha], ["b", d.beta]] : d.family === "uniform" ? [["lower", d.lower], ["upper", d.upper]] : [];
+    return d.family === "categorical" ? `p = [${d.probabilities.map(format).join(", ")}]` : args.map(([name, e]) => `${name} = ${format(e)}`).join(", ");
+  };
   useEffect(() => {
-    if (!props.selectedEdgeId) return;
-    const current = useWorkbenchStore.getState().modelEditorViews[key] ?? EMPTY_VIEW;
-    setView(key, { query: "", expanded: [...new Set([...current.expanded, props.selectedEdgeId])] });
-  }, [key, props.selectedEdgeId, setView]);
+    const relation = relations.find(r => r.edgeId === props.selectedEdgeId);
+    if (relation) setArgument(relation.target === "scale_predictor" ? "scale" : "location");
+  }, [key, props.selectedEdgeId]);
   useEffect(() => {
-    if (!props.selectedEdgeId || revealed.current === props.selectedEdgeId || !selectedRow.current?.open || !list.current) return;
-    list.current.scrollTop = Math.max(0, selectedRow.current.offsetTop - 4);
-    revealed.current = props.selectedEdgeId;
-  }, [props.selectedEdgeId, view]);
-  const toggle = (id: string, open: boolean) => {
-    if (view.expanded.includes(id) === open) return;
-    setView(key, { ...view, expanded: open ? [...view.expanded, id] : view.expanded.filter(item => item !== id) });
+    if (form?.kind !== "linear_response" || argument === "scale" && !form.scaleParameterId || argument === "other" && !parameterIds(factor).some(id => id !== form.interceptParameterId && id !== form.scaleParameterId)) setArgument("location");
+  }, [form?.kind, form?.kind === "linear_response" ? form.family : "", argument]);
+  const target: ContributionTarget = argument === "scale" ? "scale_predictor" : "linear_predictor";
+  const current = relations.filter(r => r.target === target);
+  const filtered = current.filter(r => label(r.sourceNodeId).toLowerCase().includes(view.query.toLowerCase()));
+  const visible = showAll || view.query ? filtered : filtered.slice(0, 6);
+  const isResponse = form?.kind === "linear_response";
+  const baseId = isResponse ? argument === "scale" ? form.scaleParameterId : form.interceptParameterId : undefined;
+  const candidates = props.availableParents?.filter(n => !current.some(r => r.sourceNodeId === n.id)) ?? [];
+  const changeArgument = (next: "location" | "scale" | "other") => {
+    setArgument(next);
+    if (pendingParent && next !== "other" && props.onAddParents && props.availableParents?.some(n => n.id === pendingParent)) {
+      props.onAddParents([pendingParent], next === "scale" ? "scale_predictor" : "linear_predictor");
+      useWorkbenchStore.getState().setEdgeSource(null);
+    }
   };
-  const parameterState = (id: string) => {
-    const stored = model.parameters.find(parameter => parameter.id === id);
-    if (!stored) return null;
-    const point = props.point?.[id];
-    const fixed = stored.fixed !== undefined;
-    const fitted = !fixed && Boolean(point);
-    const parameter = fitted ? { ...stored, initial: stored.size ? point : point![0] } : stored;
-    return { parameter, status: fixed ? "fixed" : fitted ? "fitted" : props.generator ? "unspecified" : "estimate",
-      value: fixed || fitted ? workingValues(parameter).map(value => Number(value.toPrecision(5))).join(", ") : "?" };
-  };
-  const parameterRow = (id: string, name: string) => {
-    const state = parameterState(id);
-    if (!state) return null;
-    return <details className="sem-row sem-parameter" key={id} data-parameter-id={id}
-      data-model-part={factor.form?.kind === "linear_response" && id !== factor.form.interceptParameterId && parameterIds(factor).includes(id) ? "noise" : undefined}
-      open={view.expanded.includes(id)} onToggle={event => toggle(id, event.currentTarget.open)}>
-      <summary><span title={name}>{name.split(" ").at(-1)}</span>
-        {!props.generator && <select aria-label={`${state.parameter.label ?? id} authority`} value={state.parameter.fixed !== undefined ? "fixed" : "estimate"}
-          onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} onChange={event => {
-            const value = state.parameter.size ? workingValues(state.parameter) : workingValues(state.parameter)[0]!;
-            props.onChange(updateStatisticalParameter(model, id, event.target.value === "fixed" ? { fixed: value, initial: undefined } : { fixed: undefined, initial: value }));
-          }}><option value="estimate">Estimate</option><option value="fixed">Fixed</option></select>}
-        <span>{state.value}{state.status === "fitted" && <small> · fitted</small>}{props.generator && state.status === "unspecified" && <small> · unspecified</small>}</span>
-      </summary>
-      <ParameterEditor compact hideAuthority generator={props.generator} parameter={state.parameter} model={model} showPrior={props.showPrior}
-        valueLabels={id === probabilities?.id ? categories : undefined} onChange={props.onChange} />
-    </details>;
-  };
-  const form = factor.form;
-  const conditional = factor.conditionalOn.length > 0;
-  const interceptSymbol = form?.kind === "linear_response" && ["normal", "student_t", "laplace"].includes(form.family) && !conditional ? "μ" : "α";
-  const term = (relation: StatisticalRelationIntent) => {
-    const x = relation.basis.center ? `(${label(relation.sourceNodeId)} − ${relation.basis.center})` : label(relation.sourceNodeId);
-    return relation.coefficientParameterIds.map((id, index) => `${beta(id)}·${x}${index === 1 || relation.basis.kind === "square" ? "²" : ""}`).join(" + ");
-  };
-  const jointLabel = (term: typeof jointTerms[number]) => term.form === "sine_product"
-    ? `sin(π·${term.sourceNodeIds.map(label).join("·")})` : term.sourceNodeIds.map(label).join("·");
-  const activeRelations = factor.omitParents ? [] : relations;
-  const activeJointTerms = factor.omitParents ? [] : jointTerms;
-  const ParentContainer = factor.omitParents ? "details" : "div";
-  const fullPredictor = [interceptSymbol, ...activeRelations.map(term), ...activeJointTerms.map(t => `${beta(t.coefficientParameterId)}·${jointLabel(t)}`)].join(" + ");
-  const predictor = activeRelations.length > 3 ? `${interceptSymbol} + parent contributions` : fullPredictor;
-  const equation = probabilities ? `p = [${categories!.map(category => `P(${category})`).join(", ")}]; Σp = 1`
-    : form?.kind === "normal_mixture" ? "w Normal(μ₁, σ₁) + (1 − w) Normal(μ₂, σ₂)"
-    : form?.kind !== "linear_response" ? "Custom expression"
-    : ({ normal: `mean = ${predictor}; SD = σ`, student_t: `location = ${predictor}; scale = s; df = ν`,
-      laplace: `location = ${predictor}; scale = b`, lognormal: `log location = ${predictor}; log SD = σlog`,
-      bernoulli_logit: `probability = logistic(${predictor})`, poisson_log: `mean = exp(${predictor})`,
-      gamma_log_mean: `mean = exp(${predictor}); shape = k`, exponential_log_mean: `mean = exp(${predictor})`,
-      beta_logit_mean: `mean = logistic(${predictor}); precision = φ` })[form.family];
-  const interceptName = form?.kind !== "linear_response" ? "" : conditional ? "Intercept α"
-    : ({ normal: "Mean μ", student_t: "Location μ", laplace: "Location μ", lognormal: "Log location α",
-      bernoulli_logit: "Log odds α", poisson_log: "Log mean α", gamma_log_mean: "Log mean α",
-      exponential_log_mean: "Log mean α", beta_logit_mean: "Logit mean α" })[form.family];
-  const filtered = relations.filter(relation => label(relation.sourceNodeId).toLowerCase().includes(view.query.trim().toLowerCase()));
-  return <div className="shared-model-editor" aria-label={`Model for ${label(factor.nodeId)}`}>
+  const basisText = (r: StatisticalRelationIntent, id: string, index: number) => <>{parameter(id)}·{r.basis.kind === "indicator" ? <>I(<code>{label(r.sourceNodeId)}</code> = {props.nodes?.find(n => n.id === r.sourceNodeId)?.variable.categories[r.basis.levels[index]!] ?? r.basis.levels[index]})</> : <>{r.basis.center !== 0 && "("}<code>{label(r.sourceNodeId)}</code>{r.basis.center !== 0 && ` − ${r.basis.center})`}{r.basis.kind === "square" || r.basis.kind === "quadratic" && index === 1 ? "²" : ""}</>}</>;
+  const jointText = (t: typeof jointTerms[number]) => `${t.form === "sine_product" ? "sin(π·" : ""}${t.sourceNodeIds.map(label).join("·")}${t.form === "sine_product" ? ")" : ""}`;
+  return <div className="shared-model-editor compact-model-editor" aria-label={`Model for ${label(factor.nodeId)}`}>
     <div className="shared-model-equation" data-model-part="response" aria-label={`${factor.nodeId} model equation`}>
-      <div className="shared-model-family"><span>{label(factor.nodeId)} ~</span>{props.familyControl ?? <span>{form?.kind === "normal_mixture" ? FAMILY_LABELS.normal_mixture : form ? FAMILY_LABELS[form.family] : factor.distribution.family}</span>}</div>
-      <code>{equation}</code>
-      {activeRelations.length > 3 && <details className="full-model-equation"><summary>Full predictor</summary><code>{fullPredictor}</code></details>}
-      {form && (conditional || factor.omitParents || Boolean(props.parentIds?.length)) && <div className="model-conditioning">
-        <span>{factor.omitParents ? "Marginal · parents not used" : "Conditional on parents"}</span>
-        <button type="button" disabled={factor.omitParents && form.kind === "normal_mixture"}
-          title={factor.omitParents && form.kind === "normal_mixture" ? "Choose a response family that supports parents first." : undefined}
-          onClick={() => props.onChange(setStatisticalFactorMarginal(model, factor.nodeId, !factor.omitParents))}>
-          {factor.omitParents ? "Use parents" : "Use marginal model"}
-        </button>
-      </div>}
+      <div className="shared-model-family"><code>{label(factor.nodeId)} ~</code>{props.familyControl}</div>
+      <code className="compact-live-equation" aria-live="polite">({distributionText(factor.distribution)})</code>
     </div>
-    {form?.kind === "linear_response" && parameterRow(form.interceptParameterId, interceptName)}
-    <ParentContainer className={factor.omitParents ? "saved-parent-contributions" : undefined}>
-    {factor.omitParents && <summary>Saved parent contributions</summary>}
-    {relations.length > 0 && <section className="model-parents" data-model-part="contributions" aria-label="Parent contributions">
-      <div className="model-parents-heading"><strong>{jointTerms.length ? "Separate contributions" : "Parents"} · {relations.length}</strong>
-        {relations.length > 6 && <input type="search" aria-label="Find parent" placeholder="Find parent…" value={view.query}
-          onChange={event => setView(key, { ...view, query: event.target.value })} />}
+    {isResponse && <>
+      <div className="compact-arguments"><button type="button" data-model-part="contributions" aria-pressed={argument === "location"} onClick={() => changeArgument("location")}>μ · {form.family === "normal" ? "Mean" : "Response"}</button>
+        {form.scaleParameterId && <button type="button" aria-pressed={argument === "scale"} data-model-part="noise" onClick={() => changeArgument("scale")} title={pendingParent ? `Connect ${label(pendingParent)} to scale` : undefined}>σ · {form.family === "normal" ? "SD" : "Scale"}</button>}
+        {parameterIds(factor).some(id => id !== form.interceptParameterId && id !== form.scaleParameterId) && <button type="button" aria-pressed={argument === "other"} onClick={() => changeArgument("other")}>Other parameters</button>}
       </div>
-      <div className="model-parent-list" ref={list}>
-        {filtered.map(relation => {
-          const state = parameterState(relation.coefficientParameterIds[0]!);
-          const focused = relation.edgeId === props.selectedEdgeId;
-          return <details key={relation.edgeId} data-edge-id={relation.edgeId} ref={focused ? selectedRow : undefined}
-            className={`sem-row model-parent${focused ? " focused-contribution" : ""}`}
-            open={view.expanded.includes(relation.edgeId)} onToggle={event => toggle(relation.edgeId, event.currentTarget.open)}>
-            <summary><span className="model-parent-name" title={label(relation.sourceNodeId)}>{label(relation.sourceNodeId)}</span>
-              <span>{relation.basis.kind === "linear" ? "Linear" : relation.basis.kind === "square" ? "Square" : "Quadratic"}</span>
-              <span>{relation.coefficientParameterIds.length > 1 ? `${relation.coefficientParameterIds.length} coefficients` : <>{state?.value ?? "?"} <small>· {state?.status ?? "estimate"}</small></>}</span>
-            </summary>
-            <div className="sem-row-content">
-              <label className="field"><span>Form</span><select aria-label={`${relation.edgeId} contribution form`} value={relation.basis.kind}
-                onChange={event => props.onChange(replaceStatisticalRelationBasis(model, relation.edgeId, event.target.value as StatisticalRelationIntent["basis"]["kind"]))}>
-                <option value="linear">Linear</option><option value="quadratic">Quadratic</option>
-                <option value="square">Square · β(x − center)²</option>
-                <option value="saturating" disabled>Saturating · not implemented</option><option value="threshold" disabled>Threshold · not implemented</option>
-              </select></label>
-              <details className="model-centering"><summary>Centering</summary><label className="field"><span>Center</span>
-                <input aria-label={`${relation.edgeId} center`} type="number" step="any" value={relation.basis.center}
-                  onChange={event => props.onChange(updateStatisticalRelation(model, { ...relation, basis: { ...relation.basis, center: Number(event.target.value) } }))} />
-              </label></details>
-              {relation.coefficientParameterIds.map(id => parameterRow(id, beta(id)))}
-              {jointTerms.some(t => t.sourceNodeIds.includes(relation.sourceNodeId)) && <button type="button"
-                onClick={() => props.onChange(removeStatisticalRelation(model, relation.edgeId))}>Remove separate contribution</button>}
-              {props.arrowControls?.(relation)}
-            </div>
-          </details>;
-        })}
-        {!filtered.length && <p className="muted">No matching parents. All {relations.length} remain in the model.</p>}
-      </div>
-    </section>}
-    {form?.kind === "linear_response" && ((props.parentIds?.length ?? 0) > 1 || jointTerms.length > 0) && <section className="model-joint-terms" data-model-part="joint" aria-label="Joint contributions">
-      <div className="model-parents-heading"><strong>Joint contributions</strong></div>
-      {jointTerms.map(term => <details className="sem-row model-joint-term" key={term.id} open={view.expanded.includes(term.id)} onToggle={event => toggle(term.id, event.currentTarget.open)}>
-        <summary><code>{jointLabel(term)}</code><span>{parameterState(term.coefficientParameterId)?.value ?? "?"}</span></summary>
-        <div className="sem-row-content">
-          <label className="field"><span>Form</span><select aria-label={`${term.id} joint form`} value={term.form}
-            onChange={event => props.onChange(setStatisticalJointTerm(model, factor.id, { ...term, form: event.target.value as typeof jointForm }))}>
-            <option value="product">Product</option><option value="sine_product">sin(π × product)</option>
-          </select></label>
-          {parameterRow(term.coefficientParameterId, `Coefficient ${beta(term.coefficientParameterId)}`)}
-          <button type="button" onClick={() => props.onChange(materializeStatisticalModel({ ...model, factors: {
-            ...model.factors, [factor.id]: { ...factor, jointTerms: jointTerms.filter(t => t.id !== term.id) }
-          } }))}>Remove joint contribution</button>
+      {argument !== "other" && baseId && <section className="compact-contributions" data-model-part="contributions" aria-label={`${argument === "scale" ? "Scale" : "Mean"} contributions`}>
+        <div className="compact-expression-tools"><span>{argument === "scale" ? "σ" : "μ"} =</span>
+          {argument === "scale" || ["normal", "student_t", "laplace", "lognormal"].includes(form.family) ? <select aria-label={`${factor.nodeId} ${argument} function`} value={(argument === "scale" ? form.scaleTransform : form.locationTransform) ?? "identity"} onChange={e => props.onChange(setStatisticalParameterFunction(model, factor.nodeId, argument, e.target.value as "identity" | "exp"))}>
+            <option value="heading" disabled>Parameter function</option><option value="identity">Sum</option><option value="exp">exp(Sum)</option>
+          </select> : <span>{["bernoulli_logit", "beta_logit_mean"].includes(form.family) ? "logistic(Sum)" : "exp(Sum)"}</span>}
+          {current.length > 6 && <input type="search" aria-label="Find parent" placeholder="Find parent…" value={view.query} onChange={e => setView(key, { ...view, query: e.target.value })} />}
         </div>
-      </details>)}
-      {(props.parentIds?.length ?? 0) > 1 && <details className="sem-row add-joint-contribution"><summary>Add joint contribution</summary>
-        <div className="sem-row-content">
-          <div className="joint-parent-options">{props.parentIds!.map(id => <label key={id}><input type="checkbox" checked={jointParents.includes(id)}
-            onChange={event => setJointParents(event.target.checked ? [...jointParents, id] : jointParents.filter(p => p !== id))} /><code>{label(id)}</code></label>)}</div>
-          <label className="field"><span>Form</span><select aria-label="New joint contribution form" value={jointForm} onChange={event => setJointForm(event.target.value as typeof jointForm)}>
-            <option value="product">Product</option><option value="sine_product">sin(π × product)</option>
-          </select></label>
-          <button type="button" disabled={jointParents.length < 2} onClick={() => {
-            const id = `${factor.nodeId}:joint:${jointParents.slice().sort().join(":")}`;
-            props.onChange(setStatisticalJointTerm(model, factor.id, { id, sourceNodeIds: jointParents, form: jointForm, coefficientParameterId: `${id}:coefficient` }));
-            setJointParents([]);
-          }}>Add contribution</button>
-        </div>
-      </details>}
-    </section>}
-    </ParentContainer>
-    {parameterIds(factor).filter(id => form?.kind !== "linear_response" || id !== form.interceptParameterId).map(id => {
-      const name = form?.kind === "normal_mixture" ? id === form.weightParameterId ? "Mixture weight w" : id === form.meansParameterId ? "Means μ₁, μ₂" : "SDs σ₁, σ₂"
-        : form?.kind !== "linear_response" ? id === probabilities?.id ? "Category probabilities" : model.parameters.find(p => p.id === id)?.label ?? id : id === form.scaleParameterId
-        ? form.family === "normal" ? conditional ? "Residual SD σ" : "SD σ" : form.family === "lognormal" ? "Log SD σlog" : form.family === "laplace" ? "Scale b" : "Scale s"
-        : id === form.shapeParameterId ? "Shape k" : id === form.precisionParameterId ? "Precision φ" : "Degrees of freedom ν";
-      return parameterRow(id, name);
-    })}
+        <div className="compact-base">{parameter(baseId)}</div>
+        {factor.omitParents && <p className="compact-marginal">Marginal · saved parent contributions omitted</p>}
+        {!factor.omitParents && <div className="model-parent-list">{visible.map(r => <div key={r.edgeId} data-edge-id={r.edgeId} className={`compact-parent${r.edgeId === props.selectedEdgeId ? " focused-contribution" : ""}`}>
+          <div className="compact-parent-row"><span className="compact-term">{r.coefficientParameterIds.map((id, i) => <span key={id}>{i > 0 && " + "}{basisText(r, id, i)}</span>)}</span>
+            <select aria-label={`${r.edgeId} ${argument} input function`} value={r.basis.kind} onChange={e => props.onChange(replaceStatisticalRelationBasis(model, r.edgeId, e.target.value as StatisticalRelationIntent["basis"]["kind"], target, props.nodes?.find(n => n.id === r.sourceNodeId)))}>
+              <option value="heading" disabled>Input function</option><option value="linear">Linear</option><option value="quadratic">Quadratic</option><option value="square">Square</option>
+              {defaultStatisticalBasis(props.nodes?.find(n => n.id === r.sourceNodeId)).kind === "indicator" && <option value="indicator">Indicator</option>}
+            </select>
+            <button type="button" className="compact-remove" aria-label={`Remove ${label(r.sourceNodeId)} from ${argument}`} onClick={() => props.onRemoveContribution ? props.onRemoveContribution(r) : props.onChange(removeStatisticalRelation(model, r.edgeId, target))}>×</button>
+          </div>
+          <details className="compact-term-settings"><summary aria-label={`Options for ${label(r.sourceNodeId)}`}>⋯</summary>
+            {r.basis.kind !== "indicator" && <label>Center input at <CommittedNumberInput label={`${r.edgeId} ${argument} center`} value={r.basis.center} onCommit={center => props.onChange(updateStatisticalRelation(model, { ...r, basis: { ...r.basis, center } }))} /></label>}
+            {props.arrowControls?.(r)}
+          </details>
+        </div>)}</div>}
+        {!factor.omitParents && filtered.length > 6 && !view.query && <button type="button" className="compact-show" onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : "Show all"}</button>}
+        {props.onAddParents && <ParentPicker nodes={candidates} target={argument === "scale" ? "σ" : "μ"} onAdd={ids => props.onAddParents!(ids, target)} />}
+      </section>}
+      {argument === "location" && !factor.omitParents && <section data-model-part="joint" className="compact-joints">
+        {jointTerms.map(t => <div key={t.id} className="compact-joint-row"><span>{parameter(t.coefficientParameterId)}·<code>{jointText(t)}</code></span><select aria-label={`${t.id} joint form`} value={t.form} onChange={e => props.onChange(setStatisticalJointTerm(model, factor.id, { ...t, form: e.target.value as typeof jointForm }))}><option value="heading" disabled>Joint function</option><option value="product">Product</option><option value="sine_product">sin(π·product)</option></select><button type="button" aria-label={`Remove ${jointText(t)} interaction`} onClick={() => props.onChange(materializeStatisticalModel({ ...model, factors: { ...model.factors, [factor.id]: { ...factor, jointTerms: jointTerms.filter(other => other.id !== t.id) } } }))}>×</button></div>)}
+        {(props.parentIds?.length ?? 0) > 1 && <details className="compact-add-interaction"><summary>+ interaction</summary><div className="joint-parent-options">{props.parentIds!.map(id => <label key={id}><input type="checkbox" checked={jointParents.includes(id)} onChange={e => setJointParents(e.target.checked ? [...jointParents, id] : jointParents.filter(p => p !== id))} /><code>{label(id)}</code></label>)}</div>
+          <select aria-label="New joint contribution form" value={jointForm} onChange={e => setJointForm(e.target.value as typeof jointForm)}><option value="product">Product</option><option value="sine_product">sin(π·product)</option></select>
+          <button type="button" disabled={jointParents.length < 2} onClick={() => { const id = `${factor.nodeId}:joint:${jointParents.slice().sort().join(":")}`; props.onChange(setStatisticalJointTerm(model, factor.id, { id, sourceNodeIds: jointParents, form: jointForm, coefficientParameterId: `${id}:coefficient` })); setJointParents([]); }}>Add interaction</button>
+        </details>}
+      </section>}
+      {(factor.conditionalOn.length > 0 || factor.omitParents) && <button type="button" className="compact-conditioning" onClick={() => props.onChange(setStatisticalFactorMarginal(model, factor.nodeId, !factor.omitParents))}>{factor.omitParents ? "Use parents" : "Use marginal model"}</button>}
+    </>}
+    {(!isResponse || argument === "other") && parameterIds(factor).filter(id => !isResponse || id !== form.interceptParameterId && id !== form.scaleParameterId).map(id => <div key={id} className="compact-extra-parameter"><span>{model.parameters.find(p => p.id === id)?.label}</span>{parameter(id)}</div>)}
+    {factor.omitParents && form?.kind === "normal_mixture" && <small>Choose a conditional family to restore the saved parents.</small>}
   </div>;
+}
+
+/** Numerical starts are fitting controls. Structural constraints remain available without crowding the formula. */
+export function StatisticalFitSettings({ model, parameters, onChange }: { model: StatisticalModelIntent; parameters: ParameterSpec[]; onChange: (model: StatisticalModelIntent) => void }) {
+  return <>
+    <details className="optimizer-starts"><summary>Optimizer initial values</summary><small>Numerical guesses, not estimates or priors.</small>
+      {parameters.filter(p => p.fixed === undefined).map(p => <label className="optimizer-start" key={p.id}><span>{p.label ?? p.id}</span>{workingValues(p).map((value, i) => <CommittedNumberInput key={i} label={`${p.label ?? p.id} initial value${p.size ? ` ${i + 1}` : ""}`} value={value} onCommit={next => { const values = workingValues(p); values[i] = next; onChange(updateStatisticalParameter(model, p.id, { initial: p.size ? values : values[0] })); }} />)}</label>)}
+    </details>
+    <details className="parameter-constraints"><summary>Parameter constraints and priors</summary>
+      {parameters.map(p => <details key={p.id} data-parameter-id={p.id}><summary>{p.label ?? p.id}{p.fixed !== undefined ? " · fixed" : p.prior ? ` · ${p.prior.distribution.family} prior` : ""}</summary><ParameterEditor parameter={p} model={model} onChange={onChange} /></details>)}
+    </details>
+  </>;
 }
 
 export function GraphFactorEditor(props: {
@@ -455,6 +436,9 @@ export function GraphFactorEditor(props: {
   onRelationSemantics?: (edgeId: string, statistical: boolean, causal: boolean) => void;
   onDeleteEdge?: (edgeId: string) => void;
   onChange: (model: StatisticalModelIntent) => void;
+  availableParents?: GraphNode[];
+  onAddParents?: (ids: string[], target: ContributionTarget) => void;
+  onRemoveContribution?: (relation: StatisticalRelationIntent) => void;
 }) {
   const model = props.document.dgp.statisticalModel;
   const factor = Object.values(model?.factors ?? {}).find(candidate => candidate.nodeId === props.node.id);
@@ -464,6 +448,7 @@ export function GraphFactorEditor(props: {
       <option value="" disabled>Choose distribution…</option>
       {props.node.variable.valueType === "categorical" ? <option value="categorical">Categorical</option> : allowedFamilies(props.node, props.document.graph.edges.some(e => e.target === props.node.id && e.kind === "directed")).map(family => <option key={family} value={family}>{FAMILY_LABELS[family]}</option>)}
     </select></label>}
+    {props.onAddParents && <ParentPicker nodes={props.availableParents ?? []} target="μ" onAdd={ids => props.onAddParents!(ids, "linear_predictor")} />}
   </div>;
   const probabilities = categoricalProbabilities(model, factor);
   const familyControl = <select aria-label={`${props.node.id} distribution`}
@@ -505,11 +490,8 @@ export function GraphFactorEditor(props: {
         } } })} /></label>)}
     <small>Fixed bounds; estimating Uniform bounds is not implemented in this editor.</small>
   </section>;
-  const relations = Object.values(model.relations ?? {}).filter(relation => relation.factorId === factor.id);
-  const missingRelation = props.selectedEdgeId && !model.relations?.[props.selectedEdgeId]
-    ? props.document.graph.edges.find(edge => edge.id === props.selectedEdgeId) : undefined;
   return <div className="graph-factor-editor">
-    <StatisticalEquationEditor model={model} factor={factor} nodes={props.document.graph.nodes} generator={props.generator}
+    <StatisticalEquationEditor availableParents={props.availableParents} onAddParents={props.onAddParents} onRemoveContribution={props.onRemoveContribution} model={model} factor={factor} nodes={props.document.graph.nodes} generator={props.generator}
       viewKey={props.viewKey ?? `${props.document.id}:${props.node.id}`} selectedEdgeId={props.selectedEdgeId}
       parentIds={props.document.graph.edges.filter(e => e.kind === "directed" && e.target === props.node.id && props.document.dgp.edgeRealizations[e.id]?.kind !== "source_relation").map(e => e.source)}
       arrowControls={props.onRelationSemantics || props.onDeleteEdge ? relation => {
@@ -529,7 +511,6 @@ export function GraphFactorEditor(props: {
       point={suppliedModelParameters(props.document)}
       onChange={props.onChange} familyControl={familyControl} />
     {!factor.form && !probabilities && <p className="muted">Custom expression · Settings → Model JSON</p>}
-    {missingRelation && factor.form?.kind === "linear_response" && <button type="button" onClick={() => props.onChange(addStatisticalRelation(model, missingRelation))}>Add contribution from {displayNodeName(missingRelation.source)}</button>}
     {props.onFit && <><button type="button" className="generation-fit" disabled={Boolean(props.fitDisabledReason)} title={props.fitDisabledReason} onClick={props.onFit}>Fit {label}…</button>
       {props.fitDisabledReason && <small>{props.fitDisabledReason}</small>}</>}
   </div>;
