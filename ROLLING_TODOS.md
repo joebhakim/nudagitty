@@ -7,6 +7,16 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Inline formula study — 2026-11-15.** `/fit-designer.html` now compares flowing tokens,
+expandable argument slots and a compact term grid; the earlier study remains at `?study=earlier`.
+All three edit the same draft shape: parents in any distribution argument, explicit exp wrappers,
+linear/quadratic/interaction/indicator contributions, and shared parameters with inline distributions.
+Fixtures cover a marginal thermometer, parent-dependent mean/SD, and 26-input IHDP. Search and batch
+edits live inside long argument lists; parameter details unfold beside their contribution. These are
+isolated prototypes, not workbench features or estimators. Typecheck/build and focused browser checks
+cover all layouts, parameter distributions, interactions, marginal round trips, batch edits, StudentT,
+340/420px cards and mobile overflow. Review before integrating a layout.
+
 **Fit designer study — 2026-11-14.** `/fit-designer.html` compares an expandable formula,
 formula inspector and model worksheet. Each has independent editable specifications for a marginal
 reading, a latent measurement and 26-input IHDP; terms, parameter choices, nested latent laws and

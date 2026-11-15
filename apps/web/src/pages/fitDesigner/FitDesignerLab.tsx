@@ -264,6 +264,6 @@ export function FitDesignerLab() {
     </div>
     <div className="fd-case-note"><span className="fd-data-dot" /><span>{fixture.id === "reading" ? "Start with B alone. Add thermometer_A to its mean, then remove it again." : fixture.id === "measurement" ? "Supplied calibration: offset 0 and sensitivity 1. Inspect the latent input inside the mean." : "Illustrative IHDP specification. Inspect all 26 inputs, filter by name, or select terms for a batch edit."}</span></div>
     <div className="fd-comparison">{VARIANTS.map((variant, index) => <Candidate key={`${caseId}:${revision}:${variant.id}`} variant={variant} fixture={fixture} index={index} />)}</div>
-    <footer className="fd-page-footer"><span><i className="fd-analyst-dot" /> Analyst choices <i className="fd-data-dot" /> Recorded data</span><span>Input lists expand into the page · no embedded scrollbars</span></footer>
+    <footer className="fd-page-footer"><span><i className="fd-analyst-dot" /> Analyst choices <i className="fd-data-dot" /> Recorded data</span><a href="/fit-designer.html">New inline study →</a><span>Input lists expand into the page · no embedded scrollbars</span></footer>
   </main>;
 }
