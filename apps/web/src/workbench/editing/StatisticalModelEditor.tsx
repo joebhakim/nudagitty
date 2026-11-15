@@ -21,6 +21,7 @@ import {
   updateStatisticalRelation,
   setStatisticalJointTerm,
   setStatisticalFactorMarginal,
+  setStatisticalFactorIntercept,
   removeStatisticalRelation,
   materializeStatisticalModel,
   suppliedModelParameters,
@@ -53,7 +54,7 @@ function parameterIds(factor: StatisticalFactorIntent): string[] {
     ? [...new Set(factor.distribution.probabilities.flatMap(expression => expression.kind === "parameter" ? [expression.parameterId] : []))] : [];
   if (form.kind === "normal_mixture") return [form.weightParameterId, form.meansParameterId, form.scalesParameterId];
   return [
-    form.interceptParameterId,
+    form.omitIntercept ? undefined : form.interceptParameterId,
     form.scaleParameterId,
     form.degreesOfFreedomParameterId,
     form.shapeParameterId,
@@ -378,7 +379,10 @@ export function StatisticalEquationEditor(props: {
           </select> : <span>{["bernoulli_logit", "beta_logit_mean"].includes(form.family) ? "logistic(Sum)" : "exp(Sum)"}</span>}
           {current.length > 6 && <input type="search" aria-label="Find parent" placeholder="Find parent…" value={view.query} onChange={e => setView(key, { ...view, query: e.target.value })} />}
         </div>
-        <div className="compact-base">{parameter(baseId)}</div>
+        <div className="compact-base">{argument === "location" && form.omitIntercept
+          ? <button type="button" className="compact-show" aria-label={`Add intercept to ${label(factor.nodeId)}`} title="Restore the intercept and its previous parameter settings." onClick={() => props.onChange(setStatisticalFactorIntercept(model, factor.nodeId, true))}>+ α</button>
+          : <>{parameter(baseId)}{argument === "location" && <button type="button" className="compact-remove" aria-label={`Remove intercept from ${label(factor.nodeId)}`} title="Omit α from the equation: no additive intercept." onClick={() => props.onChange(setStatisticalFactorIntercept(model, factor.nodeId, false))}>×</button>}</>}
+        </div>
         {factor.omitParents && <p className="compact-marginal">Marginal · saved parent contributions omitted</p>}
         {!factor.omitParents && <div className="model-parent-list">{visible.map(r => <div key={r.edgeId} data-edge-id={r.edgeId} className={`compact-parent${r.edgeId === props.selectedEdgeId ? " focused-contribution" : ""}`}>
           <div className="compact-parent-row"><span className="compact-term">{r.coefficientParameterIds.map((id, i) => <span key={id}>{i > 0 && " + "}{basisText(r, id, i)}</span>)}</span>

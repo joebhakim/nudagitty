@@ -23,7 +23,9 @@ The larger [cars example](synthetic-cars-workshop.md) remains deferred.
    **Fit thermometer B**. Observed A is an input; no fitted A marginal is required.
 
 Each argument has compact contribution rows. **μ · Mean** edits the mean; **σ · SD** edits the
-SD. To model varying noise, select SD, add a parent and explicitly choose **exp(Sum)** to keep
+SD. Click **×** beside **α** to remove the additive intercept from the equation and fit;
+**+ α** restores it with its previous parameter settings. This explicitly assumes no offset;
+switching to a marginal model keeps that choice. To model varying noise, select SD, add a parent and explicitly choose **exp(Sum)** to keep
 the SD positive. A parent can contribute to both arguments through one arrow. Removing its SD
 contribution preserves its mean contribution. The **⋯** control reveals optional input centering.
 With B's editor open, **Connect → A → σ · SD** also adds A directly to SD.
@@ -118,6 +120,15 @@ one complete row plate. It refuses free loadings, arbitrary nonlinear expression
 other families, and additional latent structure. This is not a general latent SEM
 identification checker. Posterior sampling remains available under advanced method
 options; it does not cure nonidentification merely by running successfully.
+
+Fixing both sensitivities is this fitter's supported calibration contract, not a universal
+requirement for latent models. Rescaling `T` to `cT` and both sensitivities to `β/c` leaves the
+observed distribution unchanged. Fixing one loading or the latent variance can anchor the scale
+([lavaan's parameter examples](https://lavaan.ugent.be/tutorial/syntax2.html)); that alone does not
+guarantee identification of a two-indicator model with unknown measurement errors. Omitting both
+offsets constrains the means but does not remove the scale ambiguity. The needed restrictions
+depend on which means, loadings and variances remain free; identified configurations outside the
+fixed-calibration subset still require further fitter implementation.
 
 For the fixed 160-row fixture, an independent SciPy bivariate-Normal likelihood
 and BFGS calculation gives:

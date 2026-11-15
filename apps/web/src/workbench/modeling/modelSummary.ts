@@ -26,8 +26,9 @@ export function modelSummary(document: ModelDocument, nodeId: string) {
     : form.scaleParameterId ? `σ ${factor.scaleRelations?.length ? "f(parents)" : form.scaleTransform ? `exp(${value(form.scaleParameterId)})` : value(form.scaleParameterId)}`
     : form.shapeParameterId ? `shape ${value(form.shapeParameterId)}`
     : form.precisionParameterId ? `precision ${value(form.precisionParameterId)}` : family;
-  return { factor, form, family, link, noise, terms, joints, intercept: form?.kind === "linear_response" ? value(form.interceptParameterId) : null,
-    expression: [form?.kind === "linear_response" ? value(form.interceptParameterId) : null, ...terms.map(t => t.expression), ...joints.map(t => t.expression)].filter(Boolean).join(" + ").replaceAll("+ -", "− ") };
+  const intercept = form?.kind === "linear_response" && !form.omitIntercept ? value(form.interceptParameterId) : null;
+  return { factor, form, family, link, noise, terms, joints, intercept,
+    expression: [intercept, ...terms.map(t => t.expression), ...joints.map(t => t.expression)].filter(Boolean).join(" + ").replaceAll("+ -", "− ") || (form?.kind === "linear_response" && form.omitIntercept ? "0" : "") };
 }
 
 export function modelEdgeLabel(document: ModelDocument, edgeId: string): string {

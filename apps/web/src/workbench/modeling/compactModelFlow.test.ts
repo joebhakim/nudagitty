@@ -2,11 +2,13 @@ import { expect, it } from "vitest";
 import {
   addEdge, applyModelFacetCommand, compileGraphInference, documentFromDataFrameV3, hydrateModelDocument,
   nodeDistributionViews, parseCsvToDataFrame, runInference, setStatisticalParameterFunction,
-  updateStatisticalParameter, replaceStatisticalFactorFamily
+  updateStatisticalParameter, replaceStatisticalFactorFamily, setStatisticalFactorIntercept,
+  setStatisticalFactorMarginal, exampleModelDocument, gaussianMeasurementLikelihood
 } from "@nudagitty/core";
 import type { ModelDocument } from "@nudagitty/core";
 import { applyFit } from "../inference/fitResults";
 import { connectModelParents, specifyFacetModel } from "./ModelComparisonEditor";
+import { modelSummary } from "./modelSummary";
 
 function fit(document: ModelDocument) {
   const compiled = compileGraphInference(document, ["Y"]);
@@ -15,6 +17,37 @@ function fit(document: ModelDocument) {
   expect(response.run.diagnostics.converged).not.toBe(false);
   return applyFit(document, { id: response.run.id, modelTitle: document.title, response });
 }
+
+it("omitting the intercept fits regression through the origin, survives reload and restores its saved specification", () => {
+  const imported = documentFromDataFrameV3(parseCsvToDataFrame("X,Y\n1,2\n2,5\n3,5\n4,8"));
+  const specified = connectModelParents(imported, "analyst", "Y", ["X"]);
+  const before = specified.dgp.statisticalModel!;
+  const omitted = setStatisticalFactorIntercept(before, "Y", false);
+  const factor = Object.values(omitted.factors)[0]!;
+  if (factor.form?.kind !== "linear_response") throw Error("Missing response");
+  const edited = applyModelFacetCommand(specified, "analyst", { kind: "set_statistical_model", model: omitted });
+  if (!edited.ok) throw Error(edited.conflict.message);
+  expect(compileGraphInference(edited.document, ["Y"]).model.parameters.map(p => p.id)).not.toContain(factor.form.interceptParameterId);
+  const fitted = fit(edited.document), point = fitted.scenario.runBindings![0]!.point!;
+  expect(Object.keys(point)).not.toContain(factor.form.interceptParameterId);
+  expect(point[omitted.relations!["directed:X->Y"]!.coefficientParameterIds[0]!]![0]).toBeCloseTo(59 / 30, 9);
+  expect(point[factor.form.scaleParameterId!]![0]).toBeCloseTo(Math.sqrt(59 / 120), 9);
+  expect(modelSummary(fitted, "Y")!.intercept).toBeNull();
+  const restored = hydrateModelDocument(JSON.parse(JSON.stringify(fitted)))!.document;
+  expect(restored.dgp.statisticalModel).toEqual(omitted);
+  expect(restored.data).toEqual(imported.data);
+  expect(setStatisticalFactorIntercept(omitted, "Y", true)).toEqual(before);
+  const marginal = Object.values(setStatisticalFactorMarginal(omitted, "Y", true).factors)[0]!.distribution;
+  if (marginal.family !== "normal") throw Error("Missing Normal");
+  expect(marginal.location).toEqual({ kind: "constant", value: 0 });
+  const changedFamily = Object.values(replaceStatisticalFactorFamily(omitted, "Y", "student_t").factors)[0]!.form;
+  expect(changedFamily?.kind === "linear_response" && changedFamily.omitIntercept).toBe(true);
+
+  const measurement = exampleModelDocument("two-thermometers-comparison")!;
+  measurement.dgp.statisticalModel = setStatisticalFactorIntercept(setStatisticalFactorIntercept(measurement.dgp.statisticalModel!, "thermometer_A", false), "thermometer_B", false);
+  const joint = compileGraphInference(measurement, ["temperature", "thermometer_A", "thermometer_B"]);
+  expect(gaussianMeasurementLikelihood(joint.model, joint.data)).not.toBeNull();
+});
 
 it("a canvas arrow and batch picker create the same unfitted law; fitting recovers independent OLS coefficients", () => {
   const rows = Array.from({ length: 16 }, (_, i) => { const x = i % 4, z = Math.floor(i / 4); return [x, z, 1 + 2 * x + 3 * z + (i % 2 ? 1 : -1) * (z % 2 ? 1 : -1)]; });

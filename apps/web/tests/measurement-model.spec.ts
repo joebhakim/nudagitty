@@ -233,6 +233,16 @@ test("compact empty state adds parents and keeps location and scale contribution
   await editor.getByRole("button", { name: "Fit thermometer B", exact: true }).click();
   const results = page.getByRole("region", { name: "Model fit results" });
   await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(3);
+  await editor.getByRole("button", { name: "Remove intercept from thermometer B", exact: true }).click();
+  await expect(equation).toContainText("μ = β₁·thermometer A");
+  expect((await snapshot()).scenario.runBindings).toHaveLength(0);
+  await editor.getByRole("button", { name: "Fit thermometer B", exact: true }).click();
+  await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(2);
+  await page.reload();
+  await page.locator('.react-flow__node[data-id="thermometer_B"]').click();
+  await expect(editor.getByRole("button", { name: "Add intercept to thermometer B", exact: true })).toBeVisible();
+  await editor.getByRole("button", { name: "Add intercept to thermometer B", exact: true }).click();
+  await expect(equation).toContainText("μ = α + β₁·thermometer A");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.locator('.react-flow__node[data-id="thermometer_A"]').click();
   await expect(editor.getByLabel("thermometer_B model equation", { exact: true })).toBeVisible();

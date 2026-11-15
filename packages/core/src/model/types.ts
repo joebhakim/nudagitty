@@ -123,6 +123,8 @@ export interface LinearResponseFactorIntent {
   kind: "linear_response";
   family: StatisticalResponseFamily;
   interceptParameterId: string;
+  /** Omit the additive intercept while retaining its specification for restoration. */
+  omitIntercept?: boolean;
   scaleParameterId?: string;
   degreesOfFreedomParameterId?: string;
   shapeParameterId?: string;

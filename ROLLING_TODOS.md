@@ -7,6 +7,15 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Optional intercept — 2026-11-15.** The compact editor's α row can be removed and restored.
+Omission changes the actual likelihood and generator expression, excludes the intercept from
+fitting and preserves its parameter settings for restoration. Marginal models retain the explicit
+zero-intercept choice. Full equations and canvas summaries agree; edits invalidate affected fits.
+
+- [ ] Broaden latent MLE beyond the current fixed-calibration subset. Distinguish identification
+  restrictions from implementation limits: a fixed loading or latent variance anchors scale, but
+  two noisy indicators can need further restrictions depending on the mean/calibration assumptions.
+
 **Fitting blockers — 2026-11-15.** Disabled Fit, generation and contribution buttons explain why
 on hover. Latent-fit messages distinguish absent observations, unselected latent parameters and
 the current fitter's calibration requirements; required latents can be added to the selection even

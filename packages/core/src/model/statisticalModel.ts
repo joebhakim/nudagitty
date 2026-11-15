@@ -163,8 +163,8 @@ export function materializeStatisticalModel(input: StatisticalModelIntent): Stat
       factor.distribution = mixtureDistribution(factor.form);
       continue;
     }
-    const etaTerms: Expression[] = [parameter(factor.form.interceptParameterId), ...relations.map(relationExpression), ...jointTerms.map(jointTermExpression)];
-    const eta: Expression = etaTerms.length === 1 ? etaTerms[0]! : { kind: "add", values: etaTerms };
+    const etaTerms: Expression[] = [...(factor.form.omitIntercept ? [] : [parameter(factor.form.interceptParameterId)]), ...relations.map(relationExpression), ...jointTerms.map(jointTermExpression)];
+    const eta: Expression = etaTerms.length === 0 ? constant(0) : etaTerms.length === 1 ? etaTerms[0]! : { kind: "add", values: etaTerms };
     let scale: Expression | undefined;
     if (factor.form.scaleParameterId) {
       const terms = [parameter(factor.form.scaleParameterId), ...scaleRelations.map(relationExpression)];
@@ -186,6 +186,16 @@ export function setStatisticalFactorMarginal(input: StatisticalModelIntent, node
   }
   if (marginal) factor.omitParents = true;
   else delete factor.omitParents;
+  return materializeStatisticalModel(model);
+}
+
+/** Remove the intercept from the expression, not merely from its editor. */
+export function setStatisticalFactorIntercept(input: StatisticalModelIntent, nodeId: string, included: boolean): StatisticalModelIntent {
+  const model = structuredClone(input);
+  const factor = Object.values(model.factors).find(candidate => candidate.nodeId === nodeId);
+  if (factor?.form?.kind !== "linear_response") throw new Error("This model has no editable intercept.");
+  if (included) delete factor.form.omitIntercept;
+  else factor.form.omitIntercept = true;
   return materializeStatisticalModel(model);
 }
 
@@ -393,6 +403,7 @@ export function replaceStatisticalFactorFamily(
   });
   const scaleNeeded = family === "normal" || family === "student_t" || family === "laplace" || family === "lognormal";
   const form: LinearResponseFactorIntent = { kind: "linear_response", family, interceptParameterId,
+    ...(previous?.omitIntercept ? { omitIntercept: true } : {}),
     ...(scaleNeeded && previous?.locationTransform ? { locationTransform: previous.locationTransform } : {}),
     ...(scaleNeeded && previous?.scaleParameterId && previous.scaleTransform ? { scaleTransform: previous.scaleTransform } : {}) };
   if (scaleNeeded) {
