@@ -7,6 +7,16 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**C2 compact editor study — 2026-11-15.** `/fit-designer.html?study=c2` compares C with C2
+(now the default review). C2 has one contribution column, inline centering/removal, input-function
+menu headings, and a parameter-function selector showing `Sum` / `exp(Sum)`. It removes expression
+counts and coefficient Fixed/Estimate/distribution controls; parameters are estimated, with starts
+editable beside their expression. The other candidates remain at `?study=inline` and `?study=earlier`.
+Focused browser checks cover forms, centering, start values, batch edits, parent-dependent SD,
+StudentT, removal back to a marginal specification, and narrow/mobile layouts. Typecheck/build pass.
+Still a presentation prototype. Shared/per-observation quantities and naming (`scope`, `namespace`,
+or another term) remain an open design question; no parameter-node system added here.
+
 **Inline formula study — 2026-11-15.** `/fit-designer.html` now compares flowing tokens,
 expandable argument slots and a compact term grid; the earlier study remains at `?study=earlier`.
 All three edit the same draft shape: parents in any distribution argument, explicit exp wrappers,

@@ -6,9 +6,9 @@ type Term = { id: number; input: string; form: "linear" | "quadratic" | "product
 type Argument = { id: "mu" | "sigma" | "nu"; symbol: string; transform: "identity" | "exp"; base: Parameter; terms: Term[] };
 type Model = { family: "Normal" | "StudentT"; args: Argument[]; nextId: number };
 type Fixture = { id: string; title: string; target: string; rows: number; table: string; inputs: string[]; note: string };
-type Layout = "inline" | "expand" | "grid";
+type Layout = "inline" | "expand" | "grid" | "compact";
 type Focus = { argument: Argument["id"]; term?: number; parameter?: "base" | "beta" | "squared" };
-type Context = { model: Model; fixture: Fixture; focus: Focus | null; setFocus: (focus: Focus | null) => void; update: (model: Model) => void; change: (arg: Argument) => void };
+type Context = { model: Model; fixture: Fixture; focus: Focus | null; setFocus: (focus: Focus | null) => void; update: (model: Model) => void; change: (arg: Argument) => void; compact?: boolean };
 
 const FIXTURES: Fixture[] = [
   { id: "small", title: "One reading", target: "thermometer_B", rows: 160, table: "paired_readings", inputs: ["thermometer_A", "room_temperature"], note: "Start marginal. Add a parent inside μ or σ; remove it to return to a marginal model." },
@@ -57,7 +57,7 @@ function NumberField({ name, value, change, positive = false }: { name: string; 
 }
 function ParamButton({ p, ctx, arg, term, slot = "base" }: { p: Parameter; ctx: Context; arg: Argument; term?: Term; slot?: Focus["parameter"] }) {
   const selected = ctx.focus?.argument === arg.id && ctx.focus.term === term?.id && ctx.focus.parameter === slot;
-  return <button type="button" className={`if-param ${selected ? "is-active" : ""}`} aria-label={`Edit ${p.symbol}`} aria-expanded={selected} title={`${p.symbol} · ${p.mode === "distribution" ? p.family + " distribution" : p.mode === "fixed" ? "fixed" : "estimate"} · shared across rows`} onClick={() => ctx.setFocus(selected ? null : { argument: arg.id, term: term?.id, parameter: slot })}>{parameterText(p)}{p.mode === "distribution" && <sup>~</sup>}</button>;
+  return <button type="button" className={`if-param ${selected ? "is-active" : ""}`} aria-label={`Edit ${p.symbol}`} aria-expanded={selected} title={ctx.compact ? `${p.symbol} · not fitted · edit starting value` : `${p.symbol} · ${p.mode === "distribution" ? p.family + " distribution" : p.mode === "fixed" ? "fixed" : "estimate"} · shared across rows`} onClick={() => ctx.setFocus(selected ? ctx.compact ? { argument: arg.id } : null : { argument: arg.id, term: term?.id, parameter: slot })}>{parameterText(p)}{ctx.compact ? <span className="if-unknown"> ?</span> : p.mode === "distribution" && <sup>~</sup>}</button>;
 }
 function ParameterEditor({ p, change, close }: { p: Parameter; change: (p: Parameter) => void; close: () => void }) {
   return <div className="if-parameter-editor">
@@ -76,17 +76,19 @@ function FocusedParameter({ ctx, arg }: { ctx: Context; arg: Argument }) {
   const term = arg.terms.find(t => t.id === focus.term);
   const p = focus.parameter === "base" ? arg.base : term?.[focus.parameter];
   if (!p) return null;
-  return <ParameterEditor p={p} close={() => ctx.setFocus({ argument: arg.id })} change={value => ctx.change(focus.parameter === "base" ? { ...arg, base: value } : { ...arg, terms: arg.terms.map(t => t.id === focus.term ? { ...t, [focus.parameter!]: value } : t) })} />;
+  const change = (value: Parameter) => ctx.change(focus.parameter === "base" ? { ...arg, base: value } : { ...arg, terms: arg.terms.map(t => t.id === focus.term ? { ...t, [focus.parameter!]: value } : t) });
+  if (ctx.compact) return <div className="if-start-row"><code>{p.symbol}</code><label>Starting value <NumberField name={`${p.symbol} starting value`} value={p.value} change={value => change({ ...p, value })} /></label><button type="button" aria-label="Close parameter" onClick={() => ctx.setFocus({ argument: arg.id })}>×</button></div>;
+  return <ParameterEditor p={p} close={() => ctx.setFocus({ argument: arg.id })} change={change} />;
 }
 function TermExpression({ ctx, arg, term }: { ctx: Context; arg: Argument; term: Term }) {
   const x = <>{Number(term.center) !== 0 && "("}<Chip>{term.input}</Chip>{Number(term.center) !== 0 && ` − ${term.center || "?"})`}</>;
   return <><ParamButton p={term.beta} ctx={ctx} arg={arg} term={term} slot="beta" />·{term.form === "indicator" ? <>I(<Chip>{term.input}</Chip> = 1)</> : x}
     {term.form === "quadratic" && <> + <ParamButton p={term.squared} ctx={ctx} arg={arg} term={term} slot="squared" />·{x}<sup>2</sup></>}
-    {term.form === "product" && <>·{term.other ? <Chip>{term.other}</Chip> : <span className="if-empty">?</span>}</>}
+    {term.form === "product" && <>·{ctx.compact ? <select className="if-partner" aria-label={`${arg.symbol} ${term.input} interaction partner`} value={term.other} onChange={e => ctx.change({ ...arg, terms: arg.terms.map(t => t.id === term.id ? { ...t, other: e.target.value } : t) })}><option value="" disabled>Choose input…</option>{ctx.fixture.inputs.map(x => <option key={x}>{x}</option>)}</select> : term.other ? <Chip>{term.other}</Chip> : <span className="if-empty">?</span>}</>}
   </>;
 }
 function TermForm({ ctx, arg, term }: { ctx: Context; arg: Argument; term: Term }) {
-  return <select aria-label={`${arg.symbol} ${term.input} form`} value={term.form} onChange={e => ctx.change({ ...arg, terms: arg.terms.map(t => t.id === term.id ? { ...t, form: e.target.value as Term["form"] } : t) })}><option value="linear">Linear</option><option value="quadratic">Quadratic</option><option value="product">Interaction</option><option value="indicator">Indicator</option></select>;
+  return <select aria-label={`${arg.symbol} ${term.input} ${ctx.compact ? "input function" : "form"}`} title="Input function" value={term.form} onChange={e => ctx.change({ ...arg, terms: arg.terms.map(t => t.id === term.id ? { ...t, form: e.target.value as Term["form"] } : t) })}>{ctx.compact && <option value="heading" disabled>Input function</option>}<option value="linear">Linear</option><option value="quadratic">Quadratic</option><option value="product">Interaction</option><option value="indicator">Indicator</option></select>;
 }
 function TermSettings({ ctx, arg, term }: { ctx: Context; arg: Argument; term: Term }) {
   const change = (patch: Partial<Term>) => ctx.change({ ...arg, terms: arg.terms.map(t => t.id === term.id ? { ...t, ...patch } : t) });
@@ -100,13 +102,14 @@ function TermSettings({ ctx, arg, term }: { ctx: Context; arg: Argument; term: T
 function AddExpression({ ctx, arg }: { ctx: Context; arg: Argument }) {
   const [open, setOpen] = useState(false), [input, setInput] = useState(ctx.fixture.inputs[0]!), [form, setForm] = useState<Term["form"]>("linear"), [other, setOther] = useState("");
   return <div className="if-add"><button type="button" className="if-text" aria-label={`Add expression to ${arg.symbol}`} aria-expanded={open} onClick={() => setOpen(!open)}>+ expression</button>
-    {open && <div className="if-add-picker"><label>Input<select aria-label="New expression input" value={input} onChange={e => setInput(e.target.value)}>{ctx.fixture.inputs.map(x => <option key={x}>{x}</option>)}</select></label><label>Form<select aria-label="New expression form" value={form} onChange={e => setForm(e.target.value as Term["form"])}><option value="linear">Linear</option><option value="quadratic">Quadratic</option><option value="product">Interaction</option><option value="indicator">Indicator</option></select></label>
+    {open && <div className="if-add-picker"><label>Input<select aria-label="New expression input" value={input} onChange={e => setInput(e.target.value)}>{ctx.fixture.inputs.map(x => <option key={x}>{x}</option>)}</select></label><label>{ctx.compact ? "Input function" : "Form"}<select aria-label="New expression form" value={form} onChange={e => setForm(e.target.value as Term["form"])}>{ctx.compact && <option value="heading" disabled>Input function</option>}<option value="linear">Linear</option><option value="quadratic">Quadratic</option><option value="product">Interaction</option><option value="indicator">Indicator</option></select></label>
       {form === "product" && <label>×<select aria-label="New interaction partner" value={other} onChange={e => setOther(e.target.value)}><option value="">Choose…</option>{ctx.fixture.inputs.map(x => <option key={x}>{x}</option>)}</select></label>}
       <button type="button" disabled={form === "product" && !other} onClick={() => { const term = { ...makeTerm(input, ctx.model.nextId, arg.id), form, other }; ctx.update({ ...ctx.model, nextId: ctx.model.nextId + 1, args: ctx.model.args.map(a => a.id === arg.id ? { ...a, terms: [...a.terms, term] } : a) }); ctx.setFocus({ argument: arg.id, term: term.id }); setOpen(false); }}>Add</button>
     </div>}
   </div>;
 }
 function ArgumentTools({ ctx, arg }: { ctx: Context; arg: Argument }) {
+  if (ctx.compact) return <div className="if-parameter-function"><code>{arg.symbol} =</code><select aria-label={`${arg.symbol} parameter function`} title="Parameter function" value={arg.transform} onChange={e => ctx.change({ ...arg, transform: e.target.value as Argument["transform"] })}><option value="heading" disabled>Parameter function</option><option value="identity">Sum</option><option value="exp">exp(Sum)</option></select><span>{label(arg, ctx.model)}</span></div>;
   return <div className="if-arg-tools"><span><b>{arg.symbol}</b> {label(arg, ctx.model)}</span><label>Wrap<select aria-label={`${arg.symbol} transformation`} value={arg.transform} onChange={e => ctx.change({ ...arg, transform: e.target.value as Argument["transform"] })}><option value="identity">None</option><option value="exp">exp(…)</option></select></label></div>;
 }
 function TermRows({ ctx, arg, layout }: { ctx: Context; arg: Argument; layout: "expand" | "grid" }) {
@@ -133,6 +136,37 @@ function TermRows({ ctx, arg, layout }: { ctx: Context; arg: Argument; layout: "
     <AddExpression ctx={ctx} arg={arg} />
   </div>;
 }
+function CompactRows({ ctx, arg }: { ctx: Context; arg: Argument }) {
+  const [all, setAll] = useState(false), [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<number[]>([]), [batch, setBatch] = useState("linear");
+  const matches = arg.terms.filter(t => `${t.input} ${t.other}`.toLowerCase().includes(query.toLowerCase()));
+  const visible = all || query ? matches : matches.slice(0, 5);
+  const picked = arg.terms.filter(t => selected.includes(t.id));
+  const hasSelection = arg.terms.length > 6;
+  return <div className={`if-compact-rows ${hasSelection ? "has-selection" : ""}`}>
+    {hasSelection && <div className="if-compact-search">
+      <input type="checkbox" aria-label={`${arg.symbol} select matching`} title="Select matching contributions" checked={matches.length > 0 && matches.every(t => selected.includes(t.id))} onChange={e => setSelected(e.target.checked ? [...new Set([...selected, ...matches.map(t => t.id)])] : selected.filter(id => !matches.some(t => t.id === id)))} />
+      <input type="search" aria-label={`${arg.symbol} find expression`} placeholder="Find a parent…" value={query} onChange={e => setQuery(e.target.value)} />
+      {picked.length > 0 && <><select aria-label={`${arg.symbol} batch change`} value={batch} onChange={e => setBatch(e.target.value)}><option value="heading" disabled>Selected contributions</option><option value="linear">Linear</option><option value="quadratic">Quadratic</option><option value="remove">Remove</option></select><button type="button" title={`Apply to ${picked.length} selected contributions`} onClick={() => { ctx.change({ ...arg, terms: batch === "remove" ? arg.terms.filter(t => !selected.includes(t.id)) : arg.terms.map(t => selected.includes(t.id) ? { ...t, form: batch as Term["form"] } : t) }); setSelected([]); }}>Apply</button></>}
+    </div>}
+    <div className="if-compact-head"><span>Contribution</span><span>Center</span></div>
+    <div className="if-compact-base"><ParamButton p={arg.base} ctx={ctx} arg={arg} /><small>constant term</small></div>
+    {ctx.focus?.argument === arg.id && ctx.focus.parameter === "base" && <FocusedParameter ctx={ctx} arg={arg} />}
+    {visible.map(term => <div className="if-compact-term" key={term.id}>
+      <div className="if-compact-row">
+        {hasSelection && <input type="checkbox" aria-label={`Select ${arg.symbol} ${term.input}`} checked={selected.includes(term.id)} onChange={e => setSelected(e.target.checked ? [...selected, term.id] : selected.filter(id => id !== term.id))} />}
+        <span className="if-contribution"><TermExpression ctx={ctx} arg={arg} term={term} /></span>
+        <TermForm ctx={ctx} arg={arg} term={term} />
+        {term.form === "indicator" ? <span className="if-no-center" title="Indicator: level 1, reference 0">—</span> : <NumberField name={`${arg.symbol} ${term.input} center`} value={term.center} change={center => ctx.change({ ...arg, terms: arg.terms.map(t => t.id === term.id ? { ...t, center } : t) })} />}
+        <button type="button" className="if-row-remove" aria-label={`Remove ${arg.symbol} ${term.input} expression`} title="Remove contribution" onClick={() => { ctx.change({ ...arg, terms: arg.terms.filter(t => t.id !== term.id) }); if (ctx.focus?.term === term.id) ctx.setFocus({ argument: arg.id }); }}>×</button>
+      </div>
+      {ctx.focus?.argument === arg.id && ctx.focus.term === term.id && ctx.focus.parameter && <FocusedParameter ctx={ctx} arg={arg} />}
+    </div>)}
+    {query && !matches.length && <p className="if-no-matches">No matching parents.</p>}
+    {matches.length > 5 && !query && <button type="button" className="if-show-all" onClick={() => setAll(!all)}>{all ? "Show fewer" : "Show all"}<span>{all ? "↑" : "↓"}</span></button>}
+    <AddExpression ctx={ctx} arg={arg} />
+  </div>;
+}
 function FlowingArgument({ ctx, arg }: { ctx: Context; arg: Argument }) {
   const [all, setAll] = useState(false);
   const terms = all ? arg.terms : arg.terms.slice(0, 4);
@@ -145,9 +179,14 @@ function FlowingArgument({ ctx, arg }: { ctx: Context; arg: Argument }) {
   </div>;
 }
 function ModelCard({ layout, fixture }: { layout: Layout; fixture: Fixture }) {
-  const [model, setModel] = useState(() => initial(fixture));
+  const compact = layout === "compact";
+  const [model, setModel] = useState(() => {
+    const model = initial(fixture);
+    if (compact) model.args = model.args.map(a => ({ ...a, base: { ...a.base, mode: "estimate" } }));
+    return model;
+  });
   const [focus, setFocus] = useState<Focus | null>(layout === "inline" ? null : { argument: "mu" });
-  const ctx: Context = { model, fixture, focus, setFocus, update: setModel, change: arg => setModel(previous => ({ ...previous, args: previous.args.map(a => a.id === arg.id ? arg : a) })) };
+  const ctx: Context = { model, fixture, focus, setFocus, compact, update: setModel, change: arg => setModel(previous => ({ ...previous, args: previous.args.map(a => a.id === arg.id ? arg : a) })) };
   const args = model.args.filter(a => a.id !== "nu" || model.family === "StudentT");
   const open = args.find(a => a.id === focus?.argument);
   const ps = args.flatMap(parameters);
@@ -156,26 +195,28 @@ function ModelCard({ layout, fixture }: { layout: Layout; fixture: Fixture }) {
     <header className="if-card-meta"><span><i className="fd-analyst-dot" /> Analyst</span><span>Draft</span></header>
     <div className="if-data"><span>▦ <code>{fixture.table}</code></span><span>{fixture.rows} rows</span></div>
     <div className="if-design"><div className="if-call"><Chip>{fixture.target}</Chip><span>~</span><select aria-label="Response distribution" value={model.family} onChange={e => { setModel({ ...model, family: e.target.value as Model["family"] }); if (focus?.argument === "nu") setFocus(null); }}><option>Normal</option><option>StudentT</option></select><span>(</span>
-      {layout !== "inline" && args.map((arg, i) => <span className="if-slot-group" key={arg.id}>{i > 0 && <span>, </span>}<span className="if-slot-name">{arg.symbol} =</span><button type="button" className={`if-slot ${open?.id === arg.id ? "is-active" : ""}`} aria-label={`Edit ${arg.symbol} expression`} aria-expanded={open?.id === arg.id} title={expression(arg)} onClick={() => setFocus(open?.id === arg.id ? null : { argument: arg.id })}>{layout === "grid" && arg.terms.length > 3 ? `${parameterText(arg.base)} + ${arg.terms.length} contributions` : expression(arg, true)}<span>{open?.id === arg.id ? "▴" : "▾"}</span></button></span>)}
+      {layout !== "inline" && args.map((arg, i) => <span className="if-slot-group" key={arg.id}>{i > 0 && <span>, </span>}<span className="if-slot-name">{arg.symbol} =</span><button type="button" className={`if-slot ${open?.id === arg.id ? "is-active" : ""}`} aria-label={`Edit ${arg.symbol} expression`} aria-expanded={open?.id === arg.id} title={expression(arg)} onClick={() => setFocus(open?.id === arg.id ? null : { argument: arg.id })}>{compact && arg.terms.length > 1 ? `${arg.transform === "exp" ? "exp(" : ""}${parameterText(arg.base)} + …${arg.transform === "exp" ? ")" : ""}` : layout === "grid" && arg.terms.length > 3 ? `${parameterText(arg.base)} + ${arg.terms.length} contributions` : expression(arg, true)}<span>{open?.id === arg.id ? "▴" : "▾"}</span></button></span>)}
       {layout !== "inline" && <span>)</span>}
     </div>
-      {layout === "inline" ? <><div className="if-flow-body">{args.map((arg, i) => <div key={arg.id}>{i > 0 && <span className="if-comma">,</span>}<FlowingArgument ctx={ctx} arg={arg} /></div>)}</div><span className="if-closing">)</span></> : open && <div className="if-argument-body" key={open.id}><ArgumentTools ctx={ctx} arg={open} /><TermRows ctx={ctx} arg={open} layout={layout} /></div>}
+      {layout === "inline" ? <><div className="if-flow-body">{args.map((arg, i) => <div key={arg.id}>{i > 0 && <span className="if-comma">,</span>}<FlowingArgument ctx={ctx} arg={arg} /></div>)}</div><span className="if-closing">)</span></> : open && <div className="if-argument-body" key={open.id}><ArgumentTools ctx={ctx} arg={open} />{layout === "compact" ? <CompactRows ctx={ctx} arg={open} /> : <TermRows ctx={ctx} arg={open} layout={layout} />}</div>}
     </div>
-    <footer className="if-card-footer"><div><span>{parents.length ? `${parents.length} parent${parents.length === 1 ? "" : "s"}` : "Marginal"}</span><span>{ps.filter(p => p.mode === "estimate").length} estimate · {ps.filter(p => p.mode === "fixed").length} fixed{ps.some(p => p.mode === "distribution") && ` · ${ps.filter(p => p.mode === "distribution").length} distributed`}</span></div>
+    <footer className="if-card-footer">{!compact && <div><span>{parents.length ? `${parents.length} parent${parents.length === 1 ? "" : "s"}` : "Marginal"}</span><span>{ps.filter(p => p.mode === "estimate").length} estimate · {ps.filter(p => p.mode === "fixed").length} fixed{ps.some(p => p.mode === "distribution") && ` · ${ps.filter(p => p.mode === "distribution").length} distributed`}</span></div>}
       <details className="if-spec"><summary>Full specification</summary><code>{formula(model, fixture.target)}</code>{ps.filter(p => p.mode === "distribution").map(p => <code key={p.symbol}>{p.symbol} ~ {p.family}({p.family === "Normal" ? `μ = ${p.mean}, ` : ""}σ = {p.sd}) · shared</code>)}{args.some(a => a.terms.some(t => t.form === "product" && !t.other)) && <p>Choose the missing interaction input.</p>}<small>Editable design study · no analysis is run.</small></details>
     </footer>
   </article>;
 }
 export function InlineDesignerLab() {
-  const [caseId, setCaseId] = useState("spread"), [width, setWidth] = useState("standard"), [revision, setRevision] = useState(0);
+  const comparison = new URLSearchParams(location.search).get("study") !== "inline";
+  const candidates = comparison ? [{ ...LAYOUTS[2]!, badge: "C" }, { id: "compact" as Layout, title: "Compact contributions", note: "One expression, with its controls alongside.", badge: "C2" }] : LAYOUTS.map((layout, i) => ({ ...layout, badge: String.fromCharCode(65 + i) }));
+  const [caseId, setCaseId] = useState(comparison ? "many" : "spread"), [width, setWidth] = useState("standard"), [revision, setRevision] = useState(0);
   const fixture = FIXTURES.find(f => f.id === caseId)!;
   return <main className={`fd-lab if-lab fd-width-${width}`}>
-    <header className="fd-page-header"><a className="fd-brand" href="/workbench"><span>Σ</span> nudagitty <span className="fd-slash">/</span> design studies</a><a className="if-earlier" href="?study=earlier">Earlier candidates ↗</a></header>
-    <section className="fd-intro"><div><p className="fd-eyebrow">02 / INLINE EXPRESSIONS</p><h1>The formula is the editor.</h1><p>Three ways to unfold the same model. Click an argument, coefficient, or contribution.</p></div><div className="if-prototype"><span>INTERACTIVE STUDY</span><p>Independent drafts.<br />No fitting or data changes.</p></div></section>
+    <header className="fd-page-header"><a className="fd-brand" href="/workbench"><span>Σ</span> nudagitty <span className="fd-slash">/</span> design studies</a><nav className="if-study-links"><a className="if-earlier" href={comparison ? "?study=inline" : "?study=c2"}>{comparison ? "A / B / C" : "C → C2"}</a><a className="if-earlier" href="?study=earlier">Earlier study ↗</a></nav></header>
+    <section className="fd-intro"><div><p className="fd-eyebrow">{comparison ? "03 / C → C2" : "02 / INLINE EXPRESSIONS"}</p><h1>{comparison ? "More controls. Less table." : "The formula is the editor."}</h1><p>{comparison ? "C alongside a denser C2. In C2, coefficients are estimated; click one to edit its starting value." : "Three ways to unfold the same model. Click an argument, coefficient, or contribution."}</p></div><div className="if-prototype"><span>INTERACTIVE STUDY</span><p>Independent drafts.<br />No fitting or data changes.</p></div></section>
     <div className="fd-review-controls"><div className="fd-case-switch" aria-label="Example specification">{FIXTURES.map(f => <button type="button" key={f.id} aria-pressed={f.id === caseId} onClick={() => setCaseId(f.id)}>{f.title}</button>)}</div><div className="fd-review-tools"><label>Card width<select aria-label="Card width" value={width} onChange={e => setWidth(e.target.value)}><option value="standard">420 px</option><option value="narrow">340 px</option></select></label><button type="button" onClick={() => setRevision(r => r + 1)}>Reset edits ↺</button></div></div>
     <p className="fd-case-note"><span className="fd-data-dot" />{fixture.note}</p>
-    <div className="fd-comparison">{LAYOUTS.map((layout, i) => <section className="fd-candidate" aria-label={layout.title} data-layout={layout.id} key={`${layout.id}:${fixture.id}:${revision}`}><header className="fd-candidate-label"><span>{String.fromCharCode(65 + i)}</span><div><h2>{layout.title}</h2><p>{layout.note}</p></div></header><ModelCard fixture={fixture} layout={layout.id} /></section>)}</div>
-    <div className="if-try"><span>Try this</span><p>Open <code>σ</code> → add a parent. Open <code>β₁</code> → give it a distribution. Switch to IHDP → expand the long sum.</p></div>
+    <div className={`fd-comparison ${comparison ? "if-c2-comparison" : ""}`}>{candidates.map(layout => <section className="fd-candidate" aria-label={layout.title} data-layout={layout.id} key={`${layout.id}:${fixture.id}:${revision}`}><header className="fd-candidate-label"><span>{layout.badge}</span><div><h2>{layout.title}</h2><p>{layout.note}</p></div></header><ModelCard fixture={fixture} layout={layout.id} /></section>)}</div>
+    <div className="if-try"><span>Try this</span><p>{comparison ? <>Change <code>x1</code> to Quadratic. Center it at <code>2</code>. Open <code>σ</code> and add a parent, then choose <code>exp(Sum)</code>.</> : <>Open <code>σ</code> → add a parent. Open <code>β₁</code> → give it a distribution. Switch to IHDP → expand the long sum.</>}</p></div>
     <footer className="fd-page-footer"><span><i className="fd-analyst-dot" /> Model choices <i className="fd-data-dot" /> Recorded data</span><span>Expressions expand into the page · no inner scrollbars</span></footer>
   </main>;
 }
