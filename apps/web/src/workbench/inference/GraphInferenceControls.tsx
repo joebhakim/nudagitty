@@ -1,5 +1,5 @@
 import type { InferencePlan, InferenceRequest, ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
-import { applyDgpCommand, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood, statisticalFactorParameterIds } from "@nudagitty/core";
+import { applyDgpCommand, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood, statisticalFactorParameterIds, expressionParameterIds } from "@nudagitty/core";
 import { Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { runInferenceTask } from "./runInferenceTask";
@@ -53,8 +53,28 @@ export function GraphInferenceControls(props: {
   const normalMeasurement = latents.length === 1 && latents[0]?.distribution?.family === "normal" &&
     variables.filter(v => v.role === "observed").every(v => v.distribution?.family === "normal");
   const missingNode = props.document.graph.nodes.find(node => compilation.error === `${node.id}: distribution missing.`);
+  const requiredNode = missingNode ?? props.document.graph.nodes.find(node => compilation.error === `${node.id}: select this latent variable to estimate its parameters.` ||
+    compilation.error === `${node.id}: select this variable too; its model shares estimated parameters.`);
   const selectedLabels = props.selectedNodeIds.map(id => displayNodeName(props.document.graph.nodes.find(node => node.id === id)?.label ?? id));
   const title = selectedLabels.length ? selectedLabels.join(", ") : "selected variables";
+  const canFitMarginal = requiredNode && !props.selectedNodeIds.includes(requiredNode.id) && !props.document.data.attachments.some(a => a.nodeId === requiredNode.id) &&
+    props.selectedNodeIds.length === 1 && props.document.data.attachments.some(a => a.nodeId === props.selectedNodeIds[0]) &&
+    Object.values(props.document.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === props.selectedNodeIds[0] && f.form && f.conditionalOn.length > 0);
+  const selectionIssue = missingNode ? `${displayNodeName(missingNode.label || missingNode.id)} needs a distribution.` : requiredNode
+    ? `Select ${displayNodeName(requiredNode.label || requiredNode.id)} too: its parameters must be estimated jointly.`
+    : compilation.error === "Select observed variables to fit alongside the latent variables."
+      ? "No selected variable has observed rows. Select observed measurements alongside the latent variable."
+      : compilation.error;
+  const compilationIssue = selectionIssue && `${selectionIssue}${canFitMarginal ? ` To fit ${title} alone, choose “Use marginal model”.` : ""}`;
+  const measurements = variables.filter(v => v.role === "observed");
+  const freeCalibrations = measurements.filter(v => v.distribution?.family === "normal" && [...expressionParameterIds(v.distribution.location)]
+    .some(id => compilation.value?.model.parameters.find(p => p.id === id)?.fixed === undefined));
+  const methodIssue = !unsupportedMethod ? null : !normalMeasurement ? `${method.toUpperCase()}: not implemented for this latent model.`
+    : measurements.length < 2 ? `This latent ${method.toUpperCase()} fitter needs at least two observed measurements selected with ${displayNodeName(latents[0]!.label ?? latents[0]!.id)}.`
+    : freeCalibrations.length ? `This latent ${method.toUpperCase()} fitter requires fixed offsets and sensitivities for ${freeCalibrations.map(v => displayNodeName(v.label ?? v.id)).join(", ")}. Set α and β in Settings → Parameter constraints and priors.`
+    : `This latent ${method.toUpperCase()} fitter supports a Normal latent root and linear Normal measurements with fixed offsets, nonzero fixed sensitivities and constant SDs. This specification is not supported.`;
+  const mixedMethodIssue = mixedMethods ? "Different previous methods · choose a method in Settings." : null;
+  const blockedReason = running ? "A fit is already running. Wait for it to finish." : compilationIssue || methodIssue || mixedMethodIssue || undefined;
 
   const execute = async () => {
     if (!compilation.value || unsupportedMethod || mixedMethods || running) return;
@@ -134,15 +154,15 @@ export function GraphInferenceControls(props: {
       {marginal && <span>Independent Normal residuals</span>}
     </div>}
     {!compilation.value && <p className="fit-issue" role="status">
-      {missingNode ? `${displayNodeName(missingNode.label || missingNode.id)} needs a distribution.` : compilation.error}
-      {missingNode && props.onEditNode && <> <button type="button" onClick={() => props.onEditNode!(missingNode.id)}>
-        {props.selectedNodeIds.includes(missingNode.id) ? "Edit" : "Add to selection"}
+      {compilationIssue}
+      {requiredNode && props.onEditNode && <> <button type="button" onClick={() => props.onEditNode!(requiredNode.id)}>
+        {props.selectedNodeIds.includes(requiredNode.id) ? "Edit" : "Add to selection"}
       </button></>}
     </p>}
-    {unsupportedMethod && <p className="fit-issue" role="status">{normalMeasurement ? `${method.toUpperCase()}: needs ≥2 linear Normal measurements with fixed offsets and coefficients.` : `${method.toUpperCase()}: not implemented for this latent model.`}</p>}
-    {mixedMethods && <p className="fit-issue">Different previous methods · choose a method in Settings.</p>}
+    {methodIssue && <p className="fit-issue" role="status">{methodIssue}</p>}
+    {mixedMethodIssue && <p className="fit-issue">{mixedMethodIssue}</p>}
     <details className="inference-settings"><summary>Settings · {mixedMethods ? "Choose method" : method === "metropolis" ? "Posterior" : method.toUpperCase()}</summary>
-      <fieldset disabled={running}>
+      <fieldset disabled={running} title={running ? "Wait for the current fit to finish before editing its settings." : undefined}>
         <label className="field"><span>Method</span><select aria-label="Inference method" value={mixedMethods ? "" : method} onChange={event => setMethod(event.target.value as InferencePlan["method"])}>
           {mixedMethods && <option value="" disabled>Choose method…</option>}
           <option value="mle">MLE</option><option value="map">MAP</option><option value="metropolis">Posterior</option>
@@ -160,7 +180,7 @@ export function GraphInferenceControls(props: {
         </details>
       </fieldset>
     </details>
-    <button type="button" className="run-button" disabled={running || !compilation.value || unsupportedMethod || mixedMethods} onClick={() => void execute()}>
+    <button type="button" className="run-button" disabled={Boolean(blockedReason)} title={blockedReason} aria-description={blockedReason} onClick={() => void execute()}>
       <Play size={15} />{running ? `Fitting ${title}…` : `Fit ${title}`}
     </button>
     {error && <p className="fit-issue" role="alert">{error}</p>}

@@ -73,6 +73,10 @@ remain paired by table identity and row order, never by coincidentally equal tab
 No measurement wizard replaces existing choices. Missing distributions are named in the editor.
 **Add to selection** includes a required latent without dropping the variables already selected.
 Unsupported latent models report the fitting limitation; they are not silently calibrated.
+Disabled model controls explain their blocker on hover. Specifying Normal families alone leaves
+instrument offsets and sensitivities free: this latent fitter needs those calibration parameters
+fixed explicitly. Selecting A or B alone instead offers adding the required latent to the selection,
+or switching to a marginal model. Selecting only T has no observed likelihood; include its measurements.
 
 ## Supply or edit a generator
 

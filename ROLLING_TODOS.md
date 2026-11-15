@@ -7,6 +7,11 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Fitting blockers — 2026-11-15.** Disabled Fit, generation and contribution buttons explain why
+on hover. Latent-fit messages distinguish absent observations, unselected latent parameters and
+the current fitter's calibration requirements; required latents can be added to the selection even
+after their distributions are specified. Marginal fitting and calibration settings are named directly.
+
 **Compact editor in the workbench — 2026-11-15.** C2 now underlies the shared node, arrow and
 generator editor. The complete compiled equation is always visible, with dense contribution rows,
 one-click and batch parent additions, optional centering, and optimizer starts in fitting Settings.

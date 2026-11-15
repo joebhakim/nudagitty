@@ -201,7 +201,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
       {generationScope.requiredIds.length > generationScope.recordIds.length && <small>Also simulate: {names(generationScope.requiredIds.filter(id => !generationScope.recordIds.includes(id)))}</small>}
       <div className="sample-inputs"><label>Rows<input type="number" min={1} max={100000} value={rows} onChange={event => setRows(Number(event.target.value))} /></label>
         <label>Seed<input type="number" value={seed} onChange={event => setSeed(Number(event.target.value))} /></label></div>
-      <button type="button" className="facet-dgp" disabled={Boolean(generationIssue)}
+      <button type="button" className="facet-dgp" disabled={Boolean(generationIssue)} title={generationIssue ?? undefined} aria-description={generationIssue ?? undefined}
         onClick={() => safely(() => regenerateReferenceObservations(document, rows, seed, ids))}>Generate new table</button>
       {generationIssue && <small role="status">{generationIssue}</small>}
       <small>Selects the new table; affected fits need refitting.</small>

@@ -2,7 +2,7 @@ export { compileProbabilisticModel, inspectProbabilisticModel } from "./compiler
 export type { CompiledProbabilisticModel } from "./compiler";
 export { logProbability as probabilisticLogProbability } from "./distributions";
 export * from "./examples";
-export { evaluateExpression } from "./expression";
+export { evaluateExpression, expressionParameterIds } from "./expression";
 export {
   bindInferenceRun,
   compileGraphInference,

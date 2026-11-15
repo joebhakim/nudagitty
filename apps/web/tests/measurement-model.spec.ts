@@ -60,6 +60,18 @@ test("selection-driven model editing, joint fit, marginal replacement, and undo"
   await editor.getByLabel("temperature distribution", { exact: true }).selectOption("normal");
   await clickNode("thermometer_B");
   await editor.getByLabel("thermometer_B distribution", { exact: true }).selectOption("normal");
+  await clickNode("temperature");
+  await expect(editor.locator(".run-button")).toHaveAttribute("title", /No selected variable has observed rows/);
+  await clickNode("thermometer_A", true);
+  await clickNode("thermometer_B", true);
+  await expect(editor.locator(".run-button")).toBeDisabled();
+  await expect(editor.locator(".run-button")).toHaveAttribute("title", /requires fixed offsets and sensitivities for thermometer A, thermometer B/);
+  await expect(editor.locator(".fit-issue")).toContainText("Settings → Parameter constraints and priors");
+  await clickNode("thermometer_A");
+  await expect(editor.locator(".run-button")).toHaveAttribute("title", /Select room temperature too.*Use marginal model/);
+  await editor.getByRole("button", { name: "Add to selection", exact: true }).click();
+  await expect(editor.getByLabel("Selected variables").locator("code")).toHaveText(["thermometer A", "room temperature"]);
+  await expect(editor.locator(".run-button")).toHaveAttribute("title", /at least two observed measurements/);
   for (const id of ["thermometer_A", "thermometer_B"]) {
     await clickNode(id);
     await editor.locator(".inference-settings > summary").click();
@@ -79,6 +91,7 @@ test("selection-driven model editing, joint fit, marginal replacement, and undo"
   await clickNode("thermometer_B", true);
   await expect(editor.locator(".model-node-card")).toHaveCount(3);
   await expect(editor.getByRole("button", { name: "Fit room temperature, thermometer A, thermometer B", exact: true })).toBeEnabled();
+  await expect(editor.locator(".run-button")).not.toHaveAttribute("title");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await editor.getByRole("button", { name: "Fit room temperature, thermometer A, thermometer B", exact: true }).click();
   await expect(results.locator(".fit-estimates tbody tr")).toHaveCount(4);
