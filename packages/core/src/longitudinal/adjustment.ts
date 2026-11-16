@@ -76,7 +76,11 @@ export function deriveAdjustmentSpec(
     ? [meta.treatmentStrategies[0], meta.treatmentStrategies[1]]
     : synthesizeBinaryStrategies(treatments);
 
-  return { treatments, covariates, outcome: outcomeId, standardize, censoring, outcomeScale, strategies };
+  const covariateEncodings = Object.fromEntries(adjustedNodes.map(node => {
+    const adjustment = normalizeVariableModel(node.variable).adjustment;
+    return [node.id, adjustment.method === "bins" ? { kind: "bins" as const, cutpoints: [...adjustment.cutpoints] } : { kind: "native" as const }];
+  }));
+  return { treatments, covariates, covariateEncodings, outcome: outcomeId, standardize, censoring, outcomeScale, strategies };
 }
 
 /** Compile canonical pair-level analysis intent into the estimator's existing execution contract. */
@@ -84,13 +88,14 @@ export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan
   const base = deriveAdjustmentSpec(document, { exposure: plan.treatments[0], outcome: plan.outcome });
   if (!base) return null;
   const covariateIds = analysisViewCovariateIds(plan.view);
-  const covariates = covariateIds.map((nodeId) => ({ nodeId, encoding: { kind: "native" as const } }));
+  const covariates = plan.view.kind === "adjusted" ? plan.view.covariates : plan.view.kind === "stratified" ? plan.view.by : [];
   return {
     ...base,
     modelSource: plan.modelSource,
     treatments: [...plan.treatments],
     outcome: plan.outcome,
     covariates: covariateIds,
+    covariateEncodings: Object.fromEntries(covariates.map(c => [c.nodeId, c.encoding])),
     standardize: plan.view.kind === "adjusted",
     propensityPseudocount: plan.propensityPseudocount ?? 0,
     ipwNormalization: plan.ipwNormalization,
@@ -106,6 +111,7 @@ export function analyzeAdjustment(document: LegacyGraphDocument, spec: Adjustmen
     ipwNormalization: spec.ipwNormalization,
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
+    covariateEncodings: spec.covariateEncodings,
     outcome: spec.outcome,
     strategies: spec.strategies,
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,
@@ -163,6 +169,7 @@ export function adjustmentOverlap(document: LegacyGraphDocument, spec: Adjustmen
     ipwNormalization: spec.ipwNormalization,
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
+    covariateEncodings: spec.covariateEncodings,
     outcome: spec.outcome,
     strategies: spec.strategies,
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,

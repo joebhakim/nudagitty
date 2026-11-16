@@ -444,8 +444,7 @@ export function defaultPrimaryMethod(comparison: GMethodsComparison): GMethodEst
 }
 
 // The effect graph (redesign step 2): the REAL CategoryOutcomePlot, fed the observed (naïve) arms
-// as its base summaries, with the oracle (truth) and the selected method overlaid as point+CI
-// series — observed + every method's estimate in one chart, slope = the effect.
+// as its base summaries. Estimator means have no interval until their own uncertainty is implemented.
 export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; selectedId: GMethodEstimate["id"]; points?: ScatterPoint[]; treatmentId?: string; show?: Array<"observed" | "truth" | "selected"> }) {
   const { comparison } = props;
   const binary = (props.outcomeScale ?? "risk") === "risk";
@@ -464,24 +463,7 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
         const ci = binary && arm.mean !== null ? wilsonInterval(arm.mean, armN(arm)) : { lower: null, upper: null };
         return { group, tone: (group === 0 ? "treated" : "untreated") as "treated" | "untreated", label: comparison.strategies[group]!.label, mean: arm.mean, lower: ci.lower, upper: ci.upper, nEff: arm.effectiveSampleSize, points: [] };
       });
-  // Within-arm outcome SD (from the observed points) → approximate CI for the method overlays on the
-  // continuous scale (the arm summaries don't carry an SD); Wilson on the binary scale.
-  const armSd = ([0, 1] as const).map((g) => {
-    const ys = points.filter((p) => Math.round(p.x) === g).map((p) => p.y);
-    if (ys.length < 2) return 0;
-    const m = ys.reduce((a, b) => a + b, 0) / ys.length;
-    return Math.sqrt(ys.reduce((a, b) => a + (b - m) ** 2, 0) / (ys.length - 1));
-  });
-  const ciFor = (mean: number | null, n: number | null, group: 0 | 1): { lower: number | null; upper: number | null } => {
-    if (mean === null || !n || n <= 0) return { lower: null, upper: null };
-    if (binary) return wilsonInterval(mean, n);
-    const se = (armSd[group] ?? 0) / Math.sqrt(n);
-    return se > 0 ? { lower: mean - 1.96 * se, upper: mean + 1.96 * se } : { lower: null, upper: null };
-  };
-  // One FACET per series (observed / truth / selected) — each a real chart of the same treatment
-  // contrast — instead of overlaying them at the two x-positions (which read as a confusing repeat
-  // of treatment=0/1). Observed carries the swarm; truth/selected show the estimate means + CI. The
-  // labels are shared so the facets line up.
+  // Observed summaries retain their descriptive intervals; model and oracle means do not.
   const labelFor = (group: 0 | 1) => summaries.find((s) => s.group === group)?.label ?? `${xLabel}=${group}`;
   // Arms are ordered by STRATEGY (often treated-first), not by treatment value — so map each arm to
   // the group of its assigned treatment value, or the swarm facet and the estimate facets disagree.
@@ -492,8 +474,7 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   const estimateSummaries = (estimate: GMethodEstimate) => ([0, 1] as const).map((i) => {
     const arm = estimate.arms[i]!;
     const group = armGroup(i);
-    const { lower, upper } = ciFor(arm.mean, armN(arm), group);
-    return { group, tone: (group === 1 ? "treated" : "untreated") as "treated" | "untreated", label: labelFor(group), mean: arm.mean, lower, upper, nEff: arm.effectiveSampleSize, points: [] as ScatterPoint[] };
+    return { group, tone: (group === 1 ? "treated" : "untreated") as "treated" | "untreated", label: labelFor(group), mean: arm.mean, lower: null, upper: null, nEff: arm.effectiveSampleSize, points: [] as ScatterPoint[] };
   });
   const oracle = find("g_formula");
   const selected = props.selectedId !== "naive" ? find(props.selectedId) : null;
@@ -515,13 +496,9 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   };
   type Facet = { id: string; title: string; color: string; effect: number | null; points: ScatterPoint[]; summaries: CategoryOutcomeSummary[] };
   const facetFor = (id: string, title: string, color: string, estimate: GMethodEstimate): Facet => {
-    if (!binary) {
-      const pts = armScatter(estimate);
-      // Derive the swarm + mean + CI from the method's own points, so all three are mutually
-      // consistent and the facet shares the labelling the observed facet uses.
-      if (pts.length > 0) return { id, title, color, effect: estimate.estimate, points: pts, summaries: continuousOutcomeSummaries(pts, xLabel) };
-    }
-    return { id, title, color, effect: estimate.estimate, points: [], summaries: estimateSummaries(estimate) };
+    const points = binary ? [] : armScatter(estimate);
+    return { id, title, color, effect: estimate.estimate, points,
+      summaries: estimateSummaries(estimate).map(summary => ({ ...summary, points: points.filter(p => p.x === summary.group) })) };
   };
   const facets: Facet[] = [
     { id: "observed", title: "observed", color: SERIES_COLORS.observed, effect: naive.estimate, points, summaries },
@@ -535,9 +512,10 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   return (
     <PlotFacets className="effect-facet-row">
       {facets.map((f) => (
-        <div className="effect-facet" key={f.id}>
+        <div className="effect-facet" key={f.id} data-series={f.id}>
           <div className="effect-facet-head"><strong style={{ color: f.color }} className={f.id === "truth" ? "facet-title-info" : undefined} title={f.id === "truth" ? ORACLE_EXPLANATION : undefined}>{f.title}</strong><span><OutcomeNumber value={f.effect} scale={props.outcomeScale} unit={""} difference /></span></div>
           <div className="effect-facet-formula"><code>{f.id === "observed" ? "E[Y | X]" : "E[Y | do(X)]"}</code></div>
+          {f.id !== "observed" && <small>Point estimates · intervals not implemented</small>}
           <div className="effect-facet-body">
             <CategoryOutcomePlot compact points={f.points} summaries={f.summaries} xLabel={xLabel} yLabel={comparison.outcome} yDomain={yDomain} sharedDomain seriesColor={f.color} outcomeKind={binary ? "binary" : "continuous"} />
           </div>

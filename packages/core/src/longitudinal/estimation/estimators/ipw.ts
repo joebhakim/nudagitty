@@ -30,13 +30,13 @@ function weightedIpwArm(cohort: LongitudinalCohort, config: GMethodsComparisonCo
   })).map((spec) => ({
     ...spec,
     numeratorByValue: {
-      0: binaryProbabilityTable(cohort, spec.treatment, 0, spec.priorTreatments, config.propensityPseudocount),
-      1: binaryProbabilityTable(cohort, spec.treatment, 1, spec.priorTreatments, config.propensityPseudocount)
+      0: binaryProbabilityTable(cohort, spec.treatment, 0, spec.priorTreatments, config.propensityPseudocount, config.covariateEncodings),
+      1: binaryProbabilityTable(cohort, spec.treatment, 1, spec.priorTreatments, config.propensityPseudocount, config.covariateEncodings)
     }
   }));
   const censoringTables = (config.censoringVariables ?? []).map((censoring, index) => ({
     censoring,
-    denominator: binaryProbabilityTable(cohort, censoring, 0, [...config.treatmentVariables.slice(0, Math.min(index + 1, config.treatmentVariables.length)), ...config.timeVaryingCovariates], config.propensityPseudocount)
+    denominator: binaryProbabilityTable(cohort, censoring, 0, [...config.treatmentVariables.slice(0, Math.min(index + 1, config.treatmentVariables.length)), ...config.timeVaryingCovariates], config.propensityPseudocount, config.covariateEncodings)
   }));
   const useStabilized = config.ipwNormalization !== "horvitz_thompson" && config.stabilizedWeights === true;
   let numerator = 0;

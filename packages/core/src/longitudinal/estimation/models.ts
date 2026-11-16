@@ -22,10 +22,10 @@ export function resolveEstimationModels(cohort: LongitudinalCohort, config: GMet
     treatments: config.treatmentVariables, covariates: config.timeVaryingCovariates, outcome: config.outcome });
   const fitted = fitOutcomeModelSpec(cohort, spec);
   const tables = new Map(config.treatmentVariables.map((id, i) => [id, binaryProbabilityTable(cohort, id, 1,
-    treatmentHistory(id, config.treatmentVariables.slice(0, i), config.timeVaryingCovariates), config.propensityPseudocount)]));
+    treatmentHistory(id, config.treatmentVariables.slice(0, i), config.timeVaryingCovariates), config.propensityPseudocount, config.covariateEncodings)]));
   return { source: "legacy", outcome: fitted.ok ? { ok: true, model: fitted.model, description: `Legacy analysis specification: ${describeOutcomeModel(spec)}; unpenalized.` } : fitted,
     propensity: { ok: true, model: { probability: (id, row) => { const table = tables.get(id); return table ? probabilityFromTable(table, row) : NaN; } },
-      description: `Legacy joint-bin propensity; adaptive quantile bins for continuous inputs; pseudocount ${config.propensityPseudocount ?? 0} per arm (smoothing ${(config.propensityPseudocount ?? 0) === 0 ? "off" : "on"}). No clipping.` } };
+      description: `Legacy empirical propensity table; exact values or the selected bin cutpoints; pseudocount ${config.propensityPseudocount ?? 0} per arm (smoothing ${(config.propensityPseudocount ?? 0) === 0 ? "off" : "on"}). No clipping.` } };
 }
 
 export function baselineOnlyReason(config: GMethodsComparisonConfig): string | null {
@@ -51,7 +51,7 @@ export function propensitySupportReason(cohort: LongitudinalCohort, config: GMet
 
 export function censoringSupportReason(cohort: LongitudinalCohort, config: GMethodsComparisonConfig): string | null {
   for (const [i, id] of (config.censoringVariables ?? []).entries()) {
-    const table = binaryProbabilityTable(cohort, id, 0, [...config.treatmentVariables.slice(0, i + 1), ...config.timeVaryingCovariates], config.propensityPseudocount);
+    const table = binaryProbabilityTable(cohort, id, 0, [...config.treatmentVariables.slice(0, i + 1), ...config.timeVaryingCovariates], config.propensityPseudocount, config.covariateEncodings);
     if (cohort.rows.some((row, index) => (cohort.weights[index] ?? 1) > 0 && !(probabilityFromTable(table, row) > 0)))
       return "A target covariate group has no uncensored support. No probability floor or population exclusion was applied.";
   }

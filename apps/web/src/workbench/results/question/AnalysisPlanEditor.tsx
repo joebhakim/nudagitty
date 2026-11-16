@@ -143,28 +143,29 @@ export function AnalysisPlanEditor(props: {
                 ? { kind: "native" }
                 : {
                   kind: "bins",
-                  cutpoints: current.encoding.kind === "bins" && current.encoding.cutpoints.length > 0
-                    ? current.encoding.cutpoints
-                    : domain ? defaultQuantileCuts(samples, domain, 4) : []
+                  cutpoints: current.encoding.kind === "bins" ? current.encoding.cutpoints : []
                 }
             }));
             const cutpoints = covariate.encoding.kind === "bins" ? covariate.encoding.cutpoints : [];
             return (
               <details className="analysis-covariate-representation" key={covariate.nodeId}>
-                <summary aria-label={`${nodeDisplayName(node)} representation`}><span className="node-name">{nodeDisplayName(node)}</span><strong>{covariate.encoding.kind === "bins" ? `${cutpoints.length + 1} bins` : "native"}</strong></summary>
+                <summary aria-label={`${nodeDisplayName(node)} representation`}><span className="node-name">{nodeDisplayName(node)}</span><strong>{covariate.encoding.kind === "bins" ? `${cutpoints.length + 1} bin${cutpoints.length ? "s" : ""}` : "native"}</strong></summary>
                 <div className="analysis-representation-body">
                   <div className="analysis-representation-mode" role="group" aria-label={`${node.id} representation`}>
                     <button type="button" className={covariate.encoding.kind === "native" ? "active" : ""} aria-pressed={covariate.encoding.kind === "native"} onClick={() => setEncoding("native")}>Native</button>
                     <button type="button" className={covariate.encoding.kind === "bins" ? "active" : ""} aria-pressed={covariate.encoding.kind === "bins"} onClick={() => setEncoding("bins")}>Bins</button>
                   </div>
+                  {covariate.encoding.kind === "native" && <small>Exact values · no automatic binning.</small>}
                   {covariate.encoding.kind === "bins" && (
                     <>
+                      <small>Boundary values enter the upper bin. No splits means one stratum.</small>
                       <div className="analysis-cutpoints" aria-label={`${node.id} bin cutpoints`}>
                         {cutpoints.map((cutpoint, index) => (
-                          <label key={`${index}-${cutpoint}`}>
+                          <label key={index}>
                             <span>split {index + 1}</span>
                             <input
                               type="number"
+                              aria-label={`${node.id} split ${index + 1}`}
                               value={cutpoint}
                               step="any"
                               onChange={(event) => {
@@ -172,7 +173,7 @@ export function AnalysisPlanEditor(props: {
                                 if (!Number.isFinite(value)) return;
                                 updateCovariate(covariate.nodeId, (current) => ({
                                   ...current,
-                                  encoding: { kind: "bins", cutpoints: cutpoints.map((candidate, candidateIndex) => candidateIndex === index ? value : candidate).sort((a, b) => a - b) }
+                                  encoding: { kind: "bins", cutpoints: [...new Set(cutpoints.map((candidate, candidateIndex) => candidateIndex === index ? value : candidate))].sort((a, b) => a - b) }
                                 }));
                               }}
                             />
@@ -181,10 +182,10 @@ export function AnalysisPlanEditor(props: {
                         ))}
                       </div>
                       <div className="button-row">
-                        <button type="button" disabled={!domain} onClick={() => domain && updateCovariate(covariate.nodeId, (current) => ({ ...current, encoding: { kind: "bins", cutpoints: defaultQuantileCuts(samples, domain, 4) } }))}>quartiles</button>
+                        <button type="button" disabled={!domain} onClick={() => domain && updateCovariate(covariate.nodeId, (current) => ({ ...current, encoding: { kind: "bins", cutpoints: [...new Set(defaultQuantileCuts(samples, domain, 4))] } }))}>Use quartiles</button>
                         <button type="button" disabled={!domain} onClick={() => domain && updateCovariate(covariate.nodeId, (current) => ({ ...current, encoding: { kind: "bins", cutpoints: [...cutpoints, midpointOfLargestInterval(cutpoints, domain)].sort((a, b) => a - b) } }))}>add split</button>
                       </div>
-                      {!domain && <small>No finite simulated values are available for automatic splits.</small>}
+                      {!domain && <small>No varying finite values are available for automatic splits.</small>}
                     </>
                   )}
                 </div>

@@ -1,4 +1,5 @@
 import type { EstimationModels, ModelSpecification } from "./estimation/models";
+import type { AnalysisCovariateEncoding } from "../model/analysisPlan";
 import type { GraphNode } from "../graph/types";
 import type { LongitudinalTimePoint, LongitudinalVariableMetadata, TreatmentStrategy } from "./metadata";
 import type { SimulationResult } from "../simulation/types";
@@ -67,6 +68,8 @@ import type { OutcomeLearnerId } from "./estimation/learners";
 export type { OutcomeLearnerId };
 
 export interface GMethodsComparisonConfig {
+  /** Exact values by default; only explicitly supplied cutpoints coarsen a column. */
+  covariateEncodings?: Readonly<Record<string, AnalysisCovariateEncoding>>;
   modelSource?: "canvas" | "legacy";
   models?: EstimationModels;
   benchmarkModels?: EstimationModels;
@@ -164,6 +167,7 @@ export interface MethodSurvivalCurve {
 // from the graph's roles + longitudinal metadata (NOT from hard-coded per-example
 // config), and analyzeAdjustment runs the same g-methods engine for all of them.
 export interface AdjustmentSpec {
+  covariateEncodings?: Readonly<Record<string, AnalysisCovariateEncoding>>;
   modelSource?: "canvas" | "legacy";
   models?: EstimationModels;
   benchmarkModels?: EstimationModels;

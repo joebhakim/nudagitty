@@ -7,6 +7,19 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Explicit strata and estimator plots — 2026-11-16.** Native keeps exact values;
+Bins carries authored cutpoints through to stratification and legacy propensity tables.
+Automatic coarsening is removed; **Use quartiles** explicitly generates visible, editable,
+persisted cuts. Unsupported strata still refuse the full-population estimate. Accumulation
+is one pass so exact continuous values do not trigger repeated full-table scans. Canvas
+estimating models and their point estimates are unaffected by representation changes.
+Adjusted/oracle plots retain estimates and point clouds, omit unsupported intervals, and
+say intervals are not implemented; observed summaries keep their descriptive intervals.
+Arithmetic targets, the browser walkthrough and limits are in the
+[estimator audit](docs/estimator-audit.md#explicit-strata-and-honest-plots-2026-11-16).
+Validated with 40 focused tests, typecheck and the production-preview browser walkthrough;
+no browser exceptions. Old simulation tests now specify their requested quantile cuts explicitly.
+
 **Explicit fitting constraints — 2026-11-16.** Distribution-source mixture EM defaults
 covariance ridge to zero. The source panel exposes the standardized-unit ridge, records it
 with the fit and restores it on refit; existing sources keep their settings. Removed the
@@ -288,9 +301,8 @@ without treating them as instructions to immediately redesign or repair the app.
   See [implemented findings and limits](docs/estimator-audit.md). Canvas treatment/outcome
   models now supply the baseline binary estimators and overlap diagnostics. Unsupported
   continuous/longitudinal approximations report unavailable.
-- [ ] Separately expose the distribution-source mixture EM covariance constraint/penalty
-  and audit old positive-SEM gamma moment bounds; these are generation-fitting paths,
-  outside the causal-estimator consolidation.
+- [x] Expose distribution-source mixture ridge (default off) and remove old positive-SEM
+  Gamma moment bounds; see the 2026-11-16 fitting-constraints checkpoint above.
 - [x] Remove the implicit `ridge: 1e-6` from Gaussian outcome regression when the
   requested model is ordinary OLS; singular designs now return an explicit refusal.
   Full-precision IHDP crude, OLS and standardized arm means match the independent

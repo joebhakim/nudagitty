@@ -29,7 +29,7 @@ export function AnalysisModelsControls(props: {
       </div>)}
       <div className="analysis-model-actions"><button type="button" disabled={!ready} onClick={() => props.onFit(ids)}>Edit analysis models</button></div>
       <small>{ready ? "Fixed or fitted canvas parameters · edits require refitting · no clipping" : "Specify and fit the selected models in the editor."}</small>
-    </> : <small>Outcome specification in the method details; treatment probabilities from joint covariate bins. These settings are separate from the canvas models. Smoothing is explicit; clipping is off.</small>}
+    </> : <small>Outcome specification in the method details; treatment probabilities from the selected exact values or bin cutpoints. These settings are separate from the canvas models. Smoothing is explicit; clipping is off.</small>}
     <label className="analysis-ipw-normalization">IPW normalization <select aria-label="IPW normalization" value={plan.ipwNormalization ?? "hajek"} onChange={event => props.onChange({ ...plan, ipwNormalization: event.target.value as "hajek" | "horvitz_thompson" })}>
       <option value="hajek">Hájek · divide by arm weight</option><option value="horvitz_thompson">Horvitz–Thompson · divide by population weight</option>
     </select></label>

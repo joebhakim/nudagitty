@@ -4,6 +4,31 @@ The analyst's displayed models must supply the predictions consumed by estimator
 Estimator code must not invent an additional regression, binning scheme, penalty,
 probability floor, weight cap, or target population to return a convenient number.
 
+## Explicit strata and honest plots (2026-11-16)
+
+The shared comparison now carries the selected variable representations all the way to
+stratification and legacy empirical propensity tables. **Native** means exact values,
+including categorical levels; **Bins** uses precisely the stored cutpoints, with boundary
+values entering the upper bin. No splits means one stratum. The former adaptive quantile
+binning is removed. **Use quartiles** is an explicit action that proposes observed-value
+splits; the resulting numbers are visible, editable and saved. Neither changing strata nor
+using this action rewrites a canvas outcome/treatment model. Legacy results that depended
+on implicit coarsening can now be unavailable until the user explicitly chooses bins.
+
+The numerical regression fixture has 80 equally weighted rows, L = 0…79. Treatment is
+1 for L % 4 != 0 below 40, and L % 4 == 0 at or above 40; Y = L + 5A. There is no smoothing,
+clipping or exclusion. Native gives 80 unsupported strata. One bin gives arm means
+34.5 / 49.5 and contrast −15; cutpoint 40 gives population-standardized means 44 / 39
+and contrast +5. These are direct arithmetic targets. In the browser, the quartile action
+stores [20, 40, 59], giving 44.25 / 38.91685267857143 and contrast 5.333147321428571,
+also independently calculated. Cutpoint edits and reload preserve those results.
+
+Adjusted and oracle arm plots retain their point estimates and per-unit clouds, but no
+longer manufacture confidence bars from prediction dispersion, observed-arm SD or Wilson
+intervals applied to adjusted means. They state that intervals are not implemented. Ordinary
+observed-arm summaries retain their existing descriptive intervals. This is not an implementation
+of causal-effect confidence intervals; those need estimator-specific inference.
+
 ## Implemented (2026-11-09)
 
 | Path | Finding | Resolution |
@@ -60,10 +85,10 @@ legacy sequential IPW point estimates remain explicitly based on joint-bin histo
 this audit does not establish a general longitudinal g-formula or survival analysis.
 No cross-fitting or AIPW confidence intervals were added.
 
-Separate follow-up audits: distribution-source mixture EM still declares a covariance
-ridge and needs an explicit user-controlled constraint/penalty design; old positive
-SEM moment fitting bounds gamma shape. Those generation-fitting paths are outside
-this causal-estimator change. The overlap badge is a heuristic, not a positivity proof.
+Distribution-source mixture ridge and positive-SEM Gamma bounds were addressed on
+2026-11-16: ridge defaults off and is an explicit persisted setting, and the moment fit
+no longer caps shape or floors variance. See [distribution sources](distribution-sources.md).
+The overlap badge is a heuristic, not a positivity proof; its follow-up work remains paused.
 
 Validation covers independent NumPy/SciPy coefficients and four OR/IPW/AIPW targets,
 IHDP crude/OLS targets, the literature references, support/separation/rank refusals,

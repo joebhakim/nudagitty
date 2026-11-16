@@ -2,6 +2,8 @@ import { legacyExampleFixture } from "../compatibility/fixtures/legacyExamples";
 import { describe, expect, it } from "vitest";
 
 import { analyzeAdjustment, deriveAdjustmentSpec } from "./index";
+import { simulateLongitudinalCohort } from "./extract";
+import { quantileEdges } from "../stats/quantile";
 
 // The flexible-adjustment example: the confounder enters purely as L², so LINEAR outcome
 // regression cannot adjust at all, while a quadratic covariate basis recovers it.
@@ -27,9 +29,14 @@ describe("covariate basis flexibility", () => {
     expect(Math.abs(quadratic.est - quadratic.truth)).toBeLessThan(Math.abs(linear.est - linear.truth) - 0.1);
   });
 
-  it("nonparametric stratification needs no basis (already flexible)", () => {
-    const spec = deriveAdjustmentSpec(doc())!;
-    const cmp = analyzeAdjustment(doc(), spec)!;
+  it("nonparametric stratification with explicitly chosen deciles needs no regression basis", () => {
+    const document = doc();
+    const spec = deriveAdjustmentSpec(document)!;
+    const cohort = simulateLongitudinalCohort(document);
+    expect(analyzeAdjustment(document, spec, cohort)!.estimates.find(e => e.id === "stratified")!.estimate).toBeNull();
+    spec.covariateEncodings = Object.fromEntries(spec.covariates.map(id => [id,
+      { kind: "bins" as const, cutpoints: [...new Set(quantileEdges(cohort.rows.map(row => row[id]!), 10))] }]));
+    const cmp = analyzeAdjustment(document, spec, cohort)!;
     const naive = cmp.estimates.find((e) => e.id === "naive")!.estimate!;
     const stratified = cmp.estimates.find((e) => e.id === "stratified")!.estimate!;
     // the crude is confounded to the wrong sign; stratification flips it negative
