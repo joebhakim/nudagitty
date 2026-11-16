@@ -23,13 +23,23 @@ function fit(document: typeof base, id: string) {
   if (!bound.ok) throw new Error(bound.conflict);
   return bound.document;
 }
-const estimates = (document: typeof base) => {
-  const config = { treatmentVariables: ["treatment"], timeVaryingCovariates: ["severity"], outcome: "outcome", outcomeScale: "mean" as const,
+const estimates = (document: typeof base, selected = ["severity"]) => {
+  const config = { treatmentVariables: ["treatment"], timeVaryingCovariates: selected, outcome: "outcome", outcomeScale: "mean" as const,
     models: canvasEstimationModels(document, ["treatment"], "outcome"), ipwNormalization: "horvitz_thompson" as const };
   return [outcomeRegressionEstimate, ipwEstimate, aipwEstimate].map(fn => fn(cohort, config, strategy(1), strategy(0)).estimate);
 };
 
 describe("canvas nuisance models", () => {
+  it("reports expression dependencies, including variance inputs, separately from missing or marginal models", () => {
+    const doc = structuredClone(base);
+    const factor = doc.dgp.statisticalModel!.factors["factor:outcome"]!;
+    factor.distribution = { family: "normal", location: { kind: "constant", value: 0 }, scale: { kind: "variable", variableId: "severity" } };
+    expect(canvasEstimationModels(doc, ["treatment"], "outcome").outcome.specification?.inputs).toEqual(["severity"]);
+    factor.distribution = { family: "normal", location: { kind: "constant", value: 0 }, scale: { kind: "constant", value: 1 } };
+    expect(canvasEstimationModels(doc, ["treatment"], "outcome").outcome.specification?.inputs).toEqual([]);
+    delete doc.dgp.statisticalModel!.factors["factor:outcome"];
+    expect(canvasEstimationModels(doc, ["treatment"], "outcome").outcome.specification).toBeUndefined();
+  });
   it("matches independent NumPy/SciPy unpenalized coefficients and all four effect comparisons", () => {
     // docs/doubly-robust-workshop.md records versions, full specification and reproduction.
     const reference = [
@@ -56,8 +66,14 @@ describe("canvas nuisance models", () => {
   });
 
   it("never uses starting values, preserves the unrelated fit on edits, and persists model ownership", () => {
+    const inputs = canvasEstimationModels(base, ["treatment"], "outcome");
+    expect(inputs.outcome.ok).toBe(false);
+    expect(inputs.outcome.specification).toEqual({ nodeId: "outcome", inputs: ["severity", "treatment"] });
+    expect(inputs.propensity.specification).toEqual({ nodeId: "treatment", inputs: ["severity"] });
     expect(estimates(base)).toEqual([null, null, null]);
     const fitted = fit(fit(base, "treatment"), "outcome");
+    // The selected graph adjustment set must not fit private substitute models.
+    expect(estimates(fitted, [])).toEqual(estimates(fitted));
     const change = applyModelFacetCommand(fitted, "analyst", { kind: "set_statistical_model",
       model: replaceStatisticalRelationBasis(fitted.dgp.statisticalModel!, "directed:severity->treatment", "quadratic") });
     if (!change.ok) throw new Error(change.conflict.message);

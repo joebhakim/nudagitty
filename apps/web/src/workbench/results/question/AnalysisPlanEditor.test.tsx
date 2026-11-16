@@ -28,13 +28,18 @@ describe("AnalysisPlanEditor", () => {
     />);
     expect(html).toContain("Crude");
     expect(html).toContain("Stratify");
-    expect(html).toContain("Adjust for");
+    expect(html).toContain("Graph adjustment set");
+    expect(html).toContain("Model inputs are edited separately");
     expect(html).toContain(">C</button>");
     expect(html).not.toContain(">X</button>");
     expect(html).not.toContain(">Y</button>");
     expect(html).not.toContain(">U</button>");
-    expect(html).toContain('aria-label="Propensity smoothing pseudocount" value="0"');
-    expect(html).toContain("0 = off.");
+    expect(html).not.toContain('aria-label="Propensity smoothing pseudocount"');
+    const legacy = renderToStaticMarkup(<AnalysisPlanEditor graph={binaryGraph}
+      plan={{ ...createDefaultAnalysisPlan(graph, { treatments: ["X"], outcome: "Y" }, { kind: "adjusted", covariates: [] }), modelSource: "legacy" }} onChange={() => undefined} />);
+    expect(legacy).toContain("Adjust for");
+    expect(legacy).toContain('aria-label="Propensity smoothing pseudocount" value="0"');
+    expect(legacy).toContain("0 = off.");
   });
 
   it("renders the active exposure-outcome pair and its plan as one output-level control", () => {

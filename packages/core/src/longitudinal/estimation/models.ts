@@ -2,7 +2,8 @@ import { describeOutcomeModel, fitOutcomeModelSpec, legacyOutcomeModelSpec } fro
 import { binaryProbabilityTable, probabilityFromTable, treatmentHistory } from "../internal";
 import type { GMethodsComparisonConfig, LongitudinalCohort } from "../types";
 
-export type ModelInput<T> = { ok: true; model: T; description: string } | { ok: false; reason: string };
+export interface ModelSpecification { nodeId: string; inputs: string[] }
+export type ModelInput<T> = ({ ok: true; model: T; description: string } | { ok: false; reason: string }) & { specification?: ModelSpecification };
 export interface EstimationModels {
   source: "canvas" | "legacy";
   outcome: ModelInput<{ predict(row: Record<string, number>, assignment: Map<string, number> | null): number }>;

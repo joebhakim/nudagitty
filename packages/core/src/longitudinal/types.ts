@@ -1,4 +1,4 @@
-import type { EstimationModels } from "./estimation/models";
+import type { EstimationModels, ModelSpecification } from "./estimation/models";
 import type { GraphNode } from "../graph/types";
 import type { LongitudinalTimePoint, LongitudinalVariableMetadata, TreatmentStrategy } from "./metadata";
 import type { SimulationResult } from "../simulation/types";
@@ -130,6 +130,7 @@ export interface StrategySupportSummary {
 
 export interface GMethodsComparison {
   modelSource?: "canvas" | "legacy";
+  modelInputs?: { outcome?: ModelSpecification; propensity?: ModelSpecification };
   benchmarkKind?: "conditional_mean";
   treatmentVariables: string[];
   timeVaryingCovariates: string[];

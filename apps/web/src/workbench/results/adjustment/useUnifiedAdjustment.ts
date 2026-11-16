@@ -24,10 +24,8 @@ export function useUnifiedAdjustment(
     const pairQuestion = { treatments: [pair.x], outcome: pair.y };
     const plan = analysisPlanForQuestion(analysisIntent, pairQuestion, authoringGraph);
     const spec = deriveAdjustmentSpecFromPlan(computationDocument, plan);
-    // Show the observed/re-simulated effect graph for ANY exposure→outcome pair, even with no
-    // adjustment set (mediation, a randomized treatment, a selection example) — observed-vs-oracle is
-    // always informative. With an empty set the from-data methods collapse toward the crude contrast,
-    // which is honest ("nothing to adjust"); an IV example keeps them too (unmeasured confounder).
+    // An empty graph adjustment set still permits comparison. Canvas estimators use their
+    // authored factor inputs independently of that set; empirical strata use the selected set.
     if (!spec) return null;
     // g-methods contrast two treatment arms — only meaningful for a BINARY treatment. For a continuous
     // exposure (e.g. the chess IQ selection example) skip the unified panel; the estimand/structure

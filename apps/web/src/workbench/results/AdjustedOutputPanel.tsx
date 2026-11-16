@@ -63,7 +63,7 @@ export function AdjustedOutputPanel(props: {
       { id: "pending", role: "status", content: pendingNotice },
       { id: "estimate", role: "primary", content: unifiedPanel },
       { id: "graph-assessment", role: "diagnostics", content: <details className="output-box output-assessment">
-        <summary><strong>Graph assessment</strong><span>{props.identificationValid ? "Identified" : "Effect not identified"}</span></summary>
+        <summary><strong>Graph assessment</strong><span>{props.identificationValid ? "Selected set identifies effect" : "Selected set does not identify effect"}</span></summary>
         <CompletedOutputPanel moduleId={effectiveModuleId} computedOutput={props.computedOutput} mode={mode} />
       </details> }
     ]);

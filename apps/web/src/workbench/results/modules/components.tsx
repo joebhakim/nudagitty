@@ -24,6 +24,7 @@ import {
 import { HighlightNames, NodeText } from "../../../shared/NodeNames";
 import { ResultNumber } from "../../../shared/ResultNumber";
 import { OutcomeModelEditor } from "../question/OutcomeModelEditor";
+import { EstimatorModelInputs } from "../../modeling/EstimatorModelInputs";
 import type { CompletedOutputRenderOptions } from "../types";
 import type {
   CollegeCompletedOutput,
@@ -569,8 +570,9 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
     <section className="output-box adjustment-methods-panel" aria-label="Results by method">
       <header className="output-section-header">
         <strong>Results</strong>
-        <span>{formatWeightedCount(comparison.cohort.sampleSize)} rows · {comparison.strategies[0].label} − {comparison.strategies[1].label}{props.identified === false ? " · effect not identified" : ""}</span>
+        <span>{formatWeightedCount(comparison.cohort.sampleSize)} rows · {comparison.strategies[0].label} − {comparison.strategies[1].label}</span>
       </header>
+      {props.identified !== undefined && <small>Graph check: selected adjustment set {props.identified ? "identifies the effect" : "does not identify the effect"}. This does not validate the fitted models.</small>}
       <table className="what-if-method-table" aria-label="Method estimates">
         <thead><tr><th scope="col">Method</th><th scope="col">Difference{unitSuffix}</th></tr></thead>
         <tbody>
@@ -608,6 +610,14 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
                         {estimate.diagnostics.map((message, index) => <p key={index}>{message}</p>)}
                         <dl>
                           {comparison.modelSource !== "canvas" && <div><dt>Adjusts for</dt><dd><NodeText>{uses}</NodeText></dd></div>}
+                          {comparison.modelSource === "canvas" && estimate.id === "stratified" && <div><dt>Strata</dt><dd><NodeText>{uses}</NodeText></dd></div>}
+                          {comparison.modelSource === "canvas" && ([
+                            ...(hasOutcomeModel ? ["outcome" as const] : []),
+                            ...(["ipw", "matching", "g_estimation", "aipw"].includes(estimate.id) ? ["propensity" as const] : [])
+                          ]).map(kind => <div key={kind}><dt>{kind === "outcome" ? "Outcome model" : "Treatment model"}</dt><dd>
+                            <NodeText>{kind === "outcome" ? comparison.outcome : comparison.treatmentVariables.join(", ")}</NodeText>
+                            <EstimatorModelInputs specification={comparison.modelInputs?.[kind]} selected={comparison.timeVaryingCovariates} endpoints={[comparison.outcome, ...comparison.treatmentVariables]} />
+                          </dd></div>)}
                           <div><dt>Formula</dt><dd><code>{glossary.formula}</code></dd></div>
                         </dl>
                         {available && estimate.arms.some(arm => arm.mean !== null) && <dl className="method-arm-means">

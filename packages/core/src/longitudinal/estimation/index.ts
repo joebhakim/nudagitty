@@ -50,6 +50,7 @@ export function compareLongitudinalGMethods(document: LegacyGraphDocument, confi
   }
   return {
     modelSource: config.models?.source,
+    modelInputs: { outcome: config.models!.outcome.specification, propensity: config.models!.propensity.specification },
     ...(config.benchmarkModels ? { benchmarkKind: "conditional_mean" as const } : {}),
     treatmentVariables: config.treatmentVariables,
     timeVaryingCovariates: config.timeVaryingCovariates,

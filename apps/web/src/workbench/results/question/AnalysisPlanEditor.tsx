@@ -120,9 +120,10 @@ export function AnalysisPlanEditor(props: {
       {(props.plan.view.kind === "stratified" || props.plan.view.kind === "adjusted") && (
         <div className="analysis-control-picker">
           <div className="analysis-control-heading">
-            <span>{props.plan.view.kind === "stratified" ? "Stratify by" : "Adjust for"}</span>
+            <span>{props.plan.view.kind === "stratified" ? "Stratify by" : props.plan.modelSource === "canvas" ? "Graph adjustment set" : "Adjust for"}</span>
             <small>{covariates.length} selected</small>
           </div>
+          {props.plan.modelSource === "canvas" && <small>Used for graph checks and strata. Model inputs are edited separately below.</small>}
           <div className="analysis-covariate-grid">
             {controls.map((node) => {
               const selected = covariates.some((item) => item.nodeId === node.id);

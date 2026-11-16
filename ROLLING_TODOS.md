@@ -7,6 +7,15 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Adjustment selection and estimator inputs — 2026-11-16.** The canvas workflow labels
+the graph adjustment set separately from the models. Estimator controls and method details
+show the actual compiled expression inputs, including selected-but-unused and unselected inputs.
+Long lists expand without nested scrolling. OR uses the outcome model; weighting/matching/
+g-estimation use the treatment model; AIPW uses both. Differences remain allowed and never
+rewrite or refit models. Graph status explicitly concerns the selected set, not model validity.
+Checked against the existing independent doubly robust references, selection changes in the
+browser, and IHDP's 25-input treatment model. No estimator values changed.
+
 **IHDP canvas audit — 2026-11-16.** [Actual UI steps and independent numbers](docs/audits/2026-11-16/ihdp-canvas.md).
 Imported 747 rows, batch-authored both models with 25 baseline covariates, fit both in
 one action as independent factors, adjusted via multiselect, changed IPW normalization, and checked
@@ -15,7 +24,7 @@ OR = 3.9286717509; tightly converged HT-IPW = 3.6958438004; AIPW = 3.9624894220.
 The old Berkeley recipe's 3.6956988430 reflects its looser L-BFGS stopping rule;
 the same objective's score and coefficient differences are recorded, not hidden.
 
-- [ ] Show both arms in overlap diagnostics. IHDP's control ESS is 587.8, but treated
+- [ ] **Paused:** show both arms in overlap diagnostics. IHDP's control ESS is 587.8, but treated
   ESS is 83.5 and its maximum weight 29.8; the current headline only reports controls.
 
 **Four-example dogfood — 2026-11-16.** [Walkthroughs and independent numerical audit](docs/audits/2026-11-16/README.md)
