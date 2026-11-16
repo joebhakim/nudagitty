@@ -1,5 +1,13 @@
 # IHDP: dogfood the existing analysis workflow
 
+**Current canvas workflow, verified 2026-11-16:** [walkthrough and independent audit](audits/2026-11-16/ihdp-canvas.md).
+Fresh imports now use explicit fitted canvas treatment/outcome models. All 747 rows,
+bulk parent specification, adjustment, OR/IPW/AIPW, invalidation, Undo and reload were
+dogfooded. OR agrees with the existing reference; tightly converged logistic MLE gives
+HT-IPW 3.6958438004. The small difference from the earlier Berkeley-recipe result is
+solver stopping accuracy, quantified in the audit. Historical claims below describe
+the earlier interfaces and should be read with that update.
+
 Active dogfood starting point, agreed 2026-11-06. Start with **New → Import data →
 IHDP**, or the IHDP entry under **Examples → Datasets**. Keep the existing behavior
 as the baseline while the practitioner tries the steps and reports confusing

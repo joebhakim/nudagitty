@@ -7,6 +7,17 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**IHDP canvas audit — 2026-11-16.** [Actual UI steps and independent numbers](docs/audits/2026-11-16/ihdp-canvas.md).
+Imported 747 rows, batch-authored both models with 25 baseline covariates, fit both in
+one action as independent factors, adjusted via multiselect, changed IPW normalization, and checked
+selective invalidation/Undo/reload. 23 independent comparisons pass within 3.56e-13.
+OR = 3.9286717509; tightly converged HT-IPW = 3.6958438004; AIPW = 3.9624894220.
+The old Berkeley recipe's 3.6956988430 reflects its looser L-BFGS stopping rule;
+the same objective's score and coefficient differences are recorded, not hidden.
+
+- [ ] Show both arms in overlap diagnostics. IHDP's control ESS is 587.8, but treated
+  ESS is 83.5 and its maximum weight 29.8; the current headline only reports controls.
+
 **Four-example dogfood — 2026-11-16.** [Walkthroughs and independent numerical audit](docs/audits/2026-11-16/README.md)
 cover Friedman, Auto MPG, imported severity/recovery, and all four doubly robust model
 combinations on `d46ed8d`. Coefficients, reconstructed predictions and key displayed
@@ -271,8 +282,9 @@ without treating them as instructions to immediately redesign or repair the app.
   all numeric digits through built-in CSV import. Display precision remains optional
   and off by default. Existing saved observations are preserved; reimport IHDP for
   the corrected source values.
-- [ ] Continue matching the app against the external-reference set: Berkeley logistic
-  propensity + explicit HT-IPW normalization, then the DoWhy specifications. See the
+- [ ] Continue matching the app against the external-reference set: the unpenalized
+  logistic/HT-IPW canvas audit is complete (including the Berkeley solver-tolerance
+  difference); next are the explicitly chosen DoWhy specifications. See the
   [implementation order](docs/ihdp-workshop.md#what-to-replicate-in-the-app-first).
   Expand to the exact IHDP
   tutorial methods and selected book examples already represented in the app. Pin data
@@ -303,9 +315,9 @@ without treating them as instructions to immediately redesign or repair the app.
   now refuse instead of clipping. Stratification refuses rather than silently retaining
   only 24 rows. Crude and OLS independent targets are preserved. Smoothing remains
   a deliberate choice, and switching to canvas models is explicit.
-- [ ] Dogfood converting an existing IHDP legacy analysis to the canvas treatment and
-  outcome specifications; do not silently translate categorical/spline/two-part models
-  into a simpler family. The three-variable quadratic example validates the first path.
+- [ ] Dogfood converting custom saved legacy specifications to canvas models; do not
+  silently translate categorical/spline/two-part models into a simpler family. Fresh
+  IHDP import and explicit Normal/logistic canvas fitting are now verified above.
 
 [Two thermometers](docs/two-thermometers-workshop.md) remains the smaller marginal
 and calibrated latent-fitting fixture. [Synthetic cars](docs/synthetic-cars-workshop.md)
