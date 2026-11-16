@@ -7,6 +7,28 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Four-example dogfood — 2026-11-16.** [Walkthroughs and independent numerical audit](docs/audits/2026-11-16/README.md)
+cover Friedman, Auto MPG, imported severity/recovery, and all four doubly robust model
+combinations on `d46ed8d`. Coefficients, reconstructed predictions and key displayed
+effect estimates agree with independent NumPy/SciPy references; largest unrounded
+discrepancy is 4.11e-10. No application changes during this audit. Examples remain WIP.
+
+- [ ] **Clipped Analysis models controls:** with the severity causal results expanded at
+  1600×1100, `.analysis-model-controls` collapses to 2px; its Edit button cannot be
+  clicked. Canvas multiselection works. Fix card/grid sizing (screenshot in audit).
+- [ ] Adding model arrows can collapse Causal analysis to “No fit yet,” hiding results
+  the user was already inspecting. Preserve the analysis disclosure state.
+- [ ] Revisit new-import defaults: severity/recovery starts with Legacy analysis settings
+  and produces nuisance-model estimates before canvas fitting. The DR example defaults
+  to Canvas models. Decide whether new data imports should follow the latter workflow.
+- [ ] Generating only Y creates a separate table from its old observed parents. The
+  multi-dataset fit blocker is correct, but should explain selecting all required
+  observed variables when generating, or reselecting their matching original table.
+- [ ] Full precision does not reach generator/analyst comparison metrics (still two
+  decimals); its very long causal estimates also wrap within narrow table cells.
+- [ ] Categorical marginal fit results label probabilities `[1]`/`[2]` rather than the
+  category names. Severity's editor knows “mild” and “severe.”
+
 **Optional intercept — 2026-11-15.** The compact editor's α row can be removed and restored.
 Omission changes the actual likelihood and generator expression, excludes the intercept from
 fitting and preserves its parameter settings for restoration. Marginal models retain the explicit

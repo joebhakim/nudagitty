@@ -11,8 +11,8 @@ Generator:
 - Y ~ Normal(5 + 8S² − 2A, 1).
 - ATE = −2. True treatment probabilities range from approximately .119 to .881.
 
-In the right column, under **Analysis models**, choose **Fit analysis models** and run
-MLE. This fits the blue Bernoulli/logit treatment and Normal outcome factors. It does
+Select treatment and outcome together on the canvas, then click **Fit treatment,
+outcome** in the left editor (MLE). This fits the blue Bernoulli/logit treatment and Normal outcome factors. It does
 not fit the generator or change observed rows. There are no private nuisance models
 inside OR, IPW, or AIPW. Unfitted terms and invalidated fits give unavailable results.
 
@@ -66,3 +66,6 @@ positivity and regularity assumptions, not a promise of an unbiased finite-sampl
 answer. These low-dimensional fits do not implement cross-fitting or AIPW confidence
 intervals. Changing IPW normalization to Hájek changes that column's numerical target
 and is explicitly labeled; it does not change AIPW's standard augmentation formula.
+
+The [2026-11-16 browser and numerical audit](audits/2026-11-16/README.md) reproduces all
+four combinations, checks selective fit invalidation, and retains the actual exports.

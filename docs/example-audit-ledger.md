@@ -1,5 +1,10 @@
 # Example audit ledger
 
+**2026-11-16:** [Four current workflows audited](audits/2026-11-16/README.md): Friedman,
+Auto MPG, severity/recovery import and doubly robust two-model example. Includes browser
+steps, independent numerical checks and unresolved UI issues. This is a scoped check,
+not a maintainer sign-off or approval of every estimator exposed by those examples.
+
 **2026-11-10:** All existing workspace examples have been reset to WIP for review against the
 current observations / analyst / generator workflow. The entries below record earlier audits;
 they do not confer current approval. The active review queue is in [ROLLING_TODOS](../ROLLING_TODOS.md).

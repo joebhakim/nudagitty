@@ -53,7 +53,14 @@ Removing a dependency arrow removes joint contributions requiring that parent.
    The node plots show distributions, not scatterplots or histograms of fitted draws.
 6. Edit an amber parameter. The rows and blue fit must remain unchanged; the sample
    provenance should now say it came from an earlier generator specification.
-7. Undo/redo; save/reload; generate another explicit sample and refit.
+7. To generate another paired sample, select **X1–X6 and Y** in Generator, expand
+   **Generate observations**, choose rows and seed, then generate. Return to Analyst,
+   select Y and refit. Generating only Y leaves its observed inputs attached to the
+   previous table, so the fit correctly refuses to pair unrelated rows. Earlier tables
+   remain selectable under **Data and histogram**.
+
+The [2026-11-16 browser and numerical audit](audits/2026-11-16/README.md) records every
+stage and an explicit 37-row regeneration, including the table-pairing blocker.
 
 The one-click **Copy generator form** is a teaching shortcut for step 2–4. It copies
 topology and functions; coefficients become unknown, not copied truth values.

@@ -1,0 +1,1883 @@
+{
+  "friedman-initial": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "friedman-initial.json",
+      "dataset": "dataset:example:friedman-1:generated:1",
+      "table_sha256": "3c5d4f2ea719684bba79fd2cb16cfb3d9b8a07c94fe058e3cf633b85342f7b45",
+      "variables": [
+        "X1",
+        "X2",
+        "X3",
+        "X4",
+        "X6",
+        "Y"
+      ],
+      "table_rows": 500,
+      "used_rows": 500,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "stage": "initial",
+      "columns": [
+        "1",
+        "X1",
+        "X2",
+        "X3",
+        "X4",
+        "X6"
+      ],
+      "reference_coefficients": [
+        3.9924767584218657,
+        5.78251279001006,
+        6.259991427515031,
+        -0.989337167633952,
+        9.717831609149481,
+        -0.29993105200535286
+      ],
+      "app_coefficients": [
+        3.9924767584218808,
+        5.7825127900100926,
+        6.259991427514944,
+        -0.9893371676339376,
+        9.717831609149373,
+        -0.29993105200529907
+      ],
+      "generator_metrics": {
+        "rmse": 0.9826097112901203,
+        "r_squared": 0.957411949562649,
+        "mean_residual": -0.02768323515207672
+      },
+      "sd_mle": 3.1085479968840204,
+      "r_squared": 0.5737731441021652,
+      "mean_residual": -3.0524915928253906e-14
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 1.0835776720341528e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 1.4210854715202004e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 1.3322676295501878e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 RMSE",
+        "max_abs_error": 0.002609711290120331,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 R\u00b2",
+        "max_abs_error": 0.002588050437350997,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 Mean residual",
+        "max_abs_error": 0.002316764847923279,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 RMSE",
+        "max_abs_error": 0.0014520031159794833,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 R\u00b2",
+        "max_abs_error": 0.0037731441021652268,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 Mean residual",
+        "max_abs_error": 3.0524915928253906e-14,
+        "tolerance": 0.005,
+        "passed": true
+      }
+    ]
+  },
+  "friedman-topology": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "friedman-topology.json",
+      "dataset": "dataset:example:friedman-1:generated:1",
+      "table_sha256": "3c5d4f2ea719684bba79fd2cb16cfb3d9b8a07c94fe058e3cf633b85342f7b45",
+      "variables": [
+        "X1",
+        "X2",
+        "X3",
+        "X4",
+        "X5",
+        "Y"
+      ],
+      "table_rows": 500,
+      "used_rows": 500,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "stage": "topology",
+      "columns": [
+        "1",
+        "X1",
+        "X2",
+        "X3",
+        "X4",
+        "X5"
+      ],
+      "reference_coefficients": [
+        0.4979560819850853,
+        6.292353688996956,
+        6.307316833438344,
+        -0.7184070871375665,
+        9.979673630228481,
+        5.675215820182544
+      ],
+      "app_coefficients": [
+        0.4979560819851896,
+        6.292353688996995,
+        6.3073168334382705,
+        -0.718407087137554,
+        9.979673630228367,
+        5.675215820182495
+      ],
+      "generator_metrics": {
+        "rmse": 0.9826097112901203,
+        "r_squared": 0.957411949562649,
+        "mean_residual": -0.02768323515207672
+      },
+      "sd_mle": 2.6871406262311,
+      "r_squared": 0.6815021935324779,
+      "mean_residual": 1.3613998817163519e-14
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 1.1368683772161603e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 1.2789769243681803e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 1.7763568394002505e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 RMSE",
+        "max_abs_error": 0.002609711290120331,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 R\u00b2",
+        "max_abs_error": 0.002588050437350997,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 Mean residual",
+        "max_abs_error": 0.002316764847923279,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 RMSE",
+        "max_abs_error": 0.0028593737688997756,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 R\u00b2",
+        "max_abs_error": 0.0015021935324778246,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 Mean residual",
+        "max_abs_error": 1.3613998817163519e-14,
+        "tolerance": 0.005,
+        "passed": true
+      }
+    ]
+  },
+  "friedman-square": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "friedman-square.json",
+      "dataset": "dataset:example:friedman-1:generated:1",
+      "table_sha256": "3c5d4f2ea719684bba79fd2cb16cfb3d9b8a07c94fe058e3cf633b85342f7b45",
+      "variables": [
+        "X1",
+        "X2",
+        "X3",
+        "X4",
+        "X5",
+        "Y"
+      ],
+      "table_rows": 500,
+      "used_rows": 500,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "stage": "square",
+      "columns": [
+        "1",
+        "X1",
+        "X2",
+        "(X3-0.5)^2",
+        "X4",
+        "X5"
+      ],
+      "reference_coefficients": [
+        -1.5147782341901936,
+        6.490578777449706,
+        6.290209682721886,
+        20.09880307433696,
+        9.803791058055882,
+        5.62525458632771
+      ],
+      "app_coefficients": [
+        -1.5147782341900138,
+        6.4905787774497945,
+        6.290209682721866,
+        20.098803074337017,
+        9.803791058055815,
+        5.625254586327695
+      ],
+      "generator_metrics": {
+        "rmse": 0.9826097112901203,
+        "r_squared": 0.957411949562649,
+        "mean_residual": -0.02768323515207672
+      },
+      "sd_mle": 2.2673830173362095,
+      "r_squared": 0.7732353079084917,
+      "mean_residual": 1.7678303265711292e-13
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 1.7985612998927536e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 2.6645352591003757e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 RMSE",
+        "max_abs_error": 0.002609711290120331,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 R\u00b2",
+        "max_abs_error": 0.002588050437350997,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 Mean residual",
+        "max_abs_error": 0.002316764847923279,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 RMSE",
+        "max_abs_error": 0.0026169826637905125,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 R\u00b2",
+        "max_abs_error": 0.0032353079084916914,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 Mean residual",
+        "max_abs_error": 1.7678303265711292e-13,
+        "tolerance": 0.005,
+        "passed": true
+      }
+    ]
+  },
+  "friedman-correct": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "friedman-correct.json",
+      "dataset": "dataset:example:friedman-1:generated:1",
+      "table_sha256": "3c5d4f2ea719684bba79fd2cb16cfb3d9b8a07c94fe058e3cf633b85342f7b45",
+      "variables": [
+        "X1",
+        "X2",
+        "X3",
+        "X4",
+        "X5",
+        "Y"
+      ],
+      "table_rows": 500,
+      "used_rows": 500,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "stage": "correct",
+      "columns": [
+        "1",
+        "sin(pi*X1*X2)",
+        "(X3-0.5)^2",
+        "X4",
+        "X5"
+      ],
+      "reference_coefficients": [
+        -0.16940357020464544,
+        10.010874357571698,
+        20.136686625420225,
+        10.182931730021455,
+        5.0672829371641175
+      ],
+      "app_coefficients": [
+        -0.16940357020461239,
+        10.010874357571746,
+        20.13668662542017,
+        10.182931730021398,
+        5.067282937164101
+      ],
+      "generator_metrics": {
+        "rmse": 0.9826097112901203,
+        "r_squared": 0.957411949562649,
+        "mean_residual": -0.02768323515207672
+      },
+      "sd_mle": 0.9806603642088217,
+      "r_squared": 0.9575807582818912,
+      "mean_residual": 2.277289468111121e-14
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 5.684341886080802e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 7.283063041541027e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 4.440892098500626e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 RMSE",
+        "max_abs_error": 0.002609711290120331,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 R\u00b2",
+        "max_abs_error": 0.002588050437350997,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 Mean residual",
+        "max_abs_error": 0.002316764847923279,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 RMSE",
+        "max_abs_error": 0.0006603642088217621,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 R\u00b2",
+        "max_abs_error": 0.002419241718108811,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 Mean residual",
+        "max_abs_error": 2.277289468111121e-14,
+        "tolerance": 0.005,
+        "passed": true
+      }
+    ]
+  },
+  "friedman-regenerated": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "friedman-regenerated.json",
+      "dataset": "dataset:example:friedman-1:generated:2",
+      "table_sha256": "858c5b3be21a00d38269d512a202ed29b9df7937ab7cec52aab66110c7ebb01f",
+      "variables": [
+        "X1",
+        "X2",
+        "X3",
+        "X4",
+        "X5",
+        "Y"
+      ],
+      "table_rows": 37,
+      "used_rows": 37,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "stage": "regenerated",
+      "columns": [
+        "1",
+        "sin(pi*X1*X2)",
+        "(X3-0.5)^2",
+        "X4",
+        "X5"
+      ],
+      "reference_coefficients": [
+        -0.36267422692019924,
+        10.10307891910416,
+        18.93307263733969,
+        30.165897759772605,
+        6.199260145435751
+      ],
+      "app_coefficients": [
+        -0.3626742269201433,
+        10.103078919104101,
+        18.933072637339563,
+        30.165897759772555,
+        6.199260145435698
+      ],
+      "generator_metrics": {
+        "rmse": 0.9940241364983237,
+        "r_squared": 0.9844604127422972,
+        "mean_residual": 0.15498527092727082
+      },
+      "sd_mle": 0.9388881959511017,
+      "r_squared": 0.986136484330067,
+      "mean_residual": -2.3092638912203256e-14
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 1.2789769243681803e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 6.394884621840902e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 9.992007221626409e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 RMSE",
+        "max_abs_error": 0.004024136498323672,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 R\u00b2",
+        "max_abs_error": 0.004460412742297248,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 1 Mean residual",
+        "max_abs_error": 0.0049852709272708295,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 RMSE",
+        "max_abs_error": 0.0011118040488982128,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 R\u00b2",
+        "max_abs_error": 0.0038635156699330375,
+        "tolerance": 0.005,
+        "passed": true
+      },
+      {
+        "quantity": "rounded column 2 Mean residual",
+        "max_abs_error": 2.3092638912203256e-14,
+        "tolerance": 0.005,
+        "passed": true
+      }
+    ]
+  },
+  "mpg-marginal": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "mpg-marginal.json",
+      "dataset": "dataset:auto-mpg-imported",
+      "table_sha256": "d159d88848b546f96b4444dc6a78e10af7f113ec48c4f80430bacf00839430ea",
+      "variables": [
+        "mpg"
+      ],
+      "table_rows": 398,
+      "used_rows": 398,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "stage": "marginal",
+      "columns": [
+        "1"
+      ],
+      "reference_coefficients": [
+        23.514572864321593
+      ],
+      "app_coefficients": [
+        23.514572864321615
+      ],
+      "sd_mle": 7.806159061274432,
+      "r_squared": 1.1102230246251565e-16,
+      "mean_residual": 1.4567911366337732e-14
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 2.1316282072803006e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 2.1316282072803006e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 8.881784197001252e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "mpg-linear": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "mpg-linear.json",
+      "dataset": "dataset:auto-mpg-imported",
+      "table_sha256": "d159d88848b546f96b4444dc6a78e10af7f113ec48c4f80430bacf00839430ea",
+      "variables": [
+        "mpg",
+        "horsepower",
+        "weight"
+      ],
+      "table_rows": 398,
+      "used_rows": 392,
+      "excluded_rows_1_based": [
+        33,
+        127,
+        331,
+        337,
+        355,
+        375
+      ]
+    },
+    "results": {
+      "stage": "linear",
+      "columns": [
+        "1",
+        "horsepower",
+        "weight"
+      ],
+      "reference_coefficients": [
+        45.640210840177204,
+        -0.04730286308619161,
+        -0.005794157364802925
+      ],
+      "app_coefficients": [
+        45.640210840177154,
+        -0.04730286308619096,
+        -0.0057941573648029555
+      ],
+      "sd_mle": 4.2239131670230385,
+      "r_squared": 0.7063752737298348,
+      "mean_residual": -7.221434334867957e-14
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 4.973799150320701e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 1.1013412404281553e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "mpg-quadratic": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "mpg-quadratic.json",
+      "dataset": "dataset:auto-mpg-imported",
+      "table_sha256": "d159d88848b546f96b4444dc6a78e10af7f113ec48c4f80430bacf00839430ea",
+      "variables": [
+        "mpg",
+        "horsepower",
+        "weight"
+      ],
+      "table_rows": 398,
+      "used_rows": 392,
+      "excluded_rows_1_based": [
+        33,
+        127,
+        331,
+        337,
+        355,
+        375
+      ]
+    },
+    "results": {
+      "stage": "quadratic",
+      "columns": [
+        "1",
+        "horsepower",
+        "weight",
+        "weight^2"
+      ],
+      "reference_coefficients": [
+        64.59587038825589,
+        -0.06106634977394447,
+        -0.01818940759156154,
+        2.0228258857737935e-06
+      ],
+      "app_coefficients": [
+        64.59587038828363,
+        -0.061066349773300534,
+        -0.018189407591555365,
+        2.022825885766559e-06
+      ],
+      "sd_mle": 3.995887809638605,
+      "r_squared": 0.7372218600322535,
+      "mean_residual": 4.404436905894486e-11
+    },
+    "checks": [
+      {
+        "quantity": "coefficients",
+        "max_abs_error": 2.773958840407431e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "all fitted means",
+        "max_abs_error": 1.227853374530241e-10,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "MLE residual SD",
+        "max_abs_error": 8.881784197001252e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "severity-crude": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "severity-crude.json",
+      "dataset": "dataset:severity-confounding-imported",
+      "table_sha256": "9287f225c7a7f8788e68949a1ed32b174aeb2a01746eca8d47584b60752770c0",
+      "variables": [
+        "severity",
+        "treatment",
+        "recovery"
+      ],
+      "table_rows": 200,
+      "used_rows": 200,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "cells": [
+        {
+          "severity": 0,
+          "treatment": 0,
+          "n": 80,
+          "recovered": 56,
+          "mean": 0.7
+        },
+        {
+          "severity": 0,
+          "treatment": 1,
+          "n": 20,
+          "recovered": 16,
+          "mean": 0.8
+        },
+        {
+          "severity": 1,
+          "treatment": 0,
+          "n": 20,
+          "recovered": 4,
+          "mean": 0.2
+        },
+        {
+          "severity": 1,
+          "treatment": 1,
+          "n": 80,
+          "recovered": 24,
+          "mean": 0.3
+        }
+      ],
+      "standardized_arm_means": [
+        0.44999999999999996,
+        0.55
+      ],
+      "effects": {
+        "naive": -0.19999999999999996,
+        "outcome_regression": -0.20000000000000015,
+        "ipw": -0.19999999999999996,
+        "aipw": -0.19999999999999996
+      },
+      "propensity_coefficients": [
+        0.0
+      ],
+      "outcome_coefficients": [
+        0.4054651081081644,
+        -0.8109302162163287
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "displayed naive",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 4.1830428010314336e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 8.881784197001252e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "severity-adjusted": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "severity-adjusted.json",
+      "dataset": "dataset:severity-confounding-imported",
+      "table_sha256": "9287f225c7a7f8788e68949a1ed32b174aeb2a01746eca8d47584b60752770c0",
+      "variables": [
+        "severity",
+        "treatment",
+        "recovery"
+      ],
+      "table_rows": 200,
+      "used_rows": 200,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "cells": [
+        {
+          "severity": 0,
+          "treatment": 0,
+          "n": 80,
+          "recovered": 56,
+          "mean": 0.7
+        },
+        {
+          "severity": 0,
+          "treatment": 1,
+          "n": 20,
+          "recovered": 16,
+          "mean": 0.8
+        },
+        {
+          "severity": 1,
+          "treatment": 0,
+          "n": 20,
+          "recovered": 4,
+          "mean": 0.2
+        },
+        {
+          "severity": 1,
+          "treatment": 1,
+          "n": 80,
+          "recovered": 24,
+          "mean": 0.3
+        }
+      ],
+      "standardized_arm_means": [
+        0.44999999999999996,
+        0.55
+      ],
+      "effects": {
+        "naive": -0.19999999999999996,
+        "outcome_regression": 0.09999999999999976,
+        "ipw": 0.09999999999999987,
+        "aipw": 0.09999999999999996,
+        "stratified": 0.10000000000000009
+      },
+      "propensity_coefficients": [
+        -1.38629436111989,
+        2.772588722239779
+      ],
+      "outcome_coefficients": [
+        0.8472978603872036,
+        -2.233592221507093,
+        0.5389965007326855
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "displayed naive",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 3.284661431735003e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 1.6653345369377348e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 2.0816681711721685e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed stratified",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "severity-canvas": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "severity-canvas.json",
+      "dataset": "dataset:severity-confounding-imported",
+      "table_sha256": "9287f225c7a7f8788e68949a1ed32b174aeb2a01746eca8d47584b60752770c0",
+      "variables": [
+        "severity",
+        "treatment",
+        "recovery"
+      ],
+      "table_rows": 200,
+      "used_rows": 200,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "cells": [
+        {
+          "severity": 0,
+          "treatment": 0,
+          "n": 80,
+          "recovered": 56,
+          "mean": 0.7
+        },
+        {
+          "severity": 0,
+          "treatment": 1,
+          "n": 20,
+          "recovered": 16,
+          "mean": 0.8
+        },
+        {
+          "severity": 1,
+          "treatment": 0,
+          "n": 20,
+          "recovered": 4,
+          "mean": 0.2
+        },
+        {
+          "severity": 1,
+          "treatment": 1,
+          "n": 80,
+          "recovered": 24,
+          "mean": 0.3
+        }
+      ],
+      "standardized_arm_means": [
+        0.44999999999999996,
+        0.55
+      ],
+      "effects": {
+        "naive": -0.19999999999999996,
+        "outcome_regression": 0.09999999999999976,
+        "ipw": 0.09999999999999987,
+        "aipw": 0.09999999999999996,
+        "stratified": 0.10000000000000009
+      },
+      "propensity_coefficients": [
+        -1.38629436111989,
+        2.772588722239779
+      ],
+      "outcome_coefficients": [
+        0.8472978603872036,
+        -2.233592221507093,
+        0.5389965007326855
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "displayed naive",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 3.284661431735003e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 5.132400060503528e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 2.1371793224034263e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed stratified",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "treatment coefficients",
+        "max_abs_error": 4.105862316805542e-10,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "treatment probabilities, every row",
+        "max_abs_error": 3.284694738425742e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "recovery coefficients",
+        "max_abs_error": 2.052940040186968e-10,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "recovery probabilities, every row",
+        "max_abs_error": 3.284711391771111e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "severity-marginal": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "severity-marginal.json",
+      "dataset": "dataset:severity-confounding-imported",
+      "table_sha256": "9287f225c7a7f8788e68949a1ed32b174aeb2a01746eca8d47584b60752770c0",
+      "variables": [
+        "severity",
+        "treatment",
+        "recovery"
+      ],
+      "table_rows": 200,
+      "used_rows": 200,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "cells": [
+        {
+          "severity": 0,
+          "treatment": 0,
+          "n": 80,
+          "recovered": 56,
+          "mean": 0.7
+        },
+        {
+          "severity": 0,
+          "treatment": 1,
+          "n": 20,
+          "recovered": 16,
+          "mean": 0.8
+        },
+        {
+          "severity": 1,
+          "treatment": 0,
+          "n": 20,
+          "recovered": 4,
+          "mean": 0.2
+        },
+        {
+          "severity": 1,
+          "treatment": 1,
+          "n": 80,
+          "recovered": 24,
+          "mean": 0.3
+        }
+      ],
+      "standardized_arm_means": [
+        0.44999999999999996,
+        0.55
+      ],
+      "effects": {
+        "naive": -0.19999999999999996,
+        "outcome_regression": 0.09999999999999976,
+        "ipw": 0.09999999999999987,
+        "aipw": 0.09999999999999996,
+        "stratified": 0.10000000000000009
+      },
+      "propensity_coefficients": [
+        -1.38629436111989,
+        2.772588722239779
+      ],
+      "outcome_coefficients": [
+        0.8472978603872036,
+        -2.233592221507093,
+        0.5389965007326855
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "displayed naive",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 3.284661431735003e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 5.132400060503528e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 2.1371793224034263e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed stratified",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "treatment coefficients",
+        "max_abs_error": 4.105862316805542e-10,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "treatment probabilities, every row",
+        "max_abs_error": 3.284694738425742e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "recovery coefficients",
+        "max_abs_error": 2.052940040186968e-10,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "recovery probabilities, every row",
+        "max_abs_error": 3.284711391771111e-11,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "severity category probabilities",
+        "max_abs_error": 0.0,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "dr-linear-linear": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "dr-linear-linear.json",
+      "dataset": "dataset:example:doubly-robust-quadratic:generated:1",
+      "table_sha256": "3795f3719a7d4b0c4e738d7ce89eb99078be01a17ecd107be24d3099805c6e28",
+      "variables": [
+        "severity",
+        "treatment",
+        "outcome"
+      ],
+      "table_rows": 5000,
+      "used_rows": 5000,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "active_forms": [
+        "linear",
+        "linear"
+      ],
+      "combinations": [
+        {
+          "propensity_form": "linear",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.752890996754862
+        },
+        {
+          "propensity_form": "linear",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.9836870900244628
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9537521920213636
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9538102978671463
+        }
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "propensity coefficients",
+        "max_abs_error": 2.398081733190338e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome coefficients",
+        "max_abs_error": 5.773159728050814e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every propensity",
+        "max_abs_error": 1.4432899320127035e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every potential-outcome prediction",
+        "max_abs_error": 4.04121180963557e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome SD",
+        "max_abs_error": 1.3322676295501878e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 1.1102230246251565e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 3.574918139293004e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 2.220446049250313e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "dr-quadratic-linear": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "dr-quadratic-linear.json",
+      "dataset": "dataset:example:doubly-robust-quadratic:generated:1",
+      "table_sha256": "3795f3719a7d4b0c4e738d7ce89eb99078be01a17ecd107be24d3099805c6e28",
+      "variables": [
+        "severity",
+        "treatment",
+        "outcome"
+      ],
+      "table_rows": 5000,
+      "used_rows": 5000,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "active_forms": [
+        "quadratic",
+        "linear"
+      ],
+      "combinations": [
+        {
+          "propensity_form": "linear",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.752890996754862
+        },
+        {
+          "propensity_form": "linear",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.9836870900244628
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9537521920213636
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9538102978671463
+        }
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "propensity coefficients",
+        "max_abs_error": 2.6645352591003757e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome coefficients",
+        "max_abs_error": 5.773159728050814e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every propensity",
+        "max_abs_error": 3.3306690738754696e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every potential-outcome prediction",
+        "max_abs_error": 4.04121180963557e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome SD",
+        "max_abs_error": 1.3322676295501878e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 1.1102230246251565e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 5.773159728050814e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 6.661338147750939e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "dr-quadratic-quadratic": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "dr-quadratic-quadratic.json",
+      "dataset": "dataset:example:doubly-robust-quadratic:generated:1",
+      "table_sha256": "3795f3719a7d4b0c4e738d7ce89eb99078be01a17ecd107be24d3099805c6e28",
+      "variables": [
+        "severity",
+        "treatment",
+        "outcome"
+      ],
+      "table_rows": 5000,
+      "used_rows": 5000,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "active_forms": [
+        "quadratic",
+        "quadratic"
+      ],
+      "combinations": [
+        {
+          "propensity_form": "linear",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.752890996754862
+        },
+        {
+          "propensity_form": "linear",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.9836870900244628
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9537521920213636
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9538102978671463
+        }
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "propensity coefficients",
+        "max_abs_error": 2.6645352591003757e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome coefficients",
+        "max_abs_error": 4.907185768843192e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every propensity",
+        "max_abs_error": 3.3306690738754696e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every potential-outcome prediction",
+        "max_abs_error": 8.526512829121202e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome SD",
+        "max_abs_error": 7.771561172376096e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 4.884981308350689e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 5.773159728050814e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 1.8207657603852567e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  },
+  "dr-linear-quadratic": {
+    "versions": {
+      "python": "3.15.2",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "export_file": "dr-linear-quadratic.json",
+      "dataset": "dataset:example:doubly-robust-quadratic:generated:1",
+      "table_sha256": "3795f3719a7d4b0c4e738d7ce89eb99078be01a17ecd107be24d3099805c6e28",
+      "variables": [
+        "severity",
+        "treatment",
+        "outcome"
+      ],
+      "table_rows": 5000,
+      "used_rows": 5000,
+      "excluded_rows_1_based": []
+    },
+    "results": {
+      "active_forms": [
+        "linear",
+        "quadratic"
+      ],
+      "combinations": [
+        {
+          "propensity_form": "linear",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.752890996754862
+        },
+        {
+          "propensity_form": "linear",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -2.932058324014907,
+            4.324133038020697
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.050621675919029246,
+            0.8008208816124573
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.3154602702098221,
+          "aipw": -1.9836870900244628
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "linear",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            3.697694990976211,
+            7.732839881412142,
+            -1.6453643420344397
+          ],
+          "outcome_sd_mle": 1.1460176888916267,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.6453643420344402,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9537521920213636
+        },
+        {
+          "propensity_form": "quadratic",
+          "outcome_form": "quadratic",
+          "propensity_coefficients": [
+            -1.853519705700565,
+            -1.1175457300786276,
+            5.194282879991087
+          ],
+          "outcome_coefficients": [
+            4.979370797780247,
+            0.23667436316505475,
+            7.725731475298812,
+            -1.935860645496463
+          ],
+          "outcome_sd_mle": 0.9990569643829799,
+          "propensity_range": [
+            0.1285736902727992,
+            0.902193789551806
+          ],
+          "outcome_regression": -1.9358606454964629,
+          "ipw": -1.9592861064825153,
+          "aipw": -1.9538102978671463
+        }
+      ]
+    },
+    "checks": [
+      {
+        "quantity": "propensity coefficients",
+        "max_abs_error": 2.398081733190338e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome coefficients",
+        "max_abs_error": 4.907185768843192e-13,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every propensity",
+        "max_abs_error": 1.4432899320127035e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "every potential-outcome prediction",
+        "max_abs_error": 8.526512829121202e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "outcome SD",
+        "max_abs_error": 7.771561172376096e-16,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed outcome_regression",
+        "max_abs_error": 4.884981308350689e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed ipw",
+        "max_abs_error": 3.574918139293004e-14,
+        "tolerance": 1e-08,
+        "passed": true
+      },
+      {
+        "quantity": "displayed aipw",
+        "max_abs_error": 1.3322676295501878e-15,
+        "tolerance": 1e-08,
+        "passed": true
+      }
+    ]
+  }
+}
