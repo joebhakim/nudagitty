@@ -7,10 +7,21 @@ mean vector and full covariance matrix for each component.
 
 ## Fitting and activation
 
-One Gaussian uses the MLE mean/covariance convention. The mixture uses deterministic multistart EM,
-standardized columns and a covariance ridge of 0.000001 in standardized units. The result explicitly
-reports this regularization, convergence, included/excluded rows, likelihood and warnings. Constant
-columns, insufficient complete rows, singular covariance and collapsed mixtures are refused.
+One Gaussian uses the MLE mean/covariance convention. The mixture uses deterministic multistart EM
+on standardized columns. **Covariance ridge defaults to 0 (off)**; a nonzero value is an explicit
+choice added to each component's covariance diagonal in standardized units. It is stored with the
+source and restored by **Refit this source**. Existing fitted sources retain their recorded settings.
+There is no component-mass cutoff. Singular or collapsed starts are reported rather than repaired
+automatically; a converged candidate is preferred over an unconverged one. EM supplies a local
+solution, not a guaranteed global maximum: the unrestricted mixture likelihood can diverge at a
+collapsed component. Nonconverged candidates cannot be activated.
+
+Results report regularization, convergence, included/excluded rows, likelihood and warnings. Constant
+columns, insufficient complete rows, singular covariance and entirely collapsed mixtures are refused.
+Independent references for ridge 0 and 0.001 are reproduced by
+`uv run --python 3.11 scripts/generate-distribution-reference.py`; the original ridge 0.000001
+reference remains an explicitly regularized test. Comparisons allow for EM stopping tolerance
+(log likelihood within 0.00005, means within 0.0005, covariance entries within 0.005).
 
 A candidate never changes the current simulation. Activation checks dataset fingerprints and column
 mapping. Every member of an overlapping joint source must be replaced together. Replacement retains

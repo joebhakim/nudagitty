@@ -7,6 +7,20 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Explicit fitting constraints — 2026-11-16.** Distribution-source mixture EM defaults
+covariance ridge to zero. The source panel exposes the standardized-unit ridge, records it
+with the fit and restores it on refit; existing sources keep their settings. Removed the
+hidden component-mass cutoff, report failed starts, prefer converged candidates, and refuse
+activation after nonconvergence. Both SEM Gamma moment-fitting paths use unbounded
+shape = (mean / residual SD)²; no shape cap or denominator floor. Invalid or degenerate
+moments refuse a fit (the explicit solver reports why).
+Independent scikit-learn references for ridge 0 and 0.001 and reproduction settings are in
+[distribution-reference.json](docs/audits/2026-11-16/distribution-reference.json).
+Focused checks cover those references, the earlier explicit 1e-6 reference, small mixture
+components, singular fits and Gamma shapes outside the former bounds. Browser dogfooding
+covered candidate invalidation, activation, reload and refit with a persisted nonzero ridge.
+Typecheck and 17 targeted tests pass; no browser exceptions. Overlap work remains paused.
+
 **Adjustment selection and estimator inputs — 2026-11-16.** The canvas workflow labels
 the graph adjustment set separately from the models. Estimator controls and method details
 show the actual compiled expression inputs, including selected-but-unused and unselected inputs.

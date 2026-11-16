@@ -10,6 +10,7 @@ import { drawnDataParents } from "./dataBinding";
 import { edgeKey, interceptKey, noiseKey } from "./keys";
 import { applyLink, linkForValueType } from "./links";
 import { fitLinearModel } from "./regression";
+import { gammaMultiplierMoments } from "./gammaMoments";
 
 export interface FittedEdgeCoefficient {
   edgeId: string;
@@ -234,9 +235,9 @@ export function fitPinnedNode(document: LegacyGraphDocument, nodeId: string, pol
         mean += eta;
       }
       mean /= Math.max(1, current.x.length);
-      const cv = regression.residualSd / Math.max(1e-9, Math.abs(mean));
-      const shape = Math.min(200, Math.max(0.2, 1 / Math.max(1e-6, cv * cv)));
-      noise = { kind: "gamma", shape, scale: 1 / shape };
+      const moments = gammaMultiplierMoments(mean, regression.residualSd);
+      if (!moments) return null;
+      noise = { kind: "gamma", ...moments };
     }
     if (link === "log" && !intensiveOnly && fitIntercept) {
       const sd = noise.kind === "normal" ? noise.sd : 0;

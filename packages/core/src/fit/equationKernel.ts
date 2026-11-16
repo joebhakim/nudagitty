@@ -4,6 +4,7 @@ import { edgeBaseline, edgeBasis, edgeContribution, interactionContribution } fr
 import type { EdgeMechanism, NodeMechanism } from "../simulation/types";
 import { applyLink, type FitLink } from "./links";
 import { fitLinearModel } from "./regression";
+import { gammaMultiplierMoments } from "./gammaMoments";
 
 export interface EquationFitPredictor {
   nodeId: string;
@@ -148,13 +149,13 @@ export function solveEquationFit(input: EquationFitKernelInput): EquationFitKern
       mean += eta;
     }
     mean /= Math.max(1, x.length);
-    const cv = regression.residualSd / Math.max(1e-9, Math.abs(mean));
-    const shape = Math.min(200, Math.max(0.2, 1 / Math.max(1e-6, cv * cv)));
+    const moments = gammaMultiplierMoments(mean, regression.residualSd);
+    if (!moments) return { ok: false, diagnostic: "Gamma moment fitting requires a positive fitted mean and positive residual SD yielding finite shape and scale. No bounds or variance floor were applied." };
     if (outputNoise(input, "shape")) {
-      assignments.set(parameterRefKey({ kind: "node_response", nodeId: input.nodeId, parameter: "shape" }), shape);
+      assignments.set(parameterRefKey({ kind: "node_response", nodeId: input.nodeId, parameter: "shape" }), moments.shape);
     }
     if (outputNoise(input, "scale")) {
-      assignments.set(parameterRefKey({ kind: "node_response", nodeId: input.nodeId, parameter: "multiplierScale" }), 1 / shape);
+      assignments.set(parameterRefKey({ kind: "node_response", nodeId: input.nodeId, parameter: "multiplierScale" }), moments.scale);
     }
   }
 

@@ -14,6 +14,7 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
     return (selected.length ? selected : available.slice(0, 2)).map(a => a.nodeId);
   });
   const [family, setFamily] = useState<SourceFamily>(nodeIds.length === 1 ? 'normal' : 'gaussian_mixture');
+  const [covarianceRidge, setCovarianceRidge] = useState(0);
   const [candidate, setCandidate] = useState<DistributionSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,7 +23,7 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
     try { return { value: distributionData(props.document, datasetId, nodeIds), error: null }; }
     catch (e) { return { value: null, error: e instanceof Error ? e.message : String(e) }; }
   }, [props.document.data, props.document.graph.nodes, datasetId, nodeIds]);
-  const configKey = JSON.stringify([datasetId, nodeIds, family, data.value?.fingerprint]);
+  const configKey = JSON.stringify([datasetId, nodeIds, family, covarianceRidge, data.value?.fingerprint]);
   useEffect(() => { setCandidate(null); setError(null); setBusy(false); worker.current?.terminate(); worker.current = null; }, [configKey]);
   useEffect(() => () => worker.current?.terminate(), []);
   const active = activeDistributionSources(props.document);
@@ -40,7 +41,7 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
       setCandidate({ id: `distribution:${nodeIds.slice().sort().join(':')}`, label: nodeIds.join(' · '), datasetId,
         datasetFingerprint: data.value!.fingerprint, members: data.value!.members, fit: event.data.fit });
     };
-    fitting.postMessage({ rows: data.value.rows, family, seed: 1729 });
+    fitting.postMessage({ rows: data.value.rows, family, seed: 1729, options: { covarianceRidge: family === 'gaussian_mixture' ? covarianceRidge : 0 } });
   };
   const activate = () => {
     if (!candidate) return;
@@ -54,7 +55,7 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
       {active.length > 0 && <section className="active-distribution-sources"><h3>Active sources</h3>{active.map(source => <details key={source.id}>
         <summary>{source.label} — {sourceFamilyLabel(source.fit.family)} · in use</summary>
         <DistributionSummary source={source}/>
-        <div className="distribution-actions"><button onClick={() => { setDatasetId(source.datasetId); setNodeIds(source.members.map(m => m.nodeId)); setFamily(source.fit.family); }}>Refit this source</button>
+        <div className="distribution-actions"><button onClick={() => { setDatasetId(source.datasetId); setNodeIds(source.members.map(m => m.nodeId)); setFamily(source.fit.family); setCovarianceRidge(source.fit.covarianceRidge ?? 0); }}>Refit this source</button>
           <button onClick={() => { const result = applyDgpCommand(props.document, { kind: "deactivate_distribution_source", sourceId: source.id }); if (result.ok) props.onCommit(result.document); else setError(result.conflict.message); }}>Restore previous source</button></div>
       </details>)}</section>}
       {!datasets.length ? <button onClick={props.onImport}>Import data to fit a source</button> : <div className="distribution-source-grid">
@@ -64,9 +65,13 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
           <label>Distribution<select aria-label="Source distribution" value={family} onChange={e => setFamily(e.target.value as SourceFamily)}>
             {nodeIds.length === 1 && <option value="normal">Normal</option>}<option value="gaussian">Multivariate Gaussian</option><option value="gaussian_mixture">Two-component Gaussian mixture</option>
           </select></label>
+          {family === 'gaussian_mixture' && <label>Covariance ridge
+            <input aria-label="Covariance ridge" type="number" min="0" step="any" value={Number.isFinite(covarianceRidge) ? covarianceRidge : ''} onChange={e => setCovarianceRidge(e.target.valueAsNumber)} />
+            <small>0 = off · added to the covariance diagonal in standardized units.</small>
+          </label>}
           <p>{data.value?.rows.filter(r => r.every(Number.isFinite)).length ?? 0} complete rows available. Continuous numeric columns only; up to 12 at a time.</p>
-          <p>Gaussian fits use maximum likelihood. Mixtures use automatic starts and covariance regularization.</p>
-          <button className="run-button" disabled={busy || !data.value || nodeIds.length < 1 || nodeIds.length > 12} onClick={fit}>{busy ? 'Fitting…' : 'Fit distribution'}</button>
+          <p>Gaussian fits use maximum likelihood. Mixtures use multiple EM starts; regularization is off unless you set a ridge.</p>
+          <button className="run-button" disabled={busy || !data.value || nodeIds.length < 1 || nodeIds.length > 12 || (family === 'gaussian_mixture' && (!Number.isFinite(covarianceRidge) || covarianceRidge < 0))} onClick={fit}>{busy ? 'Fitting…' : 'Fit distribution'}</button>
           {(error || data.error) && <p role="alert">{error ?? data.error}</p>}
         </section>
         <section><h3>Candidate preview</h3>{candidate ? <>

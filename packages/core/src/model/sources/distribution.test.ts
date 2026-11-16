@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { csvFromDataset } from "../../data/csv";
 import reference from '../../data/faithful-mixture-reference.json';
+import explicitRidgeReference from '../../../../../docs/audits/2026-11-16/distribution-reference.json';
 import { parseCsvToDataFrame } from '../../data/frame';
 import { documentFromDataFrameV3 } from '../../data/import';
 import { OLD_FAITHFUL_DATASET } from '../../data/old-faithful';
@@ -38,7 +39,7 @@ describe('fitted distribution sources', () => {
     expect(() => fitDistribution([[1], [NaN]], 'normal')).toThrow('complete rows');
   });
   it('fits the actual full-covariance Old Faithful mixture and is scale invariant', () => {
-    const fit = fitDistribution(OLD_FAITHFUL_DATASET.rows, 'gaussian_mixture');
+    const fit = fitDistribution(OLD_FAITHFUL_DATASET.rows, 'gaussian_mixture', 1, { covarianceRidge: 1e-6 });
     expect(fit.converged).toBe(true);
     expect(fit.components[0]!.weight).toBeCloseTo(0.356, 2);
     expect(fit.components[0]!.mean[0]).toBeCloseTo(2.037, 2);
@@ -53,7 +54,7 @@ describe('fitted distribution sources', () => {
         for (let l = 0; l < 2; l++) expect(fit.components[k]!.covariance[j]![l]).toBeCloseTo(reference.covariances[k]![j]![l]!, 2);
       }
     }
-    const scaled = fitDistribution(OLD_FAITHFUL_DATASET.rows.map(r => [r[0]! * 1000, r[1]! / 100]), 'gaussian_mixture');
+    const scaled = fitDistribution(OLD_FAITHFUL_DATASET.rows.map(r => [r[0]! * 1000, r[1]! / 100]), 'gaussian_mixture', 1, { covarianceRidge: 1e-6 });
     expect(scaled.components[0]!.mean[0]! / 1000).toBeCloseTo(fit.components[0]!.mean[0]!, 6);
     expect(distributionResponsibilities([2, 54], fit)[0]).toBeGreaterThan(0.99);
     const sample = distributionSampler(fit, 11);
@@ -62,6 +63,33 @@ describe('fitted distribution sources', () => {
     expect(mean(xs)).toBeCloseTo(3.488, 1);
     expect(cov(xs,ys)).toBeGreaterThan(12);
     expect(fit.warnings.join(' ')).toContain('not unconstrained MLE');
+  });
+  it('defaults ridge to off, reports collapsed starts, and only regularizes explicitly', () => {
+    const fit = fitDistribution(OLD_FAITHFUL_DATASET.rows, 'gaussian_mixture');
+    expect(fit.covarianceRidge).toBe(0);
+    expect(fit.converged).toBe(true);
+    const singular = Array.from({ length: 12 }, (_, i) => [i % 2, i % 2]);
+    expect(() => fitDistribution(singular, 'gaussian_mixture')).toThrow('no automatic regularization');
+    const regularized = fitDistribution(singular, 'gaussian_mixture', 1, { covarianceRidge: .001 });
+    expect(regularized.covarianceRidge).toBe(.001);
+    expect(regularized.converged).toBe(true);
+    expect(regularized.warnings.join(' ')).toContain('ridge 0.001');
+    expect(() => fitDistribution(singular, 'gaussian_mixture', 1, { covarianceRidge: -1 })).toThrow('nonnegative');
+    expect(() => fitDistribution(singular, 'gaussian', 1, { covarianceRidge: .001 })).toThrow('only supported');
+    const smallComponent = fitDistribution([...Array.from({ length: 20 }, (_, i) => [i / 10]), [100], [101]], 'gaussian_mixture');
+    expect(smallComponent.converged).toBe(true);
+    expect(smallComponent.components[1]!.weight).toBeCloseTo(2 / 22, 8);
+    expect(smallComponent.components[1]!.covariance[0]![0]).toBeCloseTo(.25, 8);
+  });
+  it.each([0, .001])('matches independent sklearn EM with explicit standardized ridge %s', covarianceRidge => {
+    const fit = fitDistribution(OLD_FAITHFUL_DATASET.rows, 'gaussian_mixture', 1729, { covarianceRidge });
+    const ref = explicitRidgeReference.results[String(covarianceRidge) as '0' | '0.001'];
+    expect(fit.logLikelihood).toBeCloseTo(ref.logLikelihood, 4);
+    fit.components.forEach((c, k) => {
+      expect(c.weight).toBeCloseTo(ref.weights[k]!, 4);
+      c.mean.forEach((m, j) => expect(m).toBeCloseTo(ref.means[k]![j]!, 3));
+      c.covariance.forEach((row, j) => row.forEach((v, l) => expect(v).toBeCloseTo(ref.covariances[k]![j]![l]!, 2)));
+    });
   });
   it('activates atomically, preserves causality, generates jointly and retains intervention precedence', () => {
     const { document, source } = faithfulSource();
