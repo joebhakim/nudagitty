@@ -13,17 +13,19 @@ combinations on `d46ed8d`. Coefficients, reconstructed predictions and key displ
 effect estimates agree with independent NumPy/SciPy references; largest unrounded
 discrepancy is 4.11e-10. No application changes during this audit. Examples remain WIP.
 
-- [ ] **Clipped Analysis models controls:** with the severity causal results expanded at
-  1600×1100, `.analysis-model-controls` collapses to 2px; its Edit button cannot be
-  clicked. Canvas multiselection works. Fix card/grid sizing (screenshot in audit).
-- [ ] Adding model arrows can collapse Causal analysis to “No fit yet,” hiding results
-  the user was already inspecting. Preserve the analysis disclosure state.
-- [ ] Revisit new-import defaults: severity/recovery starts with Legacy analysis settings
-  and produces nuisance-model estimates before canvas fitting. The DR example defaults
-  to Canvas models. Decide whether new data imports should follow the latter workflow.
-- [ ] Generating only Y creates a separate table from its old observed parents. The
-  multi-dataset fit blocker is correct, but should explain selecting all required
-  observed variables when generating, or reselecting their matching original table.
+- [x] **Clipped Analysis models controls:** pane grid rows now retain their content
+  height and scroll. Normal mouse clicks verified at 1600×1100 and 1280×800.
+- [x] Causal analysis starts open when adding models introduces the fit-results pane;
+  explicit collapse/expand choices survive editing within the workspace.
+- [x] New questions/imports default to Canvas models. Saved legacy plans retain their
+  analysis choices; renaming variables preserves model source, normalization and smoothing.
+  Fresh severity import shows crude results, with nuisance-model estimators unavailable
+  until fitting. Fitting treatment/recovery restores OR/IPW/AIPW at +10 pp.
+- [x] The multi-dataset blocker names matching tables in Data and histogram and, when
+  a generator exists, selecting inputs and outputs together. Dogfooded Y-only generation
+  refusal followed by successful joint regeneration and fitting on 37 paired rows.
+  Checked with typecheck, 19 focused tests and the isolated production preview; no browser
+  exceptions. The audit below remains a record of the earlier build.
 - [ ] Full precision does not reach generator/analyst comparison metrics (still two
   decimals); its very long causal estimates also wrap within narrow table cells.
 - [ ] Categorical marginal fit results label probabilities `[1]`/`[2]` rather than the

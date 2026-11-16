@@ -309,6 +309,8 @@ export function App() {
   const savedGraphFits = useGraphFitResults(computationalModel);
   const [predictionDiagnosticsOpen, setPredictionDiagnosticsOpen] = useState(false);
   const [fitDetailsOpen, setFitDetailsOpen] = useState(false);
+  const [causalResultsOpen, setCausalResultsOpen] = useState(true);
+  useEffect(() => setCausalResultsOpen(true), [authoringDocument.id]);
   const [showInsight, setShowInsight] = useState(false);
   // The DGP module is now tabbed: structural equations · the confounder joint (copula) · replay (plasmode).
   // This merges the former separate "Joint / DGM" modal — same object, so they belong under one roof.
@@ -1048,7 +1050,7 @@ export function App() {
             <summary>Fit parameters and checks</summary>{fitDetailsOpen && renderGraphFitDetails()}</details>
           : renderGraphFitDetails()}
         {distributionSourcesActive && <details className="fit-other-results"><summary>Joint distributions</summary><DistributionResults document={authoringDocument} simulation={simulation} /></details>}
-        {!canvasCausalResults && <details className="fit-other-results"><summary>Causal analysis</summary>
+        {!canvasCausalResults && <details className="fit-other-results" open={causalResultsOpen} onToggle={event => setCausalResultsOpen(event.currentTarget.open)}><summary>Causal analysis</summary>
           <div className="fit-legacy-results">{authoringDocument.referenceDgp
             ? unifiedAdjustment ? renderCanvasCausalResults() : <p>Select a binary-treatment question to compare causal estimators. Continuous-treatment comparisons between generator and analyst are not implemented.</p>
             : renderProResultsContent()}</div>

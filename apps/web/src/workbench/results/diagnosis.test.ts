@@ -60,6 +60,8 @@ it("identifies adjusted IHDP without treating row pairing as confounding, includ
   const plan = createDefaultAnalysisPlan(graph, question, {
     kind: "adjusted", covariates: controls.map(nodeId => ({ nodeId, encoding: { kind: "native" } }))
   });
+  // This reference exercises the explicitly retained legacy nuisance estimators.
+  plan.modelSource = "legacy";
   added.document.analysis = {
     questionSpace: { exposureCandidates: ["treatment"], outcomeCandidates: ["y_factual"] }, plans: [plan]
   };

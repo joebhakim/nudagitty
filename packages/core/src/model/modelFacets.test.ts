@@ -25,6 +25,7 @@ describe("observations and independent model membership", () => {
     expect(recorded.columns).toEqual(["thermometer_B"]);
     expect(recorded.rows).toHaveLength(17);
     expect(() => compileGraphInference(sampled, ["temperature", "thermometer_A", "thermometer_B"])).toThrow("multiple datasets");
+    expect(() => compileGraphInference(sampled, ["temperature", "thermometer_A", "thermometer_B"])).toThrow("select the inputs and outputs together in Generator");
     expect(sampled.data.attachments.find(a => a.nodeId === "thermometer_A")!.datasetId).toBe(original.data.attachments.find(a => a.nodeId === "thermometer_A")!.datasetId);
     expect(sampled.dgp).toEqual(original.dgp);
     expect(sampled.referenceDgp!.dgp).toEqual(original.referenceDgp!.dgp);

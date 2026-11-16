@@ -125,6 +125,7 @@ export function renameAnalysisNode(intent: AnalysisIntent, oldId: string, newId:
       outcomeCandidates: unique(intent.questionSpace.outcomeCandidates.map(rename))
     },
     plans: intent.plans.map((plan) => ({
+      ...plan,
       treatments: plan.treatments.map(rename),
       outcome: rename(plan.outcome),
       outcomeModelSpec: renameOutcomeModelNode(plan.outcomeModelSpec, oldId, newId),
@@ -158,7 +159,7 @@ export function analysisIntentFromLegacyGraph(graph: GraphModel): AnalysisIntent
       : instrument && !question.treatments.includes(instrument.id) && instrument.id !== question.outcome
         ? { kind: "instrumental", instrument: instrument.id }
         : { kind: "crude" };
-    intent.plans.push(createDefaultAnalysisPlan(graph, question, view));
+    intent.plans.push({ ...createDefaultAnalysisPlan(graph, question, view), modelSource: "legacy" });
   }
   return intent;
 }
@@ -401,6 +402,7 @@ export function createDefaultAnalysisPlan(graph: GraphModel, question: AnalysisQ
   return {
     ...question,
     treatments: [...question.treatments],
+    modelSource: "canvas",
     propensityPseudocount: 0,
     outcomeModelSpec: createDefaultOutcomeModelSpec(graph, {
       exposure: question.treatments[0]!,

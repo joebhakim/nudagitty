@@ -5,6 +5,13 @@ Audited the public build `d46ed8d` on 2026-11-16 in an isolated Chromium session
 and the Download button. No application code changed during the audit. No browser
 page exceptions occurred. These are scoped checks; the examples remain WIP.
 
+**Follow-up fixes:** result cards now retain their content height, causal analysis
+starts open when model editing introduces the fit pane, new questions default to
+Canvas models, and the mixed-table blocker explains how to select or generate paired
+data. Saved legacy analysis choices are preserved. Rechecked normal mouse interaction
+at 1600×1100 and 1280×800, severity's explicit fit (+10 pp), and Friedman regeneration
+(37 paired rows). The walkthrough and screenshots below describe the original audit.
+
 **All 16 numerical stages passed.** The independent references import no app estimator
 code: NumPy 2.5.4 least squares, SciPy 1.18.1 unpenalized logistic score equations,
 and direct cell counts/formulas, on Python 3.15.2. The 114 comparisons include

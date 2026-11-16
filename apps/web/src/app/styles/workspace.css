@@ -376,6 +376,8 @@
 
 .module-pane-body {
   display: grid;
+  /* Keep cards at their content height; the pane owns vertical scrolling. */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 8px;
   min-width: 0;

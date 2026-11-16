@@ -26,6 +26,24 @@ function graph(): GraphModel {
 }
 
 describe("analysis intent", () => {
+  it("defaults new questions to canvas models while preserving saved legacy choices", () => {
+    const model = graph();
+    const question = { treatments: ["X"], outcome: "Y" };
+    const questionSpace = { exposureCandidates: ["X"], outcomeCandidates: ["Y"] };
+    const fresh = { questionSpace, plans: [] };
+    expect(analysisPlanForQuestion(fresh, question, model).modelSource).toBe("canvas");
+    expect(normalizeAnalysisIntent(fresh, model).plans[0]?.modelSource).toBe("canvas");
+    expect(analysisIntentFromLegacyGraph(model).plans[0]?.modelSource).toBe("legacy");
+    const oldPlan = createDefaultAnalysisPlan(model, question);
+    delete oldPlan.modelSource;
+    const restored = normalizeAnalysisIntent({ questionSpace, plans: [oldPlan] }, model);
+    expect(restored.plans[0]?.modelSource).toBe("legacy");
+    const canvas = withAnalysisPlan(restored, { ...oldPlan, modelSource: "canvas", ipwNormalization: "horvitz_thompson", propensityPseudocount: .5 });
+    expect(normalizeAnalysisIntent(renameAnalysisNode(canvas, "M", "Z"), model).plans[0]).toMatchObject({
+      modelSource: "canvas", ipwNormalization: "horvitz_thompson", propensityPseudocount: .5
+    });
+  });
+
   it("leaves an unspecified causal question empty and displays only declared endpoint roles", () => {
     const document = createModelDocument(stripLegacyAnalysisRoles(graph()));
     const project = () => legacyComputationDocument(document).graph;

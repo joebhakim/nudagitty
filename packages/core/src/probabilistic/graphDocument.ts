@@ -391,7 +391,8 @@ export function compileGraphInference(
   if (datasetIds.size !== 1) {
     throw new Error(datasetIds.size === 0
       ? "The selected likelihood has no attached row plate."
-      : "The selected likelihood spans multiple datasets; an explicit join or grouped plate is required.");
+      : "Observations span multiple datasets. Choose matching tables in Data and histogram."
+        + (document.referenceDgp ? " To generate paired data, select the inputs and outputs together in Generator." : " Fitting needs paired rows in one table."));
   }
   const datasetId = [...datasetIds][0]!;
   const sourceDataset = datasetFor(document, datasetId);
