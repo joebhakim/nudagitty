@@ -62,6 +62,7 @@
 .comparison-result-heading h3 { margin: 0; font-size: 14px; }
 .comparison-result-heading button { min-height: 27px; font-size: 11px; padding: 3px 7px; }
 .comparison-row-count { font-size: 10px; color: var(--muted); margin: 0; }
+.model-metric-scroll { min-width: 0; overflow-x: auto; }
 .model-metric-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .model-metric-table th, .model-metric-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
 .model-metric-table th:first-child { text-align: left; font-weight: 500; }

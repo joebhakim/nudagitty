@@ -26,10 +26,12 @@ discrepancy is 4.11e-10. No application changes during this audit. Examples rema
   refusal followed by successful joint regeneration and fitting on 37 paired rows.
   Checked with typecheck, 19 focused tests and the isolated production preview; no browser
   exceptions. The audit below remains a record of the earlier build.
-- [ ] Full precision does not reach generator/analyst comparison metrics (still two
-  decimals); its very long causal estimates also wrap within narrow table cells.
-- [ ] Categorical marginal fit results label probabilities `[1]`/`[2]` rather than the
-  category names. Severity's editor knows “mild” and “severe.”
+- [x] Full precision now includes generator/analyst comparison metrics. Numeric table
+  values stay on one line; causal columns adapt to the displayed digits and wide
+  comparison tables can scroll horizontally. Checked with fitted Friedman and IHDP.
+- [x] Categorical marginal results and uncertainty rows use named probabilities such
+  as `severity · P(mild)` / `P(severe)`, with indexed fallback for unnamed vectors.
+  Verified against the saved severity fit; numeric values are unchanged.
 
 **Optional intercept — 2026-11-15.** The compact editor's α row can be removed and restored.
 Omission changes the actual likelihood and generator expression, excludes the intercept from
@@ -140,9 +142,9 @@ restore examples one at a time. Dataset imports remain available independently. 
 - [x] Establish a small data-only severity / treatment / recovery starting point: 200 fictional
   rows, also available as CSV, with exact count-based targets in the
   [severity walkthrough](docs/severity-confounding-workshop.md).
-- [ ] Dogfood its graph, crude contrast, adjustment and model fitting in that order. The existing
-  `simpson-severity` workspace still has no recorded data and remains WIP. The quadratic doubly
-  robust example adds model-form decisions for a later walk.
+- [x] Dogfooded the data-only severity graph, crude contrast, adjustment and explicit
+  model fitting in the four-example audit. The separate `simpson-severity` workspace
+  still has no recorded data and remains WIP.
 - [ ] For each subsequent example, dogfood its starting state, intended user operations and
   numerical teaching claim before returning it to the verified list. Choose the next one together.
 

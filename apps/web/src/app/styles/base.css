@@ -122,3 +122,8 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+table .full-precision-number {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+

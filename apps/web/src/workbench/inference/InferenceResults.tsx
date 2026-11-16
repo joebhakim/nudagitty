@@ -13,23 +13,32 @@ export function InferenceResults({ response, document, model, datasetName, activ
   const { run } = response;
   const observed = model?.variables.filter(variable => variable.observation);
   const label = (id: string) => model?.variables.find(variable => variable.id === id)?.label ?? id;
+  const estimateName = (parameterId: string, index: number, fallback: string) => {
+    for (const variable of model?.variables ?? []) {
+      if (variable.distribution?.family !== "categorical") continue;
+      const categoryIndex = variable.distribution.probabilities.findIndex(p => p.kind === "parameter"
+        && p.parameterId === parameterId && (p.index?.kind === "constant" ? p.index.value : p.index ? -1 : 0) === index);
+      const category = document.graph.nodes.find(node => node.id === variable.id)?.variable.categories[categoryIndex];
+      if (category !== undefined) return `${label(variable.id)} · P(${category})`;
+    }
+    const parameter = model?.parameters.find(p => p.id === parameterId);
+    return (parameter?.label ?? fallback) + (parameter && (parameter.size ?? 1) > 1 ? ` [${index + 1}]` : "");
+  };
   return <div className="inference-results">
     {run.selection && <details className="fit-sample"><summary>{run.selection.includedRows.toLocaleString()} {(observed?.length ?? 0) > 1 ? "paired " : ""}rows · {run.selection.excludedRows} excluded</summary>
       <p>{datasetName}</p><p>{observed?.map(variable => label(variable.id)).join(", ")} · independent rows</p>
     </details>}
     <table className="inference-result-table fit-estimates"><thead><tr><th>Parameter</th><th>Estimate</th></tr></thead><tbody>
       {run.estimates.filter(estimate => model?.parameters.find(p => p.id === estimate.parameterId)?.fixed === undefined).map(estimate => {
-        const parameter = model?.parameters.find(candidate => candidate.id === estimate.parameterId);
-        const name = parameter?.label ?? estimate.label;
         return <tr key={`${estimate.parameterId}:${estimate.index}`}>
-          <td title={estimate.parameterId}>{name}{parameter && (parameter.size ?? 1) > 1 ? ` [${estimate.index + 1}]` : ""}</td>
+          <td title={estimate.parameterId}>{estimateName(estimate.parameterId, estimate.index, estimate.label)}</td>
           <td><ResultNumber value={estimate.value}>{estimate.value.toPrecision(5)}</ResultNumber></td>
         </tr>;
       })}
     </tbody></table>
     <details className="fit-uncertainty"><summary>Uncertainty and checks</summary>
       <table className="inference-result-table"><thead><tr><th>Parameter</th><th>{run.method === "metropolis" ? "90% interval" : "SE (approx.)"}</th></tr></thead><tbody>
-        {run.estimates.map(estimate => { const p = model?.parameters.find(p => p.id === estimate.parameterId); return <tr key={`${estimate.parameterId}:${estimate.index}`}><td>{p?.label ?? estimate.label}</td><td>
+        {run.estimates.map(estimate => { const p = model?.parameters.find(p => p.id === estimate.parameterId); return <tr key={`${estimate.parameterId}:${estimate.index}`}><td>{estimateName(estimate.parameterId, estimate.index, estimate.label)}</td><td>
           {p?.fixed !== undefined ? "Fixed" : estimate.lower90 !== undefined ? <><ResultNumber value={estimate.lower90}>{estimate.lower90?.toPrecision(3) ?? "—"}</ResultNumber> – <ResultNumber value={estimate.upper90}>{estimate.upper90?.toPrecision(3) ?? "—"}</ResultNumber></> : <ResultNumber value={estimate.standardDeviation}>{estimate.standardDeviation?.toPrecision(3) ?? "—"}</ResultNumber>}
         </td></tr>; })}
       </tbody></table>

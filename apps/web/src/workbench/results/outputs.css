@@ -593,6 +593,8 @@
 .adjustment-methods-panel { min-width: 0; margin-bottom: 0; }
 .adjustment-methods-panel .what-if-method-table { table-layout: fixed; margin: 0; }
 .adjustment-methods-panel .what-if-method-table thead th:last-child { width: 29%; }
+.adjustment-methods-panel .what-if-method-table:has(.full-precision-number) { table-layout: auto; }
+.adjustment-methods-panel .what-if-method-table:has(.full-precision-number) thead th:last-child { width: auto; }
 .adjustment-methods-panel .what-if-method-table th,
 .adjustment-methods-panel .what-if-method-table td { padding: 7px 10px; }
 .what-if-method-table .what-if-method-row th { text-transform: none; font-size: 12px; font-weight: 600; }
