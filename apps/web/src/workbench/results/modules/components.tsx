@@ -502,7 +502,7 @@ export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcom
   };
   const facets: Facet[] = [
     { id: "observed", title: "observed", color: SERIES_COLORS.observed, effect: naive.estimate, points, summaries },
-    ...(oracle && oracle.estimate !== null ? [facetFor("truth", "re-simulated oracle", SERIES_COLORS.truth, oracle)] : []),
+    ...(oracle && oracle.estimate !== null ? [facetFor("truth", props.comparison.benchmarkCalculation ? "DGP benchmark" : "re-simulated oracle", SERIES_COLORS.truth, oracle)] : []),
     ...(selected && selected.id !== "g_formula" && selected.id !== "naive" ? [facetFor("selected", selected.label, SERIES_COLORS.chosen, selected)] : [])
   ].filter((facet) => !props.show || props.show.includes(facet.id as "observed" | "truth" | "selected"));
   if (facets.length === 0) return null;
@@ -558,11 +558,14 @@ export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props
             const isOracle = estimate.id === "g_formula";
             const available = estimate.estimate !== null && Number.isFinite(estimate.estimate);
             const open = openId === estimate.id;
-            const glossary = isOracle && comparison.benchmarkKind === "conditional_mean"
+            const glossary = isOracle && comparison.benchmarkCalculation
+              ? { plain: [comparison.benchmarkCalculation.description, comparison.benchmarkCalculation.population, comparison.benchmarkCalculation.issue].filter(Boolean).join(" · "), formula: "E[Y under strategy 1] − E[Y under strategy 0]" }
+              : isOracle && comparison.benchmarkKind === "conditional_mean"
               ? { plain: "Evaluates the supplied generator’s exact conditional means under both treatments at the same observed baseline inputs. These parameters are not used by the estimators.", formula: "Σ_i [m_generator(1, L_i) − m_generator(0, L_i)] / n" }
               : METHOD_GLOSSARY[estimate.id];
             const detailId = `${panelId}-${estimate.id}`;
-            const label = isOracle ? (comparison.benchmarkKind === "conditional_mean" ? "Generator mean contrast" : "Simulated do() benchmark")
+            const label = isOracle && comparison.benchmarkCalculation ? `DGP benchmark · ${comparison.benchmarkCalculation.method}${comparison.benchmarkCalculation.n ? ` · ${comparison.benchmarkCalculation.n}` : ""}`
+              : isOracle ? (comparison.benchmarkKind === "conditional_mean" ? "Generator mean contrast" : "Simulated do() benchmark")
               : estimate.id === "outcome_regression" && isOls ? "Outcome regression · OLS"
                 : estimate.label;
             const uses = estimate.id === "naive" ? "No adjustment"

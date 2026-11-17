@@ -30,7 +30,7 @@ export function NodeDistributionGraphic({ view, variable, width, height, compact
     <rect className="node-distribution-surface" x={-5} y={-3} width={width + 10} height={height + 7} rx={5} />
     <text className={`distribution-key observed ${observed ? "" : "unavailable"}`} x={left} y={7}>Observed{view.observed.length ? "" : " —"}</text>
     {comparison && <text className={`distribution-key reference ${view.referenceModel ? "" : "unavailable"}`} x={(left + right) / 2} y={7} textAnchor="middle">Ref{view.referenceModel ? "" : " —"}</text>}
-    <text className={`distribution-key model ${model ? "" : "unavailable"}`} x={right} y={7} textAnchor="end">{comparison ? "Model" : "Model"}{view.model ? "" : " —"}</text>
+    <text className={`distribution-key model ${model ? "" : "unavailable"}`} x={right} y={7} textAnchor="end">{comparison ? "Model" : "Model"}{view.model?.method === "draws" ? " · MC" : view.model ? "" : " —"}</text>
     {hasScale && <>
       <line className="distribution-grid" x1={left} x2={right} y1={y(plot.peak / 2)} y2={y(plot.peak / 2)} />
       <line className="distribution-grid" x1={left} x2={right} y1={bottom} y2={bottom} />
@@ -38,7 +38,8 @@ export function NodeDistributionGraphic({ view, variable, width, height, compact
     {observed && <HistogramMarks bins={binsFromValues(plot.observed, [plot.low, plot.high])} x={x} y={y} className="distribution-observed" />}
     {plot.componentCurves.map((values, k) => <CurveMarks key={k} values={curve(values)} x={x} y={y} className={`distribution-component component-${k}`} dashed />)}
     {model && (plot.curve.length ? <CurveMarks values={curve(plot.curve)} x={x} y={y} className="distribution-model" dashed />
-      : <HistogramMarks bins={binsFromValues(plot.modelBins, [plot.low, plot.high])} x={x} y={y} className="distribution-model distribution-model-bin" outline dashed />)}
+      : view.model?.method === "mass" || view.model?.method === "values" ? <g className="distribution-model distribution-model-mass">{plot.modelBins.map((mass, i) => <g key={i}><line x1={x(plot.low + (i + .5) * plot.binWidth)} x2={x(plot.low + (i + .5) * plot.binWidth)} y1={bottom} y2={y(mass)} /><circle cx={x(plot.low + (i + .5) * plot.binWidth)} cy={y(mass)} r={1.7} /></g>)}</g>
+      : <HistogramMarks bins={binsFromValues(plot.modelBins, [plot.low, plot.high])} x={x} y={y} className="distribution-model distribution-model-bin" />)}
     {view.referenceModel && (plot.referenceCurve.length ? <CurveMarks values={curve(plot.referenceCurve)} x={x} y={y} className="distribution-reference" />
       : <HistogramMarks bins={binsFromValues(plot.referenceBins, [plot.low, plot.high])} x={x} y={y} className="distribution-reference" outline />)}
     {unavailable && <text className="distribution-empty" x={width / 2} y={(top + bottom) / 2 + 3} textAnchor="middle">
@@ -73,7 +74,7 @@ export function NodeDistributionDetails({ view, variable }: {
     </div>
     <div className="node-model-summary"><strong>Model</strong><span>{view.model?.context ?? view.modelUnavailable}</span>
       {moments && <span>Mean {formatValue(moments.mean)} · SD {formatValue(moments.sd)}{variable.unit && ` ${variable.unit}`}</span>}
-      {view.model && <span>{view.model.method === "density" ? "Dashed model density" : view.model.method === "mass" ? "Dashed model probabilities" : view.model.method === "draws" ? "Dashed bins from model draws" : "Dashed model values"}. Predictions and draws use this law.</span>}
+      {view.model && <span>{view.model.method === "density" ? `Analytic · evaluated density` : view.model.method === "mass" ? "Analytic · probability masses" : view.model.method === "draws" ? `Monte Carlo · ${view.model.samples.length.toLocaleString()} draws · amber bars` : "Analytic · model values"}. Predictions and draws use this law.</span>}
     </div>
   </section>;
 }

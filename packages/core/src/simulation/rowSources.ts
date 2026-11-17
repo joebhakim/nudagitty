@@ -8,7 +8,8 @@ export function effectiveValueSources(document: ModelDocument) {
     .filter(b => b.members.some(m => sources[m.nodeId]?.kind === "preserve_rows")).map(b => b.id));
   for (const a of document.data.attachments) {
     const original = document.dgp.nodeSources[a.nodeId];
-    if (!sources[a.nodeId] && original?.kind === "empirical" && blocks.has(original.blockId))
+    const current = sources[a.nodeId];
+    if ((!current || current.kind === "resample_rows" && current.legacySampling) && original?.kind === "empirical" && blocks.has(original.blockId))
       sources[a.nodeId] = { kind: "preserve_rows", attachmentId: a.id };
   }
   return sources;
@@ -29,4 +30,17 @@ export function currentRowPlan(document: ModelDocument): { rows?: number; datase
   const dataset = documentDatasetAssets(document).resolve(datasetId)?.dataset;
   if (!dataset?.rows.length) return { issue: "Recorded input table is unavailable or empty.", description: "Recorded rows unavailable" };
   return { rows: dataset.rows.length, datasetId, description: `${dataset.rows.length} paired input rows · ${dataset.name} · recorded order` };
+}
+
+/** Lossless source migration. Legacy replay retains its row RNG and authored source equation. */
+export function explicitLegacySources(input: ModelDocument): ModelDocument {
+  const document = structuredClone(input);
+  document.scenario.valueSources ??= {};
+  for (const node of document.graph.nodes) {
+    if (document.scenario.valueSources[node.id]) continue;
+    const source = document.dgp.nodeSources[node.id];
+    if (source?.kind === "empirical") document.scenario.valueSources[node.id] = { kind: "resample_rows", blockId: source.blockId, legacySampling: true };
+    else if (source) document.scenario.valueSources[node.id] = { kind: "equation" };
+  }
+  return document;
 }

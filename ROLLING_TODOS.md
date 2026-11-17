@@ -7,7 +7,45 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
-**Data/DGP propagation — remaining checklist (2026-11-17).** The per-node source
+**Data/DGP propagation — implemented checkpoint (2026-11-17).**
+
+The existing Question panel now has a **Quantity** card and a separate **Estimates from**
+control. Quantities use recorded rows, the current source configuration, or a recording's
+frozen snapshot. Generic single-exposure benchmarks use the same dispatcher; specialized
+longitudinal strategy benchmarks retain their existing sampler and now name its method.
+New calculations and continuous-effect comparisons run in cancellable workers. Previous
+results disappear while their inputs update. Closing Quantity retains its specification.
+
+Implemented paths: symbolic affine Gaussian propagation with shared-ancestor covariance;
+finite sums and conditional-law averaging over paired recorded rows; supplied Gaussian
+joint-mixture marginals; supported univariate moments; low-dimensional Gaussian/Uniform
+quadrature with refinement comparison; and seeded joint Monte Carlo fallback. Conditional
+outcome moments/CDFs are evaluated directly when available. Normal quadrature covers ±10 SD
+(tail mass below 1.6e-23); the displayed refinement difference is not a rigorous error bound.
+Individual benefit needs cross-world assumptions and remains explicitly unavailable.
+Recorded-data causal methods still estimate ATE: new ATT, conditional-effect and quantile
+queries are DGP quantities, not new observational estimators. Posterior-parameter query
+integration is explicitly unavailable rather than silently substituting posterior means.
+
+**Keep sample** freezes the actual rows and all input assets/source choices without
+selecting a new fit table. It rejects a stale display or weighted integration sample.
+**Use table for fitting and Data** is a separate undoable action. Missing cells retain
+row positions; unrelated tables are not implicitly joined; explicit uniform shared or
+independent resampling remains available. CSV exports retain numeric precision. Data/DGP
+source switches, recording and reloading were exercised in the browser and core checks.
+
+Validation: typecheck; 44 focused tests including numerical targets and a lossless forward
+comparison of all 110 older stored examples; isolated production build; targeted browser
+walkthrough. Independent targets: `python3 scripts/audit-live-estimands.py` (SciPy 1.18.1,
+no smoothing/clipping/regularization). Crude −3.2648385656762855; ATE/ATT 5; heterogeneous
+ATT 5.826483856567629. Removed the probabilistic Poisson sampler's hidden rounded-Normal
+substitution and checked its third central moment against the Poisson target.
+
+Known pre-existing failure, separately reproduced on `b2ad574`: the IHDP overlap assertion
+in `apps/web/src/workbench/results/diagnosis.test.ts:107` expects 723 boundary propensities
+and receives 747. Overlap work remains paused; its numerical baseline was not rewritten.
+
+**Original checklist.** The per-node source
 switch and manual EM are implemented; these are the remaining propagation tasks.
 Keep the current working-model representation. The later agreement below supersedes a
 recorded-data-only interpretation of live simulation analyses. Broad XY/plot redesign is
@@ -20,38 +58,38 @@ analytic formulas/finite sums, then suitable deterministic integration, then Mon
 These routes must answer the same specified question; no silent substitute estimand,
 unrequested smoothing, assumed independence or Normal approximation.
 
-- [ ] Route existing DGP results through their actual supported calculation methods.
+- [x] Route existing DGP results through their actual supported calculation methods.
   Capabilities are per quantity: an analytic mean does not imply an analytic marginal
   density. Linear Gaussian cases can avoid sampling; Gaussian node families alone do not
   make nonlinear, selected or mixture models jointly Gaussian. Reuse existing analytic
   solvers and factor-density evaluation rather than introducing another modeling language.
-- [ ] Identify each result's method succinctly: **Analytic**, **Numerical integration**,
+- [x] Identify each result's method succinctly: **Analytic**, **Numerical integration**,
   or **Monte Carlo · N**. Report numerical/Monte Carlo accuracy separately from statistical
   uncertainty. Numerical integration is not labelled exact. No observational data and no
   sufficiently specified model means unavailable, with the missing requirement named.
-- [ ] Use **amber filled histogram bars** for distributions represented by DGP draws;
+- [x] Use **amber filled histogram bars** for distributions represented by DGP draws;
   grey bars remain recorded observations. Evaluated continuous densities remain amber
   curves. Deterministic numerical density evaluation does not need sample bars. Exact
   discrete masses use distinct probability marks and an Analytic label, so bar geometry
   alone does not imply Monte Carlo. A displayed sample histogram must not imply that an
   unrelated result, such as its analytic mean, was also estimated from those draws.
-- [ ] Refresh computational draws and live synthetic estimation exercises automatically
+- [x] Refresh computational draws and live synthetic estimation exercises automatically
   with their DGP. Reuse stable base randomness/seed where appropriate so edits do not add
   needless random jitter. Cache invalidation must cover the full dependency set. Integration
   draws are internal approximations, not new recorded datasets or fitting observations.
-- [ ] Keep finite synthetic study size separate from integration sample count/tolerance.
+- [x] Keep finite synthetic study size separate from integration sample count/tolerance.
   A live study regenerates its rows and reruns the explicitly chosen estimator. Downstream
   estimator fits must not automatically overwrite the producing DGP or create a feedback
   loop. Existing explicit fitting/application actions remain distinct.
-- [ ] Imported observations and explicitly kept synthetic tables remain fixed. Keeping a
+- [x] Imported observations and explicitly kept synthetic tables remain fixed. Keeping a
   live synthetic sample as recorded data is an explicit action with its source snapshot.
   Estimates using that table and its benchmark retain that context when the editable DGP
   changes. Default DGP exploration does not require saving a table or managing stale draws.
-- [ ] For mixed Data/DGP calculations, use recorded parent rows as the stated empirical
+- [x] For mixed Data/DGP calculations, use recorded parent rows as the stated empirical
   target when selected; evaluate/average conditional means, moments and CDFs directly when
   possible. Do not draw outcomes merely to average them when their expectations are known.
   Preserve joint/coupled inputs and identify missing inputs or unsupported marginalization.
-- [ ] Expose the additional estimands in this pass (explicitly requested): observational
+- [x] Expose the additional estimands in this pass (explicitly requested): observational
   summaries/contrasts, intervention means and distributions, ATE, ATT, conditional effects,
   raw second moments, variance, threshold probabilities, quantiles/quantile contrasts and
   policy values. Extend the existing question controls; show intervention values, target
@@ -60,7 +98,7 @@ unrequested smoothing, assumed independence or Normal approximation.
   quantiles. Missing identification, model capabilities or support must be reported, never
   silently supplied. Individual-effect distributions/probability of benefit additionally
   require explicit cross-world assumptions, not automatic inverse-CDF coupling.
-- [ ] Audit the 110 stored older examples and saved-workspace hydration against this
+- [x] Audit the 110 stored older examples and saved-workspace hydration against this
   contract. Preserve exact equations, copulas, empirical replay, latents, interventions,
   selection and specialized longitudinal mechanisms. Migration must not approximate an
   unsupported form or silently invent a fit. Verify numerical/teaching behavior, not only
@@ -80,23 +118,23 @@ unrequested smoothing, assumed independence or Normal approximation.
   values. Checked with typecheck, 22 focused tests, an isolated production build and a
   browser round trip between canvas/editor controls, including layout and reload. No
   plotting changes; the remaining propagation tasks below are still pending.
-- [ ] **Distinguish recorded tables from the current sample.** Use consistent names in
+- [x] **Distinguish recorded tables from the current sample.** Use consistent names in
   the Data window, dataset-icon actions and exports. Show the actual table or current
   source configuration being inspected; distinguish an ephemeral sample from saved rows.
   Data-window headings, inspection selector and CSV filename prefixes now distinguish
   recorded tables from the current sample. Source-configuration detail and recording remain
   part of the next pass.
-- [ ] **Record the current configuration as data.** Support explicitly saving a new table
+- [x] **Record the current configuration as data.** Support explicitly saving a new table
   from mixed Data/DGP sources without requiring a separate Reference model. Preserve
   earlier tables and record the source configuration, model snapshot, seed and row policy.
   Merely changing a model or source must not regenerate or replace recorded observations.
-- [ ] **Make row pairing and counts explicit.** For a mixed configuration based on one
+- [x] **Make row pairing and counts explicit.** For a mixed configuration based on one
   recorded table, default to one generated row per recorded row and preserve its paired
   inputs. Remove silent modulo cycling to satisfy another sample count. Any resampling
   must be explicit, uniform over eligible rows and shared across paired columns. Do not
   silently zip unrelated tables or describe independently generated values as the original
   observed pairs; explain incompatible inputs before recording a table.
-- [ ] **Audit fitting and estimator inputs.** Show the recorded table actually used.
+- [x] **Audit fitting and estimator inputs.** Show the recorded table actually used.
   Data/DGP switching must leave that table, authored model decisions and existing fit
   results intact. Explicit canvas fitting still needs its declared observations; live
   synthetic estimation exercises may fit their automatically refreshed finite sample,
@@ -110,12 +148,12 @@ unrequested smoothing, assumed independence or Normal approximation.
   The shared control shows `do(value)` and labels the saved choice as the underlying source.
   Its tooltip explains precedence and restoration. A focused regression verifies that the
   intervention wins after a source switch and leaves recorded data and fit parameters intact.
-- [ ] **Identify the benchmark DGP.** Distinguish the immutable DGP snapshot associated
+- [x] **Identify the benchmark DGP.** Distinguish the immutable DGP snapshot associated
   with a generated table from the current editable DGP. Label which one supplies an oracle
   or comparison. Current-DGP results and live-study benchmarks refresh with edits; benchmarks
   for explicitly kept tables follow their immutable snapshots. Never imply that an authored
   DGP is the known origin of imported data.
-- [ ] **Dogfood the propagation as a whole.** Check paired A/B data under Data/Data,
+- [x] **Dogfood the propagation as a whole.** Check paired A/B data under Data/Data,
   Data/DGP, DGP/Data and DGP/DGP, plus a joint source and an intervention. Verify values,
   pairing, row counts, explicit recording, fit-table selection, Undo and reload. Confirm
   source changes preserve observations and fit results; use focused numerical checks for

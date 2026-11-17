@@ -60,7 +60,7 @@ function formatValue(column: DataColumn, index: number, labels: boolean): string
   if (labels && column.categories && DISCRETE_LABELLED.has(column.type)) {
     return csvCell(column.categories[Math.round(value)] ?? String(value));
   }
-  return Number.isInteger(value) ? String(value) : String(Math.round(value * 1e6) / 1e6);
+  return String(value);
 }
 
 // --- CSV import: parse a table, infer column types, and adapt to the embedded-dataset shape ---

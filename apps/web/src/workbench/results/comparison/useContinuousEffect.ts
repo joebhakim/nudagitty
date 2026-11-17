@@ -1,29 +1,29 @@
-import { useMemo } from "react";
-import { analyzeCategoricalEffect, analyzeContinuousEffect } from "@nudagitty/core";
-import type { CategoricalEffectComparison, ContinuousEffectComparison, ExampleModel, GraphModel, OutcomeModelSpec, SimulationResult, SimulationSpec } from "@nudagitty/core";
+import { useEffect, useState } from "react";
+import type { CategoricalEffectComparison, ContinuousEffectComparison, ExampleModel, GraphModel, ModelDocument, OutcomeModelSpec, SimulationResult, SimulationSpec } from "@nudagitty/core";
 import type { ScatterPair } from "../question/pairs";
 
-// The non-binary-exposure analog of useUnifiedAdjustment: for an exposure the binary
-// g-methods panel skips, produce the family-appropriate effect comparison — a dose-
-// response for ordered-numeric exposures, or a per-level multi-arm comparison for a
-// categorical (unordered) exposure. Both are null for binary exposures (the unified
-// panel handles those) and for what-if examples (they own their output module).
+type Result = { continuousEffect: ContinuousEffectComparison | null; categoricalEffect: CategoricalEffectComparison | null };
+const empty: Result = { continuousEffect: null, categoricalEffect: null };
+
+/** Fit the displayed finite study and evaluate the DGP in a cancellable worker. */
 export function useContinuousEffect(
-  activeExample: ExampleModel | null,
-  graph: GraphModel,
-  spec: SimulationSpec,
-  simulation: SimulationResult,
-  activeOutputPair: ScatterPair,
-  outcomeModelSpec: OutcomeModelSpec
-): { continuousEffect: ContinuousEffectComparison | null; categoricalEffect: CategoricalEffectComparison | null } {
+  activeExample: ExampleModel | null, graph: GraphModel, spec: SimulationSpec, simulation: SimulationResult,
+  activeOutputPair: ScatterPair, outcomeModelSpec: OutcomeModelSpec, document: ModelDocument,
+  benchmarkSource: "current" | "benchmark", draws: number
+): Result {
   const suppress = activeExample?.outputModule?.startsWith("what-if-") || activeExample?.outputModule?.startsWith("literature-") || activeExample?.outputModule === "support-rhc";
-  const continuousEffect = useMemo(() => {
-    if (suppress) return null;
-    return analyzeContinuousEffect(graph, spec, simulation, activeOutputPair, { outcomeModelSpec });
-  }, [suppress, graph, spec, simulation, activeOutputPair, outcomeModelSpec]);
-  const categoricalEffect = useMemo(() => {
-    if (suppress) return null;
-    return analyzeCategoricalEffect(graph, spec, simulation, activeOutputPair, { outcomeModelSpec });
-  }, [suppress, graph, spec, simulation, activeOutputPair, outcomeModelSpec]);
-  return { continuousEffect, categoricalEffect };
+  const [completed, setCompleted] = useState<{ inputs: unknown[]; result: Result } | null>(null);
+  const inputs = [graph, spec, simulation, activeOutputPair, outcomeModelSpec, document, benchmarkSource, draws];
+  useEffect(() => {
+    if (suppress) return;
+    let worker: Worker | undefined;
+    const timer = setTimeout(() => {
+      worker = new Worker(new URL("../../../app/workers/effect.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (event: MessageEvent<Result>) => { setCompleted({ inputs, result: event.data }); worker?.terminate(); };
+      worker.onerror = () => { setCompleted({ inputs, result: empty }); worker?.terminate(); };
+      worker.postMessage({ graph, spec, sample: simulation, pair: activeOutputPair, model: outcomeModelSpec, document, benchmarkSource, draws });
+    }, 120);
+    return () => { clearTimeout(timer); worker?.terminate(); };
+  }, [suppress, graph, spec, simulation, activeOutputPair, outcomeModelSpec, document, benchmarkSource, draws]);
+  return !suppress && completed?.inputs.every((input, i) => input === inputs[i]) ? completed.result : empty;
 }

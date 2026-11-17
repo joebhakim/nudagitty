@@ -1,3 +1,4 @@
+import { explicitLegacySources } from "../simulation/rowSources";
 import { faithfulEmDocument, FAITHFUL_EM_EXAMPLE } from "./faithfulEm";
 import { DOUBLY_ROBUST_EXAMPLE, doublyRobustDocument } from "./doublyRobust";
 import type { ModelDocument } from "../model/types";
@@ -16,5 +17,5 @@ export function exampleModelDocument(id: string): ModelDocument | null {
   const fixture = (exampleDocuments as unknown as Record<string, ModelDocument>)[id];
   // Examples are current authoring documents, including their already fitted/derived values.
   // Opening an example is a copy operation, never a migration or a new estimation run.
-  return fixture ? structuredClone(fixture) : null;
+  return fixture ? explicitLegacySources(fixture) : null;
 }

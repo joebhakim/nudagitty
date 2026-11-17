@@ -129,6 +129,11 @@ export function useObservationDataset(input: ModelDocument, datasetId: string): 
   const selected = document.data.attachments.filter(a => a.datasetId === datasetId);
   if (!selected.length) throw new Error("This table has no attached variables.");
   const affected = new Set(selected.map(a => a.nodeId));
+  for (const source of Object.values(document.scenario.distributionSources ?? {})) {
+    const active = source.members.some(m => { const s = document.scenario.valueSources?.[m.nodeId]; return s?.kind === "distribution_source" && s.sourceId === source.id; });
+    if (active && source.members.some(m => affected.has(m.nodeId)) && !source.members.every(m => affected.has(m.nodeId)))
+      throw new Error(`This table covers only part of the active joint source. Select Data for all its members before replacing their fitting tables.`);
+  }
   document.data.attachments = [...selected, ...document.data.attachments.filter(a => a.datasetId !== datasetId)];
   invalidateFitsUsingObservations(document, affected);
   document.scenario.valueSources ??= {};

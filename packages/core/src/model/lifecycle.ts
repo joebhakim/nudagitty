@@ -1,3 +1,4 @@
+import { explicitLegacySources } from "../simulation/rowSources";
 import { migrateGraphDocumentV2 } from "../compatibility/migrateV2";
 import { migrateGraphDocumentV3ToV4, RESPONSE_LAW_MIGRATION_NOTICE } from "../compatibility/migrateV3";
 import { migrateGraphDocumentV4ToV5, STATISTICAL_MODEL_MIGRATION_NOTICE } from "../compatibility/migrateV4";
@@ -38,6 +39,7 @@ export function hydrateModelDocument(raw: unknown): HydratedModelDocument | null
       descriptor.data.rows = descriptor.data.rows.map(row => row.map(value => value === null ? Number.NaN : value));
     }
   }
+  document = explicitLegacySources(document);
   document.analysis = normalizeAnalysisIntent(document.analysis, document.graph);
   document.graph = stripLegacyAnalysisRoles(document.graph);
   repairImportedRowSources(document);

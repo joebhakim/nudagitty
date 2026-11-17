@@ -36,7 +36,7 @@ export function CategoricalEffectReadout(props: { mode?: "demo" | "normal"; iden
       {props.mode !== "demo" && <details className="output-box what-if-method-table-card nested-method-table" open>
         <summary>
           <strong>Effect by level</strong>
-          <span>crude vs adjusted vs simulated oracle · adjusting for {comparison.covariates.join(", ") || "nothing"}</span>
+          <span>crude vs adjusted vs DGP benchmark · adjusting for {comparison.covariates.join(", ") || "nothing"}</span>
         </summary>
         <table className="what-if-method-table">
           <thead>
@@ -45,7 +45,7 @@ export function CategoricalEffectReadout(props: { mode?: "demo" | "normal"; iden
               <th>n</th>
               <th>crude {yUnit}</th>
               <th>adjusted {yUnit}</th>
-              <th>simulated oracle {yUnit}</th>
+              <th>{comparison.benchmarkLabel ?? "DGP benchmark"} {yUnit}</th>
             </tr>
           </thead>
           <tbody>

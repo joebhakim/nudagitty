@@ -46,15 +46,17 @@ export function runResolvedSimulation(
   scenario: ScenarioSpec,
   previous?: SimulationResult,
   externalProvider?: RootValueProvider,
-  finiteInputRows = false
+  finiteInputRows = false,
+  sampleCount?: number
 ): SimulationResult {
   if (!resolution.ok) {
     return unavailableSimulationResult(scenario.seed, [
       "Simulation disabled because the DGP is unresolved.",
       ...resolution.diagnostics.map((item) => item.message)
-    ], previous);
+    ]);
   }
   const prepared = bindExecutionScenario(prepareDgp(resolution.dgp), scenario);
+  if (sampleCount !== undefined) prepared.sampleCount = sampleCount;
   return runPreparedSimulation(prepared, prepared.spec, previous, externalProvider, finiteInputRows);
 }
 
@@ -86,7 +88,7 @@ export function runGraphDocumentSimulation(
       ...scenarioProvider.diagnostics
     ]);
   }
-  const result = runResolvedSimulation(resolveDgp(executable).execution, executable.scenario, previous, scenarioProvider.provider, Boolean(rowPlan.rows));
+  const result = runResolvedSimulation(resolveDgp(executable).execution, executable.scenario, previous, scenarioProvider.provider, Boolean(rowPlan.rows), rows);
   result.diagnostics.push(...scenarioProvider.diagnostics);
   return result;
 }
@@ -103,12 +105,12 @@ function runPreparedSimulation(
   if (!prepared.valid) {
     return {
       seed: spec.seed,
-      values: previous?.values ?? {},
-      nodeStates: previous?.nodeStates ?? {},
+      values: {},
+      nodeStates: {},
       contributions: {},
       changedNodes: [],
       diagnostics,
-      conditioning: previous?.conditioning ?? emptyConditioningSummary()
+      conditioning: emptyConditioningSummary()
     };
   }
   const rng = createSeededRandomSource(spec.seed || 1);

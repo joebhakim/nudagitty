@@ -1,3 +1,4 @@
+import { normalizeEstimandQuery, type EstimandQuery } from "./estimand";
 import type { ModelVariableRef, OutcomeModelSpec } from "../fit/outcomeModel";
 import {
   compatibleOutcomeResponses,
@@ -36,6 +37,10 @@ export type AnalysisView =
   | { kind: "instrumental"; instrument: string };
 
 export interface AnalysisPlan extends AnalysisQuestion {
+  quantity?: EstimandQuery;
+  /** Explicitly choose a live finite synthetic study; absence preserves saved-example behavior. */
+  sampleSource?: "recorded" | "live";
+  studyRows?: number;
   /** Absent on saved documents means the explicitly labeled legacy analysis specification. */
   modelSource?: "canvas" | "legacy";
   ipwNormalization?: "hajek" | "horvitz_thompson";
@@ -128,6 +133,8 @@ export function renameAnalysisNode(intent: AnalysisIntent, oldId: string, newId:
       ...plan,
       treatments: plan.treatments.map(rename),
       outcome: rename(plan.outcome),
+      quantity: plan.quantity ? { ...plan.quantity, condition: plan.quantity.condition ? { ...plan.quantity.condition, nodeId: rename(plan.quantity.condition.nodeId) } : undefined,
+        policy: plan.quantity.policy ? { ...plan.quantity.policy, nodeId: rename(plan.quantity.policy.nodeId) } : undefined } : undefined,
       outcomeModelSpec: renameOutcomeModelNode(plan.outcomeModelSpec, oldId, newId),
       view: renameViewNode(plan.view, oldId, newId)
     }))
@@ -322,6 +329,9 @@ function normalizePlan(raw: unknown, graph: GraphModel): AnalysisPlan | null {
   const covariates = viewCovariates(view);
   return {
     ...question,
+    quantity: normalizeEstimandQuery(input.quantity),
+    sampleSource: input.sampleSource === "live" ? "live" : input.sampleSource === "recorded" ? "recorded" : undefined,
+    studyRows: Number.isInteger(input.studyRows) && input.studyRows! > 0 ? input.studyRows : undefined,
     modelSource: input.modelSource === "canvas" ? "canvas" : "legacy",
     ipwNormalization: input.ipwNormalization === "horvitz_thompson" ? "horvitz_thompson" : "hajek",
     outcomeModelSpec: reconcileAnalysisOutcomeModel(input.outcomeModelSpec ?? legacyEstimator, graph, question, covariates),

@@ -74,12 +74,18 @@ export function nodeDistributionViews(
     }
     const replay = scenarioSource?.kind === "preserve_rows" || scenarioSource?.kind === "resample_rows" ||
       !scenarioSource && document.dgp.nodeSources[node.id]?.kind === "empirical";
-    if (replay || scenarioSource?.kind === "unassigned") continue;
+    const effectiveOverride = context === "scenario" && Object.hasOwn(document.scenario.overrides, node.id);
+    const retainedEquation = context === "reference" && document.dgp.nodeSources[node.id]?.kind === "equation" && scenarioSource?.kind !== "unassigned";
+    if ((replay || scenarioSource?.kind === "unassigned") && !effectiveOverride && !retainedEquation) continue;
     if (!prepared?.valid) {
       view.modelUnavailable = "Model unavailable: resolve its parameters and sources.";
       continue;
     }
     const plan = prepared.nodeById.get(node.id);
+    const unsetEquation = document.dgp.parameters.some(p => p.authority.kind === "unset" && (p.ref.kind === "edge_coefficient"
+      ? document.graph.edges.some(e => e.id === (p.ref as { edgeId: string }).edgeId && e.target === node.id && document.dgp.edgeRealizations[e.id]?.kind === "equation")
+      : p.ref.nodeId === node.id));
+    if (context === "reference" && unsetEquation) { view.modelUnavailable = "Supply the equation's missing parameters to see its density."; continue; }
     if (context === "reference" && plan?.source === "equation" && !factor && !plan.copulaMember) {
       const parentIds = [...new Set([
         ...plan.activeIncoming.map(e => e.edge.source),

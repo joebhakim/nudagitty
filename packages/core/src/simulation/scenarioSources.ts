@@ -41,7 +41,7 @@ export function createScenarioValueProvider(
   const model = document.dgp.statisticalModel;
   const sources = effectiveValueSources(document);
   const joint = createDistributionSourceProvider(document);
-  if (Object.keys(sources).length === 0) return { ...joint, activeNodeIds: [] };
+  if (Object.values(sources).every(s => s.kind === "equation" || s.kind === "resample_rows" && s.legacySampling)) return { ...joint, activeNodeIds: [] };
   const diagnostics: string[] = [...joint.diagnostics];
   const factors = model?.factors ?? {};
   const bindings = document.scenario.runBindings ?? [];
@@ -168,6 +168,7 @@ export function createScenarioValueProvider(
       return rows?.length ? rows[sampleIndex] ?? Number.NaN : Number.NaN;
     }
     if (source.kind === "resample_rows") {
+      if (source.legacySampling) return undefined;
       const block = resampled.get(source.blockId);
       const rows = block?.members.get(nodeId);
       if (!block || !rows?.length) return undefined;
@@ -181,7 +182,7 @@ export function createScenarioValueProvider(
     }
     if (source.kind === "distribution_source") return joint.provider?.({ nodeId, sampleIndex, values, variable: document.graph.nodes.find(n => n.id === nodeId)!.variable });
     const factor = factors[source.factorId];
-    if (!factor || factor.nodeId !== nodeId) return undefined;
+    if (!factor || factor.nodeId !== nodeId) return Number.NaN;
     if (factor.conditionalOn.some(parent => !Number.isFinite(values[parent]))) return Number.NaN;
     const parameters = structuredClone(defaults);
     if (source.kind === "fitted_model") {
@@ -199,7 +200,7 @@ export function createScenarioValueProvider(
         diagnostics.push(`Factor ${factor.id} could not generate ${nodeId}: ${error instanceof Error ? error.message : String(error)}`);
         missing.add(key);
       }
-      return undefined;
+      return Number.NaN;
     }
   };
   return { provider, diagnostics, activeNodeIds, blocked: joint.blocked || missing.size > 0 };

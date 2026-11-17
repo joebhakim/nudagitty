@@ -15,3 +15,8 @@
 .canvas-distribution-controls label { display: flex; align-items: center; gap: 4px; padding: 3px 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
 .canvas-distribution-controls select { width: auto; max-width: 125px; font-size: 10px; padding: 2px; min-height: 24px; border: 0; }
 @media (pointer: coarse) { .canvas-distribution-controls select { min-height: 36px; } }
+
+.node-distribution-graphic .distribution-model { stroke: var(--model-working, #bf7b20); }
+.node-distribution-graphic .distribution-model-bin { fill: var(--model-working, #bf7b20); stroke: none; opacity: .65; }
+.node-distribution-graphic .distribution-model-mass circle { fill: var(--model-working, #bf7b20); }
+.node-distribution-graphic .distribution-key.model { fill: var(--model-working, #bf7b20); }

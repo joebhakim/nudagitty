@@ -355,16 +355,16 @@ export function emptyEmpiricalDistribution(): SimulatedEmpiricalDistribution {
 }
 
 export function empiricalDistribution(samples: number[], weights: number[] = []): SimulatedEmpiricalDistribution {
-  const finite = samples.filter((value) => Number.isFinite(value));
-  if (finite.length === 0) return emptyEmpiricalDistribution();
-  const finiteWeights = finite.map((_, index) => weights[index] ?? 1);
+  const entries = samples.flatMap((value, i) => Number.isFinite(value) ? [{ value, weight: weights[i] ?? 1 }] : []);
+  const finite = entries.map(e => e.value), finiteWeights = entries.map(e => e.weight);
+  if (finite.length === 0) return { ...emptyEmpiricalDistribution(), samples, weights: samples.map((_, i) => weights[i] ?? 1) };
   const weightSum = finiteWeights.reduce((sum, weight) => sum + weight, 0);
   const normalized = weightSum > 0 ? finiteWeights.map((weight) => weight / weightSum) : finite.map(() => 1 / finite.length);
   const mean = finite.reduce((sum, value, index) => sum + value * (normalized[index] ?? 0), 0);
   const variance = finite.reduce((sum, value, index) => sum + (normalized[index] ?? 0) * (value - mean) * (value - mean), 0);
   return {
-    samples: finite,
-    weights: finiteWeights,
+    samples,
+    weights: samples.map((_, i) => weights[i] ?? 1),
     mean,
     variance,
     min: Math.min(...finite),

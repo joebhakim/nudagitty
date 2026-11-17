@@ -16,3 +16,6 @@ export * from "./modelComparison";
 
 export * from "./rowSources";
 export * from "./recordSample";
+
+export * from "./estimands";
+export * from "../model/estimand";

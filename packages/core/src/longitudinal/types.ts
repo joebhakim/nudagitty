@@ -132,6 +132,7 @@ export interface StrategySupportSummary {
 }
 
 export interface GMethodsComparison {
+  benchmarkCalculation?: import("../simulation/estimands").EstimandResult;
   modelSource?: "canvas" | "legacy";
   modelInputs?: { outcome?: ModelSpecification; propensity?: ModelSpecification };
   benchmarkKind?: "conditional_mean";

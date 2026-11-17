@@ -1,3 +1,4 @@
+import { randomPoisson } from "d3-random";
 import { evaluateExpression } from "./expression";
 import type { EvaluationContext } from "./expression";
 import { logGamma, logSumExp } from "./math";
@@ -173,12 +174,7 @@ export function sampleDistribution(distribution: DistributionSpec, context: Eval
     case "bernoulli": return random.uniform() < evaluateExpression(distribution.probability, context) ? 1 : 0;
     case "poisson": {
       const rate = evaluateExpression(distribution.rate, context);
-      if (rate > 30) return Math.max(0, Math.round(rate + Math.sqrt(rate) * random.normal()));
-      const threshold = Math.exp(-rate);
-      let product = 1;
-      let count = 0;
-      do { count += 1; product *= random.uniform(); } while (product > threshold);
-      return count - 1;
+      return randomPoisson.source(() => random.uniform())(rate)();
     }
     case "categorical": {
       const probabilities = distribution.probabilities.map((entry) => Math.max(0, evaluateExpression(entry, context)));

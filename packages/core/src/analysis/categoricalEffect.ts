@@ -34,6 +34,7 @@ export interface CategoricalLevelEstimate {
 }
 
 export interface CategoricalEffectComparison {
+  benchmarkLabel?: string;
   xId: string;
   yId: string;
   reference: number;
@@ -74,7 +75,7 @@ export function analyzeCategoricalEffect(
   spec: SimulationSpec,
   baseResult: SimulationResult,
   pair: { x: string; y: string },
-  options: { outcomeModelSpec?: OutcomeModelSpec } = {}
+  options: { outcomeModelSpec?: OutcomeModelSpec; oracleAt?: (level: number) => number } = {}
 ): CategoricalEffectComparison | null {
   const xNode = graph.nodes.find((node) => node.id === pair.x);
   const yNode = graph.nodes.find((node) => node.id === pair.y);
@@ -123,8 +124,8 @@ export function analyzeCategoricalEffect(
     const adjusted = fit.ok
       ? weightedMean(rows.map((row) => fit.model.predict(row, new Map([[pair.x, k]]))), ws, { missingWeight: 1, missingValue: NaN, denominatorFloor: 1e-9 })
       : Number.NaN;
-    const oracleResult = runSimulation(graph, { ...spec, overrides: { ...spec.overrides, [pair.x]: k }, selections: {} });
-    const oracle = oracleResult.nodeStates[pair.y]?.empirical.mean ?? NaN;
+    const oracleResult = options.oracleAt ? null : runSimulation(graph, { ...spec, overrides: { ...spec.overrides, [pair.x]: k }, selections: {} });
+    const oracle = options.oracleAt ? options.oracleAt(k) : oracleResult?.nodeStates[pair.y]?.empirical.mean ?? NaN;
     levels.push({
       level: k,
       label: xVar.categories[k] ?? `level ${k}`,

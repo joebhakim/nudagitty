@@ -17,7 +17,8 @@ export function useUnifiedAdjustment(
   simulationDerived: SimulationDerived,
   activeOutputPair: ScatterPair,
   observedCohort?: LongitudinalCohort,
-  modelDocument?: ModelDocument
+  modelDocument?: ModelDocument,
+  benchmark?: import("@nudagitty/core").EstimandResult | null
 ) {
   const computeUnifiedAdjustment = useCallback((pair: ScatterPair) => {
     if (activeExample?.outputModule?.startsWith("what-if-") || activeExample?.outputModule?.startsWith("literature-") || activeExample?.outputModule === "support-rhc") return null;
@@ -44,5 +45,16 @@ export function useUnifiedAdjustment(
     return { comparison, outcomeScale: spec.outcomeScale, outcomeUnit: outcomeNode?.variable.unit ?? "", points: observed.points, treatmentId: spec.treatments[0] ?? pair.x };
   }, [activeExample, analysisIntent, authoringGraph, computationDocument, simulationDerived, observedCohort, modelDocument]);
   const unifiedAdjustment = useMemo(() => computeUnifiedAdjustment(activeOutputPair), [computeUnifiedAdjustment, activeOutputPair]);
-  return { unifiedAdjustment };
+  const withBenchmark = useMemo(() => {
+    if (!unifiedAdjustment || benchmark === undefined) return unifiedAdjustment;
+    const result = benchmark ?? { value: null, method: "Unavailable" as const, population: "", description: "", issue: "Updating DGP calculation…" };
+    const comparison = { ...unifiedAdjustment.comparison, benchmarkCalculation: result, estimates: unifiedAdjustment.comparison.estimates.map(estimate => estimate.id !== "g_formula" ? estimate : {
+      ...estimate, label: "DGP benchmark", estimate: result.value,
+      diagnostics: [result.issue ?? result.description, result.population, `${result.method}${result.n ? ` · ${result.n}` : ""}`],
+      arms: estimate.arms.map((arm, i) => ({ ...arm, mean: result.arms ? i === 0 ? result.arms.treated : result.arms.control : null,
+        points: null, effectiveSampleSize: null })) as typeof estimate.arms
+    }) };
+    return { ...unifiedAdjustment, comparison };
+  }, [unifiedAdjustment, benchmark]);
+  return { unifiedAdjustment: withBenchmark };
 }

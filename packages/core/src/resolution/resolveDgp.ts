@@ -663,6 +663,7 @@ function parameterRequiredForExecution(document: ModelDocument, ref: ParameterRe
     ? document.graph.edges.find((edge) => edge.id === ref.edgeId)?.target
     : ref.nodeId;
   if (!nodeId) return false;
+  if (document.dgp.nodeSources[nodeId]?.kind === "copula") return false;
   const source = document.scenario.valueSources?.[nodeId];
   // Scenario providers own generation instead of the equation. An unfinished equation must not
   // prevent recorded rows (or an explicitly selected probability law) from supplying the node.

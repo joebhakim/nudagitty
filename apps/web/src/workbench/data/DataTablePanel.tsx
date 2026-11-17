@@ -13,7 +13,7 @@ function cellText(column: DataColumn, index: number): string {
 }
 
 export function DataTablePanel(props: { graph: GraphModel; simulation: SimulationResult; title?: string; orphanColumns?: string[];
-  document?: ModelDocument; onCommit?: (document: ModelDocument, datasetId: string) => void;
+  pending?: boolean; document?: ModelDocument; onCommit?: (document: ModelDocument, datasetId: string) => void;
   observed?: { document: ModelDocument; datasetId: string; column: string }
 }) {
   const [error, setError] = useState("");
@@ -35,6 +35,7 @@ export function DataTablePanel(props: { graph: GraphModel; simulation: Simulatio
     }) };
   }, [props.observed, props.graph, props.simulation]);
   useEffect(() => { selectedColumn.current?.scrollIntoView({ block: "nearest", inline: "center" }); }, [props.observed?.column]);
+  if (props.pending && !props.observed) return <p className="data-table-empty">Updating current sample…</p>;
   if (!df) return <p className="data-table-empty">This dataset is unavailable. Reattach its data to inspect the original rows.</p>;
   const previewRows = Math.min(df.nRows, 200);
   const orphans = props.orphanColumns ?? [];

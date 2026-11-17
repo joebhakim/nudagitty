@@ -1,3 +1,4 @@
+import { runGraphDocumentSimulation } from "./core";
 import { describeDatasetAsset, documentDatasetAssets } from "../data/assets";
 import { captureDgp, referenceDgpSignature } from "../model/modelFacets";
 import type { ModelDocument } from "../model/types";
@@ -11,6 +12,11 @@ export function recordCurrentSample(input: ModelDocument, sample: SimulationResu
   const nodes = input.graph.nodes.filter(n => !n.roles.latent && sample.nodeStates[n.id]?.empirical.samples.length);
   const columns = nodes.map(n => n.id);
   if (!columns.length) throw new Error("There are no sampled observations to record.");
+  const current = runGraphDocumentSimulation(input);
+  if (current.seed !== sample.seed || columns.some(id => {
+    const now = current.nodeStates[id]?.empirical.samples, shown = sample.nodeStates[id]!.empirical.samples;
+    return !now || now.length !== shown.length || now.some((value, i) => !Object.is(value, shown[i]));
+  })) throw new Error("The displayed sample is still updating. Wait for the current sources before keeping it.");
   const first = sample.nodeStates[columns[0]!]!.empirical;
   if (sample.conditioning.empiricalMethod === "importance") throw new Error("This is a weighted integration sample. Choose rejection sampling before recording observations.");
   const rows = first.samples.map((_, i) => columns.map(id => sample.nodeStates[id]!.empirical.samples[i] ?? NaN));

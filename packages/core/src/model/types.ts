@@ -361,7 +361,7 @@ export type ScenarioValueSource =
   | { kind: "statistical_model"; factorId: string }
   | { kind: "fitted_model"; factorId: string }
   | { kind: "preserve_rows"; attachmentId: string }
-  | { kind: "resample_rows"; blockId: string };
+  | { kind: "resample_rows"; blockId: string; legacySampling?: true };
 
 export type ParameterRealizationPolicy = "point" | "posterior_draw_per_dataset" | "posterior_draw_per_row";
 

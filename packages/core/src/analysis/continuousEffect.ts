@@ -81,6 +81,7 @@ export interface ContinuousEffectComparison {
 }
 
 export interface ContinuousEffectOptions {
+  oracleAt?: (dose: number) => number;
   gridSize?: number;
   outcomeModelSpec?: OutcomeModelSpec;
 }
@@ -238,6 +239,7 @@ export function analyzeContinuousEffect(
 
   // --- oracle: re-simulate forcing X = dose (pure interventional) ---
   const oracleCurve = grid.map((dose) => {
+    if (options.oracleAt) return options.oracleAt(dose);
     const result = runSimulation(graph, { ...spec, overrides: { ...spec.overrides, [pair.x]: dose }, selections: {} });
     return result.nodeStates[pair.y]?.empirical.mean ?? NaN;
   });

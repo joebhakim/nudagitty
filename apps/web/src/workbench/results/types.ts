@@ -6,6 +6,7 @@ import type { BasicOutputPunchlineMetric } from "./modules";
 import type { OutputMode } from "./OutputDocument";
 
 export interface OutputContext {
+  benchmark?: import("@nudagitty/core").EstimandResult | null;
   analysis: AnalysisReport;
   document: LegacyGraphDocument;
   simulation: SimulationResult;

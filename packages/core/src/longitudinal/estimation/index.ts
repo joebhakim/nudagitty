@@ -48,7 +48,17 @@ export function compareLongitudinalGMethods(document: LegacyGraphDocument, confi
     if (["ipw", "matching", "aipw", "g_estimation"].includes(estimate.id) && config.models!.propensity.ok)
       estimate.diagnostics.push(config.models!.propensity.description);
   }
+  const oracle = estimates.find(e => e.id === "g_formula")!;
+  const benchmarkCalculation = {
+    value: oracle.estimate, method: oracle.estimate === null ? "Unavailable" as const : benchmark ? "Analytic" as const : "Monte Carlo" as const,
+    population: benchmark ? "Recorded baseline inputs · supplied generator" : "Specified longitudinal DGP · strategy population",
+    description: benchmark ? "Average conditional means" : "Forward simulation under the specified treatment strategies",
+    n: benchmark ? cohort.sampleSize : strategyEvaluations[0].result.conditioning.acceptedSamples,
+    ...(oracle.estimate === null ? { issue: oracle.diagnostics.join(" ") } : {}),
+    ...(oracle.arms[0].mean !== null && oracle.arms[1].mean !== null ? { arms: { treated: oracle.arms[0].mean, control: oracle.arms[1].mean } } : {})
+  };
   return {
+    benchmarkCalculation,
     modelSource: config.models?.source,
     modelInputs: { outcome: config.models!.outcome.specification, propensity: config.models!.propensity.specification },
     ...(config.benchmarkModels ? { benchmarkKind: "conditional_mean" as const } : {}),

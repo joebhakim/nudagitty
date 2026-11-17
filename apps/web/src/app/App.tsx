@@ -1,3 +1,5 @@
+import { useEstimandResult } from "./workers/useEstimandResult";
+import { defaultEstimandQuery } from "@nudagitty/core";
 import { nodeValueChoice, setNodeValueChoice } from "@nudagitty/core";
 import { NodeSourceToggle } from "../workbench/modeling/NodeSourceToggle";
 import { AnalysisModelsControls } from "../workbench/modeling/AnalysisModelsControls";
@@ -381,25 +383,36 @@ export function App() {
   const setOutcomeModelSpec = useCallback((model: OutcomeModelSpec) => {
     updateFocusedPlan({ ...focusedPlan, outcomeModelSpec: model });
   }, [focusedPlan, updateFocusedPlan]);
-  const observedSample = useMemo(() => observedAnalysisSample(computationalModel, [estimatorPair.x, estimatorPair.y]),
-    [computationalModel, estimatorPair.x, estimatorPair.y]);
-  const analysisSample = observedSample ?? simulation;
+  const useLiveStudy = focusedPlan.sampleSource === "live" || focusedPlan.sampleSource === undefined && !hasRecordedData;
+  const observedSample = useMemo(() => useLiveStudy ? null : observedAnalysisSample(computationalModel, [estimatorPair.x, estimatorPair.y]) ?? {
+    ...simulation, values: {}, nodeStates: {}, contributions: {}, changedNodes: [], diagnostics: ["Choose paired recorded columns, or explicitly select a live synthetic study."],
+    conditioning: { ...simulation.conditioning, totalSamples: 0, acceptedSamples: 0, effectiveSampleSize: 0 }
+  }, [computationalModel, estimatorPair.x, estimatorPair.y, useLiveStudy, simulation]);
+  const liveStudy = useMemo(() => useLiveStudy && focusedPlan.studyRows
+    ? runGraphDocumentSimulation({ ...computationalModel, scenario: { ...computationalModel.scenario, generatedRows: focusedPlan.studyRows } }) : simulation,
+  [computationalModel, useLiveStudy, focusedPlan.studyRows, simulation]);
+  const analysisSample = observedSample ?? liveStudy;
   const unselectedObservations = useMemo(() => observedSample && Object.keys(computationalModel.scenario.selections).length
     ? observedAnalysisSample({ ...computationalModel, scenario: { ...computationalModel.scenario, selections: {} } }, [estimatorPair.x, estimatorPair.y]) ?? undefined
     : observedSample ?? undefined,
   [computationalModel, estimatorPair.x, estimatorPair.y, observedSample]);
-  const observedCohort = useMemo(() => observedSample ? cohortFromSimulationResult(observedSample) : undefined, [observedSample]);
+  const observedCohort = useMemo(() => cohortFromSimulationResult(analysisSample), [analysisSample]);
   const analysisDerived = useMemo(() => buildSimulationDerivedCache(analysisSample), [analysisSample]);
+  const benchmarkQuery = useMemo(() => ({ ...defaultEstimandQuery, kind: "ate" as const,
+    source: useLiveStudy ? "current" as const : "benchmark" as const,
+    integrationDraws: focusedPlan.quantity?.integrationDraws ?? 10000 }), [useLiveStudy, focusedPlan.quantity?.integrationDraws]);
+  const benchmarkResult = useEstimandResult(computationalModel, estimatorPair.x, estimatorPair.y, benchmarkQuery);
   const outputContext = useMemo<OutputContext>(() => ({
     analysis: focusedAnalysis,
     document: computationDocument,
     simulation: analysisSample,
+    benchmark: benchmarkResult,
     sampleSource: observedSample ? "observed" : "simulated",
     unselectedObservations,
     outcomeModelSpec,
     analysisModelSource: focusedPlan.modelSource,
     propensityPseudocount: focusedPlan.propensityPseudocount
-  }), [focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec, focusedPlan.propensityPseudocount, focusedPlan.modelSource]);
+  }), [benchmarkResult, focusedAnalysis, computationDocument, analysisSample, observedSample, unselectedObservations, outcomeModelSpec, focusedPlan.propensityPseudocount, focusedPlan.modelSource]);
   const [distributionContext, setDistributionContext] = useState<DistributionModelContext>("reference");
   const distributions = useMemo(() => {
     const views = nodeDistributionViews(computationalModel, simulationPending ? undefined : simulation, distributionContext);
@@ -469,9 +482,10 @@ export function App() {
     analysisDerived,
     activeOutputPair,
     observedCohort,
-    computationalModel
+    computationalModel,
+    benchmarkResult
   );
-  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, computationDocument.graph, computationDocument.simulation, analysisSample, activeOutputPair, outcomeModelSpec);
+  const { continuousEffect, categoricalEffect } = useContinuousEffect(activeExample, computationDocument.graph, computationDocument.simulation, analysisSample, activeOutputPair, outcomeModelSpec, computationalModel, useLiveStudy ? "current" : "benchmark", focusedPlan.quantity?.integrationDraws ?? 10000);
   const {
     copulaCouplings,
     createOrSelectCoupling,
@@ -940,7 +954,7 @@ export function App() {
                   pending={resultPendingActive(resultsPending)}
                 >
                   {!observedSurvival && showAnalysisControls && (
-                    <AnalysisQuestionEditor
+                    <AnalysisQuestionEditor modelDocument={computationalModel}
                       graph={document.graph}
                       analysis={authoringDocument.analysis}
                       plan={focusedPlan}
@@ -996,7 +1010,7 @@ export function App() {
                 ? <WhatIfStrategySurvivalCurve summary={observedSurvival.summary} survivalTime={observedSurvival.survivalTime} denominatorsOpen={false} methodId="naive" methodLabel="Observed (crude)" />
                 : <>
                   {!showAdjustedOutputColumn && showAnalysisControls && (
-                    <AnalysisQuestionEditor
+                    <AnalysisQuestionEditor modelDocument={computationalModel}
                       graph={document.graph}
                       analysis={authoringDocument.analysis}
                       plan={focusedPlan}
@@ -1034,7 +1048,7 @@ export function App() {
 
   const canvasCausalResults = authoringDocument.referenceDgp && unifiedAdjustment;
   const renderCanvasCausalResults = () => unifiedAdjustment && <>
-    <AnalysisQuestionEditor graph={document.graph} analysis={authoringDocument.analysis} plan={focusedPlan} pair={activeOutputPair} simulation={analysisSample} onPair={setScatterPair} onPlanChange={updateFocusedPlan} />
+    <AnalysisQuestionEditor modelDocument={computationalModel} graph={document.graph} analysis={authoringDocument.analysis} plan={focusedPlan} pair={activeOutputPair} simulation={analysisSample} onPair={setScatterPair} onPlanChange={updateFocusedPlan} />
     {renderAnalysisModels()}
     <UnifiedAdjustmentReadout {...unifiedAdjustment} identified={focusedAnalysis.totalEffect.valid} document={document}
       outcomeModelSpec={focusedPlan.modelSource === "canvas" ? undefined : outcomeModelSpec}
@@ -1268,7 +1282,7 @@ export function App() {
               <option value="">Current sample · not recorded</option>
               {Object.values(authoringDocument.data.datasets).map(dataset => <option key={dataset.id} value={dataset.id}>Recorded · {dataset.name}</option>)}
             </select></label>
-            <DataTablePanel graph={document.graph} simulation={simulation} document={authoringDocument}
+            <DataTablePanel graph={document.graph} simulation={simulation} document={authoringDocument} pending={simulationPending}
               onCommit={(next, datasetId) => { commitAuthoring(next); setDataSource({ datasetId, column: "" }); }}
               title={dataSource ? authoringDocument.data.datasets[dataSource.datasetId]?.name : activeExample?.title ?? document.title}
               observed={dataSource ? { document: authoringDocument, ...dataSource } : undefined}

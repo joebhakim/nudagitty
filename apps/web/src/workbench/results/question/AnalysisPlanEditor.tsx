@@ -1,3 +1,5 @@
+import { StudyInput } from "./StudyInput";
+import { EstimandPanel } from "./EstimandPanel";
 import { candidateInstruments, classifyConditioned, normalizeVariableModel, reconcileAnalysisOutcomeModel } from "@nudagitty/core";
 import type { AnalysisCovariateSpec, AnalysisIntent, AnalysisPlan, GraphModel } from "@nudagitty/core";
 import { shortNodeLabel } from "../comparison/relationSummary";
@@ -9,6 +11,7 @@ import type { ScatterPair } from "./pairs";
 import { badControlWarning } from "../estimand";
 
 export function AnalysisQuestionEditor(props: {
+  modelDocument?: import("@nudagitty/core").ModelDocument;
   graph: GraphModel;
   analysis: AnalysisIntent;
   plan: AnalysisPlan;
@@ -38,7 +41,9 @@ export function AnalysisQuestionEditor(props: {
         <span>by</span>
         <PairVariableSelect axis="x" nodes={exposures} value={props.pair.x} onChange={(x) => props.onPair({ ...props.pair, x })} />
       </div>
+      {props.modelDocument && <StudyInput document={props.modelDocument} plan={props.plan} onChange={props.onPlanChange} />}
       <AnalysisPlanEditor graph={props.graph} plan={props.plan} simulation={props.simulation} onChange={props.onPlanChange} />
+      {props.modelDocument && <EstimandPanel document={props.modelDocument} plan={props.plan} onChange={props.onPlanChange} />}
     </section>
   );
 }
