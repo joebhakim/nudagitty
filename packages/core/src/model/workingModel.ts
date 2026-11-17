@@ -22,9 +22,12 @@ export interface NodeValueChoice {
   dataIssue: string | null;
   dgpIssue: string | null;
   members: string[];
+  memberLabels: string[];
 }
 
 function jointSource(document: ModelDocument, nodeId: string) {
+  const active = document.scenario.valueSources?.[nodeId];
+  if (active?.kind === "distribution_source") return document.scenario.distributionSources?.[active.sourceId];
   return Object.values(document.scenario.distributionSources ?? {}).find(s => s.members.some(m => m.nodeId === nodeId));
 }
 
@@ -34,11 +37,13 @@ export function nodeValueChoice(document: ModelDocument, nodeId: string): NodeVa
   const members = joint?.members.map(m => m.nodeId) ?? copula?.nodes ?? [nodeId];
   const source = document.scenario.valueSources?.[nodeId];
   const attachment = document.data.attachments.find(a => a.nodeId === nodeId);
-  const dataIssue = members.some(id => {
+  const missingData = members.filter(id => {
     const a = document.data.attachments.find(a => a.nodeId === id);
     const d = a && datasetFor(document, a.datasetId);
     return !a || !d || !d.columns.includes(a.column) || !d.rows.length;
-  }) ? "No available observations attached." : null;
+  });
+  const label = (id: string) => document.graph.nodes.find(node => node.id === id)?.label || id;
+  const dataIssue = missingData.length ? `No available observations for ${missingData.map(label).join(", ")}.` : null;
   const factor = Object.values(document.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === nodeId);
   const point = modelParameterPoint(document);
   const parameters = factor ? distributionExpressions(factor.distribution).flatMap(e => [...expressionParameterIds(e)]) : [];
@@ -53,12 +58,13 @@ export function nodeValueChoice(document: ModelDocument, nodeId: string): NodeVa
     : source?.kind === "preserve_rows" || source?.kind === "resample_rows" ? "data"
       : source ? "dgp" : document.dgp.nodeSources[nodeId]?.kind === "empirical" ? "data"
         : legacyEquation ? "dgp" : attachment ? "data" : null;
-  return { active, dataIssue, dgpIssue, members };
+  return { active, dataIssue, dgpIssue, members, memberLabels: members.map(label) };
 }
 
 /** A source switch changes neither likelihood observations nor parameter ownership. */
 export function setNodeValueChoice(input: ModelDocument, nodeId: string, choice: "data" | "dgp"): ModelDocument {
   const state = nodeValueChoice(input, nodeId);
+  if (state.members.every(id => nodeValueChoice(input, id).active === choice)) return input;
   const issue = choice === "data" ? state.dataIssue : state.dgpIssue;
   if (issue) throw new Error(issue);
   const document = structuredClone(input);

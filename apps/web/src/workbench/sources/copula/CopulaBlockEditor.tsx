@@ -1,7 +1,8 @@
-import type { CopulaBlock, LegacyGraphDocument } from "@nudagitty/core";
-import { copulaCovariateNodes, normalizeNodeMechanism, simpleEdge } from "@nudagitty/core";
+import type { CopulaBlock, LegacyGraphDocument, ModelDocument } from "@nudagitty/core";
+import { copulaCovariateNodes, nodeValueChoice, normalizeNodeMechanism, simpleEdge } from "@nudagitty/core";
 import { useState } from "react";
 import { CopulaAuthor, type CopulaVariable, type VineSpec } from "./CopulaAuthor";
+import { NodeSourceToggle } from "../../modeling/NodeSourceToggle";
 
 // In-app mount of CopulaAuthor: authors the joint dependence of the root covariates (confounders)
 // and commits it as a copula block, so the simulation — and the effect stack / overlap card — react.
@@ -21,11 +22,12 @@ function vineToBlock(spec: VineSpec, nodeIds: string[]): CopulaBlock {
   return { id: "cov", nodes: nodeIds, order: spec.order, depth: spec.depth, edges: spec.trees };
 }
 
-export function CopulaBlockEditor(props: { document: LegacyGraphDocument; onCommit: (block: CopulaBlock) => void }) {
+export function CopulaBlockEditor(props: { document: LegacyGraphDocument; intent: ModelDocument; onCommit: (block: CopulaBlock) => void;
+  onValueSource: (nodeId: string, choice: "data" | "dgp") => void }) {
   const vars = rootCovariates(props.document);
   const [spec, setSpec] = useState<VineSpec>(() => blockToVine(props.document.simulation.copulaBlocks?.[0], vars) ?? defaultVine(Math.max(2, vars.length)));
   if (vars.length < 2) {
-    return <p className="ca-note">Mark at least two independent root covariates (confounders) to author their joint dependence here — coupling them changes overlap and the observed estimates while the do()-truth stays fixed.</p>;
+    return <p className="ca-note">Mark at least two root covariates to specify their joint DGP.</p>;
   }
   const onSpec = (next: VineSpec) => {
     setSpec(next);
@@ -33,7 +35,9 @@ export function CopulaBlockEditor(props: { document: LegacyGraphDocument; onComm
   };
   return (
     <div>
-      <p className="ca-note">Author the confounder joint. Coupling the covariates (drag the τ sliders) changes overlap and the crude/observed estimates downstream while adjustment still recovers the truth. Marginals come from the nodes.</p>
+      {props.intent.dgp.copulaBlocks[0]?.nodes[0] && <NodeSourceToggle state={nodeValueChoice(props.intent, props.intent.dgp.copulaBlocks[0].nodes[0])}
+        label="Joint DGP" showLabels inline onChange={choice => props.onValueSource(props.intent.dgp.copulaBlocks[0]!.nodes[0]!, choice)} />}
+      <p className="ca-note">Specify dependence for the joint DGP. Marginal distributions come from the nodes. These settings are retained when Data supplies the values.</p>
       <CopulaAuthor variables={vars} spec={spec} onSpec={onSpec} marginalsReadOnly />
     </div>
   );

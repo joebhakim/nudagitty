@@ -6,7 +6,10 @@ import { runInference } from "../probabilistic/inference";
 import { nodeDistributionViews } from "../simulation/nodeDistributions";
 import { createScenarioValueProvider } from "../simulation/scenarioSources";
 import { invalidateFitsUsingObservations } from "./commands";
-import { modelParameterPoint, setNodeValueChoice } from "./workingModel";
+import { modelParameterPoint, nodeValueChoice, setNodeValueChoice } from "./workingModel";
+import { activateDistributionSource, distributionData } from "./sources/distribution";
+import { fitDistribution } from "../fit/distributions";
+import { runGraphDocumentSimulation } from "../simulation/index";
 
 it("fits recorded values independently of forward source, and retains parameters when the data is replaced", () => {
   const document = documentFromDataFrameV3(parseCsvToDataFrame("A\n1\n2\n4\n5"));
@@ -27,6 +30,7 @@ it("fits recorded values independently of forward source, and retains parameters
 
 it("replays missing values in place rather than independently compressing paired columns", () => {
   const document = documentFromDataFrameV3(parseCsvToDataFrame("A,B\n1,10\n,20\n3,30"));
+  document.scenario.valueSources = { A: { kind: "unassigned" } };
   // B is still an untouched imported column; both must use the same recorded row.
   const replay = setNodeValueChoice(document, "A", "data");
   const { provider } = createScenarioValueProvider(replay);
@@ -34,4 +38,42 @@ it("replays missing values in place rather than independently compressing paired
   expect(Number.isFinite(get("A", 1))).toBe(false);
   expect(get("B", 1)).toBe(20);
   expect(get("A", 2)).toBe(3);
+});
+
+it("reselecting Data preserves explicit resampling and legacy replay settings", () => {
+  const document = documentFromDataFrameV3(parseCsvToDataFrame("A,B\n1,10\n2,20\n3,30"));
+  expect(setNodeValueChoice(document, "A", "data")).toBe(document);
+  const blockId = Object.keys(document.dgp.empiricalBlocks)[0]!;
+  document.scenario.valueSources = { A: { kind: "resample_rows", blockId } };
+  expect(setNodeValueChoice(document, "A", "data")).toBe(document);
+});
+
+it("switches saved joint sources together without discarding their fit, including after reload", () => {
+  const imported = documentFromDataFrameV3(parseCsvToDataFrame("A,B\n1,10\n2,12\n3,9\n4,15\n5,13"));
+  imported.graph.nodes.find(node => node.id === "A")!.label = "First reading";
+  const datasetId = imported.data.attachments[0]!.datasetId;
+  const data = distributionData(imported, datasetId, ["A", "B"]);
+  const source = { id: "joint", label: "Readings", datasetId, datasetFingerprint: data.fingerprint,
+    members: data.members, fit: fitDistribution(data.rows, "gaussian") };
+  const dgp = activateDistributionSource(imported, source);
+  const before = runGraphDocumentSimulation(dgp);
+  const recorded = setNodeValueChoice(dgp, "B", "data");
+  for (const id of ["A", "B"]) {
+    expect(nodeValueChoice(recorded, id)).toMatchObject({ active: "data", members: ["A", "B"], memberLabels: ["First reading", "B"] });
+  }
+  expect(recorded.scenario.distributionSources).toEqual(dgp.scenario.distributionSources);
+  expect(recorded.data).toEqual(dgp.data);
+  const restored = setNodeValueChoice(JSON.parse(JSON.stringify(recorded)), "A", "dgp");
+  for (const id of ["A", "B"]) {
+    expect(nodeValueChoice(restored, id).active).toBe("dgp");
+    expect(runGraphDocumentSimulation(restored).nodeStates[id]!.empirical.samples).toEqual(before.nodeStates[id]!.empirical.samples);
+  }
+  const partial = { ...source, id: "partial", members: source.members.slice(0, 1), fit: fitDistribution(data.rows.map(row => [row[0]!]), "normal") };
+  expect(() => activateDistributionSource(recorded, partial)).toThrow("every member");
+  const replacement = activateDistributionSource(recorded, { ...source, id: "replacement" });
+  expect(Object.keys(replacement.scenario.distributionSources!)).toEqual(["replacement"]);
+  const missing = structuredClone(recorded);
+  missing.data.attachments = missing.data.attachments.filter(a => a.nodeId !== "A");
+  expect(nodeValueChoice(missing, "B").dataIssue).toContain("First reading");
+  expect(() => setNodeValueChoice({ ...missing, scenario: dgp.scenario }, "B", "data")).toThrow("First reading");
 });

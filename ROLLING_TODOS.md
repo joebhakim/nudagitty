@@ -11,10 +11,20 @@ completed plans and the old diary remain recoverable in Git.
 switch and manual EM are implemented; these are the remaining propagation tasks.
 Keep the current working-model representation. Plotting changes are deferred.
 
-- [ ] **Unify source controls and labels.** All editors, node summaries and joint-source
+- [x] **Unify source controls and labels.** All editors, node summaries and joint-source
   controls must read the same active Data/DGP choice. Preserve the inactive source and
   its parameters. Identify which members switch together for a genuinely joint source;
   retire contradictory legacy source labels without removing supported mechanisms.
+  One compact Data/DGP control now serves canvas, node/edge editors and joint-source
+  panels. Saved joint distributions remain visible while inactive, name the members that
+  switch together and reject partial replacements even while inactive. Re-selecting the
+  current source preserves its row policy. Removed the obsolete generation-mode classifier
+  and contradictory source cards; stored SEM/coupling settings remain editable while Data
+  is active. Posterior parameter-draw settings distinguish shared parameters from source
+  switching. Legacy replay and diagnostic labels distinguish stored settings from active
+  values. Checked with typecheck, 22 focused tests, an isolated production build and a
+  browser round trip between canvas/editor controls, including layout and reload. No
+  plotting changes; the remaining propagation tasks below are still pending.
 - [ ] **Distinguish recorded tables from the current sample.** Use consistent names in
   the Data window, dataset-icon actions and exports. Show the actual table or current
   source configuration being inspected; distinguish an ephemeral sample from saved rows.

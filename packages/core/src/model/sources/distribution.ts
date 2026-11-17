@@ -49,7 +49,9 @@ export function activateDistributionSource(input: ModelDocument, candidate: Dist
   const data = distributionData(input, candidate.datasetId, candidate.members.map(m => m.nodeId));
   if (data.fingerprint !== candidate.datasetFingerprint || JSON.stringify(data.members) !== JSON.stringify(candidate.members)) throw new Error('Data or column mapping changed. Refit before activation.');
   const selected = new Set(candidate.members.map(m => m.nodeId));
-  const overlaps = activeDistributionSources(input).filter(s => s.members.some(m => selected.has(m.nodeId)));
+  // An inactive DGP still owns its saved joint definition. Replacements must not
+  // leave overlapping saved sources for the per-node Data/DGP control to guess at.
+  const overlaps = Object.values(input.scenario.distributionSources ?? {}).filter(s => s.members.some(m => selected.has(m.nodeId)));
   if (overlaps.some(s => s.members.some(m => !selected.has(m.nodeId)))) throw new Error('Select every member of the existing joint source to replace it together.');
   const document = structuredClone(input);
   const previousSources: Record<string, ScenarioValueSource | null> = {};

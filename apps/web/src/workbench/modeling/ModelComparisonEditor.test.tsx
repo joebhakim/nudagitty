@@ -3,13 +3,14 @@ import { expect, it } from "vitest";
 import {
   addReferenceDgp, applyModelFacetCommand, compileGraphInference, generateReferenceSample, modelFacetDocument,
   nodeDistributionViews, referenceGenerationIssue, replaceStatisticalFactorFamily, runInference, updateStatisticalParameter,
-  documentFromDataFrameV3, parseCsvToDataFrame
+  documentFromDataFrameV3, parseCsvToDataFrame, setNodeValueChoice, activateDistributionSource, distributionData, fitDistribution
 } from "@nudagitty/core";
 import type { ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
 import { builtInDatasetDocument } from "../data/builtInDataset";
 import { applyFit } from "../inference/fitResults";
 import { GraphFactorEditor } from "../editing/StatisticalModelEditor";
-import { ModelComparisonEditor, specifyFacetModel } from "./ModelComparisonEditor";
+import { ModelComparisonEditor, specifyFacetModel, connectModelParents } from "./ModelComparisonEditor";
+import { DistributionSourcePanel } from "../sources/DistributionSourcePanel";
 
 function changeGenerator(document: ModelDocument, model: StatisticalModelIntent) {
   const result = applyModelFacetCommand(document, "dgp", { kind: "set_statistical_model", model });
@@ -107,4 +108,38 @@ it("switching a generator to a mixture requires complete finite vectors, not its
       expect(generateReferenceSample(next, 5, 1).rows).toHaveLength(5);
     } else expect(() => generateReferenceSample(next, 5, 1)).toThrow("Specify all generator parameter values");
   }
+});
+
+it("node and edge editors show the same Data/DGP control without hiding the model", () => {
+  let document = connectModelParents(builtInDatasetDocument("two-thermometers"), "analyst", "thermometer_B", ["thermometer_A"]);
+  const request = compileGraphInference(document, ["thermometer_B"]);
+  const response = runInference({ ...request, plan: { id: "source-controls", method: "mle", seed: 1 } });
+  document = applyFit(document, { id: response.run.id, modelTitle: document.title, response });
+  const edge = document.graph.edges.find(e => e.target === "thermometer_B")!;
+  for (const choice of ["data", "dgp"] as const) {
+    const selected = setNodeValueChoice(document, "thermometer_B", choice);
+    for (const selection of [{ kind: "node", id: "thermometer_B" }, { kind: "edge", id: edge.id }] as const) {
+      const html = renderToStaticMarkup(<ModelComparisonEditor document={selected} facet="analyst" selection={selection}
+        focus={null} onFacet={() => {}} onCommit={() => {}} />);
+      expect(html).toContain("Values supplied by");
+      expect(html).toContain(`aria-label="thermometer_B: ${choice === "data" ? "Data" : "DGP"}" aria-pressed="true"`);
+      expect(html).toContain("Normal");
+      expect(html).toContain("Fitted");
+    }
+  }
+});
+
+it("the joint-source editor retains inactive distributions and names the variables that switch together", () => {
+  const imported = documentFromDataFrameV3(parseCsvToDataFrame("A,B\n1,10\n2,12\n3,9\n4,15\n5,13"));
+  const datasetId = imported.data.attachments[0]!.datasetId;
+  const data = distributionData(imported, datasetId, ["A", "B"]);
+  const dgp = activateDistributionSource(imported, { id: "joint", label: "Readings", datasetId, datasetFingerprint: data.fingerprint,
+    members: data.members, fit: fitDistribution(data.rows, "gaussian") });
+  const document = setNodeValueChoice(dgp, "A", "data");
+  const html = renderToStaticMarkup(<DistributionSourcePanel document={document} selectedNodeIds={["A", "B"]}
+    onCommit={() => {}} onClose={() => {}} onImport={() => {}} />);
+  expect(html).toContain("DGP inactive");
+  expect(html).toContain('aria-label="Readings: Data" aria-pressed="true"');
+  expect(html).toContain("Switch together: <code>A</code><code>B</code>");
+  expect(html).toContain("Refit this source");
 });

@@ -1,4 +1,5 @@
-import { setNodeValueChoice } from "@nudagitty/core";
+import { nodeValueChoice, setNodeValueChoice } from "@nudagitty/core";
+import { NodeSourceToggle } from "../workbench/modeling/NodeSourceToggle";
 import { AnalysisModelsControls } from "../workbench/modeling/AnalysisModelsControls";
 import { UnifiedAdjustmentReadout } from "../workbench/results/modules/components";
 import type {
@@ -1209,10 +1210,14 @@ export function App() {
               <p>Copies this specification, fixing available fitted values as generator parameters. Both remain editable; observations stay attached. This does not establish the generator of existing rows.</p>
             </section>}
             {dgpTab === "structural" && <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="structural" pair={activeOutputPair} />}
-            {dgpTab === "joint" && (distributionSourcesActive ? <div className="distribution-results"><p>Fitted sources generate these columns jointly. This grouping does not assert a causal relationship.</p>{activeDistributionSources(authoringDocument).map(source => <DistributionSummary key={source.id} source={source}/>)}</div> :
+            {dgpTab === "joint" && (Object.keys(authoringDocument.scenario.distributionSources ?? {}).length > 0 ? <div className="distribution-results"><p>Saved joint distributions. Data/DGP switches each source's members together.</p>{Object.values(authoringDocument.scenario.distributionSources ?? {}).map(source => <div key={source.id}>
+              <NodeSourceToggle state={nodeValueChoice(authoringDocument, source.members[0]!.nodeId)} label={source.label} showLabels inline
+                onChange={choice => commitAuthoring(setNodeValueChoice(authoringDocument, source.members[0]!.nodeId, choice))} />
+              <DistributionSummary source={source}/></div>)}</div> :
               <>
                 <DgpInspector document={document} intent={authoringDocument} simulation={simulation} sections="dependence" />
-                <CopulaBlockEditor key={activeExample?.id ?? "custom"} document={document} onCommit={commitCopulaBlock} />
+                <CopulaBlockEditor key={activeExample?.id ?? "custom"} document={document} intent={authoringDocument} onCommit={commitCopulaBlock}
+                  onValueSource={(id, choice) => commitAuthoring(setNodeValueChoice(authoringDocument, id, choice))} />
               </>
             )}
             {dgpTab === "replay" && (

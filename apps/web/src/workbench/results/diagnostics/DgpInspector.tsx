@@ -13,6 +13,7 @@ import {
   dependenceState,
   distributionSourceMembership,
   nodeDgpAxes,
+  nodeValueChoice,
   normalizeEdgeMechanism,
   normalizeNodeMechanism,
   normalizeVariableModel,
@@ -205,15 +206,17 @@ export function DgpInspector(props: { document: LegacyGraphDocument; intent?: Mo
     <div className="dgp-inspector">
       {showStructural && (<>
       <section>
-        <h4>Data-generating mechanism</h4>
-        <p><strong>{distributionSources.length ? "Fitted distribution sources + downstream SEM" : dgmName}</strong></p>
-        <p className="muted">{distributionSources.length ? "Source variables are drawn jointly from fitted parameters. Attached observed rows are retained separately. Downstream variables use their existing equations." : dgmNote}</p>
+        <h4>Values supplied by</h4>
+        {props.intent ? <p>{graph.nodes.filter(n => !hiddenPlumbing.has(n.id) && nodeValueChoice(props.intent!, n.id).active === "data").length} Data · {graph.nodes.filter(n => !hiddenPlumbing.has(n.id) && nodeValueChoice(props.intent!, n.id).active === "dgp").length} DGP</p> : <>
+          <p><strong>{dgmName}</strong></p><p className="muted">{dgmNote}</p>
+        </>}
         {distributionSources.map(source => <DistributionSummary key={source.id} source={source} />)}
         <p className="muted">seed {simulation.seed} · {samplesOf(corrNodes[0] ?? graph.nodes[0]?.id ?? "").length || "—"} simulated draws</p>
       </section>
 
       <section>
-        <h4>Structural equations</h4>
+        <h4>Stored equations</h4>
+        {props.intent && <p className="muted">Data-active variables retain their equations without using them for forward values.</p>}
         <div className="dgp-equations">
           {equations.map((eq) => (
             <div key={eq.id} className={`dgp-eq${eq.binary ? " binary" : ""}`}><code>{eq.text}</code></div>
@@ -221,18 +224,18 @@ export function DgpInspector(props: { document: LegacyGraphDocument; intent?: Mo
         </div>
       </section>
       {props.intent && <section>
-        <h4>Intent and resolution</h4>
+        <h4>Sources and parameter ownership</h4>
         <div className="dgp-equations">
           {graph.nodes.filter(node => !hiddenPlumbing.has(node.id)).map((node) => {
             const fitted = sourceByNode.get(node.id);
-            if (fitted) return <div className="dgp-eq" key={node.id}><code>{node.label}: observed {fitted.members.find(m => m.nodeId === node.id)?.column} · generates from fitted distribution · parameters fitted</code></div>;
+            if (fitted) return <div className="dgp-eq" key={node.id}><code>{node.label}: DGP · joint {sourceFamilyLabel(fitted.fit.family)} · parameters fitted</code></div>;
             const axes = nodeDgpAxes(props.intent!, node.id);
             const ownership = [...new Set(axes.parameters.map((parameter) => parameter.authority.kind))].join(" / ") || "none";
             const observed = axes.observed.map((attachment) => attachment.column).join(", ") || "none";
-            const source = axes.source?.kind === "equation" ? "equation"
-              : axes.source ? `${axes.source.kind} (${axes.source.blockId})` : "none";
+            const choice = nodeValueChoice(props.intent!, node.id);
+            const source = choice.active === "data" ? "Data" : choice.active === "dgp" ? "DGP" : "Unset";
             return <div key={node.id} className="dgp-eq">
-              <code>{node.label}: observed {observed} · generates from {source} · parameters {ownership} · {axes.resolution}</code>
+              <code>{node.label}: {source} · observed {observed} · equation parameters {ownership} · {axes.resolution}</code>
             </div>;
           })}
         </div>

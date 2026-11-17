@@ -1,8 +1,9 @@
 import type { DistributionFit, DistributionSource, ModelDocument, SourceFamily } from '@nudagitty/core';
-import { activeDistributionSources, applyDgpCommand, distributionData, sourceFamilyLabel } from '@nudagitty/core';
+import { activeDistributionSources, applyDgpCommand, distributionData, nodeValueChoice, setNodeValueChoice, sourceFamilyLabel } from '@nudagitty/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DistributionPlot } from './DistributionPlot';
 import { DistributionSummary } from './DistributionSummary';
+import { NodeSourceToggle } from '../modeling/NodeSourceToggle';
 import './sources.css';
 
 export function DistributionSourcePanel(props: { document: ModelDocument; selectedNodeIds: string[]; onCommit: (document: ModelDocument) => void; onClose: () => void; onImport: () => void }) {
@@ -27,6 +28,7 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
   useEffect(() => { setCandidate(null); setError(null); setBusy(false); worker.current?.terminate(); worker.current = null; }, [configKey]);
   useEffect(() => () => worker.current?.terminate(), []);
   const active = activeDistributionSources(props.document);
+  const saved = Object.values(props.document.scenario.distributionSources ?? {});
   const candidateActive = candidate && active.some(s => s.id === candidate.id && JSON.stringify(s.fit) === JSON.stringify(candidate.fit));
   const changeColumns = (ids: string[]) => { setNodeIds(ids); setFamily(ids.length === 1 ? 'normal' : family === 'normal' ? 'gaussian' : family); };
   const fit = () => {
@@ -45,18 +47,28 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
   };
   const activate = () => {
     if (!candidate) return;
+    if (saved.some(s => s.id === candidate.id && JSON.stringify(s.fit) === JSON.stringify(candidate.fit))) {
+      changeSource(candidate.members[0]!.nodeId, "dgp");
+      return;
+    }
     try { const result = applyDgpCommand(props.document, { kind: "activate_distribution_source", source: candidate }); if (!result.ok) throw new Error(result.conflict.message); props.onCommit(result.document); setError(null); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  };
+  const changeSource = (nodeId: string, choice: "data" | "dgp") => {
+    try { props.onCommit(setNodeValueChoice(props.document, nodeId, choice)); setError(null); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
   return <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Distribution sources" onClick={props.onClose}>
     <div className="explanation-modal distribution-source-modal" onClick={e => e.stopPropagation()}>
       <div className="explanation-modal-header"><strong>Distribution sources</strong><button aria-label="Close distribution sources" onClick={props.onClose}>×</button></div>
       <p>Fit observed columns together, inspect the distribution, then use it to generate values for your SEM.</p>
-      {active.length > 0 && <section className="active-distribution-sources"><h3>Active sources</h3>{active.map(source => <details key={source.id}>
-        <summary>{source.label} — {sourceFamilyLabel(source.fit.family)} · in use</summary>
+      {saved.length > 0 && <section className="active-distribution-sources"><h3>Saved distributions</h3>{saved.map(source => <details key={source.id}>
+        <summary>{source.label} — {sourceFamilyLabel(source.fit.family)} · {active.some(s => s.id === source.id) ? "DGP active" : "DGP inactive"}</summary>
+        <NodeSourceToggle state={nodeValueChoice(props.document, source.members[0]!.nodeId)} label={source.label} showLabels inline
+          onChange={choice => changeSource(source.members[0]!.nodeId, choice)} />
         <DistributionSummary source={source}/>
         <div className="distribution-actions"><button onClick={() => { setDatasetId(source.datasetId); setNodeIds(source.members.map(m => m.nodeId)); setFamily(source.fit.family); setCovarianceRidge(source.fit.covarianceRidge ?? 0); }}>Refit this source</button>
-          <button onClick={() => { const result = applyDgpCommand(props.document, { kind: "deactivate_distribution_source", sourceId: source.id }); if (result.ok) props.onCommit(result.document); else setError(result.conflict.message); }}>Restore previous source</button></div>
+          <button onClick={() => { const result = applyDgpCommand(props.document, { kind: "deactivate_distribution_source", sourceId: source.id }); if (result.ok) props.onCommit(result.document); else setError(result.conflict.message); }}>{active.some(s => s.id === source.id) ? "Remove and restore previous source" : "Remove saved distribution"}</button></div>
       </details>)}</section>}
       {!datasets.length ? <button onClick={props.onImport}>Import data to fit a source</button> : <div className="distribution-source-grid">
         <section><h3>Choose data and distribution</h3>
@@ -77,9 +89,9 @@ export function DistributionSourcePanel(props: { document: ModelDocument; select
         <section><h3>Candidate preview</h3>{candidate ? <>
           <DistributionSummary source={candidate}/>
           <DistributionPlot source={candidate} rows={data.value?.rows ?? []}/>
-          <button className="run-button" disabled={!candidate.fit.converged || Boolean(candidateActive)} onClick={activate}>{candidateActive ? 'In use for simulation' : 'Use for simulation'}</button>
+          <button className="run-button" disabled={!candidate.fit.converged || Boolean(candidateActive)} onClick={activate}>{candidateActive ? 'DGP active' : 'Use as DGP'}</button>
           {candidateActive && <p role="status">These variables now generate jointly from the fitted distribution. Downstream SEM equations use the generated values.</p>}
-        </> : <p>Fit a distribution to preview it here. Your current source stays active until you choose “Use for simulation”.</p>}</section>
+        </> : <p>Fit a distribution to preview it here. Your current source stays active until you choose “Use as DGP”.</p>}</section>
       </div>}
     </div>
   </div>;

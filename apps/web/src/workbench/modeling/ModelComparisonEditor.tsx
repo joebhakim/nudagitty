@@ -7,10 +7,11 @@ import {
   addEdge, addReferenceDgp, applyModelFacetCommand, copyReferenceModelForm, documentObservedData, emptyStatisticalModel, mergeStatisticalModels,
   modelFacetDocument, modelFacetGraph, modelNodeFacets, regenerateReferenceObservations, setModelNodeMembership,
   statisticalModelFromEquationDgp, updateNode, useObservationDataset, referenceGenerationIssue, referenceGenerationScope, replaceStatisticalFactorFamily,
-  addStatisticalRelation, removeStatisticalRelation, statisticalRelations
+  addStatisticalRelation, removeStatisticalRelation, statisticalRelations, nodeValueChoice, setNodeValueChoice
 } from "@nudagitty/core";
 import { GraphFactorEditor } from "../editing/StatisticalModelEditor";
 import { ModelFacetControls } from "./ModelFacetControls";
+import { NodeSourceToggle } from "./NodeSourceToggle";
 import { selectedFit, fitInUse, fitTitle } from "../inference/fitResults";
 import type { StoredInferenceResult } from "../inference/runStore";
 import type { Selection } from "../canvas/types";
@@ -113,8 +114,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
   const renderNode = (node: typeof nodes[number]) => {
     const membership = modelNodeFacets(document)[node.id];
     const factor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === node.id);
-    const legacyEquation = !factor && view.dgp.nodeSources[node.id]?.kind === "equation" &&
-      (!view.scenario.valueSources?.[node.id] || view.scenario.valueSources[node.id]?.kind === "equation") && facet === "analyst";
+    const legacyEquation = !factor && ["equation", "copula"].includes(view.dgp.nodeSources[node.id]?.kind ?? "") && facet === "analyst";
     const toggleParent = (source: string, included: boolean) => {
       const existing = view.graph.edges.find(e => e.source === source && e.target === node.id && e.kind === "directed");
       const next = included ? addEdge(editingGraph, source, node.id, "directed") : { ...editingGraph, edges: editingGraph.edges.filter(e => e.id !== existing?.id) };
@@ -137,6 +137,8 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
     const categoryParent = view.graph.edges.filter(e => e.target === node.id && e.kind === "directed").map(e => graph.nodes.find(n => n.id === e.source))
       .find(n => n?.variable.valueType === "categorical" && n.variable.categories.length === 2 && !document.data.attachments.some(a => a.nodeId === n.id));
     return <>
+      {facet === "analyst" && <NodeSourceToggle state={nodeValueChoice(document, node.id)} label={node.label || node.id} showLabels inline
+        onChange={choice => safely(() => setNodeValueChoice(document, node.id, choice))} />}
       {mixture ? <><MixtureParameterEditor document={document} spec={mixture} nodeId={node.id} onCommit={onCommit} />
         <details><summary>Distribution and parents</summary><GraphFactorEditor document={view} node={node} onChange={changeModel} onAdd={addModel}
           availableParents={graph.nodes.filter(n => !unavailable.has(n.id))} onAddParents={(ids, target) => safely(() => connectModelParents(document, facet, node.id, ids, target))}

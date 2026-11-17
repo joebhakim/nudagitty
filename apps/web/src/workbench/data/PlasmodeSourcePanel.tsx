@@ -1,4 +1,5 @@
 import type { ModelDocument } from "@nudagitty/core";
+import { nodeValueChoice } from "@nudagitty/core";
 import "./plasmode-source.css";
 
 type JointMode = "shared" | "independent";
@@ -28,11 +29,9 @@ export function PlasmodeSourcePanel(props: { document: ModelDocument; onSetJoint
   if (datasets.length === 0) {
     return (
       <div className="plasmode-panel plasmode-panel--empty">
-        <p className="plasmode-empty-title">No plasmode source in this model.</p>
+        <p className="plasmode-empty-title">No recorded rows available for replay.</p>
         <p className="plasmode-empty-hint">
-          A plasmode source draws several covariates from the <b>same real rows</b> of a dataset, so their joint
-          dependence is exactly the empirical one — no parametric model. Import a CSV (top bar) or open a plasmode
-          example to create one, then it shows up here as a “shared hidden causes” cloud on the canvas.
+          Import a CSV or open an example with recorded data to configure row replay.
         </p>
       </div>
     );
@@ -43,16 +42,15 @@ export function PlasmodeSourcePanel(props: { document: ModelDocument; onSetJoint
       {props.fittable && (
         <div className="plasmode-fit">
           <div className="plasmode-fit-copy">
-            <strong>Learn the causal edges from data</strong>
-            <span>Keep the covariates real, but FIT every variable you've drawn arrows into — logistic for a binary treatment, least-squares for a continuous outcome. The arrows become learned coefficients and the fitted effect is the DGP's known truth, which adjustment should recover.</span>
+            <strong>Fit equation parameters</strong>
+            <span>Estimate the existing equations from recorded data: logistic for binary responses, least squares for continuous responses.</span>
           </div>
-          <button type="button" className="plasmode-fit-go" onClick={props.onFitDgp}>Learn the DGP →</button>
+          <button type="button" className="plasmode-fit-go" onClick={props.onFitDgp}>Fit equations →</button>
         </div>
       )}
       <p className="plasmode-lede">
-        These covariates are resampled from real rows of a dataset. Draw them from the <b>same</b> row and their joint
-        dependence is <b>exactly empirical</b> (real correlations, tails, discrete structure); draw each from its own row
-        and the marginals stay real but the <b>joint is broken</b> — the empirical analogue of a copula’s τ.
+        Saved resampling settings: shared draws preserve the empirical joint distribution;
+        independent draws break pairing. Explicit Data/DGP choices take precedence over these saved settings.
       </p>
       {datasets.map(([datasetId, entry]) => {
         const descriptor = props.document.data.datasets[datasetId];
@@ -72,7 +70,7 @@ export function PlasmodeSourcePanel(props: { document: ModelDocument; onSetJoint
             </div>
             {canToggle && (
               <div className="plasmode-mode" role="group" aria-label="Resample joint mode">
-                <span className="plasmode-mode-label">Joint</span>
+                <span className="plasmode-mode-label">Resampling</span>
                 <div className="plasmode-mode-seg">
                   <button type="button" className={mode === "shared" ? "active" : ""} aria-pressed={mode === "shared"}
                     onClick={() => mode !== "shared" && props.onSetJointMode(datasetId, "shared")}>shared</button>
@@ -84,13 +82,13 @@ export function PlasmodeSourcePanel(props: { document: ModelDocument; onSetJoint
             )}
             <table className="plasmode-map">
               <thead>
-                <tr><th>Node</th><th aria-hidden="true"></th><th>Data column</th></tr>
+                <tr><th>Node</th><th>Values</th><th>Data column</th></tr>
               </thead>
               <tbody>
                 {entry.covariates.map((covariate) => (
                   <tr key={covariate.nodeId}>
                     <td className="plasmode-node">{labelOf(covariate.nodeId)}</td>
-                    <td className="plasmode-arrow">←</td>
+                    <td>{nodeValueChoice(props.document, covariate.nodeId).active === "data" ? "Data" : nodeValueChoice(props.document, covariate.nodeId).active === "dgp" ? "DGP" : "Unset"}</td>
                     <td className="plasmode-col">{covariate.column}</td>
                   </tr>
                 ))}
@@ -105,10 +103,6 @@ export function PlasmodeSourcePanel(props: { document: ModelDocument; onSetJoint
           </div>
         );
       })}
-      <p className="plasmode-bridge">
-        Swap the mechanism itself — <b>fit a copula</b> from these rows, or resample a fitted copula — needs
-        <i> joints-from-data</i>, coming in a later pass.
-      </p>
     </div>
   );
 }
