@@ -28,6 +28,9 @@ Keep the current working-model representation. Plotting changes are deferred.
 - [ ] **Distinguish recorded tables from the current sample.** Use consistent names in
   the Data window, dataset-icon actions and exports. Show the actual table or current
   source configuration being inspected; distinguish an ephemeral sample from saved rows.
+  Data-window headings, inspection selector and CSV filename prefixes now distinguish
+  recorded tables from the current sample. Source-configuration detail and recording remain
+  part of the next pass.
 - [ ] **Record the current configuration as data.** Support explicitly saving a new table
   from mixed Data/DGP sources without requiring a separate Reference model. Preserve
   earlier tables and record the source configuration, model snapshot, seed and row policy.
@@ -44,9 +47,12 @@ Keep the current working-model representation. Plotting changes are deferred.
   Selecting replacement fitting data must visibly invalidate affected fits. Audit any
   remaining implicit simulation fallback in data-based estimators without disabling
   explicitly requested simulation analyses.
-- [ ] **Expose intervention overrides.** When an intervention supersedes the selected
+- [x] **Expose intervention overrides.** When an intervention supersedes the selected
   Data/DGP source, show that effective override. Removing it restores the saved source
   choice; neither operation changes recorded observations or causal assumptions.
+  The shared control shows `do(value)` and labels the saved choice as the underlying source.
+  Its tooltip explains precedence and restoration. A focused regression verifies that the
+  intervention wins after a source switch and leaves recorded data and fit parameters intact.
 - [ ] **Identify the benchmark DGP.** Distinguish the immutable DGP snapshot associated
   with a generated table from the current editable DGP. Label which one supplies an oracle
   or comparison; do not silently change a benchmark when a source or parameter is edited,
@@ -56,6 +62,16 @@ Keep the current working-model representation. Plotting changes are deferred.
   pairing, row counts, explicit recording, fit-table selection, Undo and reload. Confirm
   source changes preserve observations and fit results; use focused numerical checks for
   pairing/generation and a short interaction walkthrough rather than a blanket test run.
+
+**Example-conversion decision pending.** The 110 stored older examples have legacy
+equation/coupling/replay specifications, not graph-native probability factors. Most have no
+recorded data and their estimates use live simulation. Decide whether to preserve explicitly
+labelled live simulation analyses or require recorded data for all estimation before changing
+their startup/analysis behavior. Conversion must preserve exact mechanisms and teaching
+claims, including copulas, empirical replay, interventions, selection, latent variables and
+specialized longitudinal examples. Also cover saved-workspace hydration, fitted-parameter
+retention, immutable benchmark provenance and export/reload; schema conversion alone is
+not evidence of statistical equivalence. Plotting remains deferred.
 
 **Deferred: plotting options.** Record these decisions now; do not change plotting in
 the propagation pass.

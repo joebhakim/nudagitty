@@ -23,6 +23,15 @@ it("fits recorded values independently of forward source, and retains parameters
   expect(orange.data).toEqual(fitted.data);
   expect(compileGraphInference(orange, ["A"]).data).toEqual(compilation.data);
   expect(setNodeValueChoice(orange, "A", "data").scenario.runBindings).toEqual(fitted.scenario.runBindings);
+  orange.scenario.overrides.A = 99;
+  const intervenedData = setNodeValueChoice(orange, "A", "data");
+  expect(nodeValueChoice(intervenedData, "A")).toMatchObject({ active: "data", override: 99 });
+  expect(runGraphDocumentSimulation(intervenedData).nodeStates.A!.empirical.samples.every(value => value === 99)).toBe(true);
+  delete intervenedData.scenario.overrides.A;
+  expect(nodeValueChoice(intervenedData, "A")).toMatchObject({ active: "data" });
+  expect(nodeValueChoice(intervenedData, "A").override).toBeUndefined();
+  expect(intervenedData.data).toEqual(fitted.data);
+  expect(intervenedData.scenario.runBindings).toEqual(fitted.scenario.runBindings);
   invalidateFitsUsingObservations(orange, new Set(["A"]));
   expect(orange.scenario.runBindings?.[0]?.stale).toBe(true);
   expect(modelParameterPoint(orange)).toEqual(modelParameterPoint(fitted));

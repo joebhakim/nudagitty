@@ -23,6 +23,7 @@ export interface NodeValueChoice {
   dgpIssue: string | null;
   members: string[];
   memberLabels: string[];
+  override?: number;
 }
 
 function jointSource(document: ModelDocument, nodeId: string) {
@@ -58,7 +59,8 @@ export function nodeValueChoice(document: ModelDocument, nodeId: string): NodeVa
     : source?.kind === "preserve_rows" || source?.kind === "resample_rows" ? "data"
       : source ? "dgp" : document.dgp.nodeSources[nodeId]?.kind === "empirical" ? "data"
         : legacyEquation ? "dgp" : attachment ? "data" : null;
-  return { active, dataIssue, dgpIssue, members, memberLabels: members.map(label) };
+  return { active, dataIssue, dgpIssue, members, memberLabels: members.map(label),
+    ...(Object.hasOwn(document.scenario.overrides, nodeId) ? { override: document.scenario.overrides[nodeId] } : {}) };
 }
 
 /** A source switch changes neither likelihood observations nor parameter ownership. */

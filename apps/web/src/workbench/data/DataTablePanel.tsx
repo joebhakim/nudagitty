@@ -38,13 +38,14 @@ export function DataTablePanel(props: { graph: GraphModel; simulation: Simulatio
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${(props.title ?? "simulated-sample").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "sample"}.csv`;
+    anchor.download = `${props.observed ? "recorded" : "current-sample"}-${(props.title ?? "untitled").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "sample"}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   };
   if (df.columns.length === 0) return <p className="data-table-empty">No variables to show yet.</p>;
   return (
     <div className="data-table-panel">
+      <p className="muted">{props.observed ? "Recorded table · unchanged by source switches or model edits." : "Current sample · follows Data/DGP choices and interventions; not a recorded table."}</p>
       {orphans.length > 0 && (
         <div className="data-orphan-warning">
           ⚠ {orphans.length} column{orphans.length === 1 ? "" : "s"} in the source data {orphans.length === 1 ? "isn't" : "aren't"} in the DAG (unused): <b>{orphans.join(", ")}</b>. Add nodes for them, or they're dropped from the generated data.

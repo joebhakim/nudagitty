@@ -1116,7 +1116,7 @@ export function App() {
               }}><Sigma size={18} /></IconButton>
             <IconButton label="Glossary" pressed={showGlossary} onClick={() => setShowGlossary((open) => !open)}><BookOpen size={18} /></IconButton>
             <IconButton label="Overlap / positivity" pressed={showOverlap} badge={positivity === "ok" ? null : positivity} onClick={() => setShowOverlap((open) => !open)}><Blend size={18} /></IconButton>
-            <IconButton label="Data — the current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => { setDataSource(null); setShowData((open) => !open); }}><Table size={18} /></IconButton>
+            <IconButton label="Data — recorded tables and current sample" pressed={showData} badge={dataOrphans.length > 0 ? "warning" : null} onClick={() => { setDataSource(null); setShowData((open) => !open); }}><Table size={18} /></IconButton>
             <IconButton label="Provenance" pressed={showProvenance} onClick={toggleProvenance}><Palette size={18} /></IconButton>
             <input
               ref={snapshotInputRef}
@@ -1260,9 +1260,14 @@ export function App() {
         <div className="explanation-overlay" role="dialog" aria-modal="true" aria-label="Data table" onClick={() => setShowData(false)}>
           <div className="explanation-modal wide" onClick={(event) => event.stopPropagation()}>
             <div className="explanation-modal-header">
-              <strong>{dataSource ? `Observed data · ${authoringDocument.data.datasets[dataSource.datasetId]?.name ?? dataSource.datasetId}` : `Data — the current sample · ${activeExample?.title ?? document.title}`}</strong>
+              <strong>{dataSource ? `Recorded table · ${authoringDocument.data.datasets[dataSource.datasetId]?.name ?? dataSource.datasetId}` : `Current sample · ${activeExample?.title ?? document.title}`}</strong>
               <button type="button" aria-label="Close data table" onClick={() => setShowData(false)}><X size={16} /></button>
             </div>
+            <label className="field"><span>Inspect</span><select aria-label="Table to inspect" value={dataSource?.datasetId ?? ""}
+              onChange={event => setDataSource(event.target.value ? { datasetId: event.target.value, column: "" } : null)}>
+              <option value="">Current sample · not recorded</option>
+              {Object.values(authoringDocument.data.datasets).map(dataset => <option key={dataset.id} value={dataset.id}>Recorded · {dataset.name}</option>)}
+            </select></label>
             <DataTablePanel graph={document.graph} simulation={simulation}
               title={dataSource ? authoringDocument.data.datasets[dataSource.datasetId]?.name : activeExample?.title ?? document.title}
               observed={dataSource ? { document: authoringDocument, ...dataSource } : undefined}

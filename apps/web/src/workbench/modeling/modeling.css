@@ -179,6 +179,8 @@ details.model-node-card:not([open]) { display: block; }
 .node-source-toggle.inline .source-caption { font-size: 10px; margin-right: auto; }
 .node-source-toggle.inline button { width: auto; min-width: 52px; }
 .node-source-toggle .source-members { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; color: var(--muted); font-size: 10px; }
+.node-source-toggle .source-override { align-self: center; color: var(--text); font: 10px ui-monospace, monospace; white-space: nowrap; }
+.node-source-toggle.labelled:not(.inline) .source-override { grid-column: 1 / -1; text-align: center; }
 .graph-canvas .node.values-data .node-base { stroke: #727981; }
 .graph-canvas .node.values-dgp .node-base { stroke: var(--model-analyst); }
 .values-data .distribution-model { stroke-dasharray: 4 3; }
