@@ -79,6 +79,15 @@ export function lawMoments(law: QueryLaw): { mean: number; second: number } {
   if (law.kind === "uniform") { const mean = (law.lower + law.upper) / 2; return { mean, second: mean ** 2 + (law.upper - law.lower) ** 2 / 12 }; }
   return law.parts.reduce((a, p) => { const m = lawMoments(p.law); return { mean: a.mean + p.weight * m.mean, second: a.second + p.weight * m.second }; }, { mean: 0, second: 0 });
 }
+/** Center before squaring; E[Y²] − E[Y]² loses small variances at large locations. */
+export function lawVariance(law: QueryLaw): number {
+  if (law.kind === "point") return 0;
+  if (law.kind === "normal") return law.sd ** 2;
+  if (law.kind === "uniform") return (law.upper - law.lower) ** 2 / 12;
+  if (law.kind === "moments") return law.variance;
+  const mean = lawMoments(law).mean;
+  return law.parts.reduce((sum, p) => sum + p.weight * (lawVariance(p.law) + (lawMoments(p.law).mean - mean) ** 2), 0);
+}
 export function lawCdf(law: QueryLaw, x: number): number {
   if (law.kind === "moments") throw new Error("CDF integration unavailable for this family.");
   if (law.kind === "point") return Number(x >= law.value);

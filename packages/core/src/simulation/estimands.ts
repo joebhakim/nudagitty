@@ -18,7 +18,7 @@ import { createSeededRandomSource } from "../stats/distributions";
 import { drawCopulaBlockSample } from "../stats/copula/vine";
 import { matchesSelectionConditions } from "./conditioning";
 import { standardNormalPdf } from "./math";
-import { affineExpression, equationLaw, factorLaw, lawCdf, lawMoments, lawPdf, lawQuantile, lawRange, quadrature } from "./queryLaws";
+import { affineExpression, equationLaw, factorLaw, lawCdf, lawMoments, lawPdf, lawQuantile, lawRange, lawVariance, quadrature } from "./queryLaws";
 import type { QueryLaw, WeightedLaw } from "./queryLaws";
 
 export interface EstimandResult {
@@ -327,7 +327,7 @@ export function calculateEstimand(input: ModelDocument, treatment: string, outco
 function scalar(law: QueryLaw, q: EstimandQuery) {
   const m = lawMoments(law);
   if (q.kind === "second_moment") return m.second;
-  if (q.kind === "variance") return Math.max(0, m.second - m.mean ** 2);
+  if (q.kind === "variance") return lawVariance(law);
   if (q.kind === "probability") return lawCdf(law, q.threshold);
   if (q.kind === "quantile" || q.kind === "quantile_contrast") return lawQuantile(law, q.quantile);
   return m.mean;

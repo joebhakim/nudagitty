@@ -46,7 +46,7 @@ in `apps/web/src/workbench/results/diagnosis.test.ts:107` expects 723 boundary p
 and receives 747. Overlap work remains paused; its numerical baseline was not rewritten.
 
 **Original checklist.** The per-node source
-switch and manual EM are implemented; these are the remaining propagation tasks.
+switch and manual EM provided the foundation for this completed propagation pass.
 Keep the current working-model representation. The later agreement below supersedes a
 recorded-data-only interpretation of live simulation analyses. Broad XY/plot redesign is
 deferred; amber sample bars and computation-method labels are now in the planned scope.
@@ -116,14 +116,14 @@ unrequested smoothing, assumed independence or Normal approximation.
   is active. Posterior parameter-draw settings distinguish shared parameters from source
   switching. Legacy replay and diagnostic labels distinguish stored settings from active
   values. Checked with typecheck, 22 focused tests, an isolated production build and a
-  browser round trip between canvas/editor controls, including layout and reload. No
-  plotting changes; the remaining propagation tasks below are still pending.
+  browser round trip between canvas/editor controls, including layout and reload. This first checkpoint made no
+  plotting changes; the later tasks below are now implemented.
 - [x] **Distinguish recorded tables from the current sample.** Use consistent names in
   the Data window, dataset-icon actions and exports. Show the actual table or current
   source configuration being inspected; distinguish an ephemeral sample from saved rows.
-  Data-window headings, inspection selector and CSV filename prefixes now distinguish
-  recorded tables from the current sample. Source-configuration detail and recording remain
-  part of the next pass.
+  Data-window headings, inspection selector, per-column sources and CSV filename prefixes
+  distinguish recorded tables from the current sample. Recording is explicit and freezes
+  the displayed source configuration.
 - [x] **Record the current configuration as data.** Support explicitly saving a new table
   from mixed Data/DGP sources without requiring a separate Reference model. Preserve
   earlier tables and record the source configuration, model snapshot, seed and row policy.

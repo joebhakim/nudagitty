@@ -90,6 +90,8 @@ it("uses known non-Gaussian moments without drawing outcomes", () => {
   const result = calculateEstimand(doc, "T", "Y", query({ kind: "second_moment" }));
   expect(result.method).toBe("Analytic");
   expect(result.value).toBe(3);
+  doc.dgp.statisticalModel!.factors.Y!.distribution = { family: "normal", location: c(1e10), scale: c(2) };
+  expect(calculateEstimand(doc, "T", "Y", query({ kind: "variance" })).value).toBe(4);
 });
 
 it("samples Poisson tails without the former rounded-Normal substitution", () => {
