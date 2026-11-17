@@ -9,7 +9,62 @@ completed plans and the old diary remain recoverable in Git.
 
 **Data/DGP propagation — remaining checklist (2026-11-17).** The per-node source
 switch and manual EM are implemented; these are the remaining propagation tasks.
-Keep the current working-model representation. Plotting changes are deferred.
+Keep the current working-model representation. The later agreement below supersedes a
+recorded-data-only interpretation of live simulation analyses. Broad XY/plot redesign is
+deferred; amber sample bars and computation-method labels are now in the planned scope.
+
+**Agreed computation behavior — 2026-11-17.** An estimand, its source/population, and
+the method used to calculate it are separate. A quantity of the current DGP refreshes
+when relevant parameters, mechanisms, source choices or interventions change. Prefer
+analytic formulas/finite sums, then suitable deterministic integration, then Monte Carlo.
+These routes must answer the same specified question; no silent substitute estimand,
+unrequested smoothing, assumed independence or Normal approximation.
+
+- [ ] Route existing DGP results through their actual supported calculation methods.
+  Capabilities are per quantity: an analytic mean does not imply an analytic marginal
+  density. Linear Gaussian cases can avoid sampling; Gaussian node families alone do not
+  make nonlinear, selected or mixture models jointly Gaussian. Reuse existing analytic
+  solvers and factor-density evaluation rather than introducing another modeling language.
+- [ ] Identify each result's method succinctly: **Analytic**, **Numerical integration**,
+  or **Monte Carlo · N**. Report numerical/Monte Carlo accuracy separately from statistical
+  uncertainty. Numerical integration is not labelled exact. No observational data and no
+  sufficiently specified model means unavailable, with the missing requirement named.
+- [ ] Use **amber filled histogram bars** for distributions represented by DGP draws;
+  grey bars remain recorded observations. Evaluated continuous densities remain amber
+  curves. Deterministic numerical density evaluation does not need sample bars. Exact
+  discrete masses use distinct probability marks and an Analytic label, so bar geometry
+  alone does not imply Monte Carlo. A displayed sample histogram must not imply that an
+  unrelated result, such as its analytic mean, was also estimated from those draws.
+- [ ] Refresh computational draws and live synthetic estimation exercises automatically
+  with their DGP. Reuse stable base randomness/seed where appropriate so edits do not add
+  needless random jitter. Cache invalidation must cover the full dependency set. Integration
+  draws are internal approximations, not new recorded datasets or fitting observations.
+- [ ] Keep finite synthetic study size separate from integration sample count/tolerance.
+  A live study regenerates its rows and reruns the explicitly chosen estimator. Downstream
+  estimator fits must not automatically overwrite the producing DGP or create a feedback
+  loop. Existing explicit fitting/application actions remain distinct.
+- [ ] Imported observations and explicitly kept synthetic tables remain fixed. Keeping a
+  live synthetic sample as recorded data is an explicit action with its source snapshot.
+  Estimates using that table and its benchmark retain that context when the editable DGP
+  changes. Default DGP exploration does not require saving a table or managing stale draws.
+- [ ] For mixed Data/DGP calculations, use recorded parent rows as the stated empirical
+  target when selected; evaluate/average conditional means, moments and CDFs directly when
+  possible. Do not draw outcomes merely to average them when their expectations are known.
+  Preserve joint/coupled inputs and identify missing inputs or unsupported marginalization.
+- [ ] Expose the additional estimands in this pass (explicitly requested): observational
+  summaries/contrasts, intervention means and distributions, ATE, ATT, conditional effects,
+  raw second moments, variance, threshold probabilities, quantiles/quantile contrasts and
+  policy values. Extend the existing question controls; show intervention values, target
+  population, conditioning and estimator assumptions. ATT uses natural treatment membership
+  before intervention; quantiles of treatment effects are not differences of marginal
+  quantiles. Missing identification, model capabilities or support must be reported, never
+  silently supplied. Individual-effect distributions/probability of benefit additionally
+  require explicit cross-world assumptions, not automatic inverse-CDF coupling.
+- [ ] Audit the 110 stored older examples and saved-workspace hydration against this
+  contract. Preserve exact equations, copulas, empirical replay, latents, interventions,
+  selection and specialized longitudinal mechanisms. Migration must not approximate an
+  unsupported form or silently invent a fit. Verify numerical/teaching behavior, not only
+  schema validity; retain unsupported editable mechanisms until equivalent support exists.
 
 - [x] **Unify source controls and labels.** All editors, node summaries and joint-source
   controls must read the same active Data/DGP choice. Preserve the inactive source and
@@ -43,7 +98,9 @@ Keep the current working-model representation. Plotting changes are deferred.
   observed pairs; explain incompatible inputs before recording a table.
 - [ ] **Audit fitting and estimator inputs.** Show the recorded table actually used.
   Data/DGP switching must leave that table, authored model decisions and existing fit
-  results intact. No-data fitting remains unavailable until rows are explicitly recorded.
+  results intact. Explicit canvas fitting still needs its declared observations; live
+  synthetic estimation exercises may fit their automatically refreshed finite sample,
+  clearly distinguished from direct calculation of a DGP quantity.
   Selecting replacement fitting data must visibly invalidate affected fits. Audit any
   remaining implicit simulation fallback in data-based estimators without disabling
   explicitly requested simulation analyses.
@@ -55,26 +112,17 @@ Keep the current working-model representation. Plotting changes are deferred.
   intervention wins after a source switch and leaves recorded data and fit parameters intact.
 - [ ] **Identify the benchmark DGP.** Distinguish the immutable DGP snapshot associated
   with a generated table from the current editable DGP. Label which one supplies an oracle
-  or comparison; do not silently change a benchmark when a source or parameter is edited,
-  or imply that an authored DGP is the known origin of imported data.
+  or comparison. Current-DGP results and live-study benchmarks refresh with edits; benchmarks
+  for explicitly kept tables follow their immutable snapshots. Never imply that an authored
+  DGP is the known origin of imported data.
 - [ ] **Dogfood the propagation as a whole.** Check paired A/B data under Data/Data,
   Data/DGP, DGP/Data and DGP/DGP, plus a joint source and an intervention. Verify values,
   pairing, row counts, explicit recording, fit-table selection, Undo and reload. Confirm
   source changes preserve observations and fit results; use focused numerical checks for
   pairing/generation and a short interaction walkthrough rather than a blanket test run.
 
-**Example-conversion decision pending.** The 110 stored older examples have legacy
-equation/coupling/replay specifications, not graph-native probability factors. Most have no
-recorded data and their estimates use live simulation. Decide whether to preserve explicitly
-labelled live simulation analyses or require recorded data for all estimation before changing
-their startup/analysis behavior. Conversion must preserve exact mechanisms and teaching
-claims, including copulas, empirical replay, interventions, selection, latent variables and
-specialized longitudinal examples. Also cover saved-workspace hydration, fitted-parameter
-retention, immutable benchmark provenance and export/reload; schema conversion alone is
-not evidence of statistical equivalence. Plotting remains deferred.
-
-**Deferred: plotting options.** Record these decisions now; do not change plotting in
-the propagation pass.
+**Deferred: broader plotting options.** Amber sample bars and method labels above are
+in scope; the following XY/density-strip redesign remains deferred.
 
 - [ ] Bring node and XY displays into agreement about observations, active forward values
   and the distribution being inspected; allow inspection of an inactive DGP without
