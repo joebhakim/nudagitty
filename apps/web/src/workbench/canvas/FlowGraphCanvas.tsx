@@ -147,9 +147,9 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       type: "graphNode",
       position: graphPointToFlowPoint(node.position),
       width: FLOW_NODE_WIDTH,
-      height: emNodeIds.has(node.id) ? 400 : FLOW_NODE_HEIGHT,
+      height: emNodeIds.has(node.id) ? 440 : FLOW_NODE_HEIGHT,
       initialWidth: FLOW_NODE_WIDTH,
-      initialHeight: emNodeIds.has(node.id) ? 400 : FLOW_NODE_HEIGHT,
+      initialHeight: emNodeIds.has(node.id) ? 440 : FLOW_NODE_HEIGHT,
       handles: [
         { id: null, type: "target", position: Position.Left, x: FLOW_NODE_CENTER_X, y: FLOW_NODE_CENTER_Y, width: 1, height: 1 },
         { id: null, type: "source", position: Position.Right, x: FLOW_NODE_CENTER_X, y: FLOW_NODE_CENTER_Y, width: 1, height: 1 }
@@ -323,17 +323,17 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       const cloudPad = props.jointSources.some(cloud => cloud.kind !== "plasmode" || !cloud.nodeIds.every(id => props.datasetReferences?.[id])) ? 132 : 0;
       const minY = Math.min(...positions.map((point) => point.y)) - cloudPad;
       const maxX = Math.max(...positions.map((point) => point.x + FLOW_NODE_WIDTH)) + notePad;
-      const maxY = Math.max(...positions.map((point) => point.y + (emNodeIds.size ? 400 : FLOW_NODE_HEIGHT)));
+      const maxY = Math.max(...positions.map((point) => point.y + (emNodeIds.size ? 440 : FLOW_NODE_HEIGHT)));
       const graphWidth = Math.max(1, maxX - minX);
       const graphHeight = Math.max(1, maxY - minY);
       const unconnectedData = props.graph.nodes.filter(node => !hiddenNodeIds.has(node.id)).every(node => props.datasetReferences?.[node.id]) &&
         !props.graph.edges.some(edge => !hiddenNodeIds.has(edge.source) && !hiddenNodeIds.has(edge.target));
       const padding = unconnectedData ? 24 : Math.min(rect.width, rect.height) * 0.12;
-      const availableHeight = rect.height - (emNodeIds.size ? 85 : 0);
+      const availableHeight = rect.height - (emNodeIds.size ? 140 : 0);
       const zoom = clamp(Math.min((rect.width - padding * 2) / graphWidth, (availableHeight - padding * 2) / graphHeight), unconnectedData ? 0.7 : 0.25, unconnectedData ? 1.2 : 3);
       // Large imports start at the first row at a readable scale; the rest remains reachable by panning.
       const x = (unconnectedData ? Math.max(padding, (rect.width - graphWidth * zoom) / 2) : (rect.width - graphWidth * zoom) / 2) - minX * zoom;
-      const y = (unconnectedData ? Math.max(padding, (availableHeight - graphHeight * zoom) / 2) : (availableHeight - graphHeight * zoom) / 2) - minY * zoom;
+      const y = (unconnectedData ? Math.max(padding, (availableHeight - graphHeight * zoom) / 2) : (availableHeight - graphHeight * zoom) / 2) - minY * zoom + (emNodeIds.size ? 18 : 0);
       const viewport = { x, y, zoom };
       fittedViewportKey.current = key;
       void flow.setViewport(viewport);
@@ -548,7 +548,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
       className={className}
       onClick={handleSelect}
     >
-      {props.data.sourceChoice && props.data.onValueSource && <NodeSourceToggle state={props.data.sourceChoice} label={node.label || node.id} onChange={choice => props.data.onValueSource!(node.id, choice)} />}
+      {props.data.sourceChoice && props.data.onValueSource && <NodeSourceToggle state={props.data.sourceChoice} label={node.label || node.id} showLabels={props.data.emNode} onChange={choice => props.data.onValueSource!(node.id, choice)} />}
       <Handle type="target" position={Position.Left} className="flow-node-handle" />
       <Handle type="source" position={Position.Right} className="flow-node-handle" />
       <svg viewBox="-87 -42 174 184" className="flow-node-svg" onClick={handleSelect}>

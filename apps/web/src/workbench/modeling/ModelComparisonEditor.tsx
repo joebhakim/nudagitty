@@ -194,7 +194,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
         const factor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === node.id);
         const binding = factor && document.scenario.runBindings?.find(binding => binding.factorIds.includes(factor.id));
         const active = binding && !binding.stale;
-        const status = !factor ? "Unspecified" : facet === "dgp" ? "" : active ? binding?.em ? `EM · iteration ${binding.em.iteration}` : "Fitted" : binding?.stale || selectedFit(results, node.id, document) ? "Needs refit" : "Unfitted";
+        const status = !factor ? "Unspecified" : facet === "dgp" ? "" : active ? binding?.em ? binding.em.iteration === 0 ? "Starting values" : `Estimates · iteration ${binding.em.iteration}` : "Fitted" : binding?.stale || selectedFit(results, node.id, document) ? "Needs refit" : "Unfitted";
         return nodes.length === 1 ? <div key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><small className="model-status">{status}</small>{renderNode(node)}</div> :
           <details key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><summary>
             <code>{node.label || node.id}{factor?.conditionalOn.length ? ` | ${names(factor.conditionalOn)}` : ""}</code><span>{factor?.distribution.family ?? ""} · {status}</span>

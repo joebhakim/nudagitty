@@ -3,13 +3,16 @@
 Open **Examples → Old Faithful · manual EM**. Both nodes are selected, and the canvas
 shows the component tables, observed histogram, and model PDFs. No fit has been
 silently run: the supplied starting point is weights 0.5/0.5, means 2/4.5 minutes,
-and SDs 1/1.
+and SDs 1/1. The node cards separate **Model specification** from **Starting values**.
+The **Fit · EM** card names the recorded fitting data. **Values supplied by: Data / DGP**
+remains a separate choice above each node; the DGP uses the current parameter values.
 
-1. Click **E-step**. The latent component node shows probabilities for each
+1. Click **E: infer memberships** in **Fit · EM**. The latent component node shows probabilities for each
    recorded eruption, not sampled or hard-assigned labels. Hover a point for its
    row and both probabilities. Effective memberships are 109.049259834 and
    162.950740166.
-2. Click **M-step**. The working model updates to weight 0.400916396448,
+2. Click **M: fit parameters**. The tables now read **Estimates · iteration 1**.
+   The working model updates to weight 0.400916396448,
    means 2.328197586045/4.263796382800, and SDs
    0.749067520854/0.537579301152. Log likelihood rises from
    −434.648969154826 to −345.021712474338. The probabilities remain labelled E0:

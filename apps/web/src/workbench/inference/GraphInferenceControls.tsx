@@ -217,7 +217,7 @@ function ManualEmSettings(props: Parameters<typeof StandardGraphInferenceControl
     } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
   };
   return <>
-    <small className="muted">EM controls on canvas · <code>{props.nodeIds.join(", ")}</code></small>
+    <small className="muted">Fit · EM on canvas · <code>{props.nodeIds.join(", ")}</code></small>
     <details className="inference-settings"><summary>Settings · MLE</summary>
       {model.parameters.filter(p => state.spec.parameterIds.includes(p.id)).map(p => <details key={p.id}><summary>{p.label}{p.fixed !== undefined ? " · fixed" : ""}</summary>
         <ParameterEditor parameter={p} model={model} onChange={change} showPrior={false} />

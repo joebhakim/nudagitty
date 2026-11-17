@@ -24,6 +24,12 @@ reload between steps, source switching, Undo/reset, dragging and a separate CSV 
 Manual EM currently supports a two-category latent parent with one Normal response;
 arbitrary latent graphs still use their existing supported inference methods.
 
+The EM UI now separates model specification, starting values/iteration estimates,
+and an explicit **Fit · EM** stage (**E: infer memberships → M: fit parameters**).
+Labelled **Values supplied by: Data / DGP** controls remain separate on the nodes.
+Typecheck and a focused browser walkthrough confirm that E leaves parameters unchanged,
+M updates the estimates, and the observed node remains Data-active. No algorithm changes.
+
 **Explicit strata and estimator plots — 2026-11-16.** Native keeps exact values;
 Bins carries authored cutpoints through to stratification and legacy propensity tables.
 Automatic coarsening is removed; **Use quartiles** explicitly generates visible, editable,

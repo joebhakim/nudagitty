@@ -11,11 +11,11 @@ export const FAITHFUL_EM_EXAMPLE: ExampleModel = {
 };
 
 export const FAITHFUL_EM_DENOUEMENT: ExampleDenouement = {
-  module: "Manual EM", punchline: "E-step estimates membership probabilities; M-step updates the same model. Observations never change.",
+  module: "Manual EM", punchline: "Specify the model, infer memberships with E, and fit parameters with M. The DGP uses the current parameters; observations stay recorded.",
   estimand: "A two-component Normal mixture fitted by maximum likelihood.",
   primaryOutput: "The canvas shows probabilities at Z and the component and mixture densities at eruptions.",
   validity: "A local unregularized solution, not a guarantee of the global maximum. Component membership is inferred, not observed.",
-  nextAction: "Click E-step, inspect Z, then click M-step and inspect the updated PDFs. Repeat.",
+  nextAction: "In Fit · EM, click E: infer memberships, inspect Z, then M: fit parameters. Starting values become estimates; the model PDFs update. Repeat.",
   sections: [{ title: "Numerical checkpoints", items: [
     "Initial weights 0.5/0.5; means 2/4.5 minutes; SDs 1/1. Log likelihood −434.648969154826.",
     "First E-step: effective memberships 109.049259834 and 162.950740166.",

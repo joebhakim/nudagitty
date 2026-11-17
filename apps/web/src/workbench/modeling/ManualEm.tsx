@@ -41,8 +41,10 @@ export function MixtureParameterEditor({ document, spec, nodeId, onCommit }: {
     } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
   };
   return <div className="em-parameters">
+    <div className="em-section-label">Model specification</div>
     <div className="em-equation"><code>{label(nodeId)}</code> ~ {latent ? "Categorical(π)" : <>Normal(μ[<code>{spec.latentId}</code>], σ[<code>{spec.latentId}</code>])</>}</div>
-    <table><thead><tr><th>component</th>{latent ? <th>π{fixed(spec.weightsId) ? " · fixed" : ""}</th> : <><th>μ{fixed(spec.meansId) ? " · fixed" : ""}</th><th>σ{fixed(spec.scalesId) ? " · fixed" : ""}</th></>}</tr></thead>
+    <table><caption>{state.state.iteration === 0 ? "Starting values" : `Estimates · iteration ${state.state.iteration}`}</caption>
+      <thead><tr><th>component</th>{latent ? <th>π{fixed(spec.weightsId) ? " · fixed" : ""}</th> : <><th>μ{fixed(spec.meansId) ? " · fixed" : ""}</th><th>σ{fixed(spec.scalesId) ? " · fixed" : ""}</th></>}</tr></thead>
       <tbody>{[0, 1].map(k => <tr key={k}><th>{k + 1}</th>{(latent ? [spec.weightsId] : [spec.meansId, spec.scalesId]).map(id => <td key={id}>
         <NumberCell label={`Component ${k + 1} ${id === spec.weightsId ? "weight" : id === spec.meansId ? "mean" : "SD"}`} value={state.point[id]![k]!} onChange={value => update(id, k, value)} />
       </td>)}</tr>)}</tbody>
@@ -77,7 +79,8 @@ export function ManualEmCanvas({ document, nodes, selectedIds, onCommit }: {
         onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
         <MixtureParameterEditor document={document} spec={spec} nodeId={id} onCommit={onCommit} />
         {id === spec.latentId && <div className="em-memberships" aria-label="Last E-step membership probabilities">
-          <span>{lastE ? `E${lastE.iteration} · P(Z = 1 | ${spec.observedId})` : "E-step → membership probabilities"}</span>
+          <span className="em-section-label">Inferred memberships{lastE ? ` · E${lastE.iteration}` : ""}</span>
+          <span>{lastE ? `P(${spec.latentId} = 1 | ${spec.observedId})` : "Run E to infer membership for each recorded row."}</span>
           {lastE && <><svg viewBox="0 0 216 83" role="img" aria-label="Probability of component 1 by observed duration">
             <path d="M18 4 V65 H208" fill="none" stroke="#a3a6ac" />
             <text x="3" y="12">1</text><text x="3" y="65">0</text>
@@ -90,14 +93,21 @@ export function ManualEmCanvas({ document, nodes, selectedIds, onCommit }: {
       </div>;
     })}</ViewportPortal>
     <Panel position="bottom-center"><div className="em-controls nodrag nopan" aria-label="Manual EM controls">
-      <span className="em-scope">EM · <code>{spec.latentId}</code>, <code>{spec.observedId}</code> · {state.rows.length} rows{state.compilation.selection.excludedRows ? ` · ${state.compilation.selection.excludedRows} excluded` : ""}</span>
-      <span title={state.state.phase !== "expectation" ? "Run M-step using the pending memberships first." : "Compute soft memberships from the current parameters."}>
-        <button type="button" disabled={state.state.phase !== "expectation"} onClick={() => run("expectation")}>E-step</button></span>
-      <span title={state.state.phase !== "maximization" ? "Run E-step first." : "Update parameters using the last E-step."}>
-        <button type="button" disabled={state.state.phase !== "maximization"} onClick={() => run("maximization")}>M-step</button></span>
-      <span>iteration <b>{state.state.iteration}</b> · log L <ResultNumber value={state.state.logLikelihood}>{short(state.state.logLikelihood)}</ResultNumber></span>
-      {state.state.converged && <span title="Local convergence: absolute change in total log likelihood is below 1e-10.">converged</span>}
-      <button type="button" aria-label="Reset EM" title="Restore the starting parameters; keep observations." onClick={() => run("reset")}>↺</button>
+      <header><strong>Fit · EM</strong><span><code>{spec.latentId}</code>, <code>{spec.observedId}</code></span></header>
+      <div className="em-scope">Fit to <code>{spec.observedId}</code> · {state.rows.length} observed rows{state.compilation.selection.excludedRows ? ` · ${state.compilation.selection.excludedRows} excluded` : ""}</div>
+      <div className="em-step-actions">
+        <span title={state.state.phase !== "expectation" ? "Fit parameters with M using the pending memberships first." : "Infer membership probabilities using the current parameters and recorded observations."}>
+          <button type="button" disabled={state.state.phase !== "expectation"} onClick={() => run("expectation")}>E: infer memberships</button></span>
+        <span aria-hidden="true">→</span>
+        <span title={state.state.phase !== "maximization" ? "Infer memberships with E first." : "Fit parameters using the recorded observations and the last E-step probabilities."}>
+          <button type="button" disabled={state.state.phase !== "maximization"} onClick={() => run("maximization")}>M: fit parameters</button></span>
+        <button type="button" aria-label="Reset EM" title="Restore the starting parameters; keep observations." onClick={() => run("reset")}>↺</button>
+      </div>
+      <div className="em-fit-status" aria-live="polite">
+        <span>{state.state.iteration === 0 ? "Starting values" : `Estimates · iteration ${state.state.iteration}`} · log L <ResultNumber value={state.state.logLikelihood}>{short(state.state.logLikelihood)}</ResultNumber></span>
+        {state.state.converged && <span title="Local convergence: absolute change in total log likelihood is below 1e-10.">converged</span>}
+      </div>
+      <div className="em-dgp-result">Current parameters → DGP</div>
       {error && <small role="alert" className="error">{error}</small>}
     </div></Panel>
   </>;
