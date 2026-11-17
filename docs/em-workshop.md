@@ -1,6 +1,6 @@
 # Old Faithful: manual EM
 
-Open **New → Old Faithful · manual EM**. Both nodes are selected, and the canvas
+Open **Examples → Old Faithful · manual EM**. Both nodes are selected, and the canvas
 shows the component tables, observed histogram, and model PDFs. No fit has been
 silently run: the supplied starting point is weights 0.5/0.5, means 2/4.5 minutes,
 and SDs 1/1.
@@ -66,3 +66,8 @@ To use EM on another dataset, specify a two-component Normal mixture and choose
 **Show component variable · step EM**. Select its component and observation nodes
 together. Other latent structures continue to use their supported fitting methods;
 this feature is not a general EM compiler for arbitrary graphs.
+
+Validation covered all 29 E/M pairs, every row's responsibility, missing-row alignment,
+fixed-mean variance updates, stale data, and saved step state. A browser walkthrough checked
+source switching, reload between E and M, Undo/reset, node dragging and a separately imported
+eight-row mixture. Canvas controls and annotations were inspected at 1600×1100 and 1440×900.

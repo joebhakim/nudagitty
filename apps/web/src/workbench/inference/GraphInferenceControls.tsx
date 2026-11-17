@@ -8,12 +8,13 @@ import { saveInferenceResult } from "./runStore";
 import { applyFit, fitResultModel, compileFitSelection, selectedFit } from "./fitResults";
 import type { StoredInferenceResult } from "./runStore";
 import { displayNodeName } from "../../shared/labels";
-import { StatisticalFitSettings } from "../editing/StatisticalModelEditor";
+import { ParameterEditor, StatisticalFitSettings } from "../editing/StatisticalModelEditor";
 
 function StandardGraphInferenceControls(props: {
   document: ModelDocument;
   selectedNodeIds: string[];
   results?: StoredInferenceResult[];
+  initialMethod?: InferencePlan["method"];
   onCommit: (document: ModelDocument) => void;
   onEditNode?: (nodeId: string) => void;
   onComplete: (result: StoredInferenceResult) => void;
@@ -25,7 +26,7 @@ function StandardGraphInferenceControls(props: {
     return result ? [result.response.run.method] : [];
   }))];
   const mixedMethods = previousMethods.length > 1 && !methods[scopeKey];
-  const method = methods[scopeKey] ?? (previousMethods.length === 1 ? previousMethods[0]! : "mle");
+  const method = methods[scopeKey] ?? (previousMethods.length === 1 ? previousMethods[0]! : props.initialMethod ?? "mle");
   const setMethod = (value: InferencePlan["method"]) => setMethods(previous => ({ ...previous, [scopeKey]: value }));
   const [seed, setSeed] = useState(props.document.scenario.seed || 1);
   const [running, setRunning] = useState(false);
@@ -195,9 +196,35 @@ export function GraphInferenceControls(props: Parameters<typeof StandardGraphInf
   if (!spec) return <StandardGraphInferenceControls {...props} />;
   const ids = [spec.latentId, spec.observedId];
   const current = props.document.scenario.runBindings?.find(b => b.em && b.factorIds.includes(spec.factorIds[1]!));
-  if (current) return <small className="muted">EM controls on canvas · <code>{spec.latentId}</code>, <code>{spec.observedId}</code></small>;
+  if (current) return <ManualEmSettings {...props} nodeIds={ids} />;
   const missing = ids.find(id => !props.selectedNodeIds.includes(id));
   if (missing) return <button type="button" onClick={() => props.onEditNode?.(missing)}>Select {missing} too for EM</button>;
   const state = inspectManualEm(props.document, ids);
   return <span title={state.error ?? undefined}><button type="button" disabled={state.error !== null} onClick={() => props.onCommit(stepManualEm(props.document, ids, "initialize"))}>Step EM on canvas</button>{state.error && <small role="status">{state.error}</small>}</span>;
+}
+
+function ManualEmSettings(props: Parameters<typeof StandardGraphInferenceControls>[0] & { nodeIds: string[] }) {
+  const [error, setError] = useState<string | null>(null);
+  const state = inspectManualEm(props.document, props.nodeIds);
+  if (state.error !== null) return <small role="status">{state.error}</small>;
+  const model = structuredClone(props.document.dgp.statisticalModel!);
+  for (const p of model.parameters) if (p.fixed === undefined && state.point[p.id]) p.initial = state.point[p.id];
+  const change = (changed: StatisticalModelIntent) => {
+    try {
+      const result = applyDgpCommand(props.document, { kind: "set_statistical_model", model: changed });
+      if (!result.ok) throw new Error(result.conflict.message);
+      props.onCommit(stepManualEm(result.document, props.nodeIds, "initialize")); setError(null);
+    } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+  };
+  return <>
+    <small className="muted">EM controls on canvas · <code>{props.nodeIds.join(", ")}</code></small>
+    <details className="inference-settings"><summary>Settings · MLE</summary>
+      {model.parameters.filter(p => state.spec.parameterIds.includes(p.id)).map(p => <details key={p.id}><summary>{p.label}{p.fixed !== undefined ? " · fixed" : ""}</summary>
+        <ParameterEditor parameter={p} model={model} onChange={change} showPrior={false} />
+      </details>)}
+      {model.parameters.some(p => p.prior && state.spec.parameterIds.includes(p.id)) && <small>MLE does not use priors.</small>}
+      {error && <small role="alert">{error}</small>}
+      <details><summary>Posterior fitting</summary><StandardGraphInferenceControls {...props} selectedNodeIds={props.nodeIds} initialMethod="metropolis" /></details>
+    </details>
+  </>;
 }

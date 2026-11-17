@@ -96,8 +96,11 @@ and table-import helpers remain in `examples/builders.ts`.
 
 ## Observations, sources and execution
 
-Attached rows remain observations regardless of generation mode. Importing or fitting a candidate
-does not activate it. Distribution activation validates data identity and complete membership,
+Attached rows remain the fitting target regardless of the per-node Data/DGP forward-value choice.
+Fitting updates the working parameters without switching a Data-active node to DGP. Parameter
+bindings survive source switches; replacing observations marks them stale without erasing their
+values. Optional reference models are comparisons, not declarations of where data originated.
+Distribution-source activation validates data identity and complete membership,
 replaces overlaps atomically, and remembers earlier policies for restoration. Source membership is
 shared by the canvas, mechanism inspector and result panel. Source clouds do not assert causality.
 
@@ -106,9 +109,12 @@ Scenario-dependent providers are explicit inputs alongside `ResolvedDgp`; see th
 [execution contract](simulation-execution-contract.md). Interventions take precedence over providers.
 A missing/incompatible active source refuses simulation rather than supplying invented fitted values.
 
-The bounded [distribution workflow](distribution-sources.md) is the main fitting surface.
-[Advanced factor inference](probabilistic-modeling-inference.md) remains available for existing and
-advanced models. Arbitrary fitted-source causal estimation remains a separate integration task.
+The common node/edge editor specifies working likelihood factors and their parameters.
+[Factor inference](probabilistic-modeling-inference.md), the bounded
+[joint distribution workflow](distribution-sources.md), and [manual mixture EM](em-workshop.md)
+share the existing graph and parameter bindings. EM stores its pending responsibilities alongside
+the current point; E does not update parameters and M does not silently run another E-step.
+Arbitrary fitted-source causal estimation remains a separate integration task.
 
 ## Results and presentation
 
@@ -120,7 +126,8 @@ pair requests reuse the same computed result.
 A source-node histogram shows observed density. Its dashed curve is the fitted unconditional marginal,
 using component means and covariance diagonals on the same density scale. It is unchanged by scenario
 interventions or filtering. The source result plot compares observations with current generated rows;
-the fit preview uses candidate-generated rows. Ordinary SEM mini-plots describe simulation output.
+the fit preview uses candidate-generated rows. Factor mini-plots use analytic PDFs/PMFs where
+supported, independently of the Data/DGP source; unsupported analytic forms use labelled draws.
 Histogram assignment is shared; callers explicitly choose count, probability-mass or density weights.
 See [chart contracts](chart-layout-invariants.md) and [causal operations](causal-operations.md).
 

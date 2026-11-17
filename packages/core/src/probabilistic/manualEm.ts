@@ -3,7 +3,7 @@ import { estimateGaussian, gaussianExpectation } from "../fit/distributions";
 import { createNode, edgeId } from "../graph/index";
 import { modelParameterPoint } from "../model/workingModel";
 import type { ModelDocument, ScenarioRunBinding, StatisticalModelIntent } from "../model/types";
-import { compileGraphInference, statisticalCompatibilitySignature } from "./graphDocument";
+import { compileGraphInference, datasetFor, statisticalCompatibilitySignature } from "./graphDocument";
 import { fingerprint } from "./math";
 import type { DistributionSpec, Expression, ParameterSpec } from "./types";
 import type { GaussianComponent } from "../stats/multivariate";
@@ -83,7 +83,7 @@ export function specifyNormalMixtureGraph(input: ModelDocument, observedId: stri
   const latent = document.graph.nodes.find(n => n.id === id);
   if (!latent || document.data.attachments.some(a => a.nodeId === id)) throw new Error("Choose an unobserved component variable.");
   if (document.graph.edges.some(e => e.target === id)) throw new Error("The component variable must have no parents.");
-  if (document.graph.edges.some(e => e.target === observedId && e.source !== id)) throw new Error("Remove other parent contributions before choosing a component model.");
+  if (document.graph.edges.some(e => e.target === observedId && e.source !== id && document.dgp.edgeRealizations[e.id]?.kind !== "source_relation")) throw new Error("Remove other parent contributions before choosing a component model.");
   latent.roles.latent = true;
   latent.variable.valueType = "categorical";
   latent.variable.categories = ["1", "2"];
@@ -94,12 +94,38 @@ export function specifyNormalMixtureGraph(input: ModelDocument, observedId: stri
   const old = Object.values(model.factors).find(f => f.nodeId === observedId);
   const previous = modelParameterPoint(document);
   const oldForm = old?.form?.kind === "normal_mixture" ? old.form : null;
-  const initialWeight = oldForm ? previous[oldForm.weightParameterId]?.[0] : undefined;
+  const previousValues = (id: string) => {
+    const parameter = model.parameters.find(p => p.id === id);
+    const value = previous[id] ?? parameter?.fixed ?? parameter?.initial;
+    return Array.isArray(value) ? value : value === undefined ? undefined : [value];
+  };
+  const initialWeight = oldForm ? previousValues(oldForm.weightParameterId)?.[0] : undefined;
   const specifications: ParameterSpec[] = [
     { id: weightsId, label: "Component weights", domain: { kind: "simplex" }, size: 2, initial: initialWeight === undefined ? [.5, .5] : [initialWeight, 1 - initialWeight] },
-    { id: meansId, label: "Component means", domain: { kind: "real" }, size: 2, initial: oldForm ? previous[oldForm.meansParameterId] ?? [-1, 1] : [-1, 1] },
-    { id: scalesId, label: "Component SDs", domain: { kind: "positive" }, size: 2, initial: oldForm ? previous[oldForm.scalesParameterId] ?? [1, 1] : [1, 1] }
+    { id: meansId, label: "Component means", domain: { kind: "real" }, size: 2, initial: oldForm ? previousValues(oldForm.meansParameterId) ?? [-1, 1] : [-1, 1] },
+    { id: scalesId, label: "Component SDs", domain: { kind: "positive" }, size: 2, initial: oldForm ? previousValues(oldForm.scalesParameterId) ?? [1, 1] : [1, 1] }
   ];
+  if (oldForm) {
+    const oldWeight = model.parameters.find(p => p.id === oldForm.weightParameterId);
+    if (oldWeight?.prior) throw new Error("Converting a mixture-weight prior to a categorical prior is not implemented. Remove that prior before exposing the component variable.");
+    if (oldWeight?.fixed !== undefined) specifications[0]!.fixed = [initialWeight!, 1 - initialWeight!];
+    for (const [i, oldId] of [[1, oldForm.meansParameterId], [2, oldForm.scalesParameterId]] as const) {
+      const oldParameter = model.parameters.find(p => p.id === oldId);
+      if (oldParameter?.fixed !== undefined) specifications[i]!.fixed = oldParameter.fixed;
+      if (oldParameter?.prior) specifications[i]!.prior = oldParameter.prior;
+    }
+  }
+  const oldLatent = Object.values(model.factors).find(f => f.nodeId === id);
+  if (oldLatent?.distribution.family === "categorical") {
+    const probabilities = oldLatent.distribution.probabilities;
+    const first = probabilities[0];
+    if (first?.kind === "parameter" && probabilities.length === 2) {
+      const original = model.parameters.find(p => p.id === first.parameterId);
+      if (original?.size === 2) specifications[0] = { ...original, id: weightsId, initial: previousValues(original.id) ?? original.initial };
+    } else if (probabilities.length === 2 && probabilities.every(e => e.kind === "constant")) {
+      specifications[0]!.fixed = probabilities.map(e => e.kind === "constant" ? e.value : 0);
+    }
+  }
   model.parameters = [...model.parameters.filter(p => !specifications.some(s => s.id === p.id)), ...specifications];
   const latentFactorId = `factor:${id}`, responseFactorId = old?.id ?? `factor:${observedId}`;
   if (old) for (const edge of old.relationIds) delete model.relations?.[edge];
@@ -111,7 +137,7 @@ export function specifyNormalMixtureGraph(input: ModelDocument, observedId: stri
   document.scenario.valueSources ??= {};
   document.scenario.valueSources[id] = { kind: "unassigned" };
   document.scenario.runBindings = document.scenario.runBindings?.filter(b => !b.factorIds.some(f => f === latentFactorId || f === responseFactorId));
-  return document;
+  return document.data.attachments.some(a => a.nodeId === observedId) ? stepManualEm(document, [id, observedId], "initialize") : document;
 }
 
 function components(spec: NormalMixtureGraph, point: Record<string, number[]>): GaussianComponent[] {
@@ -126,6 +152,7 @@ function components(spec: NormalMixtureGraph, point: Record<string, number[]>): 
 function emInputs(document: ModelDocument, nodeIds: string[]) {
   const spec = nodeIds.map(id => normalMixtureGraph(document.dgp.statisticalModel, id)).find(Boolean);
   if (!spec) throw new Error("Manual EM supports a two-category latent parent and one Normal observation with category-specific mean and SD.");
+  if (!document.graph.edges.some(e => e.kind === "directed" && e.source === spec.latentId && e.target === spec.observedId)) throw new Error("Restore the component → observation connection or change the distribution.");
   if (nodeIds.length !== 2 || !nodeIds.includes(spec.latentId)) throw new Error(`Select ${spec.latentId} and ${spec.observedId} together for EM.`);
   if (document.data.attachments.some(a => a.nodeId === spec.latentId)) throw new Error("Manual EM requires unobserved component membership.");
   const compilation = compileGraphInference(document, nodeIds);
@@ -135,8 +162,11 @@ function emInputs(document: ModelDocument, nodeIds: string[]) {
   const column = dataset.columns.indexOf(observation.column);
   const rows = dataset.rows.map(row => [row[column]!]);
   if (rows.length < 2) throw new Error("At least two complete observations are required.");
-  const dataSignature = fingerprint({ observation, rows, attachments: compilation.selection.attachmentIds });
-  return { spec, compilation, rows, dataSignature };
+  const original = datasetFor(document, observation.datasetId);
+  const originalColumn = original?.columns.indexOf(observation.column) ?? -1;
+  const rowIndexes = original ? original.rows.flatMap((row, i) => Number.isFinite(row[originalColumn]) ? [i] : []) : rows.map((_, i) => i);
+  const dataSignature = fingerprint({ observation, rows, rowIndexes, excluded: compilation.selection.excludedRows, attachments: compilation.selection.attachmentIds });
+  return { spec, compilation, rows, rowIndexes, dataSignature };
 }
 
 export function inspectManualEm(document: ModelDocument, nodeIds: string[]) {

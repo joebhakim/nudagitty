@@ -46,7 +46,7 @@ export function NodeDistributionGraphic({ view, variable, width, height, compact
     </text>}
     {hasScale && (plot.discrete && plot.observed.length <= 6 ? plot.observed.map((_, i) => <text key={i} className="distribution-tick"
       x={left + (i + 0.5) * plotWidth / plot.observed.length} y={bottom + 12} textAnchor="middle">
-      {compact ? formatInputNumber(plot.low + i + .5) : variable.categories[i] ?? formatInputNumber(plot.low + i + .5)}
+      {variable.categories[i] ?? formatInputNumber(plot.low + i + .5)}
     </text>) : <>
       <text className="distribution-tick" x={left} y={bottom + 12}>{formatInputNumber(Number(plot.low.toPrecision(3)))}</text>
       <text className="distribution-tick" x={right} y={bottom + 12} textAnchor="end">{formatInputNumber(Number(plot.high.toPrecision(3)))}</text>

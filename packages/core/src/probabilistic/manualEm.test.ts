@@ -5,6 +5,11 @@ import { nodeDistributionViews } from "../simulation/nodeDistributions";
 import { hydrateModelDocument } from "../model/lifecycle";
 import { setNodeValueChoice } from "../model/workingModel";
 import { editManualEmParameter, inspectManualEm, stepManualEm } from "./manualEm";
+import { specifyNormalMixtureGraph } from "./manualEm";
+import { documentFromDataFrameV3 } from "../data/import";
+import { parseCsvToDataFrame } from "../data/frame";
+import { statisticalModelFromEquationDgp } from "./graphDocument";
+import { replaceStatisticalFactorFamily } from "../model/statisticalModel";
 
 const ids = ["Z", "eruptions"];
 it("reproduces all 29 independent E/M iterations, including each row's memberships", () => {
@@ -57,4 +62,31 @@ it("respects fixed means and uses them in the variance update", () => {
   expect(m.scenario.runBindings![0]!.point!["mixture:means"]).toEqual([2, 4.5]);
   const sigma = m.scenario.runBindings![0]!.point!["mixture:sds"]![0]!;
   expect(sigma ** 2).toBeCloseTo(.749067520854 ** 2 + (2.328197586045 - 2) ** 2, 10);
+});
+
+it("exposes an imported variable's existing mixture as actual editable factors", () => {
+  const original = documentFromDataFrameV3(parseCsvToDataFrame("X\n1\n1.2\n1.5\n4\n4.5\n5"));
+  original.dgp.statisticalModel = replaceStatisticalFactorFamily(statisticalModelFromEquationDgp(original, ["X"]), "X", "normal_mixture", { mean: 3, sd: 1 });
+  const document = specifyNormalMixtureGraph(original, "X");
+  const scope = document.scenario.runBindings![0]!.em!.nodeIds;
+  const start = inspectManualEm(document, scope);
+  if (start.error !== null) throw new Error(start.error);
+  expect(start.point[start.spec.meansId]).toEqual([2, 4]);
+  expect(start.point[start.spec.weightsId]).toEqual([.35, .65]);
+  const next = stepManualEm(stepManualEm(document, scope, "expectation"), scope, "maximization");
+  expect(next.data).toEqual(original.data);
+  expect(next.scenario.runBindings![0]!.em!.iteration).toBe(1);
+  next.graph.edges = next.graph.edges.filter(e => e.source !== start.spec.latentId);
+  expect(inspectManualEm(next, scope).error).toContain("Restore the component");
+});
+
+it("discards pending memberships when observations change, including their missing-row positions", () => {
+  const document = stepManualEm(faithfulEmDocument(), ids, "expectation");
+  document.data.datasets["faithful-eruptions"]!.data!.rows[0]![0] = Number.NaN;
+  const state = inspectManualEm(document, ids);
+  if (state.error !== null) throw new Error(state.error);
+  expect(state.state.phase).toBe("expectation");
+  expect(state.state.lastE).toBeUndefined();
+  expect(state.rowIndexes[0]).toBe(1);
+  expect(() => stepManualEm(document, ids, "maximization")).toThrow("E-step first");
 });

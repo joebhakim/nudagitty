@@ -31,6 +31,7 @@ export function MixtureParameterEditor({ document, spec, nodeId, onCommit }: {
   const state = useMemo(() => inspectManualEm(document, ids), [document, spec.latentId, spec.observedId]);
   const label = (id: string) => document.graph.nodes.find(n => n.id === id)?.label || id;
   const latent = nodeId === spec.latentId;
+  const fixed = (id: string) => document.dgp.statisticalModel!.parameters.find(p => p.id === id)?.fixed !== undefined;
   if (state.error !== null) return <small role="status">{state.error}</small>;
   const update = (id: string, k: number, value: number) => {
     try {
@@ -41,7 +42,7 @@ export function MixtureParameterEditor({ document, spec, nodeId, onCommit }: {
   };
   return <div className="em-parameters">
     <div className="em-equation"><code>{label(nodeId)}</code> ~ {latent ? "Categorical(π)" : <>Normal(μ[<code>{spec.latentId}</code>], σ[<code>{spec.latentId}</code>])</>}</div>
-    <table><thead><tr><th>component</th>{latent ? <th>π</th> : <><th>μ</th><th>σ</th></>}</tr></thead>
+    <table><thead><tr><th>component</th>{latent ? <th>π{fixed(spec.weightsId) ? " · fixed" : ""}</th> : <><th>μ{fixed(spec.meansId) ? " · fixed" : ""}</th><th>σ{fixed(spec.scalesId) ? " · fixed" : ""}</th></>}</tr></thead>
       <tbody>{[0, 1].map(k => <tr key={k}><th>{k + 1}</th>{(latent ? [spec.weightsId] : [spec.meansId, spec.scalesId]).map(id => <td key={id}>
         <NumberCell label={`Component ${k + 1} ${id === spec.weightsId ? "weight" : id === spec.meansId ? "mean" : "SD"}`} value={state.point[id]![k]!} onChange={value => update(id, k, value)} />
       </td>)}</tr>)}</tbody>
@@ -81,7 +82,7 @@ export function ManualEmCanvas({ document, nodes, selectedIds, onCommit }: {
             <path d="M18 4 V65 H208" fill="none" stroke="#a3a6ac" />
             <text x="3" y="12">1</text><text x="3" y="65">0</text>
             {rows.map((r, i) => <circle key={i} cx={18 + 190 * (r[0]! - lo) / (hi - lo || 1)} cy={65 - 60 * lastE.weights[i]![0]!} r={2}>
-              <title>{`Row ${i + 1} · ${spec.observedId} = ${r[0]} · P(1) = ${lastE.weights[i]![0]} · P(2) = ${lastE.weights[i]![1]}`}</title>
+              <title>{`Row ${state.rowIndexes[i]! + 1} · ${spec.observedId} = ${r[0]} · P(1) = ${lastE.weights[i]![0]} · P(2) = ${lastE.weights[i]![1]}`}</title>
             </circle>)}
             <text x="18" y="79">{short(lo)}</text><text x="208" y="79" textAnchor="end">{short(hi)}</text>
           </svg><span title="Sums of soft memberships; these are not observed counts.">N₁ {short(lastE.masses[0]!)} · N₂ {short(lastE.masses[1]!)}</span></>}
@@ -89,7 +90,7 @@ export function ManualEmCanvas({ document, nodes, selectedIds, onCommit }: {
       </div>;
     })}</ViewportPortal>
     <Panel position="bottom-center"><div className="em-controls nodrag nopan" aria-label="Manual EM controls">
-      <span className="em-scope">EM · <code>{spec.latentId}</code>, <code>{spec.observedId}</code></span>
+      <span className="em-scope">EM · <code>{spec.latentId}</code>, <code>{spec.observedId}</code> · {state.rows.length} rows{state.compilation.selection.excludedRows ? ` · ${state.compilation.selection.excludedRows} excluded` : ""}</span>
       <span title={state.state.phase !== "expectation" ? "Run M-step using the pending memberships first." : "Compute soft memberships from the current parameters."}>
         <button type="button" disabled={state.state.phase !== "expectation"} onClick={() => run("expectation")}>E-step</button></span>
       <span title={state.state.phase !== "maximization" ? "Run E-step first." : "Update parameters using the last E-step."}>

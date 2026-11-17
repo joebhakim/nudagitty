@@ -8,8 +8,9 @@ export function modelParameterPoint(document: ModelDocument): Record<string, num
   const model = document.dgp.statisticalModel;
   const point: Record<string, number[]> = {};
   for (const binding of document.scenario.runBindings ?? []) {
-    if (binding.point && binding.compatibilitySignature === statisticalCompatibilitySignature(document, binding.factorIds, binding.parameterIds)) {
-      for (const id of binding.parameterIds) if (binding.point[id]) point[id] = binding.point[id]!.slice();
+    const values = binding.point ?? binding.summaryPoint;
+    if (values && binding.compatibilitySignature === statisticalCompatibilitySignature(document, binding.factorIds, binding.parameterIds)) {
+      for (const id of binding.parameterIds) if (values[id]) point[id] = values[id]!.slice();
     }
   }
   for (const p of model?.parameters ?? []) if (p.fixed !== undefined) point[p.id] = Array.isArray(p.fixed) ? p.fixed.slice() : [p.fixed];
@@ -29,7 +30,8 @@ function jointSource(document: ModelDocument, nodeId: string) {
 
 export function nodeValueChoice(document: ModelDocument, nodeId: string): NodeValueChoice {
   const joint = jointSource(document, nodeId);
-  const members = joint?.members.map(m => m.nodeId) ?? [nodeId];
+  const copula = document.dgp.copulaBlocks.find(b => b.nodes.includes(nodeId));
+  const members = joint?.members.map(m => m.nodeId) ?? copula?.nodes ?? [nodeId];
   const source = document.scenario.valueSources?.[nodeId];
   const attachment = document.data.attachments.find(a => a.nodeId === nodeId);
   const dataIssue = members.some(id => {
@@ -44,7 +46,7 @@ export function nodeValueChoice(document: ModelDocument, nodeId: string): NodeVa
     const p = document.dgp.statisticalModel?.parameters.find(p => p.id === id);
     return !point[id] || point[id]!.length !== (p?.size ?? 1) || !point[id]!.every(Number.isFinite);
   });
-  const legacyEquation = !factor && document.dgp.nodeSources[nodeId]?.kind === "equation" && source?.kind !== "unassigned";
+  const legacyEquation = !factor && ["equation", "copula"].includes(document.dgp.nodeSources[nodeId]?.kind ?? "") && source?.kind !== "unassigned";
   const dgpIssue = joint || legacyEquation ? null : !factor ? "Specify a distribution first."
     : incomplete ? "Supply parameter values or fit this model first." : null;
   const active = source?.kind === "unassigned" ? null

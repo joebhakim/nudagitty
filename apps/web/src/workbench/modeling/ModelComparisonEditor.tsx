@@ -106,7 +106,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
   const generationIssue = useMemo(() => referenceGenerationIssue(document, ids), [document.referenceDgp, document.data, selectionKey]);
   const lastFits = [...new Map(nodes.flatMap(node => { const result = selectedFit(results, node.id, document); return result ? [[result.id, result] as const] : []; })).values()];
   const inactiveFits = lastFits.filter(result => !fitInUse(document, result.response.run));
-  const activeJoint = (document.scenario.runBindings ?? []).find(binding => binding.factorIds.length > 1 &&
+  const activeJoint = (document.scenario.runBindings ?? []).find(binding => !binding.em && binding.factorIds.length > 1 &&
     binding.factorIds.some(id => ids.includes(view.dgp.statisticalModel?.factors[id]?.nodeId ?? "")));
   const names = (nodeIds: string[]) => nodeIds.map(id => graph.nodes.find(n => n.id === id)?.label ?? id).join(", ");
   const removeEdge = (edgeId: string) => command([{ kind: "replace_graph", graph: { ...view.graph, edges: view.graph.edges.filter(e => e.id !== edgeId) } }]);
@@ -134,8 +134,13 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
       return result.document;
     });
     const mixture = facet === "analyst" ? mixtureForNode(document, node.id) : null;
+    const categoryParent = view.graph.edges.filter(e => e.target === node.id && e.kind === "directed").map(e => graph.nodes.find(n => n.id === e.source))
+      .find(n => n?.variable.valueType === "categorical" && n.variable.categories.length === 2 && !document.data.attachments.some(a => a.nodeId === n.id));
     return <>
-      {mixture ? <MixtureParameterEditor document={document} spec={mixture} nodeId={node.id} onCommit={onCommit} /> : legacyEquation ? <div className="legacy-equation-editor">{nodes.length === 1 && extras}
+      {mixture ? <><MixtureParameterEditor document={document} spec={mixture} nodeId={node.id} onCommit={onCommit} />
+        <details><summary>Distribution and parents</summary><GraphFactorEditor document={view} node={node} onChange={changeModel} onAdd={addModel}
+          availableParents={graph.nodes.filter(n => !unavailable.has(n.id))} onAddParents={(ids, target) => safely(() => connectModelParents(document, facet, node.id, ids, target))}
+          onRemoveContribution={removeContribution} onDeleteEdge={removeEdge} /></details></> : legacyEquation ? <div className="legacy-equation-editor">{nodes.length === 1 && extras}
         <button type="button" onClick={() => addModel(node.id)}>Specify likelihood…</button></div> :
         <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.target === node.id ? edge.id : undefined} generator={facet === "dgp"}
           viewKey={`${document.id}:${facet}:${node.id}`} onChange={changeModel} onAdd={addModel}
@@ -144,6 +149,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
           onRemoveContribution={removeContribution}
           onRelationSemantics={facet === "analyst" ? (edgeId, statistical, causal) => command([{ kind: "set_relation_semantics", edgeId, statistical, causal }]) : undefined}
           onDeleteEdge={removeEdge} />}
+      {!mixture && facet === "analyst" && categoryParent && factor?.distribution.family === "normal" && <button type="button" onClick={() => safely(() => specifyNormalMixtureGraph(document, node.id, categoryParent.id))}>Normal by category · μ[{categoryParent.label}], σ[{categoryParent.label}]</button>}
       {!mixture && facet === "analyst" && factor?.form?.kind === "normal_mixture" && <button type="button" onClick={() => safely(() => specifyNormalMixtureGraph(document, node.id))}>Show component variable · step EM</button>}
       <details className="model-variable-settings"><summary>Variable</summary>
         <label className="field"><span>Name</span><input aria-label={`${node.id} display name`} value={node.label || node.id}

@@ -533,7 +533,7 @@ export function bindInferenceRun(
     parameterIds: selection.parameterIds.slice(),
     compatibilitySignature,
     realization,
-    ...(run.draws.length === 0 ? { point: structuredClone(run.point) } : {})
+    ...(run.draws.length === 0 ? { point: structuredClone(run.point) } : { summaryPoint: structuredClone(run.point) })
   };
   document.scenario.runBindings = [...existing.filter((candidate) => !overlaps.includes(candidate) && candidate.runId !== run.id), binding];
   document.scenario.valueSources ??= {};

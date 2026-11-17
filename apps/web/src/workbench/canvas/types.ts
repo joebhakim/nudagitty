@@ -114,6 +114,7 @@ export type PointerScreenPoint = { clientX: number; clientY: number };
 export type EdgeGeometry = { path: string; control: Point; label: Point; start: Point; end: Point; curved: boolean };
 
 export type FlowGraphNodeData = Record<string, unknown> & {
+  emNode?: boolean;
   sourceChoice?: import("@nudagitty/core").NodeValueChoice;
   onValueSource?: (nodeId: string, source: "data" | "dgp") => void;
   modelFacets?: { dgp: boolean; analyst: boolean; observed: boolean };

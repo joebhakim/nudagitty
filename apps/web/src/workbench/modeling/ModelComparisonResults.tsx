@@ -19,7 +19,7 @@ export function ModelComparisonResults({ document, nodeId, onFit }: {
   const domain = finiteDomain(report.values.flatMap(row => [row.observed, ...Object.values(row.predictions)]));
   return <section className="model-comparison-results" aria-label="Reference and analyst results">
     <div className="comparison-result-heading"><h3>Predicting <code>{target}</code></h3>{analyst?.factor.form && <button type="button" className="facet-analyst" disabled={!report.rows} title={!report.rows ? "Record observations before fitting." : undefined} onClick={() => onFit(target)}>Edit model</button>}</div>
-    <p className="comparison-row-count">{report.rows.toLocaleString()} paired observed rows · in-sample{report.excludedRows ? ` · ${report.excludedRows} incomplete rows excluded` : ""}</p>
+    <p className="comparison-row-count">{report.rows.toLocaleString()} paired observed rows{report.models.analyst.stale ? " · model needs refit" : ""}{report.excludedRows ? ` · ${report.excludedRows} incomplete rows excluded` : ""}</p>
     <div className="model-metric-scroll"><table className="model-metric-table"><thead><tr><th>Measure</th><th className="facet-dgp">Reference</th><th className="facet-analyst">Model</th></tr></thead>
       <tbody>{([
         ["RMSE", "rmse"], ["R²", "rSquared"], ["Mean residual", "meanResidual"]

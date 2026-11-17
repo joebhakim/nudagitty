@@ -450,7 +450,7 @@ export function GraphFactorEditor(props: {
   if (!factor || !model) return <div className="shared-model-editor">
     {props.onAdd && <label className="shared-model-family"><span>Distribution</span><select aria-label={`${props.node.id} distribution`} value="" onChange={event => props.onAdd!(props.node.id, event.target.value === "categorical" ? undefined : event.target.value as EditableStatisticalFamily)}>
       <option value="" disabled>Choose distribution…</option>
-      {props.node.variable.valueType === "categorical" ? <option value="categorical">Categorical</option> : allowedFamilies(props.node, props.document.graph.edges.some(e => e.target === props.node.id && e.kind === "directed")).map(family => <option key={family} value={family}>{FAMILY_LABELS[family]}</option>)}
+      {props.node.variable.valueType === "categorical" ? <option value="categorical">Categorical</option> : allowedFamilies(props.node, props.document.graph.edges.some(e => e.target === props.node.id && e.kind === "directed" && props.document.dgp.edgeRealizations[e.id]?.kind !== "source_relation")).map(family => <option key={family} value={family}>{FAMILY_LABELS[family]}</option>)}
     </select></label>}
     {props.onAddParents && <ParentPicker nodes={props.availableParents ?? []} target="μ" onAdd={ids => props.onAddParents!(ids, "linear_predictor")} />}
   </div>;

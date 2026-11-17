@@ -101,6 +101,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   const modelFacets = useMemo(() => props.comparison ? modelEdgeFacets(props.comparison.document) : undefined, [props.comparison?.document]);
   const nodeFacets = useMemo(() => props.comparison ? modelNodeFacets(props.comparison.document) : undefined, [props.comparison?.document]);
   const generator = useMemo(() => props.comparison ? modelFacetDocument(props.comparison.document, "dgp") : undefined, [props.comparison?.document]);
+  const emNodeIds = useMemo(() => new Set(props.comparison?.document.scenario.runBindings?.flatMap(b => b.em?.nodeIds ?? []) ?? []), [props.comparison?.document.scenario.runBindings]);
   const viewportSignature = useMemo(() => graphViewportSignature(props.graph), [props.graph]);
   // Structural "this could be an IV!" hint — advisory; never assigns the role.
   const candidateInstrumentIds = useMemo(() => new Set(candidateInstruments(props.graph)), [props.graph]);
@@ -146,15 +147,16 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       type: "graphNode",
       position: graphPointToFlowPoint(node.position),
       width: FLOW_NODE_WIDTH,
-      height: FLOW_NODE_HEIGHT,
+      height: emNodeIds.has(node.id) ? 400 : FLOW_NODE_HEIGHT,
       initialWidth: FLOW_NODE_WIDTH,
-      initialHeight: FLOW_NODE_HEIGHT,
+      initialHeight: emNodeIds.has(node.id) ? 400 : FLOW_NODE_HEIGHT,
       handles: [
         { id: null, type: "target", position: Position.Left, x: FLOW_NODE_CENTER_X, y: FLOW_NODE_CENTER_Y, width: 1, height: 1 },
         { id: null, type: "source", position: Position.Right, x: FLOW_NODE_CENTER_X, y: FLOW_NODE_CENTER_Y, width: 1, height: 1 }
       ],
       data: {
         node,
+        emNode: emNodeIds.has(node.id),
         modelFacets: nodeFacets?.[node.id],
         sourceChoice: props.comparison ? nodeValueChoice(props.comparison.document, node.id) : undefined,
         onValueSource: props.onValueSource,
@@ -178,7 +180,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [nodeFacets, props.onValueSource, props.comparison, props.distributions, props.datasetReferences, props.onOpenDataset, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
+  }), [emNodeIds, nodeFacets, props.onValueSource, props.comparison, props.distributions, props.datasetReferences, props.onOpenDataset, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -308,34 +310,36 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
   useEffect(() => {
     if (!panZoom || !frameRef.current || props.graph.nodes.length === 0) return undefined;
     const key = JSON.stringify([props.documentId, viewportSignature, [...hiddenNodeIds].sort(),
-      props.jointSources.map(source => source.id)]);
+      props.jointSources.map(source => source.id), [...emNodeIds]]);
     if (fittedViewportKey.current === key) return;
     const timer = window.setTimeout(() => {
       const rect = frameRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const positions = props.graph.nodes.filter(node => !hiddenNodeIds.has(node.id)).map((node) => graphPointToFlowPoint(node.position));
       if (positions.length === 0) return;
-      const minX = Math.min(...positions.map((point) => point.x));
+      const notePad = emNodeIds.size ? 25 : 0;
+      const minX = Math.min(...positions.map((point) => point.x)) - notePad;
       // Joint-source clouds float above their covariates — reserve room so the fit frames them too.
       const cloudPad = props.jointSources.some(cloud => cloud.kind !== "plasmode" || !cloud.nodeIds.every(id => props.datasetReferences?.[id])) ? 132 : 0;
       const minY = Math.min(...positions.map((point) => point.y)) - cloudPad;
-      const maxX = Math.max(...positions.map((point) => point.x + FLOW_NODE_WIDTH));
-      const maxY = Math.max(...positions.map((point) => point.y + FLOW_NODE_HEIGHT));
+      const maxX = Math.max(...positions.map((point) => point.x + FLOW_NODE_WIDTH)) + notePad;
+      const maxY = Math.max(...positions.map((point) => point.y + (emNodeIds.size ? 400 : FLOW_NODE_HEIGHT)));
       const graphWidth = Math.max(1, maxX - minX);
       const graphHeight = Math.max(1, maxY - minY);
       const unconnectedData = props.graph.nodes.filter(node => !hiddenNodeIds.has(node.id)).every(node => props.datasetReferences?.[node.id]) &&
         !props.graph.edges.some(edge => !hiddenNodeIds.has(edge.source) && !hiddenNodeIds.has(edge.target));
       const padding = unconnectedData ? 24 : Math.min(rect.width, rect.height) * 0.12;
-      const zoom = clamp(Math.min((rect.width - padding * 2) / graphWidth, (rect.height - padding * 2) / graphHeight), unconnectedData ? 0.7 : 0.25, unconnectedData ? 1.2 : 3);
+      const availableHeight = rect.height - (emNodeIds.size ? 85 : 0);
+      const zoom = clamp(Math.min((rect.width - padding * 2) / graphWidth, (availableHeight - padding * 2) / graphHeight), unconnectedData ? 0.7 : 0.25, unconnectedData ? 1.2 : 3);
       // Large imports start at the first row at a readable scale; the rest remains reachable by panning.
       const x = (unconnectedData ? Math.max(padding, (rect.width - graphWidth * zoom) / 2) : (rect.width - graphWidth * zoom) / 2) - minX * zoom;
-      const y = (unconnectedData ? Math.max(padding, (rect.height - graphHeight * zoom) / 2) : (rect.height - graphHeight * zoom) / 2) - minY * zoom;
+      const y = (unconnectedData ? Math.max(padding, (availableHeight - graphHeight * zoom) / 2) : (availableHeight - graphHeight * zoom) / 2) - minY * zoom;
       const viewport = { x, y, zoom };
       fittedViewportKey.current = key;
       void flow.setViewport(viewport);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [flow, panZoom, props.documentId, props.graph.nodes, props.graph.edges, viewportSignature, props.jointSources, props.datasetReferences, hiddenNodeIds]);
+  }, [emNodeIds, flow, panZoom, props.documentId, props.graph.nodes, props.graph.edges, viewportSignature, props.jointSources, props.datasetReferences, hiddenNodeIds]);
 
   const onNodesChange = useCallback((changes: NodeChange<AnyFlowNode>[]) => {
     // Cloud drags update their own aesthetic position; selection is driven explicitly by onNodeClick
@@ -417,7 +421,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       <div className="canvas-distribution-controls">
         {props.comparison && <><span className="shared-model-key">{props.comparison.document.referenceDgp && <><i />Both models · </>}<span className="observation-key">● Observations</span></span></>}
         <label>Model<select aria-label="Model distribution context" value={props.distributionContext} onChange={e => props.onDistributionContext(e.target.value as GraphCanvasProps["distributionContext"])}>
-          <option value="reference">Reference inputs</option><option value="scenario">Current scenario</option>
+          <option value="reference">Recorded inputs</option><option value="scenario">Current scenario</option>
         </select></label>
       </div>
       <div ref={frameRef} className="flow-canvas-frame" role="application" aria-label="Editable causal graph" onDoubleClick={onCanvasDoubleClick} onPointerDownCapture={onFramePointerDown}
@@ -463,7 +467,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
         >
           {props.comparison && <ManualEmCanvas document={props.comparison.document} nodes={liveNodesById} selectedIds={props.selectedNodeIds ?? []} onCommit={props.comparison.onCommit} />}
           <Background variant={BackgroundVariant.Dots} gap={22} size={1.1} />
-          <Controls className="canvas-zoom-controls react-flow-controls" showInteractive={false} />
+          <Controls className="canvas-zoom-controls react-flow-controls" showInteractive={false} fitViewOptions={{ padding: emNodeIds.size ? .25 : .1 }} />
           <FlowCopulaCloudLinks layout={cloudLayout} nodesById={liveNodesById} />
           <FlowGraphArrowLayer edges={computedEdges} />
           {props.comparison && <ModelJunctions document={props.comparison.document} nodes={liveNodesById} selection={props.tool === "select" ? props.selection : null} onOpen={props.comparison.onOpen} />}
@@ -522,6 +526,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
   const labelY = labelLines.length === 1 ? 4 : -((labelLines.length - 1) * 6);
   const className = [
     "flow-graph-node",
+    props.data.emNode ? "em-graph-node" : "",
     props.data.sourceChoice ? `values-${props.data.sourceChoice.active ?? "none"}` : "",
     membership ? `membership-${membership.dgp ? membership.analyst ? "both" : "dgp" : membership.analyst ? "analyst" : "data"}` : "",
     "node",

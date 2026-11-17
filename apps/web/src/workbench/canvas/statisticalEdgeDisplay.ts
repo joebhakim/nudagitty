@@ -1,5 +1,5 @@
 import type { EdgeMechanism, InferenceRunArtifact, ModelDocument } from "@nudagitty/core";
-import { normalizeEdgeMechanism, statisticalCompatibilitySignature } from "@nudagitty/core";
+import { normalizeEdgeMechanism, normalMixtureGraph, statisticalCompatibilitySignature } from "@nudagitty/core";
 import { formatInputNumber } from "../../shared/formatting";
 
 export interface StatisticalEdgeDisplay {
@@ -43,6 +43,15 @@ export function statisticalEdgeDisplays(
     const point = fitted ? (compatible ? binding.point ?? artifact?.run.point : undefined) : undefined;
     const prefix = fitted ? (artifact?.run.method === "metropolis" ? "posterior mean" : "fitted") : active ? "working" : "fixed";
     for (const edgeId of factor.relationIds) {
+      const mixture = normalMixtureGraph(model, factor.nodeId);
+      if (mixture && document.graph.edges.some(e => e.id === edgeId && e.source === mixture.latentId)) {
+        result[edgeId] = {
+          mechanism: normalizeEdgeMechanism({ kind: "linear", coefficient: 0 }),
+          context: "component", value: `μ[${mixture.latentId}], σ[${mixture.latentId}]`, hasCoefficients: false,
+          title: "The component selects the conditional mean and SD. It is not a regression coefficient."
+        };
+        continue;
+      }
       const relation = model!.relations?.[edgeId] ?? factor.scaleRelations?.find(r => r.edgeId === edgeId);
       const allFixed = relation?.coefficientParameterIds.every(id => model!.parameters.find(p => p.id === id)?.fixed !== undefined);
       const relationPrefix = allFixed ? "fixed" : prefix;

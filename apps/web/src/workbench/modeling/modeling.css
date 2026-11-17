@@ -172,8 +172,8 @@ details.model-node-card:not([open]) { display: block; }
 .node-source-toggle .source-dgp { color: var(--model-analyst); }
 .node-source-toggle button[aria-pressed="true"] { border-style: solid; background: color-mix(in srgb, currentColor 13%, white); box-shadow: inset 0 -2px currentColor; }
 .node-source-toggle button:disabled { opacity: .35; cursor: not-allowed; }
-.graph-canvas .values-data .node-base { stroke: #727981; }
-.graph-canvas .values-dgp .node-base { stroke: var(--model-analyst); }
+.graph-canvas .node.values-data .node-base { stroke: #727981; }
+.graph-canvas .node.values-dgp .node-base { stroke: var(--model-analyst); }
 .values-data .distribution-model { stroke-dasharray: 4 3; }
 .values-dgp .distribution-model { stroke-dasharray: none; }
 .node-distribution-graphic .distribution-model { stroke: var(--model-analyst); }
@@ -189,11 +189,19 @@ details.model-node-card:not([open]) { display: block; }
 .em-memberships svg { display: block; width: 100%; }
 .em-memberships text { fill: var(--muted); font-size: 9px; }
 .em-memberships circle { fill: var(--model-analyst); opacity: .55; }
-.em-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 7px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 2px 8px #0001; font-size: 11px; max-width: 590px; }
+.em-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; padding: 7px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 2px 8px #0001; font-size: 11px; width: max-content; max-width: min(590px, calc(100vw - 36px)); }
 .em-controls button { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 4px; padding: 4px 7px; cursor: pointer; }
 .em-controls button:disabled { opacity: .4; cursor: not-allowed; }
 .em-controls .em-scope { width: 100%; color: var(--muted); font-size: 10px; }
 .em-controls .error { width: 100%; }
 
 .distribution-component { fill: none; stroke: var(--model-analyst); stroke-width: 1; opacity: .4; }
+.graph-canvas .component-selector .edge-line { stroke: var(--model-analyst); }
+.graph-canvas .component-selector .edge-arrow-head,
+.graph-canvas .component-selector .edge-value-context,
+.graph-canvas .component-selector .edge-value-number { fill: var(--model-analyst); }
 .distribution-component.component-1 { stroke-dasharray: 1 3; }
+
+.flow-graph-node.em-graph-node { height: 400px; }
+.flow-canvas-shell:has(.em-controls) .canvas-status { display: none; }
+.em-memberships { min-height: 114px; }

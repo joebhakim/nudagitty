@@ -29,8 +29,9 @@ export function GraphFitResults({ document, results, selectedNodeId, selectedNod
   const shown = [...new Map((ids.length ? ids.map(id => selectedFit(results, id, document)) :
     [results.find(result => result.id === focusRunId) ?? results[0]])
     .flatMap(result => result ? [[result.id, result] as const] : [])).values()];
+  const em = document.scenario.runBindings?.find(b => b.em && (!ids.length || b.em.nodeIds.some(id => ids.includes(id))));
   return <section className="graph-fit-results" aria-label="Model fit results">
-    {!shown.length ? <p className="muted">No fit yet.</p> : shown.map(result =>
+    {!shown.length ? <p className="muted">{em ? `Manual EM · iteration ${em.em!.iteration}${em.stale ? " · data changed; restart EM" : ""}. Parameters and step controls are on the canvas.` : "No fit yet."}</p> : shown.map(result =>
       <FitResult key={result.id} document={document} result={result} focus={result.id === focusRunId} />)}
   </section>;
 }

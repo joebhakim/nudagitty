@@ -12,7 +12,7 @@ export interface ModelPredictionComparison {
   rows: number;
   excludedRows: number;
   values: Array<{ observed: number; predictions: Partial<Record<ModelFacet, number>> }>;
-  models: Record<ModelFacet, { reason: string | null; rmse?: number; rSquared?: number; meanResidual?: number }>;
+  models: Record<ModelFacet, { reason: string | null; stale?: boolean; rmse?: number; rSquared?: number; meanResidual?: number }>;
 }
 
 /** Compare conditional means at the same recorded inputs. No resampling, bins, or refitting. */
@@ -26,13 +26,14 @@ export function modelPredictionComparison(document: ModelDocument, nodeId: strin
     const factor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === nodeId);
     const fail = (reason: string) => { models[facet] = { reason }; return []; };
     if (!factor || facet === "dgp" && !document.referenceDgp) return fail("No model specified.");
+    if (view.scenario.runBindings?.some(b => b.stale && b.factorIds.includes(factor.id))) models[facet].stale = true;
     const unspecified = unspecifiedFactorParents(view, factor);
     if (unspecified.length) return fail(`Specify contributions for ${unspecified.join(", ")} or remove their arrows.`);
     if (!target || !asset) return fail("No observed outcome column.");
     const expressions = distributionExpressions(factor.distribution), parameters = suppliedModelParameters(view);
     if (expressions.some(e => [...expressionParameterIds(e)].some(id => !parameters[id]))) {
       if (view.scenario.runBindings?.some(binding => binding.factorIds.includes(factor.id) && !binding.point)) return fail("Posterior-draw comparisons are not implemented here; use a point fit or fixed parameters.");
-      return fail(facet === "analyst" ? "Fit this specification to compare its predictions." : "Supply all generator parameters.");
+      return fail(facet === "analyst" ? "Fit this specification to compare its predictions." : "Supply all reference parameters.");
     }
     const parentIds = [...new Set(expressions.flatMap(e => [...expressionVariableIds(e)]))];
     const parents = parentIds.map(id => observed.column(id));
@@ -59,7 +60,7 @@ export function modelPredictionComparison(document: ModelDocument, nodeId: strin
     if (!models[facet].reason && values.length && values.every(v => v.predictions[facet] !== undefined)) {
       const residuals = values.map(v => v.observed - v.predictions[facet]!);
       const sse = residuals.reduce((sum, r) => sum + r * r, 0);
-      models[facet] = { reason: null, rmse: Math.sqrt(sse / values.length), ...(tss > 0 ? { rSquared: 1 - sse / tss } : {}), meanResidual: residuals.reduce((a, b) => a + b, 0) / values.length };
+      models[facet] = { ...models[facet], reason: null, rmse: Math.sqrt(sse / values.length), ...(tss > 0 ? { rSquared: 1 - sse / tss } : {}), meanResidual: residuals.reduce((a, b) => a + b, 0) / values.length };
     } else if (!values.length && !models[facet].reason) models[facet] = { reason: "No complete rows." };
   }
   return { nodeId, rows: values.length, excludedRows: (asset?.dataset.rows.length ?? 0) - values.length, values, models };

@@ -61,7 +61,7 @@ describe("Friedman model comparison", () => {
     const before = Object.values(document.data.datasets)[0]!.data!, after = regenerated.data.datasets[regenerated.referenceDgp!.sample!.datasetId]!.data!;
     expect(after.rows[0]!.slice(0, 6)).toEqual(before.rows[0]!.slice(0, 6));
     expect(after.rows[0]![6]! - before.rows[0]![6]!).toBeCloseTo(20 * before.rows[0]![3]!, 10);
-    expect(regenerated.scenario.runBindings).toEqual([]);
+    expect(regenerated.scenario.runBindings?.[0]?.stale).toBe(true);
     expect(friedmanDocument().data).toEqual(document.data);
   });
 
@@ -89,9 +89,10 @@ describe("Friedman model comparison", () => {
     Object.assign(descriptor, describeDatasetAsset(descriptor.id, descriptor.data!));
     const result = applyModelFacetCommand(bound, "analyst", { kind: "attach_observed_data", dataset: descriptor, attachment, rebind: true });
     if (!result.ok) throw new Error(result.conflict.message);
-    expect(result.document.scenario.runBindings).toEqual([]);
+    expect(result.document.scenario.runBindings?.[0]?.stale).toBe(true);
     expect(result.document.referenceDgp).toEqual(bound.referenceDgp);
-    expect(modelPredictionComparison(result.document, "Y").models.analyst.reason).toMatch(/Fit this specification/);
+    expect(modelPredictionComparison(result.document, "Y").models.analyst.stale).toBe(true);
+    expect(result.document.scenario.runBindings?.[0]?.point).toEqual(bound.scenario.runBindings?.[0]?.point);
   });
 
   it("refuses unidentified coefficients, invalid generator parameters, and unsupported generator sources", () => {

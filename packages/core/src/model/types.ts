@@ -375,6 +375,8 @@ export interface ScenarioRunBinding {
   compatibilitySignature: string;
   realization: ParameterRealizationPolicy;
   point?: Record<string, number[]>;
+  /** Posterior parameter summary for display; simulation still uses the selected draw policy. */
+  summaryPoint?: Record<string, number[]>;
   /** Parameters remain usable after observations change, but no longer describe a current fit. */
   stale?: boolean;
   /** A manual EM point is usable without claiming that an optimization has converged. */

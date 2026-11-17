@@ -34,7 +34,7 @@ export function GraphLegend(props: {
         <div><strong>▦₁:</strong> attached data. Matching subscripts refer to the same dataset.</div>
         <div><strong>Gray bars:</strong> attached observations, unchanged by model edits.</div>
         <div><strong>Dashed teal:</strong> model density or binned draws, on the same scale.</div>
-        <div>Reference inputs use recorded parent rows where available. Current scenario includes interventions and filters. Each plot states its context.</div>
+        <div>Recorded inputs use attached parent rows where available. Current scenario includes interventions and filters. Each plot states its context.</div>
       </section>
 
       <section className="flow-graph-legend-section" aria-labelledby="graph-legend-parameters">

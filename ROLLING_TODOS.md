@@ -7,6 +7,23 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Data/DGP source choice and manual EM — 2026-11-17.** Grey Data and orange DGP
+controls choose forward values per node without changing the observations used for fitting.
+Authored and fitted parameters belong to one working model; an optional blue Reference
+supports comparisons. Data replacement marks fits stale while retaining their parameters.
+Joint sources switch their members together. Toggling one imported column preserves row
+alignment with untouched partners; explicit resampling and legacy block policies remain available.
+
+**Old Faithful · manual EM** exposes an actual latent component → eruption graph, editable
+component tables, marginal/component PDFs and per-row soft membership probabilities.
+E and M are separate persisted, undoable actions. No hidden regularization, resampling,
+restarts or hard assignments. [Walkthrough and numerical targets](docs/em-workshop.md).
+All 29 iterations and every responsibility match the independent Python calculation to at
+least nine decimal places. 30 focused tests and typecheck pass. Browser checks cover E/M,
+reload between steps, source switching, Undo/reset, dragging and a separate CSV mixture.
+Manual EM currently supports a two-category latent parent with one Normal response;
+arbitrary latent graphs still use their existing supported inference methods.
+
 **Explicit strata and estimator plots — 2026-11-16.** Native keeps exact values;
 Bins carries authored cutpoints through to stratification and legacy propensity tables.
 Automatic coarsening is removed; **Use quartiles** explicitly generates visible, editable,

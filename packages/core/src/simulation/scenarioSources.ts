@@ -38,7 +38,19 @@ export function createScenarioValueProvider(
   artifacts: Readonly<Record<string, InferenceRunArtifact>> = {}
 ): ScenarioProviderResult {
   const model = document.dgp.statisticalModel;
-  const sources = document.scenario.valueSources ?? {};
+  const sources = { ...document.scenario.valueSources };
+  // Switching one imported column to Data must not mix replay with legacy block
+  // resampling for its untouched partners. Preserve explicitly selected sources,
+  // and leave wholly legacy blocks (including independent sampling) unchanged.
+  const replayingBlocks = new Set(Object.values(document.dgp.empiricalBlocks)
+    .filter(block => block.members.some(member => sources[member.nodeId]?.kind === "preserve_rows"))
+    .map(block => block.id));
+  for (const attachment of document.data.attachments) {
+    const original = document.dgp.nodeSources[attachment.nodeId];
+    if (!sources[attachment.nodeId] && original?.kind === "empirical" && replayingBlocks.has(original.blockId)) {
+      sources[attachment.nodeId] = { kind: "preserve_rows", attachmentId: attachment.id };
+    }
+  }
   const joint = createDistributionSourceProvider(document);
   if (Object.keys(sources).length === 0) return { ...joint, activeNodeIds: [] };
   const diagnostics: string[] = [...joint.diagnostics];

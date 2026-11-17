@@ -49,6 +49,7 @@ export function modelEdgeLabel(document: ModelDocument, edgeId: string): string 
 
 /** Legacy equation-only models keep their existing SEM geometry and controls. */
 export function hasModelJunction(document: ModelDocument, nodeId: string): boolean {
+  if (normalMixtureGraph(document.dgp.statisticalModel, nodeId)) return false;
   return Boolean(document.referenceDgp || Object.values(document.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === nodeId) ||
     ["unassigned", "preserve_rows", "resample_rows"].includes(document.scenario.valueSources?.[nodeId]?.kind ?? "") ||
     document.dgp.nodeSources[nodeId]?.kind === "empirical");
