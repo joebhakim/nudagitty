@@ -45,6 +45,13 @@ Known pre-existing failure, separately reproduced on `b2ad574`: the IHDP overlap
 in `apps/web/src/workbench/results/diagnosis.test.ts:107` expects 723 boundary propensities
 and receives 747. Overlap work remains paused; its numerical baseline was not rewritten.
 
+Hosting audit (2026-11-17): the deployment wrapper's full suite also fails on pre-existing
+copula-adjustment, longitudinal censoring/positivity/estimator, setup-script catalog,
+curated-DGP validation and example-denouement expectations; each was reproduced on
+`b2ad574`. Review those fixtures separately. Updated three checks that still expected
+row cycling or dropped missing-row positions, plus stale thermometer copy. Their focused
+run passed 30 checks; only the pre-existing denouement assertion remained.
+
 **Original checklist.** The per-node source
 switch and manual EM provided the foundation for this completed propagation pass.
 Keep the current working-model representation. The later agreement below supersedes a

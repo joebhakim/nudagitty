@@ -66,10 +66,11 @@ describe("example catalog", () => {
     expect(document.scenario.runBindings).toEqual([]);
     const simulation = runGraphDocumentSimulation(document);
     expect(simulation.diagnostics).toEqual([]);
-    expect(simulation.nodeStates.temperature!.empirical.samples).toEqual([]);
+    expect(simulation.nodeStates.temperature!.empirical.samples).toHaveLength(observed.rows.length);
+    expect(simulation.nodeStates.temperature!.empirical.samples.every(Number.isNaN)).toBe(true);
     expect(Number.isNaN(simulation.values.temperature)).toBe(true);
     const views = nodeDistributionViews(document, simulation);
-    expect(views.temperature).toMatchObject({ observed: [], model: null, modelUnavailable: "No probability law specified." });
+    expect(views.temperature).toMatchObject({ observed: [], model: null, modelUnavailable: "Define a probability law to see model output." });
     for (const [index, column] of observed.columns.entries()) {
       expect(simulation.nodeStates[column]!.empirical.samples).toEqual(observed.rows.map(row => row[index]));
       expect(views[column]!.observed).toEqual(observed.rows.map(row => row[index]));

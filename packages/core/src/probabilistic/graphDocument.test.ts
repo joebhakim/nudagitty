@@ -94,9 +94,9 @@ describe("graph-native probability factors", () => {
     const document = probabilisticModelToGraphDocument(EIGHT_SCHOOLS_MODEL, example.data);
     document.scenario.generatedRows = 120;
     const simulation = runGraphDocumentSimulation(document);
-    expect(simulation.nodeStates.school?.empirical.samples.slice(0, 10)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0, 1]);
+    expect(simulation.nodeStates.school?.empirical.samples).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(simulation.nodeStates.standard_error?.empirical.samples.slice(0, 8)).toEqual([15, 10, 16, 11, 9, 11, 10, 18]);
-    expect(simulation.nodeStates.effect?.empirical.samples).toHaveLength(120);
+    expect(simulation.nodeStates.effect?.empirical.samples).toHaveLength(8);
   });
 
   it("uses an explicitly bound point run as the generator without replaying attached rows", () => {
@@ -151,7 +151,7 @@ describe("graph-native probability factors", () => {
     });
     expect(invalidated.document.data).toEqual(document.data);
     expect(runGraphDocumentSimulation(invalidated.document).nodeStates.heads?.empirical.samples.slice(0, 8))
-      .toEqual([1, 1, 1, 0, 1, 1, 1, 0]);
+      .toEqual([1, 1, 1, 0]);
   });
 
   it("uses one posterior parameter vector across the whole row", () => {
