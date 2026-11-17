@@ -1,4 +1,4 @@
-import { suppliedModelParameters } from "@nudagitty/core";
+import { suppliedModelParameters, normalMixtureGraph } from "@nudagitty/core";
 import type { ModelDocument, StatisticalJointTermIntent } from "@nudagitty/core";
 
 export const jointFunctionLabel = (term: StatisticalJointTermIntent) => term.form === "sine_product"
@@ -34,6 +34,8 @@ export function modelSummary(document: ModelDocument, nodeId: string) {
 export function modelEdgeLabel(document: ModelDocument, edgeId: string): string {
   const edge = document.graph.edges.find(e => e.id === edgeId);
   if (!edge) return "";
+  const mixture = normalMixtureGraph(document.dgp.statisticalModel, edge.target);
+  if (mixture?.latentId === edge.source) return `μ[${edge.source}], σ[${edge.source}]`;
   const summary = modelSummary(document, edge.target);
   if (summary?.factor.omitParents) return "not used";
   const term = document.dgp.statisticalModel?.relations?.[edgeId];

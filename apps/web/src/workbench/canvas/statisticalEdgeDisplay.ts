@@ -36,7 +36,7 @@ export function statisticalEdgeDisplays(
     const active = (source?.kind === "fitted_model" || source?.kind === "statistical_model") && source.factorId === factor.id;
     // An explicitly selected equation takes precedence over a dormant probability factor.
     if (source?.kind === "equation") continue;
-    const fitted = active && source.kind === "fitted_model";
+    const fitted = document.scenario.runBindings?.some(b => b.factorIds.includes(factor.id));
     const binding = document.scenario.runBindings?.find((candidate) => candidate.factorIds.includes(factor.id));
     const artifact = binding ? artifacts[binding.artifactHash] ?? artifacts[binding.runId] : undefined;
     const compatible = binding && binding.compatibilitySignature === statisticalCompatibilitySignature(document, binding.factorIds, binding.parameterIds);

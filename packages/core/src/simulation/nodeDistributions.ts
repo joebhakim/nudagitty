@@ -1,5 +1,4 @@
 import { documentObservedData } from "../data/observedData";
-import { activeDistributionSources } from "../model/sources/distribution";
 import type { ModelDocument } from "../model/types";
 import { resolveDgp } from "../resolution/resolveDgp";
 import { createSeededRandomSource } from "../stats/distributions";
@@ -45,10 +44,6 @@ export function nodeDistributionViews(
   const observed = documentObservedData(document);
   const resolution = resolveDgp(document).execution;
   const prepared = resolution.ok ? prepareDgp(resolution.dgp) : null;
-  const fitted = new Map(activeDistributionSources(document).flatMap(source => source.members.map((member, index) => [
-    member.nodeId,
-    source.fit.components.map(c => ({ weight: c.weight, mean: c.mean[index]!, variance: c.covariance[index]![index]! }))
-  ] as const)));
   const result: Record<string, NodeDistributionView> = {};
   for (const node of document.graph.nodes) {
     const binding = observed.column(node.id);
@@ -64,29 +59,22 @@ export function nodeDistributionViews(
     };
     result[node.id] = view;
     const scenarioSource = document.scenario.valueSources?.[node.id];
-    if (scenarioSource?.kind === "unassigned") {
-      view.modelUnavailable = Object.values(document.dgp.statisticalModel?.factors ?? {}).some(factor => factor.nodeId === node.id)
-        ? "Probability law specified; no model output activated." : "No probability law specified.";
-      continue;
-    }
-    const replay = scenarioSource
-      ? scenarioSource.kind === "preserve_rows" || scenarioSource.kind === "resample_rows"
-      : document.dgp.nodeSources[node.id]?.kind === "empirical";
-    if (replay) {
-      view.modelUnavailable = "Replaying recorded rows; no model law is active.";
-      continue;
-    }
-    const components = scenarioSource?.kind === "distribution_source" ? fitted.get(node.id) : undefined;
-    if (context === "reference" && components) {
-      view.model = { components, samples: [], context: "Fitted marginal · before scenario", method: "density" };
-      continue;
-    }
-    const factor = scenarioSource?.kind === "statistical_model" || scenarioSource?.kind === "fitted_model";
-    if (context === "reference" && factor) {
+    const source = Object.values(document.scenario.distributionSources ?? {}).find(s => s.members.some(m => m.nodeId === node.id));
+    const index = source?.members.findIndex(m => m.nodeId === node.id) ?? -1;
+    const hasFactor = Object.values(document.dgp.statisticalModel?.factors ?? {}).some(f => f.nodeId === node.id);
+    const factor = Boolean(hasFactor);
+    if (context === "reference" && hasFactor) {
       view.model = factorDistribution(document, node.id);
-      view.modelUnavailable = "Model marginal density unavailable for this law or parameter binding.";
+      view.modelUnavailable = "Supply parameter values or fit the model to see its density.";
       continue;
     }
+    if (context === "reference" && source && index >= 0) {
+      view.model = { components: source.fit.components.map(c => ({ weight: c.weight, mean: c.mean[index]!, variance: c.covariance[index]![index]! })), samples: [], context: "Model marginal density", method: "density" };
+      continue;
+    }
+    const replay = scenarioSource?.kind === "preserve_rows" || scenarioSource?.kind === "resample_rows" ||
+      !scenarioSource && document.dgp.nodeSources[node.id]?.kind === "empirical";
+    if (replay || scenarioSource?.kind === "unassigned") continue;
     if (!prepared?.valid) {
       view.modelUnavailable = "Model unavailable: resolve its parameters and sources.";
       continue;

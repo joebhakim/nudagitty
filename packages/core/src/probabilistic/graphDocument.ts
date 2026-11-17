@@ -499,7 +499,7 @@ export function createInferenceRunArtifact(
   return { schemaVersion: 1, hash, run: structuredClone(run), ...(latentTrajectories ? { latentTrajectories: structuredClone(latentTrajectories) } : {}) };
 }
 
-/** Explicit activation is the only operation that lets an inference run affect generation. */
+/** Install fitted parameters without changing an explicitly chosen source of node values. */
 export function bindInferenceRun(
   input: ModelDocument,
   run: InferenceRun,
@@ -549,7 +549,13 @@ export function bindInferenceRun(
   }
   for (const factorId of selection.factorIds) {
     const factor = factors[factorId];
-    if (factor) document.scenario.valueSources[factor.nodeId] = { kind: "fitted_model", factorId };
+    if (factor) {
+      const previous = input.scenario.valueSources?.[factor.nodeId];
+      const observed = document.data.attachments.find(a => a.nodeId === factor.nodeId);
+      document.scenario.valueSources[factor.nodeId] = previous?.kind === "preserve_rows" || previous?.kind === "resample_rows" ? previous
+        : previous?.kind === "statistical_model" || previous?.kind === "fitted_model" || !observed
+          ? { kind: "fitted_model", factorId } : { kind: "preserve_rows", attachmentId: observed.id };
+    }
   }
   document.updatedAt = new Date().toISOString();
   return { ok: true, document };

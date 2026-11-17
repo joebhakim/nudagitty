@@ -1,3 +1,6 @@
+import { ManualEmCanvas } from "../modeling/ManualEm";
+import { nodeValueChoice } from "@nudagitty/core";
+import { NodeSourceToggle } from "../modeling/NodeSourceToggle";
 import { NodeDistributionGraphic } from "../distributions/NodeDistribution";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -153,6 +156,8 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       data: {
         node,
         modelFacets: nodeFacets?.[node.id],
+        sourceChoice: props.comparison ? nodeValueChoice(props.comparison.document, node.id) : undefined,
+        onValueSource: props.onValueSource,
         selected,
         edgeSource: props.edgeSource === node.id,
         ancestor: props.ancestorIds.has(node.id),
@@ -173,7 +178,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
       draggable: true,
       focusable: true
     };
-  }), [nodeFacets, props.comparison, props.distributions, props.datasetReferences, props.onOpenDataset, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
+  }), [nodeFacets, props.onValueSource, props.comparison, props.distributions, props.datasetReferences, props.onOpenDataset, candidateInstrumentIds, handleNodeSelect, selectedIds, props.nodeProvenanceById, props.showProvenance, props.residualVerdicts, props.onNoiseClick, props.ancestorIds, props.edgeSource, props.graph.nodes, props.selection, props.simulation.changedNodes, props.showNoiseNodes]);
   const [nodes, setNodes] = useState<FlowGraphNode[]>(computedNodes);
   const [legendOpen, setLegendOpen] = useState(props.showProvenance);
   useEffect(() => {
@@ -456,6 +461,7 @@ function FlowGraphCanvasInner(props: GraphCanvasProps) {
           }}
           proOptions={{ hideAttribution: true }}
         >
+          {props.comparison && <ManualEmCanvas document={props.comparison.document} nodes={liveNodesById} selectedIds={props.selectedNodeIds ?? []} onCommit={props.comparison.onCommit} />}
           <Background variant={BackgroundVariant.Dots} gap={22} size={1.1} />
           <Controls className="canvas-zoom-controls react-flow-controls" showInteractive={false} />
           <FlowCopulaCloudLinks layout={cloudLayout} nodesById={liveNodesById} />
@@ -516,6 +522,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
   const labelY = labelLines.length === 1 ? 4 : -((labelLines.length - 1) * 6);
   const className = [
     "flow-graph-node",
+    props.data.sourceChoice ? `values-${props.data.sourceChoice.active ?? "none"}` : "",
     membership ? `membership-${membership.dgp ? membership.analyst ? "both" : "dgp" : membership.analyst ? "analyst" : "data"}` : "",
     "node",
     selected || props.selected ? "selected" : "",
@@ -536,6 +543,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
       className={className}
       onClick={handleSelect}
     >
+      {props.data.sourceChoice && props.data.onValueSource && <NodeSourceToggle state={props.data.sourceChoice} label={node.label || node.id} onChange={choice => props.data.onValueSource!(node.id, choice)} />}
       <Handle type="target" position={Position.Left} className="flow-node-handle" />
       <Handle type="source" position={Position.Right} className="flow-node-handle" />
       <svg viewBox="-87 -42 174 184" className="flow-node-svg" onClick={handleSelect}>
@@ -630,7 +638,7 @@ function FlowGraphNode(props: FlowNodeProps<FlowGraphNode>) {
         {distribution && <g className="node-distribution-plot" transform={`translate(${NODE_DISTRIBUTION_PLOT_X} ${NODE_DISTRIBUTION_PLOT_Y})`}>
           <NodeDistributionGraphic view={distribution} variable={variable} width={NODE_DISTRIBUTION_PLOT_WIDTH} height={NODE_DISTRIBUTION_PLOT_HEIGHT} compact />
           <text className="distribution-context" x={NODE_DISTRIBUTION_PLOT_WIDTH / 2} y={NODE_DISTRIBUTION_PLOT_HEIGHT + 17} textAnchor="middle">
-            {distribution.referenceModel !== undefined ? distribution.model ? "over recorded inputs" : distribution.analystRole === "input" ? "observed input" : "analyst not fitted"
+            {distribution.referenceModel !== undefined ? distribution.model ? "over recorded inputs" : distribution.analystRole === "input" ? "observed input" : "model not fitted"
               : distribution.model ? distribution.model.method === "density" || distribution.model.method === "mass" ? "model distribution" : "scenario draws" : "model unavailable"}
           </text>
         </g>}

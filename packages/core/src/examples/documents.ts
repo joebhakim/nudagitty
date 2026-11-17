@@ -1,3 +1,4 @@
+import { faithfulEmDocument, FAITHFUL_EM_EXAMPLE } from "./faithfulEm";
 import { DOUBLY_ROBUST_EXAMPLE, doublyRobustDocument } from "./doublyRobust";
 import type { ModelDocument } from "../model/types";
 import exampleDocuments from "./documents.json" with { type: "json" };
@@ -6,6 +7,7 @@ import { thermometersDocument, thermometersComparisonDocument, THERMOMETERS_EXAM
 import { friedmanDocument, FRIEDMAN_EXAMPLE } from "./friedman";
 
 export function exampleModelDocument(id: string): ModelDocument | null {
+  if (id === FAITHFUL_EM_EXAMPLE.id) return faithfulEmDocument();
   if (id === DOUBLY_ROBUST_EXAMPLE.id) return doublyRobustDocument();
   if (id === FRIEDMAN_EXAMPLE.id) return friedmanDocument();
   if (id === THERMOMETERS_COMPARISON_EXAMPLE.id) return thermometersComparisonDocument();

@@ -13,7 +13,7 @@ it("applies a compatible fit and preserves the active model when a later result 
   const result = { id: response.run.id, modelTitle: document.title, response };
   const active = applyFit(document, result);
   expect(active.data).toEqual(document.data);
-  expect(active.scenario.valueSources?.mpg?.kind).toBe("fitted_model");
+  expect(active.scenario.valueSources?.mpg?.kind).toBe("preserve_rows");
   const before = structuredClone(active);
   const failed = structuredClone(result);
   failed.response.run.diagnostics.converged = false;
@@ -42,7 +42,7 @@ it("a partial refit retires the whole overlapping run while preserving the other
   const next = runInference({ ...part, plan: { id: "partial", method: "mle", seed: 1 } });
   const replaced = applyFit(active, { id: next.run.id, modelTitle: document.title, response: next });
   expect(replaced.scenario.runBindings?.map(binding => binding.runId)).toEqual([next.run.id]);
-  expect(replaced.scenario.valueSources?.A?.kind).toBe("fitted_model");
+  expect(replaced.scenario.valueSources?.A?.kind).toBe("preserve_rows");
   expect(replaced.scenario.valueSources?.B?.kind).toBe("preserve_rows");
   expect(replaced.dgp).toEqual(active.dgp);
   expect(replaced.data).toEqual(active.data);

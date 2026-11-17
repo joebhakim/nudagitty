@@ -375,6 +375,10 @@ export interface ScenarioRunBinding {
   compatibilitySignature: string;
   realization: ParameterRealizationPolicy;
   point?: Record<string, number[]>;
+  /** Parameters remain usable after observations change, but no longer describe a current fit. */
+  stale?: boolean;
+  /** A manual EM point is usable without claiming that an optimization has converged. */
+  em?: import("../probabilistic/manualEm").ManualEmState;
 }
 
 export interface ScenarioSpec {

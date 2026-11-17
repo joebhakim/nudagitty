@@ -1,3 +1,4 @@
+import { inspectManualEm, normalMixtureGraph, stepManualEm } from "@nudagitty/core";
 import type { InferencePlan, InferenceRequest, ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
 import { applyDgpCommand, compileProbabilisticModel, createInferenceRunArtifact, gaussianMeasurementLikelihood, statisticalFactorParameterIds, expressionParameterIds } from "@nudagitty/core";
 import { Play } from "lucide-react";
@@ -9,7 +10,7 @@ import type { StoredInferenceResult } from "./runStore";
 import { displayNodeName } from "../../shared/labels";
 import { StatisticalFitSettings } from "../editing/StatisticalModelEditor";
 
-export function GraphInferenceControls(props: {
+function StandardGraphInferenceControls(props: {
   document: ModelDocument;
   selectedNodeIds: string[];
   results?: StoredInferenceResult[];
@@ -185,4 +186,18 @@ export function GraphInferenceControls(props: {
     </button>
     {error && <p className="fit-issue" role="alert">{error}</p>}
   </section>;
+}
+
+/** Supported manual models use the canvas controls, not a second disabled fitter. */
+export function GraphInferenceControls(props: Parameters<typeof StandardGraphInferenceControls>[0]) {
+  const spec = Object.values(props.document.dgp.statisticalModel?.factors ?? {}).map(f => normalMixtureGraph(props.document.dgp.statisticalModel, f.nodeId))
+    .find(s => s && props.selectedNodeIds.some(id => id === s.observedId || id === s.latentId));
+  if (!spec) return <StandardGraphInferenceControls {...props} />;
+  const ids = [spec.latentId, spec.observedId];
+  const current = props.document.scenario.runBindings?.find(b => b.em && b.factorIds.includes(spec.factorIds[1]!));
+  if (current) return <small className="muted">EM controls on canvas · <code>{spec.latentId}</code>, <code>{spec.observedId}</code></small>;
+  const missing = ids.find(id => !props.selectedNodeIds.includes(id));
+  if (missing) return <button type="button" onClick={() => props.onEditNode?.(missing)}>Select {missing} too for EM</button>;
+  const state = inspectManualEm(props.document, ids);
+  return <span title={state.error ?? undefined}><button type="button" disabled={state.error !== null} onClick={() => props.onCommit(stepManualEm(props.document, ids, "initialize"))}>Step EM on canvas</button>{state.error && <small role="status">{state.error}</small>}</span>;
 }

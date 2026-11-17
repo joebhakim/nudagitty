@@ -19,16 +19,16 @@ export interface DistributionFit {
   warnings: string[];
 }
 
-function estimate(rows: number[][], weights: number[], ridge: number): GaussianComponent {
+export function estimateGaussian(rows: number[][], weights: number[], ridge: number, fixedMean?: number[]): GaussianComponent {
   const d = rows[0]!.length, mass = weights.reduce((a, b) => a + b, 0);
   if (!(mass > 0) || !Number.isFinite(mass)) throw new Error('A mixture component has no finite positive mass.');
-  const mean = Array.from({ length: d }, (_, j) => rows.reduce((s, row, i) => s + weights[i]! * row[j]!, 0) / mass);
+  const mean = fixedMean ?? Array.from({ length: d }, (_, j) => rows.reduce((s, row, i) => s + weights[i]! * row[j]!, 0) / mass);
   const covariance = Array.from({ length: d }, (_, j) => Array.from({ length: d }, (_, k) =>
     rows.reduce((s, row, i) => s + weights[i]! * (row[j]! - mean[j]!) * (row[k]! - mean[k]!), 0) / mass + (j === k ? ridge : 0)));
   return { weight: mass / rows.length, mean, covariance };
 }
 
-function responsibilities(rows: number[][], components: GaussianComponent[]) {
+export function gaussianExpectation(rows: number[][], components: GaussianComponent[]) {
   const factors = components.map(c => cholesky(c.covariance));
   let logLikelihood = 0;
   const weights = rows.map(row => {
@@ -44,7 +44,7 @@ function responsibilities(rows: number[][], components: GaussianComponent[]) {
 }
 
 export function distributionResponsibilities(row: number[], fit: DistributionFit): number[] {
-  return responsibilities([row], fit.components).weights[0]!;
+  return gaussianExpectation([row], fit.components).weights[0]!;
 }
 
 
@@ -67,7 +67,7 @@ export function fitDistribution(rows: number[][], family: SourceFamily, seed = 1
   let components: GaussianComponent[], iterations = 1, converged = true;
   const warnings: string[] = [];
   if (family !== 'gaussian_mixture') {
-    components = [estimate(standardized, standardized.map(() => 1), 0)];
+    components = [estimateGaussian(standardized, standardized.map(() => 1), 0)];
     cholesky(components[0]!.covariance);
   } else {
     const rng = createSeededRandomSource(seed || 1);
@@ -81,15 +81,15 @@ export function fitDistribution(rows: number[][], family: SourceFamily, seed = 1
       const split = sorted[Math.floor(sorted.length * (start % 3 === 0 ? 0.35 : start % 3 === 1 ? 0.5 : 0.65))]!;
       if (projection.every(v => v <= split) || projection.every(v => v > split)) { failedStarts++; continue; }
       try {
-        let candidate = [0, 1].map(k => estimate(standardized, projection.map(v => Number(k === Number(v > split))), ridge));
+        let candidate = [0, 1].map(k => estimateGaussian(standardized, projection.map(v => Number(k === Number(v > split))), ridge));
         let previous = -Infinity, done = false, count = 0;
         for (; count < 400; count++) {
-          const e = responsibilities(standardized, candidate);
+          const e = gaussianExpectation(standardized, candidate);
           if (Number.isFinite(previous) && Math.abs(e.logLikelihood - previous) <= 1e-8 * (1 + Math.abs(previous))) { done = true; break; }
           previous = e.logLikelihood;
-          candidate = [0, 1].map(k => estimate(standardized, e.weights.map(w => w[k]!), ridge));
+          candidate = [0, 1].map(k => estimateGaussian(standardized, e.weights.map(w => w[k]!), ridge));
         }
-        const score = responsibilities(standardized, candidate).logLikelihood;
+        const score = gaussianExpectation(standardized, candidate).logLikelihood;
         if (!best || (done && !best.converged) || (done === best.converged && score > best.score))
           best = { components: candidate, score, iterations: Math.min(count + 1, 400), converged: done };
       } catch {
@@ -113,5 +113,5 @@ export function fitDistribution(rows: number[][], family: SourceFamily, seed = 1
   if (rows.length !== complete.length) warnings.push(`${rows.length - complete.length} rows excluded because selected columns contain missing or nonfinite values.`);
   if (!converged) warnings.push('Iteration limit reached. This candidate cannot be activated; try another family or columns.');
   return { family, components, includedRows: complete.length, excludedRows: rows.length - complete.length,
-    logLikelihood: responsibilities(complete, components).logLikelihood, iterations, converged, covarianceRidge: ridge, warnings };
+    logLikelihood: gaussianExpectation(complete, components).logLikelihood, iterations, converged, covarianceRidge: ridge, warnings };
 }

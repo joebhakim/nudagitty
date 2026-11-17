@@ -17,3 +17,5 @@ export { gaussianMeasurementLikelihood } from "./gaussianMeasurement";
 export { measurementModelCandidate, calibratedMeasurementModel } from "./measurementModel";
 
 export * from "./marginalModel";
+
+export * from "./manualEm";

@@ -1,3 +1,4 @@
+import { setNodeValueChoice } from "@nudagitty/core";
 import { AnalysisModelsControls } from "../workbench/modeling/AnalysisModelsControls";
 import { UnifiedAdjustmentReadout } from "../workbench/results/modules/components";
 import type {
@@ -498,7 +499,7 @@ export function App() {
     setInferenceSelectionIds(ids);
     setSelection(ids.length ? { kind: "node", id: ids[ids.length - 1]! } : null);
   }, [setSelection]);
-  useEffect(() => { selectModelNodes([]); }, [authoringDocument.id, selectModelNodes]);
+  useEffect(() => { selectModelNodes(authoringDocument.scenario.runBindings?.find(b => b.em)?.em?.nodeIds ?? []); }, [authoringDocument.id, selectModelNodes]);
   const modelSelectionIds = selection?.kind === "edge"
     ? unionGraph.edges.filter(e => e.id === selection.id).map(e => e.target)
     : inferenceSelectionIds;
@@ -844,7 +845,8 @@ export function App() {
   const renderCanvasPane = (order: number) => (
     <Panel id="canvas" defaultSize={compactWorkspace ? 42 : presentationActive ? 58 : 44} minSize={compactWorkspace ? 32 : 32} className="workspace-panel canvas-panel" key="canvas">
       <FlowGraphCanvas
-        comparison={{ document: computationalModel, facet: modelFacet, onFacet: setModelFacet, onOpen: openModelPart }}
+        onValueSource={(nodeId, choice) => commitAuthoring(setNodeValueChoice(authoringDocument, nodeId, choice))}
+        comparison={{ document: computationalModel, onCommit: next => commitAuthoring({ ...next, graph: { ...next.graph, nodes: next.graph.nodes.map(n => ({ ...n, position: authoringDocument.graph.nodes.find(current => current.id === n.id)?.position ?? n.position })) } }), facet: modelFacet, onFacet: setModelFacet, onOpen: openModelPart }}
         documentId={authoringDocument.id}
         graph={authoringDocument.referenceDgp ? { ...visibleGraph, edges: unionGraph.edges.filter(e => visibleGraph.nodes.some(n => n.id === e.source) && visibleGraph.nodes.some(n => n.id === e.target)) } : visibleGraph}
         sourceGraph={document.graph}

@@ -1,9 +1,11 @@
+import { MixtureParameterEditor, mixtureForNode } from "./ManualEm";
+import { specifyNormalMixtureGraph } from "@nudagitty/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { DgpAuthoringCommand, ModelDocument, ModelFacet, StatisticalModelIntent, EditableStatisticalFamily, StatisticalRelationIntent } from "@nudagitty/core";
 import {
   addEdge, addReferenceDgp, applyModelFacetCommand, copyReferenceModelForm, documentObservedData, emptyStatisticalModel, mergeStatisticalModels,
-  modelFacetDocument, modelFacetGraph, modelNodeFacets, referenceDgpSignature, regenerateReferenceObservations, setModelNodeMembership,
+  modelFacetDocument, modelFacetGraph, modelNodeFacets, regenerateReferenceObservations, setModelNodeMembership,
   statisticalModelFromEquationDgp, updateNode, useObservationDataset, referenceGenerationIssue, referenceGenerationScope, replaceStatisticalFactorFamily,
   addStatisticalRelation, removeStatisticalRelation, statisticalRelations
 } from "@nudagitty/core";
@@ -131,8 +133,9 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
       if (selection?.kind === "edge" && selection.id === relation.edgeId && !stillUsed) useWorkbenchStore.getState().setSelection({ kind: "node", id: node.id });
       return result.document;
     });
+    const mixture = facet === "analyst" ? mixtureForNode(document, node.id) : null;
     return <>
-      {legacyEquation ? <div className="legacy-equation-editor">{nodes.length === 1 && extras}
+      {mixture ? <MixtureParameterEditor document={document} spec={mixture} nodeId={node.id} onCommit={onCommit} /> : legacyEquation ? <div className="legacy-equation-editor">{nodes.length === 1 && extras}
         <button type="button" onClick={() => addModel(node.id)}>Specify likelihood…</button></div> :
         <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.target === node.id ? edge.id : undefined} generator={facet === "dgp"}
           viewKey={`${document.id}:${facet}:${node.id}`} onChange={changeModel} onAdd={addModel}
@@ -141,6 +144,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
           onRemoveContribution={removeContribution}
           onRelationSemantics={facet === "analyst" ? (edgeId, statistical, causal) => command([{ kind: "set_relation_semantics", edgeId, statistical, causal }]) : undefined}
           onDeleteEdge={removeEdge} />}
+      {!mixture && facet === "analyst" && factor?.form?.kind === "normal_mixture" && <button type="button" onClick={() => safely(() => specifyNormalMixtureGraph(document, node.id))}>Show component variable · step EM</button>}
       <details className="model-variable-settings"><summary>Variable</summary>
         <label className="field"><span>Name</span><input aria-label={`${node.id} display name`} value={node.label || node.id}
           onChange={event => command([{ kind: "replace_graph", graph: updateNode(editingGraph, node.id, { label: event.target.value }) }])} /></label>
@@ -149,7 +153,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
         <label><input type="checkbox" checked={node.roles.latent} onChange={event => command([{ kind: "replace_graph", graph: updateNode(editingGraph, node.id, { roles: { ...node.roles, latent: event.target.checked } }) }])} />Latent</label>
         <div className="model-membership">{(["analyst", ...(document.referenceDgp ? ["dgp"] : [])] as ModelFacet[]).map(member =>
           <label key={member} className={`facet-${member}`}><input type="checkbox" checked={membership?.[member] ?? false}
-            onChange={event => safely(() => setModelNodeMembership(document, member, node.id, event.target.checked))} />{member === "dgp" ? "Generator" : "Analyst"}</label>)}</div>
+            onChange={event => safely(() => setModelNodeMembership(document, member, node.id, event.target.checked))} />{member === "dgp" ? "Reference" : "Model"}</label>)}</div>
       </details>
       {legacyEquation && <details className="model-topology"><summary>Parents</summary><div className="model-parent-grid">
         {graph.nodes.filter(n => n.id !== node.id && !Object.values(document.dgp.empiricalBlocks).some(b => b.sourceNodeId === n.id)).map(parent =>
@@ -157,7 +161,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
             onChange={event => toggleParent(parent.id, event.target.checked)} /><code>{parent.label || parent.id}</code></label>)}
       </div></details>}
       {facet === "analyst" && document.referenceDgp && <details><summary>Compare specifications</summary>
-        <button type="button" onClick={() => safely(() => copyReferenceModelForm(document, node.id))}>Copy generator form</button>
+        <button type="button" onClick={() => safely(() => copyReferenceModelForm(document, node.id))}>Copy reference form</button>
         <small>Replaces parents and functions; parameters remain to estimate.</small>
       </details>}
       {!legacyEquation && facet === "analyst" && nodes.length === 1 && extras}
@@ -172,8 +176,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
           <span>{document.data.datasets[datasetId]?.name ?? datasetId}</span>
           <small>{names(bindings.filter(b => b.datasetId === datasetId).map(b => b.nodeId))}{bindings.filter(b => b.datasetId === datasetId).length > 1 ? " · paired by row" : ""}</small>
           {onOpenData && <button type="button" onClick={() => onOpenData(datasetId, bindings.find(b => b.datasetId === datasetId)!.column)}>Open</button>}
-          {document.data.datasets[datasetId]?.generatedFrom && <small>Generated · seed {document.data.datasets[datasetId]!.generatedFrom!.seed}
-            {document.referenceDgp && document.data.datasets[datasetId]!.generatedFrom!.signature !== referenceDgpSignature(document.referenceDgp) ? " · earlier specification" : ""}</small>}
+
         </div>)}
         {nodes.map(node => {
           const choices = [...new Set(document.data.attachments.filter(a => a.nodeId === node.id).map(a => a.datasetId))];
@@ -183,8 +186,9 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
       </details>
       {nodes.map(node => {
         const factor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === node.id);
-        const active = factor && document.scenario.runBindings?.some(binding => binding.factorIds.includes(factor.id));
-        const status = !factor ? "Unspecified" : facet === "dgp" ? "" : active ? "Fitted" : selectedFit(results, node.id, document) ? "Needs refit" : "Unfitted";
+        const binding = factor && document.scenario.runBindings?.find(binding => binding.factorIds.includes(factor.id));
+        const active = binding && !binding.stale;
+        const status = !factor ? "Unspecified" : facet === "dgp" ? "" : active ? binding?.em ? `EM · iteration ${binding.em.iteration}` : "Fitted" : binding?.stale || selectedFit(results, node.id, document) ? "Needs refit" : "Unfitted";
         return nodes.length === 1 ? <div key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><small className="model-status">{status}</small>{renderNode(node)}</div> :
           <details key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><summary>
             <code>{node.label || node.id}{factor?.conditionalOn.length ? ` | ${names(factor.conditionalOn)}` : ""}</code><span>{factor?.distribution.family ?? ""} · {status}</span>
@@ -206,8 +210,8 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
       {generationIssue && <small role="status">{generationIssue}</small>}
       <small>Selects the new table; affected fits need refitting.</small>
     </details>}
-    {!document.referenceDgp && <details className="generator-sample-controls"><summary>Generator</summary>
-      <button type="button" onClick={() => { safely(() => addReferenceDgp(document)); onFacet("dgp"); }}>Add generator</button>
+    {!document.referenceDgp && <details className="generator-sample-controls"><summary>Compare</summary>
+      <button type="button" onClick={() => { safely(() => addReferenceDgp(document)); onFacet("dgp"); }}>Add reference model</button>
     </details>}
     {error && <p role="alert" className="error">{error}</p>}
   </div>;

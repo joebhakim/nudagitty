@@ -38,9 +38,11 @@ export interface GraphCanvasProps {
   comparison?: {
     document: import("@nudagitty/core").ModelDocument;
     facet: import("@nudagitty/core").ModelFacet;
+    onCommit: (document: import("@nudagitty/core").ModelDocument) => void;
     onFacet: (facet: import("@nudagitty/core").ModelFacet) => void;
     onOpen: (nodeId: string, facet: import("@nudagitty/core").ModelFacet, part: import("../modeling/ModelComparisonEditor").ModelPart) => void;
   };
+  onValueSource?: (nodeId: string, source: "data" | "dgp") => void;
   documentId: string;
   graph: GraphModel;
   sourceGraph: GraphModel;
@@ -112,6 +114,8 @@ export type PointerScreenPoint = { clientX: number; clientY: number };
 export type EdgeGeometry = { path: string; control: Point; label: Point; start: Point; end: Point; curved: boolean };
 
 export type FlowGraphNodeData = Record<string, unknown> & {
+  sourceChoice?: import("@nudagitty/core").NodeValueChoice;
+  onValueSource?: (nodeId: string, source: "data" | "dgp") => void;
   modelFacets?: { dgp: boolean; analyst: boolean; observed: boolean };
   distribution?: import("@nudagitty/core").NodeDistributionView;
   datasetReference?: DatasetReference;

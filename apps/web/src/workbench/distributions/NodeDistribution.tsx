@@ -22,20 +22,21 @@ export function NodeDistributionGraphic({ view, variable, width, height, compact
   const y = (value: number) => bottom - value / plot.peak * (bottom - top - 3);
   const x = (value: number) => left + (value - plot.low) / (plot.high - plot.low) * plotWidth;
   const curve = (values: number[]) => values.map((y, i) => ({ x: plot.low + i / (values.length - 1) * (plot.high - plot.low), y }));
-  const title = `Observed: ${view.observed.length} finite values. ${view.observation}. ${comparison ? "Analyst" : "Model"}: ${view.model?.context ?? view.modelUnavailable}${moments ? `. Mean ${formatInputNumber(moments.mean)}, SD ${formatInputNumber(moments.sd)}` : ""}${view.model?.method === "draws" ? ". Binned model draws, not recorded data" : ""}.${comparison ? ` Generator: ${view.referenceModel?.context ?? "No distribution available"}.` : ""}`;
+  const title = `Observed: ${view.observed.length} finite values. ${view.observation}. ${comparison ? "Model" : "Model"}: ${view.model?.context ?? view.modelUnavailable}${moments ? `. Mean ${formatInputNumber(moments.mean)}, SD ${formatInputNumber(moments.sd)}` : ""}${view.model?.method === "draws" ? ". Binned model draws, not recorded data" : ""}.${comparison ? ` Reference: ${view.referenceModel?.context ?? "No distribution available"}.` : ""}`;
   const unavailable = !observed && !model && !view.referenceModel;
   const hasScale = view.observed.length > 0 || Boolean(view.model) || Boolean(view.referenceModel);
-  return <g className={`node-distribution-graphic${comparison ? " has-reference" : ""}`} role="img" aria-label={comparison ? "Observed, generator and analyst distributions" : "Observed and model distribution"} data-model-mean={moments?.mean} data-model-sd={moments?.sd}>
+  return <g className={`node-distribution-graphic${comparison ? " has-reference" : ""}`} role="img" aria-label={comparison ? "Observed, reference and model distributions" : "Observed and model distribution"} data-model-mean={moments?.mean} data-model-sd={moments?.sd}>
     <title>{title}</title>
     <rect className="node-distribution-surface" x={-5} y={-3} width={width + 10} height={height + 7} rx={5} />
     <text className={`distribution-key observed ${observed ? "" : "unavailable"}`} x={left} y={7}>Observed{view.observed.length ? "" : " —"}</text>
-    {comparison && <text className={`distribution-key reference ${view.referenceModel ? "" : "unavailable"}`} x={(left + right) / 2} y={7} textAnchor="middle">DGP{view.referenceModel ? "" : " —"}</text>}
-    <text className={`distribution-key model ${model ? "" : "unavailable"}`} x={right} y={7} textAnchor="end">{comparison ? "Analyst" : "Model"}{view.model ? "" : " —"}</text>
+    {comparison && <text className={`distribution-key reference ${view.referenceModel ? "" : "unavailable"}`} x={(left + right) / 2} y={7} textAnchor="middle">Ref{view.referenceModel ? "" : " —"}</text>}
+    <text className={`distribution-key model ${model ? "" : "unavailable"}`} x={right} y={7} textAnchor="end">{comparison ? "Model" : "Model"}{view.model ? "" : " —"}</text>
     {hasScale && <>
       <line className="distribution-grid" x1={left} x2={right} y1={y(plot.peak / 2)} y2={y(plot.peak / 2)} />
       <line className="distribution-grid" x1={left} x2={right} y1={bottom} y2={bottom} />
     </>}
     {observed && <HistogramMarks bins={binsFromValues(plot.observed, [plot.low, plot.high])} x={x} y={y} className="distribution-observed" />}
+    {plot.componentCurves.map((values, k) => <CurveMarks key={k} values={curve(values)} x={x} y={y} className={`distribution-component component-${k}`} dashed />)}
     {model && (plot.curve.length ? <CurveMarks values={curve(plot.curve)} x={x} y={y} className="distribution-model" dashed />
       : <HistogramMarks bins={binsFromValues(plot.modelBins, [plot.low, plot.high])} x={x} y={y} className="distribution-model distribution-model-bin" outline dashed />)}
     {view.referenceModel && (plot.referenceCurve.length ? <CurveMarks values={curve(plot.referenceCurve)} x={x} y={y} className="distribution-reference" />

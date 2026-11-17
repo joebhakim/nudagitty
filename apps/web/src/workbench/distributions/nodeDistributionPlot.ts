@@ -1,5 +1,5 @@
 import { distributionBins } from "../../shared/charts/plotData";
-import { probabilisticLogProbability, weightedMean, weightedVariance } from "@nudagitty/core";
+import { evaluateExpression, probabilisticLogProbability, weightedMean, weightedVariance } from "@nudagitty/core";
 import type { NodeDistributionView, NodeModelDistribution, VariableModel } from "@nudagitty/core";
 
 
@@ -64,6 +64,19 @@ export function nodeDistributionPlot(view: NodeDistributionView, variable: Varia
   };
   const { modelBins, curve } = series(view.model);
   const reference = series(view.referenceModel);
-  return { observed, modelBins, curve, referenceCurve: reference.curve, referenceBins: reference.modelBins, low, high, binWidth, discrete,
+  const density = view.model?.density;
+  const mixture = density?.distribution.family === "mixture" ? density.distribution : null;
+  const componentCurves = mixture && density ? mixture.components.map((component, k) => Array.from({ length: 161 }, (_, i) => {
+    const x = low + (high - low) * i / 160;
+    return density.inputs.reduce((sum, variables) => {
+      const context = { parameters: density.parameters, variables };
+      return sum + evaluateExpression(mixture.weights[k]!, context) * Math.exp(probabilisticLogProbability(component, x, context)) / density.inputs.length;
+    }, 0);
+  })) : (view.model?.components.length ?? 0) > 1 ? view.model!.components.map(c => Array.from({ length: 161 }, (_, i) => {
+    const x = low + (high - low) * i / 160;
+    return c.weight * Math.exp(-.5 * (x - c.mean) ** 2 / c.variance) / Math.sqrt(2 * Math.PI * c.variance);
+  })) : [];
+
+  return { observed, modelBins, curve, componentCurves, referenceCurve: reference.curve, referenceBins: reference.modelBins, low, high, binWidth, discrete,
     peak: Math.max(...observed, ...modelBins, ...curve, ...reference.curve, ...reference.modelBins, 1e-12) };
 }

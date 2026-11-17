@@ -91,11 +91,7 @@ export function applyFit(document: ModelDocument, result: StoredInferenceResult)
 
 export function fitInUse(document: ModelDocument, run: InferenceRun): boolean {
   const binding = document.scenario.runBindings?.find(candidate => candidate.runId === run.id);
-  return Boolean(binding?.factorIds.length && binding.factorIds.every(id => {
-    const factor = document.dgp.statisticalModel?.factors[id];
-    const source = factor && document.scenario.valueSources?.[factor.nodeId];
-    return source?.kind === "fitted_model" && source.factorId === id;
-  }));
+  return Boolean(binding?.factorIds.length && !binding.stale && inspectFit(document, run).current);
 }
 
 export function fitTitle(run: InferenceRun, model?: ProbabilisticModel): string {

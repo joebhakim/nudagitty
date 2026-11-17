@@ -1,3 +1,4 @@
+import { FAITHFUL_EM_EXAMPLE, FAITHFUL_EM_DENOUEMENT } from "./faithfulEm";
 import { DOUBLY_ROBUST_EXAMPLE, DOUBLY_ROBUST_DENOUEMENT } from "./doublyRobust";
 import { analyzeGraph } from "../analysis/graph";
 import { parseModel } from "../graph/parser";
@@ -202,6 +203,7 @@ export const EXAMPLES: ExampleModel[] = [
   THERMOMETERS_COMPARISON_EXAMPLE,
   THERMOMETERS_EXAMPLE,
   DOUBLY_ROBUST_EXAMPLE,
+  FAITHFUL_EM_EXAMPLE,
   FRIEDMAN_EXAMPLE,
   SYNTHETIC_CARS_EXAMPLE,
   {
@@ -3131,6 +3133,7 @@ const EXAMPLE_DENOUEMENTS: Record<string, ExampleDenouement> = {
 
 export function exampleDenouement(id: string): ExampleDenouement | null {
   if (id === DOUBLY_ROBUST_EXAMPLE.id) return DOUBLY_ROBUST_DENOUEMENT;
+  if (id === FAITHFUL_EM_EXAMPLE.id) return FAITHFUL_EM_DENOUEMENT;
   if (id === FRIEDMAN_EXAMPLE.id) return FRIEDMAN_DENOUEMENT;
   if (id === THERMOMETERS_COMPARISON_EXAMPLE.id) return THERMOMETERS_COMPARISON_DENOUEMENT;
   if (id === THERMOMETERS_EXAMPLE.id) return THERMOMETERS_DENOUEMENT;

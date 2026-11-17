@@ -1,3 +1,4 @@
+import { modelParameterPoint as suppliedModelParameters } from "../model/workingModel";
 import { describeDatasetAsset } from "../data/assets";
 import type { CovariateDataset } from "../data/dataset";
 import { invalidateFitsUsingObservations } from "../model/commands";
@@ -11,18 +12,8 @@ import { statisticalCompatibilitySignature } from "../probabilistic/graphDocumen
 import { createRandomSource } from "../probabilistic/math";
 import type { ProbabilisticModel } from "../probabilistic/types";
 
-/** Only authored or compatible fitted values may stand in for known generator parameters. */
-export function suppliedModelParameters(document: ModelDocument): Record<string, number[]> {
-  const model = document.dgp.statisticalModel;
-  const point: Record<string, number[]> = {};
-  for (const p of model?.parameters ?? []) if (p.fixed !== undefined) point[p.id] = Array.isArray(p.fixed) ? p.fixed : [p.fixed];
-  for (const binding of document.scenario.runBindings ?? []) {
-    if (binding.point && binding.compatibilitySignature === statisticalCompatibilitySignature(document, binding.factorIds, binding.parameterIds)) {
-      Object.assign(point, binding.point);
-    }
-  }
-  return point;
-}
+/** The reference and working specifications resolve supplied values in the same way. */
+export { modelParameterPoint as suppliedModelParameters } from "../model/workingModel";
 
 /** A supplied generator owns numerical values independently of the model's training attachments. */
 export function generatorFromModel(document: ModelDocument) {

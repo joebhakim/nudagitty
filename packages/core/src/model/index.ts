@@ -7,3 +7,5 @@ export * from "./statisticalModel";
 export * from "./modelFacets";
 export * from "./copyModelForm";
 export * from "./types";
+
+export * from "./workingModel";

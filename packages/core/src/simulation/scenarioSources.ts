@@ -130,8 +130,8 @@ export function createScenarioValueProvider(
         diagnostics.push(`Preserved-row source for ${nodeId} has no available attached column.`);
         missing.add(`rows:${nodeId}`);
       } else {
-        const values = dataset.rows.map((row) => row[column]!).filter(Number.isFinite);
-        if (values.length === 0) {
+        const values = dataset.rows.map((row) => row[column]!);
+        if (!values.some(Number.isFinite)) {
           diagnostics.push(`Preserved-row source for ${nodeId} has no finite values.`);
           missing.add(`rows:${nodeId}`);
         } else preserved.set(nodeId, { values });

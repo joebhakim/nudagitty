@@ -1,3 +1,5 @@
+import { normalMixtureMarginal } from "../probabilistic/manualEm";
+import { modelParameterPoint } from "../model/workingModel";
 import { documentObservedData } from "../data/observedData";
 import type { ModelDocument } from "../model/types";
 import { distributionExpressions } from "../probabilistic/distributions";
@@ -71,20 +73,11 @@ export function factorDistribution(document: ModelDocument, nodeId: string): Nod
   const model = document.dgp.statisticalModel;
   if (!model) return null;
   const parametersFor = (id: string) => {
-    const source = document.scenario.valueSources?.[id];
-    if (source?.kind !== "fitted_model" && source?.kind !== "statistical_model") return null;
-    const factor = model.factors[source.factorId];
-    if (!factor || factor.nodeId !== id) return null;
-    const parameters: Record<string, number[]> = Object.fromEntries(model.parameters.flatMap(p =>
-      p.fixed === undefined ? [] : [[p.id, Array.isArray(p.fixed) ? p.fixed : [p.fixed]]]));
-    if (source.kind === "fitted_model") {
-      const binding = document.scenario.runBindings?.find(b => b.factorIds.includes(factor.id));
-      if (!binding?.point || binding.compatibilitySignature !== statisticalCompatibilitySignature(document, binding.factorIds, binding.parameterIds)) return null;
-      for (const id of binding.parameterIds) {
-        if (!binding.point[id]) return null;
-        parameters[id] = binding.point[id]!;
-      }
-    }
+    const original = Object.values(model.factors).find(f => f.nodeId === id);
+    if (!original) return null;
+    const marginal = normalMixtureMarginal(model, id);
+    const factor = marginal ? { ...original, distribution: marginal, conditionalOn: [] } : original;
+    const parameters = modelParameterPoint(document);
     const used = distributionExpressions(factor.distribution).flatMap(expression => [...expressionParameterIds(expression)]);
     if (used.some(id => !parameters[id] || parameters[id]!.length !== (model.parameters.find(p => p.id === id)?.size ?? 1)
       || !parameters[id]!.every(Number.isFinite))) return null;

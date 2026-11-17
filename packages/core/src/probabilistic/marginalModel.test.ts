@@ -39,7 +39,7 @@ describe("marginal fitting transaction", () => {
       { label: "Mean", value: expect.closeTo(average, 4) }, { label: "SD", value: expect.closeTo(sd, 4) }
     ]);
     expect(next.data).toEqual(document.data);
-    expect(next.scenario.valueSources?.A?.kind).toBe("fitted_model");
+    expect(next.scenario.valueSources?.A?.kind).toBe("preserve_rows");
     expect(next.scenario.valueSources?.B).toEqual(document.scenario.valueSources?.B);
     expect(next.dgp.nodeSources.B).toEqual(document.dgp.nodeSources.B);
     expect(next.scenario.runBindings).toHaveLength(1);
@@ -118,7 +118,7 @@ it.each(families)("fits and activates the existing %s family", (family, kind, di
   const { draft, run, accepted } = fit(document, family);
   expect(run.diagnostics.converged).toBe(true);
   const fitted = accepted();
-  expect(fitted.scenario.valueSources?.A?.kind).toBe("fitted_model");
+  expect(fitted.scenario.valueSources?.A?.kind).toBe("preserve_rows");
   const view = nodeDistributionViews(fitted).A!;
   expect(view.model?.method).toBe(["bernoulli_logit", "poisson_log"].includes(family) ? "mass" : "density");
   expect(view.model?.samples).toEqual([]);

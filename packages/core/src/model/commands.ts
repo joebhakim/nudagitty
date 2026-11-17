@@ -86,20 +86,11 @@ export type DgpCommandResult =
 /** In-place transaction helper: a paired-input change invalidates the whole affected joint fit. */
 export function invalidateFitsUsingObservations(document: ModelDocument, nodeIds: Set<string>): void {
   const factors = document.dgp.statisticalModel?.factors ?? {};
-  const removed = new Set<string>();
-  document.scenario.runBindings = (document.scenario.runBindings ?? []).filter(binding => {
-    const affected = binding.factorIds.some(id => {
+  for (const binding of document.scenario.runBindings ?? []) {
+    if (binding.factorIds.some(id => {
       const factor = factors[id];
-      return factor && [factor.nodeId, ...factor.conditionalOn].some(nodeId => nodeIds.has(nodeId));
-    });
-    if (affected) binding.factorIds.forEach(id => removed.add(id));
-    return !affected;
-  });
-  for (const [nodeId, source] of Object.entries(document.scenario.valueSources ?? {})) {
-    if (source.kind !== "fitted_model" || !removed.has(source.factorId)) continue;
-    const attachment = document.data.attachments.find(a => a.nodeId === nodeId);
-    document.scenario.valueSources![nodeId] = attachment
-      ? { kind: "preserve_rows", attachmentId: attachment.id } : { kind: "unassigned" };
+      return factor && [factor.nodeId, ...factor.conditionalOn].some(id => nodeIds.has(id));
+    })) binding.stale = true;
   }
 }
 
