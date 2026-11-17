@@ -1,3 +1,4 @@
+import { currentRowPlan } from "./rowSources";
 import { copulaInertReason, labelOf } from "../model/sources/copulaPolicy";
 import type { ModelDocument, ScenarioSpec } from "../model/types";
 import type { InferenceRunArtifact } from "../probabilistic/types";
@@ -44,7 +45,8 @@ export function runResolvedSimulation(
   resolution: ResolutionExecution,
   scenario: ScenarioSpec,
   previous?: SimulationResult,
-  externalProvider?: RootValueProvider
+  externalProvider?: RootValueProvider,
+  finiteInputRows = false
 ): SimulationResult {
   if (!resolution.ok) {
     return unavailableSimulationResult(scenario.seed, [
@@ -53,7 +55,7 @@ export function runResolvedSimulation(
     ], previous);
   }
   const prepared = bindExecutionScenario(prepareDgp(resolution.dgp), scenario);
-  return runPreparedSimulation(prepared, prepared.spec, previous, externalProvider);
+  return runPreparedSimulation(prepared, prepared.spec, previous, externalProvider, finiteInputRows);
 }
 
 /** Canonical document entry point, including graph-native factor sources and fitted-run bindings. */
@@ -62,14 +64,17 @@ export function runGraphDocumentSimulation(
   artifacts: Readonly<Record<string, InferenceRunArtifact>> = {},
   previous?: SimulationResult
 ): SimulationResult {
-  const executable = document.scenario.generatedRows && document.scenario.generatedRows > 0
+  const rowPlan = currentRowPlan(document);
+  if (rowPlan.issue) return unavailableSimulationResult(document.scenario.seed, [rowPlan.issue]);
+  const rows = rowPlan.rows ?? document.scenario.generatedRows;
+  const executable = rows && rows > 0
     ? {
         ...document,
         scenario: {
           ...document.scenario,
-          nodeViews: Object.fromEntries(Object.entries(document.scenario.nodeViews).map(([nodeId, view]) => [
-            nodeId,
-            { ...view, sampleSize: Math.max(1, Math.trunc(document.scenario.generatedRows!)) }
+          nodeViews: Object.fromEntries(document.graph.nodes.map(node => [
+            node.id,
+            { ...node.variable.simulation, ...document.scenario.nodeViews[node.id], sampleSize: Math.max(1, Math.trunc(rows)) }
           ]))
         }
       }
@@ -79,9 +84,9 @@ export function runGraphDocumentSimulation(
     return unavailableSimulationResult(document.scenario.seed, [
       "Simulation disabled because an active scenario value source is unavailable.",
       ...scenarioProvider.diagnostics
-    ], previous);
+    ]);
   }
-  const result = runResolvedSimulation(resolveDgp(executable).execution, executable.scenario, previous, scenarioProvider.provider);
+  const result = runResolvedSimulation(resolveDgp(executable).execution, executable.scenario, previous, scenarioProvider.provider, Boolean(rowPlan.rows));
   result.diagnostics.push(...scenarioProvider.diagnostics);
   return result;
 }
@@ -90,7 +95,8 @@ function runPreparedSimulation(
   prepared: PreparedDgp,
   spec: SimulationSpec,
   previous?: SimulationResult,
-  externalProvider?: RootValueProvider
+  externalProvider?: RootValueProvider,
+  finiteInputRows = false
 ): SimulationResult {
   const { activeGraph, order } = prepared;
   const diagnostics = [...prepared.diagnostics];
@@ -157,7 +163,7 @@ function runPreparedSimulation(
   // silence while the canvas kept drawing the cloud and the τ sliders kept moving.
   for (const status of prepared.inertCopulaBlocks) diagnostics.push(copulaInertReason(status, labelOf(activeGraph)));
   const analyticConditioning = shouldApplyAnalyticInference(requestedInference) ? candidateAnalyticConditioning : null;
-  const empirical = simulatePreparedEmpiricalDistributions(prepared, externalProvider);
+  const empirical = simulatePreparedEmpiricalDistributions(prepared, externalProvider, finiteInputRows);
   if (empirical.conditioning.activeConditions.length > 0 && empirical.conditioning.acceptedSamples === 0) {
     diagnostics.push("No empirical samples matched the active conditioning filters.");
   }

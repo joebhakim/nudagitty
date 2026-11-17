@@ -493,6 +493,8 @@ export interface ModelDocument {
 export type ModelFacet = "dgp" | "analyst";
 
 export interface ReferenceDgp {
+  /** Frozen input tables for mixed-source recordings. Older pure DGP snapshots omit this. */
+  data?: ModelDocument["data"];
   graph: GraphModel;
   dgp: DgpIntent;
   scenario: ScenarioSpec;

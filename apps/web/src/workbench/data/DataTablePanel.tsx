@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import { dataFrameFromSimulation, dataFrameToCsv, documentDatasetAssets } from "@nudagitty/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { dataFrameFromSimulation, dataFrameToCsv, documentDatasetAssets, currentRowPlan, recordCurrentSample, useObservationDataset, nodeValueChoice } from "@nudagitty/core";
 import type { DataColumn, DataFrame, GraphModel, ModelDocument, SimulationResult } from "@nudagitty/core";
 import "./data-table.css";
 
@@ -13,8 +13,14 @@ function cellText(column: DataColumn, index: number): string {
 }
 
 export function DataTablePanel(props: { graph: GraphModel; simulation: SimulationResult; title?: string; orphanColumns?: string[];
+  document?: ModelDocument; onCommit?: (document: ModelDocument, datasetId: string) => void;
   observed?: { document: ModelDocument; datasetId: string; column: string }
 }) {
+  const [error, setError] = useState("");
+  const record = () => { try {
+    const result = recordCurrentSample(props.document!, props.simulation);
+    props.onCommit?.(result.document, result.datasetId); setError("");
+  } catch (e) { setError(String(e instanceof Error ? e.message : e)); } };
   const selectedColumn = useRef<HTMLTableCellElement>(null);
   const df = useMemo<DataFrame | null>(() => {
     if (!props.observed) return dataFrameFromSimulation(props.graph, props.simulation);
@@ -46,6 +52,10 @@ export function DataTablePanel(props: { graph: GraphModel; simulation: Simulatio
   return (
     <div className="data-table-panel">
       <p className="muted">{props.observed ? "Recorded table · unchanged by source switches or model edits." : "Current sample · follows Data/DGP choices and interventions; not a recorded table."}</p>
+      {props.document && !props.observed && <p className="muted">{currentRowPlan(props.document).description}</p>}
+      {props.observed && <p className="muted">{props.observed.document.data.datasets[props.observed.datasetId]?.generatedFrom
+        ? "Benchmark: frozen source snapshot from this recording." : "Imported observations · no known DGP benchmark."}</p>}
+      {error && <p role="alert">{error}</p>}
       {orphans.length > 0 && (
         <div className="data-orphan-warning">
           ⚠ {orphans.length} column{orphans.length === 1 ? "" : "s"} in the source data {orphans.length === 1 ? "isn't" : "aren't"} in the DAG (unused): <b>{orphans.join(", ")}</b>. Add nodes for them, or they're dropped from the generated data.
@@ -53,6 +63,9 @@ export function DataTablePanel(props: { graph: GraphModel; simulation: Simulatio
       )}
       <div className="data-table-head">
         <span>{df.columns.length} variables × {df.nRows.toLocaleString()} rows{df.nRows > previewRows ? ` — showing the first ${previewRows}` : ""}</span>
+        {props.document && props.onCommit && (!props.observed
+          ? <button type="button" onClick={record}>Keep sample</button>
+          : <button type="button" onClick={() => { try { props.onCommit!(useObservationDataset(props.document!, props.observed!.datasetId), props.observed!.datasetId); setError(""); } catch (e) { setError(String(e)); } }}>Use table for fitting and Data</button>)}
         <button type="button" className="data-download" onClick={download}>⭳ Download CSV</button>
       </div>
       <div className="data-table-scroll">
@@ -62,7 +75,7 @@ export function DataTablePanel(props: { graph: GraphModel; simulation: Simulatio
               <th className="data-rownum">#</th>
               {df.columns.map((column) => (
                 <th key={column.name} ref={column.name === props.observed?.column ? selectedColumn : undefined}
-                  className={column.name === props.observed?.column ? "data-column-selected" : undefined}>{column.name}<span className="data-coltype">{column.unit ? column.unit : column.type}</span></th>
+                  className={column.name === props.observed?.column ? "data-column-selected" : undefined}>{column.name}{!props.observed && props.document && <small>{(() => { const id = props.graph.nodes.find(n => (n.label || n.id) === column.name)?.id; const state = id && nodeValueChoice(props.document, id); return state ? state.override !== undefined ? `do(${state.override})` : state.active === "data" ? "Data" : "DGP" : ""; })()}</small>}<span className="data-coltype">{column.unit ? column.unit : column.type}</span></th>
               ))}
             </tr>
           </thead>

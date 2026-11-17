@@ -1,3 +1,4 @@
+import { effectiveValueSources } from "./rowSources";
 import type { ModelDocument, ScenarioRunBinding } from "../model/types";
 import { sampleDistribution } from "../probabilistic/distributions";
 import { datasetFor, statisticalCompatibilitySignature } from "../probabilistic/graphDocument";
@@ -38,19 +39,7 @@ export function createScenarioValueProvider(
   artifacts: Readonly<Record<string, InferenceRunArtifact>> = {}
 ): ScenarioProviderResult {
   const model = document.dgp.statisticalModel;
-  const sources = { ...document.scenario.valueSources };
-  // Switching one imported column to Data must not mix replay with legacy block
-  // resampling for its untouched partners. Preserve explicitly selected sources,
-  // and leave wholly legacy blocks (including independent sampling) unchanged.
-  const replayingBlocks = new Set(Object.values(document.dgp.empiricalBlocks)
-    .filter(block => block.members.some(member => sources[member.nodeId]?.kind === "preserve_rows"))
-    .map(block => block.id));
-  for (const attachment of document.data.attachments) {
-    const original = document.dgp.nodeSources[attachment.nodeId];
-    if (!sources[attachment.nodeId] && original?.kind === "empirical" && replayingBlocks.has(original.blockId)) {
-      sources[attachment.nodeId] = { kind: "preserve_rows", attachmentId: attachment.id };
-    }
-  }
+  const sources = effectiveValueSources(document);
   const joint = createDistributionSourceProvider(document);
   if (Object.keys(sources).length === 0) return { ...joint, activeNodeIds: [] };
   const diagnostics: string[] = [...joint.diagnostics];
@@ -132,7 +121,7 @@ export function createScenarioValueProvider(
   const activeNodeIds = Object.entries(sources).flatMap(([nodeId, source]) =>
     source.kind === "equation" ? [] : [nodeId]);
   const preserved = new Map<string, { values: number[] }>();
-  const resampled = new Map<string, { members: Map<string, number[]>; indexes: Map<number, number> }>();
+  const resampled = new Map<string, { members: Map<string, number[]>; indexes: Map<string, number> }>();
   for (const [nodeId, source] of Object.entries(sources)) {
     if (source.kind === "preserve_rows") {
       const attachment = document.data.attachments.find((candidate) => candidate.id === source.attachmentId && candidate.nodeId === nodeId);
@@ -176,18 +165,19 @@ export function createScenarioValueProvider(
     }
     if (source.kind === "preserve_rows") {
       const rows = preserved.get(nodeId)?.values;
-      return rows?.length ? rows[sampleIndex % rows.length] : undefined;
+      return rows?.length ? rows[sampleIndex] ?? Number.NaN : Number.NaN;
     }
     if (source.kind === "resample_rows") {
       const block = resampled.get(source.blockId);
       const rows = block?.members.get(nodeId);
       if (!block || !rows?.length) return undefined;
-      let index = block.indexes.get(sampleIndex);
+      const key = `${sampleIndex}:${document.dgp.empiricalBlocks[source.blockId]?.sampling === "independent_rows" ? nodeId : "shared"}`;
+      let index = block.indexes.get(key);
       if (index === undefined) {
         index = Math.floor(rowRandom.uniform() * rows.length);
-        block.indexes.set(sampleIndex, index);
+        block.indexes.set(key, index);
       }
-      return rows[index % rows.length];
+      return rows[index];
     }
     if (source.kind === "distribution_source") return joint.provider?.({ nodeId, sampleIndex, values, variable: document.graph.nodes.find(n => n.id === nodeId)!.variable });
     const factor = factors[source.factorId];

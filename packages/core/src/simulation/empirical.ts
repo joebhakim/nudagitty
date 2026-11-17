@@ -75,7 +75,8 @@ export function simulateEmpiricalDistributions(
 /** Internal prepared-plan entry point; deliberately omitted from the package barrel. */
 export function simulatePreparedEmpiricalDistributions(
   prepared: PreparedDgp,
-  externalProvider?: RootValueProvider
+  externalProvider?: RootValueProvider,
+  finiteInputRows = false
 ): EmpiricalSimulation {
   const { spec } = prepared;
   const sampleCount = prepared.sampleCount;
@@ -126,7 +127,8 @@ export function simulatePreparedEmpiricalDistributions(
       };
     }
   }
-  const maxAttempts = conditions.length > 0 ? sampleCount * 20 : sampleCount;
+  const finiteRows = finiteInputRows;
+  const maxAttempts = conditions.length > 0 && !finiteRows ? sampleCount * 20 : sampleCount;
   const empiricalProvider = createEmpiricalValueProvider(prepared.empiricalBlocks, rng);
   let attempts = 0;
   let accepted = 0;

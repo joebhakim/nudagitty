@@ -1268,7 +1268,8 @@ export function App() {
               <option value="">Current sample · not recorded</option>
               {Object.values(authoringDocument.data.datasets).map(dataset => <option key={dataset.id} value={dataset.id}>Recorded · {dataset.name}</option>)}
             </select></label>
-            <DataTablePanel graph={document.graph} simulation={simulation}
+            <DataTablePanel graph={document.graph} simulation={simulation} document={authoringDocument}
+              onCommit={(next, datasetId) => { commitAuthoring(next); setDataSource({ datasetId, column: "" }); }}
               title={dataSource ? authoringDocument.data.datasets[dataSource.datasetId]?.name : activeExample?.title ?? document.title}
               observed={dataSource ? { document: authoringDocument, ...dataSource } : undefined}
               orphanColumns={dataSource ? undefined : dataOrphans} />

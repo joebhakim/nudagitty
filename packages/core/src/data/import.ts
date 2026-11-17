@@ -149,6 +149,7 @@ export function documentFromDataFrameV3(df: DataFrame, options?: { title?: strin
     datasetId,
     column: member.column
   }));
+  document.scenario.valueSources = Object.fromEntries(document.data.attachments.map(a => [a.nodeId, { kind: "preserve_rows" as const, attachmentId: a.id }]));
   const blockId = `empirical:${datasetId}`;
   document.dgp.empiricalBlocks[blockId] = {
     id: blockId,

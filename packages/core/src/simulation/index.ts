@@ -13,3 +13,6 @@ export * from "./interpreter";
 export * from "./math";
 export * from "./referenceDgp";
 export * from "./modelComparison";
+
+export * from "./rowSources";
+export * from "./recordSample";
