@@ -7,6 +7,63 @@ completed plans and the old diary remain recoverable in Git.
 
 ## Next product work
 
+**Data/DGP propagation — remaining checklist (2026-11-17).** The per-node source
+switch and manual EM are implemented; these are the remaining propagation tasks.
+Keep the current working-model representation. Plotting changes are deferred.
+
+- [ ] **Unify source controls and labels.** All editors, node summaries and joint-source
+  controls must read the same active Data/DGP choice. Preserve the inactive source and
+  its parameters. Identify which members switch together for a genuinely joint source;
+  retire contradictory legacy source labels without removing supported mechanisms.
+- [ ] **Distinguish recorded tables from the current sample.** Use consistent names in
+  the Data window, dataset-icon actions and exports. Show the actual table or current
+  source configuration being inspected; distinguish an ephemeral sample from saved rows.
+- [ ] **Record the current configuration as data.** Support explicitly saving a new table
+  from mixed Data/DGP sources without requiring a separate Reference model. Preserve
+  earlier tables and record the source configuration, model snapshot, seed and row policy.
+  Merely changing a model or source must not regenerate or replace recorded observations.
+- [ ] **Make row pairing and counts explicit.** For a mixed configuration based on one
+  recorded table, default to one generated row per recorded row and preserve its paired
+  inputs. Remove silent modulo cycling to satisfy another sample count. Any resampling
+  must be explicit, uniform over eligible rows and shared across paired columns. Do not
+  silently zip unrelated tables or describe independently generated values as the original
+  observed pairs; explain incompatible inputs before recording a table.
+- [ ] **Audit fitting and estimator inputs.** Show the recorded table actually used.
+  Data/DGP switching must leave that table, authored model decisions and existing fit
+  results intact. No-data fitting remains unavailable until rows are explicitly recorded.
+  Selecting replacement fitting data must visibly invalidate affected fits. Audit any
+  remaining implicit simulation fallback in data-based estimators without disabling
+  explicitly requested simulation analyses.
+- [ ] **Expose intervention overrides.** When an intervention supersedes the selected
+  Data/DGP source, show that effective override. Removing it restores the saved source
+  choice; neither operation changes recorded observations or causal assumptions.
+- [ ] **Identify the benchmark DGP.** Distinguish the immutable DGP snapshot associated
+  with a generated table from the current editable DGP. Label which one supplies an oracle
+  or comparison; do not silently change a benchmark when a source or parameter is edited,
+  or imply that an authored DGP is the known origin of imported data.
+- [ ] **Dogfood the propagation as a whole.** Check paired A/B data under Data/Data,
+  Data/DGP, DGP/Data and DGP/DGP, plus a joint source and an intervention. Verify values,
+  pairing, row counts, explicit recording, fit-table selection, Undo and reload. Confirm
+  source changes preserve observations and fit results; use focused numerical checks for
+  pairing/generation and a short interaction walkthrough rather than a blanket test run.
+
+**Deferred: plotting options.** Record these decisions now; do not change plotting in
+the propagation pass.
+
+- [ ] Bring node and XY displays into agreement about observations, active forward values
+  and the distribution being inspected; allow inspection of an inactive DGP without
+  activating it or replacing data. Preserve independent exploratory axis selection.
+- [ ] Consider a one-variable observed rug/histogram plus a single-hue density strip,
+  evaluated directly from the DGP PDF. For two variables, consider conditional density
+  shading over the existing value axes, with recorded points overlaid. Also retain generated
+  points as an option; analytic density rendering must not require random draws.
+- [ ] Settle distribution semantics before implementing: marginal versus conditional or
+  joint density, treatment of additional parents, density versus categorical probability
+  mass, and outcome spread versus parameter uncertainty. A single colour at each observed
+  X cannot encode a whole distribution of Y. Use a shared density colour scale across
+  conditional slices; do not silently smooth, average over parents or substitute sampling
+  when direct evaluation/marginalization is unavailable.
+
 **Data/DGP source choice and manual EM — 2026-11-17.** Grey Data and orange DGP
 controls choose forward values per node without changing the observations used for fitting.
 Authored and fitted parameters belong to one working model; an optional blue Reference
