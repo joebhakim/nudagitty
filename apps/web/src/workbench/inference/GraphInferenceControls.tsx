@@ -67,7 +67,9 @@ function StandardGraphInferenceControls(props: {
     : compilation.error === "Select observed variables to fit alongside the latent variables."
       ? "No selected variable has observed rows. Select observed measurements alongside the latent variable."
       : compilation.error;
-  const compilationIssue = selectionIssue && `${selectionIssue}${canFitMarginal ? ` To fit ${title} alone, choose “Use marginal model”.` : ""}`;
+  const noRecordedData = props.document.data.attachments.length === 0;
+  const compilationIssue = noRecordedData ? "No recorded data. Import a table, or use Data → Keep sample → Use table for fitting and Data."
+    : selectionIssue && `${selectionIssue}${canFitMarginal ? ` To fit ${title} alone, choose “Use marginal model”.` : ""}`;
   const measurements = variables.filter(v => v.role === "observed");
   const freeCalibrations = measurements.filter(v => v.distribution?.family === "normal" && [...expressionParameterIds(v.distribution.location)]
     .some(id => compilation.value?.model.parameters.find(p => p.id === id)?.fixed === undefined));
@@ -146,6 +148,7 @@ function StandardGraphInferenceControls(props: {
   const count = parameters.filter(parameter => parameter.fixed === undefined).length;
   const fixedCount = parameters.length - count;
   return <section className="graph-inference-controls" aria-label={`Fit ${title}`}>
+    <strong>Fit to recorded data</strong>
     {compilation.value && <div className="fit-scope-compact">
       {compilation.values.length > 1 ? <details><summary>{compilation.values.length} separate fits</summary>
         {compilation.values.map(value => <div key={value.model.id}>{value.selection.nodeIds.map(id => props.document.graph.nodes.find(n => n.id === id)?.label ?? id).join(", ")}: {value.selection.includedRows} rows · {value.selection.excludedRows} excluded</div>)}
@@ -157,7 +160,7 @@ function StandardGraphInferenceControls(props: {
     </div>}
     {!compilation.value && <p className="fit-issue" role="status">
       {compilationIssue}
-      {requiredNode && props.onEditNode && <> <button type="button" onClick={() => props.onEditNode!(requiredNode.id)}>
+      {!noRecordedData && requiredNode && props.onEditNode && <> <button type="button" onClick={() => props.onEditNode!(requiredNode.id)}>
         {props.selectedNodeIds.includes(requiredNode.id) ? "Edit" : "Add to selection"}
       </button></>}
     </p>}

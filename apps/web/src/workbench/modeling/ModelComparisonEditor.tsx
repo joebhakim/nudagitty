@@ -143,7 +143,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
         <details><summary>Distribution and parents</summary><GraphFactorEditor document={view} node={node} onChange={changeModel} onAdd={addModel}
           availableParents={graph.nodes.filter(n => !unavailable.has(n.id))} onAddParents={(ids, target) => safely(() => connectModelParents(document, facet, node.id, ids, target))}
           onRemoveContribution={removeContribution} onDeleteEdge={removeEdge} /></details></> : legacyEquation ? <div className="legacy-equation-editor">{nodes.length === 1 && extras}
-        <button type="button" onClick={() => addModel(node.id)}>Specify likelihood…</button></div> :
+        <button type="button" onClick={() => addModel(node.id)} title="Use this distribution and its parent contributions as a model to estimate from recorded rows.">Set up fit for {node.label || node.id}</button></div> :
         <GraphFactorEditor document={view} node={node} selectedEdgeId={edge?.target === node.id ? edge.id : undefined} generator={facet === "dgp"}
           viewKey={`${document.id}:${facet}:${node.id}`} onChange={changeModel} onAdd={addModel}
           availableParents={graph.nodes.filter(n => !unavailable.has(n.id))}
@@ -196,7 +196,7 @@ export function ModelComparisonEditor({ document, facet, onFacet, selection, sel
         const factor = Object.values(view.dgp.statisticalModel?.factors ?? {}).find(f => f.nodeId === node.id);
         const binding = factor && document.scenario.runBindings?.find(binding => binding.factorIds.includes(factor.id));
         const active = binding && !binding.stale;
-        const status = !factor ? "Unspecified" : facet === "dgp" ? "" : active ? binding?.em ? binding.em.iteration === 0 ? "Starting values" : `Estimates · iteration ${binding.em.iteration}` : "Fitted" : binding?.stale || selectedFit(results, node.id, document) ? "Needs refit" : "Unfitted";
+        const status = !factor ? nodeValueChoice(view, node.id).active === "dgp" ? "DGP specified" : "Unspecified" : facet === "dgp" ? "" : active ? binding?.em ? binding.em.iteration === 0 ? "Starting values" : `Estimates · iteration ${binding.em.iteration}` : "Fitted" : binding?.stale || selectedFit(results, node.id, document) ? "Needs refit" : "Unfitted";
         return nodes.length === 1 ? <div key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><small className="model-status">{status}</small>{renderNode(node)}</div> :
           <details key={`${facet}:${node.id}`} data-model-node={node.id} className="model-node-card"><summary>
             <code>{node.label || node.id}{factor?.conditionalOn.length ? ` | ${names(factor.conditionalOn)}` : ""}</code><span>{factor?.distribution.family ?? ""} · {status}</span>

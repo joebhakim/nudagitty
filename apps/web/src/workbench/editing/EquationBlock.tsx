@@ -197,6 +197,7 @@ export function EquationBlock(props: {
   };
 
   const law = mechanism.response ?? { kind: "deterministic" as const };
+  const unspecified = doc.scenario.valueSources?.[node.id]?.kind === "unassigned";
   const gate = law.kind === "two_part" ? law.gate : null;
 
   const interceptRef: ParameterRef = { kind: "node_intercept", nodeId: node.id };
@@ -289,12 +290,13 @@ export function EquationBlock(props: {
     <div className="eq-body">
       <div className="eq-term eq-shape-row">
         <span className="node-name">{node.label || node.id}</span>
-        {props.hideLawPicker ? <code>{responseLawOption(law)?.equation.replace(/^Y/, "")}</code> : <ModelLawPicker value={responseLawId(law)} onChange={id => {
+        {props.hideLawPicker ? <code>{responseLawOption(law)?.equation.replace(/^Y/, "")}</code> : <ModelLawPicker value={unspecified ? "" : responseLawId(law)} onChange={id => {
           const option = responseLawOptionsByFamily().flatMap(group => group.options).find(option => option.id === id)!;
           props.onResponseLaw(option.family, option.law);
         }} />}
       </div>
 
+      {!unspecified && <>
       {law.kind === "two_part" && gate && (
         <>
           <div className="eq-term eq-sub"><code>G ~ Bernoulli(p = logistic(η_gate))</code><span className="eq-tail" /><span className="eq-margin-tag">ext</span></div>
@@ -308,6 +310,7 @@ export function EquationBlock(props: {
       {terms("η", false)}
       <ResponseParameters law={law} nodeId={node.id} isData={isData} fittingAvailable={props.fittingAvailable} stateOf={stateOf} setState={setState}
         onLaw={(response) => props.onMechanism(node.id, { response })} />
+      </>}
     </div>
   );
 }

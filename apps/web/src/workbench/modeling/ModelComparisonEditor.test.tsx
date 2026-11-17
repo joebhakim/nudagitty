@@ -3,7 +3,8 @@ import { expect, it } from "vitest";
 import {
   addReferenceDgp, applyModelFacetCommand, compileGraphInference, generateReferenceSample, modelFacetDocument,
   nodeDistributionViews, referenceGenerationIssue, replaceStatisticalFactorFamily, runInference, updateStatisticalParameter,
-  documentFromDataFrameV3, parseCsvToDataFrame, setNodeValueChoice, activateDistributionSource, distributionData, fitDistribution
+  documentFromDataFrameV3, parseCsvToDataFrame, setNodeValueChoice, activateDistributionSource, distributionData, fitDistribution,
+  createModelDocument, parseModel, runGraphDocumentSimulation, recordCurrentSample, useObservationDataset
 } from "@nudagitty/core";
 import type { ModelDocument, StatisticalModelIntent } from "@nudagitty/core";
 import { builtInDatasetDocument } from "../data/builtInDataset";
@@ -11,12 +12,55 @@ import { applyFit } from "../inference/fitResults";
 import { GraphFactorEditor } from "../editing/StatisticalModelEditor";
 import { ModelComparisonEditor, specifyFacetModel, connectModelParents } from "./ModelComparisonEditor";
 import { DistributionSourcePanel } from "../sources/DistributionSourcePanel";
+import { EquationBlock } from "../editing/EquationBlock";
+import { GraphInferenceControls } from "../inference/GraphInferenceControls";
 
 function changeGenerator(document: ModelDocument, model: StatisticalModelIntent) {
   const result = applyModelFacetCommand(document, "dgp", { kind: "set_statistical_model", model });
   if (!result.ok) throw new Error(result.conflict.message);
   return result.document;
 }
+
+it("a scratch collider explicitly chooses its DGP before recording and fitting its data", () => {
+  const graph = parseModel("dag {\nV\nV1\nV2\nV -> V2\nV1 -> V2\n}").document.graph;
+  const created = applyModelFacetCommand(createModelDocument(), "analyst", { kind: "replace_graph", graph });
+  if (!created.ok) throw Error(created.conflict.message);
+  let document = created.document;
+  const node = graph.nodes.find(n => n.id === "V2")!;
+  const editor = () => renderToStaticMarkup(<EquationBlock node={node} document={document}
+    mechanism={document.dgp.nodeEquations.V2!.template} isData={false} parents={[]}
+    onMechanism={() => {}} onCoefficient={() => {}} onPinNumber={() => {}} onUnpinKey={() => {}}
+    onUnlearnNumber={() => {}} onResponseLaw={() => {}} />);
+  expect(editor()).toContain('<option value="" disabled="" selected="">');
+  expect(editor()).not.toContain('class="eq-num');
+  const controls = renderToStaticMarkup(<GraphInferenceControls document={document} selectedNodeIds={["V2"]}
+    onCommit={() => {}} onComplete={() => {}} />);
+  expect(controls).toContain("No recorded data.");
+  expect(controls).toContain("Keep sample");
+  for (const nodeId of ["V", "V1", "V2"]) {
+    // The response picker commits once, even when choosing its previous Normal default.
+    const specified = applyModelFacetCommand(document, "analyst", { kind: "set_node_equation", nodeId,
+      template: { ...document.dgp.nodeEquations[nodeId]!.template, response: { kind: "normal", sd: 1 } },
+      authoredRefs: [{ kind: "node_response", nodeId, parameter: "sd" }] });
+    if (!specified.ok) throw Error(specified.conflict.message);
+    document = specified.document;
+  }
+  expect(editor()).toContain('<option value="normal" selected="">');
+  const simulation = runGraphDocumentSimulation(document);
+  expect(simulation.diagnostics).toEqual([]);
+  expect(simulation.nodeStates.V2!.empirical.samples.length).toBeGreaterThan(0);
+  expect(simulation.nodeStates.V2!.empirical.samples.every(Number.isFinite)).toBe(true);
+  const recorded = recordCurrentSample(document, simulation);
+  document = useObservationDataset(recorded.document, recorded.datasetId);
+  const observations = structuredClone(document.data);
+  document = specifyFacetModel(document, "analyst", "V2");
+  const request = compileGraphInference(document, ["V2"]);
+  expect(request.model.variables.filter(v => v.role === "input").map(v => v.id).sort()).toEqual(["V", "V1"]);
+  const response = runInference({ ...request, plan: { id: "scratch-collider-fit", method: "mle", seed: 1 } });
+  const fitted = applyFit(document, { id: response.run.id, modelTitle: document.title, response });
+  expect(fitted.data).toEqual(observations);
+  expect(fitted.scenario.valueSources!.V2!.kind).toBe("preserve_rows");
+});
 
 it.each([
   { name: "severity", create: () => builtInDatasetDocument("severity-confounding"), labels: ["mild", "severe"], expected: [0.5, 0.5] },
