@@ -1,60 +1,37 @@
-import type { TreatmentStrategy } from "../../../types";
+import type { TreatmentStrategy } from "../../metadata";
 import type { GMethodEstimate, GMethodsComparisonConfig, LongitudinalCohort } from "../../types";
-import { asBinary, assignedTreatmentValue, binaryProbabilityTable, isUncensored, matchesStrategy, probabilityFromTable } from "../../internal";
+import { matchesStrategy } from "../../internal";
+import { baselineOnlyReason, estimationDataReason, propensitySupportReason, resolveEstimationModels } from "../models";
 import { armSummary, emptyEstimate } from "../shared";
 
 export function matchingEstimate(cohort: LongitudinalCohort, config: GMethodsComparisonConfig, left: TreatmentStrategy, right: TreatmentStrategy): GMethodEstimate {
-  const covariates = config.timeVaryingCovariates;
-  if (covariates.length === 0 || config.treatmentVariables.length === 0) {
-    return emptyEstimate("matching", "Propensity-score matching", left, right, "Needs a treatment and at least one covariate.");
-  }
-  const tables = config.treatmentVariables.map((treatment) => binaryProbabilityTable(cohort, treatment, 1, covariates));
-  const score = (row: Record<string, number>): number => {
-    let probability = 1;
-    for (let i = 0; i < config.treatmentVariables.length; i += 1) {
-      const assigned = asBinary(assignedTreatmentValue(row, left, config.treatmentVariables[i]!));
-      const p1 = probabilityFromTable(tables[i]!, row);
-      probability *= assigned === 1 ? p1 : 1 - p1;
-    }
-    return probability;
+  const models = resolveEstimationModels(cohort, config);
+  const reason = baselineOnlyReason(config) ?? estimationDataReason(cohort, config) ?? propensitySupportReason(cohort, config, models);
+  if (reason) return emptyEstimate("matching", "Propensity-score matching", left, right, reason);
+  const units = cohort.rows.map((row, i) => ({ score: models.propensity.ok ? models.propensity.model.probability(config.treatmentVariables[0]!, row) : NaN,
+    y: row[config.outcome]!, weight: cohort.weights[i] ?? 1, left: matchesStrategy(row, left, config.treatmentVariables), right: matchesStrategy(row, right, config.treatmentVariables) })).filter(u => u.weight > 0);
+  if (left.rules.length || right.rules.length || units.some(u => u.left === u.right)) return emptyEstimate("matching", "Propensity-score matching", left, right, "Matching requires complementary static treatment arms.");
+  type Unit = typeof units[number];
+  // Collapse score ties before nearest-neighbour lookup; ties use all equally close donors.
+  const groups = (arm: Unit[]) => {
+    const map = new Map<number, { score: number; total: number; weight: number }>();
+    for (const u of arm) { const g = map.get(u.score) ?? { score: u.score, total: 0, weight: 0 }; g.total += u.y * u.weight; g.weight += u.weight; map.set(u.score, g); }
+    return [...map.values()].sort((a, b) => a.score - b.score);
   };
-  const treated: Array<{ score: number; y: number }> = [];
-  const control: Array<{ score: number; y: number }> = [];
-  for (const row of cohort.rows) {
-    if (!isUncensored(row, config.censoringVariables)) continue;
-    const outcome = row[config.outcome];
-    if (outcome === undefined || !Number.isFinite(outcome)) continue;
-    if (matchesStrategy(row, left, config.treatmentVariables)) treated.push({ score: score(row), y: outcome });
-    else if (matchesStrategy(row, right, config.treatmentVariables)) control.push({ score: score(row), y: outcome });
-  }
-  if (treated.length < 5 || control.length < 5) {
-    return emptyEstimate("matching", "Propensity-score matching", left, right, "Too few units in one arm to match.");
-  }
-  const controlSorted = [...control].sort((a, b) => a.score - b.score);
-  const treatedSorted = [...treated].sort((a, b) => a.score - b.score);
-  const nearest = (sorted: Array<{ score: number; y: number }>, target: number): number => {
-    let lo = 0;
-    let hi = sorted.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (sorted[mid]!.score < target) lo = mid + 1; else hi = mid;
-    }
-    let best = sorted[lo]!;
-    if (lo > 0 && Math.abs(sorted[lo - 1]!.score - target) < Math.abs(best.score - target)) best = sorted[lo - 1]!;
-    return best.y;
+  const treated = groups(units.filter(u => u.left)), control = groups(units.filter(u => u.right));
+  if (!treated.length || !control.length) return emptyEstimate("matching", "Propensity-score matching", left, right, "Both treatment arms need positive-weight observations.");
+  const nearest = (sorted: ReturnType<typeof groups>, score: number) => {
+    let lo = 0, hi = sorted.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid]!.score < score) lo = mid + 1; else hi = mid; }
+    const adjacent = [sorted[lo - 1], sorted[lo]].filter((g): g is typeof sorted[number] => !!g);
+    const distance = Math.min(...adjacent.map(g => Math.abs(g.score - score)));
+    const ties = adjacent.filter(g => Math.abs(Math.abs(g.score - score) - distance) <= Number.EPSILON * 4);
+    return ties.reduce((s, g) => s + g.total, 0) / ties.reduce((s, g) => s + g.weight, 0);
   };
-  const att = treated.reduce((acc, unit) => acc + (unit.y - nearest(controlSorted, unit.score)), 0) / treated.length;
-  const atc = control.reduce((acc, unit) => acc + (nearest(treatedSorted, unit.score) - unit.y), 0) / control.length;
-  const estimate = 0.5 * (att + atc);
-  const leftMean = treated.reduce((acc, unit) => acc + unit.y, 0) / treated.length;
-  const rightMean = leftMean - estimate;
-  const diagnostics = ["1:1 nearest-neighbour matching on the (binned) propensity score, averaging ATT and ATC."];
-  if (config.treatmentVariables.length > 1) diagnostics.push("Matches on a composite baseline propensity for the whole regimen — a simplification for multi-step treatments.");
-  return {
-    id: "matching",
-    label: "Propensity-score matching",
-    estimate,
-    arms: [armSummary(left, leftMean, treated.length, null), armSummary(right, rightMean, control.length, null)],
-    diagnostics
-  };
+  const total = units.reduce((sum, u) => sum + u.weight, 0);
+  const mu1 = units.reduce((sum, u) => sum + u.weight * (u.left ? u.y : nearest(treated, u.score)), 0) / total;
+  const mu0 = units.reduce((sum, u) => sum + u.weight * (u.right ? u.y : nearest(control, u.score)), 0) / total;
+  return { id: "matching", label: "Propensity-score matching · ATE", estimate: mu1 - mu0,
+    arms: [armSummary(left, mu1, units.length, null), armSummary(right, mu0, units.length, null)],
+    diagnostics: ["Nearest-neighbour matching with replacement; all equally close donors averaged by their sampling weights. ATE over the full empirical population (population-weighted ATT and ATC); no caliper or trimming."] };
 }

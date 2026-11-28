@@ -68,7 +68,7 @@ Smith & Todd (2005), Table 3 — Dehejia–Wahba logit coefficients on the LaLon
 
 The **step at zero** is worth 7×–26× in the odds. The **slope in dollars is nil**. No polynomial, log, sqrt
 or asinh can reproduce a discontinuity at a point — we proved this to ourselves the expensive way
-(`docs/lalonde-specification.md`). Without this primitive, the model is *incapable* of representing the
+(`docs/research/lalonde-specification.md`). Without this primitive, the model is *incapable* of representing the
 single most predictive feature of the data.
 
 **Dummies are the same kind of necessity:** an unordered categorical cannot enter a linear predictor at all
@@ -86,7 +86,7 @@ different affordances, selected by the variable's ROLE**:
 | the variable's role | the fix |
 |---|---|
 | **outcome** | *"switch to two-part"* — model the gate × amount (built) |
-| **predictor** | *"add a zero-indicator"* — give the point mass its own regressor (to build) |
+| **predictor** | *"add a zero-indicator"* — give the point mass its own regressor (built) |
 
 Same evidence, same detector, two fixes. When a new primitive slots into an existing diagnostic like that,
 it is a primitive. When it needs its own bespoke UI and its own bespoke justification, it is a feature —

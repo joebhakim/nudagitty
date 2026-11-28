@@ -1,0 +1,12 @@
+@import "./base.css";
+@import "./shell.css";
+@import "../../workbench/examples/examples.css";
+@import "./workspace.css";
+@import "../../workbench/results/modules.css";
+@import "../../workbench/results/outputs.css";
+@import "../../pages/papers/papers.css";
+@import "../../workbench/editing/editors.css";
+@import "../../shared/charts/charts.css";
+@import "../../workbench/canvas/graph.css";
+@import "./responsive.css";
+@import "../../workbench/inference/inference.css";

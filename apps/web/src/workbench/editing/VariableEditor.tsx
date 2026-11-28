@@ -1,0 +1,764 @@
+import { PointMarks } from "../../shared/charts/PlotMarks";
+import { chartFrame } from "../../shared/charts/chartFrame";
+import type {
+  NodeDistributionView,
+  EdgeMechanism,
+  GraphEdge,
+  GraphNode,
+  ImposedEffect,
+  LegacyGraphDocument,
+  ModelDocument,
+  NodeDistribution,
+  NodeInteraction,
+  NodeMechanism,
+  NodeResponseLaw,
+  NodeRoleFlags,
+  ParameterRef,
+  ResidualDiagnostic,
+  SimulationResult,
+  SimulationSelectionCondition, VariableModel
+} from "@nudagitty/core";
+import {
+  inspectMarginalModel,
+  normalizeEdgeMechanism,
+  normalizeNodeMechanism,
+  normalizeVariableModel,
+  ownableResponseParameters,
+  residualDiagnostics
+} from "@nudagitty/core";
+import { useEffect, useMemo, useRef } from "react";
+import { conditioningSliderBounds, conditioningSliderStep } from "./scenario/conditioning";
+import { roundToStep } from "../../shared/formatting";
+import { valueTypeFromDistribution } from "../../shared/simulation/distributionPlot";
+import { InfoDot, NumberField, RoleToggle, EditableNumberField as TactileNumberField } from "../../shared/controls/index";
+import { clamp, coerceBinary, formatInputNumber } from "../../shared/formatting";
+import { useWorkbenchStore } from "../../app/state/workbenchStore";
+import { NodeDistributionDetails } from "../distributions/NodeDistribution";
+import { DistributionEditor } from "./DistributionEditor";
+import { EdgeEditor } from "./EdgeEditor";
+import { depStateOf, EquationBlock } from "./EquationBlock";
+import { FamilyGuardrail } from "./FamilyGuardrail";
+import type { ImposeSpec } from "./ImposedEffectPad";
+import { FactorSimulationControls } from "./scenario/FactorSimulationControls";
+
+export function HardDoEditor(props: {
+  node: GraphNode;
+  document: LegacyGraphDocument;
+  simulation: SimulationResult;
+  onOverride: (id: string, value: number | null) => void;
+}) {
+  const value = props.simulation.values[props.node.id] ?? 0;
+  const variable = normalizeVariableModel(props.node.variable);
+  const binary = variable.valueType === "binary";
+  const integerValued = binary || variable.valueType === "count" || variable.valueType === "ordinal" || variable.valueType === "categorical";
+  const boundedLevels = variable.valueType === "ordinal" || variable.valueType === "categorical"
+    ? Math.max(0, variable.responseFamily.levels - 1)
+    : null;
+  const hardDoActive = Object.hasOwn(props.document.simulation.overrides, props.node.id);
+  const hardDoValue = props.document.simulation.overrides[props.node.id] ?? value;
+  return (
+    <div className={`module-card hard-do-editor ${hardDoActive ? "active" : ""}`}>
+      <div className="module-card-header">
+        <strong>Hard do intervention</strong>
+        <span className={hardDoActive ? "module-badge active" : "module-badge"}>{hardDoActive ? "active" : "available"}</span>
+      </div>
+      <label className="field">
+        <span>fixed value</span>
+        <input
+          aria-label="hard do value"
+          type="number"
+          value={formatInputNumber(hardDoValue)}
+          min={integerValued ? 0 : undefined}
+          max={binary ? 1 : boundedLevels ?? undefined}
+          step={integerValued ? 1 : 0.1}
+          onChange={(event) => props.onOverride(props.node.id, binary ? coerceBinary(Number(event.target.value)) : Number(event.target.value))}
+        />
+      </label>
+      <div className="button-row">
+        {!hardDoActive && <button type="button" onClick={() => props.onOverride(props.node.id, value)}>fix current value</button>}
+        {hardDoActive && <button type="button" onClick={() => props.onOverride(props.node.id, null)}>release hard do</button>}
+      </div>
+    </div>
+  );
+}
+
+export function ConditioningEditor(props: {
+  node: GraphNode;
+  document: LegacyGraphDocument;
+  simulation: SimulationResult;
+  onSelectionCondition: (id: string, condition: SimulationSelectionCondition | null) => void;
+}) {
+  const variable = normalizeVariableModel(props.node.variable);
+  const value = props.simulation.values[props.node.id] ?? 0;
+  const condition = props.document.simulation.selections[props.node.id];
+  const state = props.simulation.nodeStates[props.node.id];
+  const discreteOptions = discreteConditionOptions(variable);
+  const discreteMode = discreteOptions.length > 0;
+  const selectedBinaryNode = props.node.roles.selected && variable.valueType === "binary";
+  const [sliderMin, sliderMax] = conditioningSliderBounds(state, condition?.value ?? value);
+  const sliderStep = conditioningSliderStep(sliderMin, sliderMax);
+  const updateCondition = (patch: Partial<SimulationSelectionCondition>) => {
+    props.onSelectionCondition(props.node.id, {
+      operator: condition?.operator ?? "at_least",
+      value: condition?.value ?? value,
+      upper: condition?.upper ?? null,
+      valueRef: null,
+      upperRef: null,
+      sampling: condition?.sampling ?? "auto",
+      ...patch
+    });
+  };
+  const updateDiscreteValues = (values: number[]) => {
+    const sorted = [...new Set(values)].sort((a, b) => a - b);
+    if (sorted.length === discreteOptions.length) {
+      props.onSelectionCondition(props.node.id, null);
+      return;
+    }
+    props.onSelectionCondition(props.node.id, {
+      operator: "one_of",
+      value: sorted[0] ?? Number.NaN,
+      upper: null,
+      valueRef: null,
+      upperRef: null,
+      values: sorted,
+      sampling: "rejection"
+    });
+  };
+  const selectedDiscreteValues = discreteMode ? selectedDiscreteConditionValues(condition, discreteOptions) : new Set<number>();
+  return (
+    <div className={`module-card conditioning-editor ${condition ? "active" : ""}`}>
+      <div className="module-card-header">
+        <strong>Analysis sample filter</strong>
+        <span className={condition ? "module-badge active" : "module-badge"}>{condition ? "active" : "available"}</span>
+      </div>
+      <p className="muted">Filters model draws; this is not do({props.node.id}).</p>
+      {discreteMode ? (
+        <div className="discrete-condition-list" role="group" aria-label={`${props.node.id} included categories`}>
+          <span>include categories</span>
+          {discreteOptions.map((option) => (
+            <label className="checkbox-row" key={option.value}>
+              <input
+                type="checkbox"
+                checked={selectedDiscreteValues.has(option.value)}
+                onChange={(event) => {
+                  const next = new Set(selectedDiscreteValues);
+                  if (event.target.checked) next.add(option.value);
+                  else next.delete(option.value);
+                  updateDiscreteValues([...next]);
+                }}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+          <p className="muted">Discrete filters use category membership, not numeric thresholds.</p>
+        </div>
+      ) : (
+        <>
+          <label className="field">
+            <span>condition</span>
+            <select
+              value={condition?.operator === "one_of" ? "at_least" : condition?.operator ?? "at_least"}
+              onChange={(event) => updateCondition({
+                operator: event.target.value as SimulationSelectionCondition["operator"],
+                upper: event.target.value === "between" ? condition?.upper ?? value : null,
+                values: null
+              })}
+            >
+              <option value="at_least">at least</option>
+              <option value="at_most">at most</option>
+              <option value="between">between</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>inference method</span>
+            <select aria-label="inference method" value={condition?.sampling ?? "auto"} onChange={(event) => updateCondition({ sampling: event.target.value as SimulationSelectionCondition["sampling"] })}>
+              <option value="auto">auto</option>
+              <option value="analytic">analytic</option>
+              <option value="importance">importance sampling</option>
+              <option value="rejection">rejection sampling</option>
+            </select>
+          </label>
+          <NumberField
+            label={condition?.operator === "between" ? "lower" : "value"}
+            value={condition?.value ?? value}
+            onChange={(nextValue) => updateCondition({ value: nextValue, upper: condition?.operator === "between" ? condition.upper ?? nextValue : null })}
+          />
+          <label className="field conditioning-range">
+            <span>{condition?.operator === "between" ? "lower slider" : "value slider"}</span>
+            <input
+              type="range"
+              min={sliderMin}
+              max={sliderMax}
+              step={sliderStep}
+              value={clamp(condition?.value ?? value, sliderMin, sliderMax)}
+              onChange={(event) => {
+                const nextValue = roundToStep(Number(event.target.value), sliderStep);
+                updateCondition({ value: nextValue, upper: condition?.operator === "between" ? condition.upper ?? nextValue : null });
+              }}
+            />
+          </label>
+          {condition?.operator === "between" && (
+            <>
+              <NumberField
+                label="upper"
+                value={condition.upper ?? condition.value}
+                onChange={(upper) => updateCondition({ upper })}
+              />
+              <label className="field conditioning-range">
+                <span>upper slider</span>
+                <input
+                  type="range"
+                  min={sliderMin}
+                  max={sliderMax}
+                  step={sliderStep}
+                  value={clamp(condition.upper ?? condition.value, sliderMin, sliderMax)}
+                  onChange={(event) => updateCondition({ upper: roundToStep(Number(event.target.value), sliderStep) })}
+                />
+              </label>
+            </>
+          )}
+        </>
+      )}
+      <div className="button-row">
+        {selectedBinaryNode && !condition && <button type="button" onClick={() => props.onSelectionCondition(props.node.id, { operator: "one_of", value: 1, upper: null, valueRef: null, upperRef: null, values: [1], sampling: "rejection" })}>filter to value 1</button>}
+        {!condition && !discreteMode && <button type="button" onClick={() => props.onSelectionCondition(props.node.id, { operator: "at_least", value, upper: null, valueRef: null, upperRef: null, sampling: "auto" })}>condition on current</button>}
+        {condition && <button type="button" onClick={() => props.onSelectionCondition(props.node.id, null)}>clear condition</button>}
+      </div>
+    </div>
+  );
+}
+
+export function discreteConditionOptions(variable: VariableModel): Array<{ value: number; label: string }> {
+  if (variable.valueType === "binary") {
+    return [
+      { value: 0, label: variable.categories[0] || "0" },
+      { value: 1, label: variable.categories[1] || "1" }
+    ];
+  }
+  if (variable.valueType === "categorical") {
+    const categories = variable.categories.length > 0 ? variable.categories : ["0", "1"];
+    return categories.map((label, index) => ({ value: index, label }));
+  }
+  return [];
+}
+
+export function selectedDiscreteConditionValues(
+  condition: SimulationSelectionCondition | undefined,
+  options: Array<{ value: number; label: string }>
+): Set<number> {
+  if (!condition) return new Set(options.map((option) => option.value));
+  if (condition.operator === "one_of") return new Set(condition.values ?? [condition.value]);
+  return new Set(options.filter((option) => conditionAllowsValue(condition, option.value)).map((option) => option.value));
+}
+
+export function conditionAllowsValue(condition: SimulationSelectionCondition, value: number): boolean {
+  if (condition.operator === "one_of") return (condition.values ?? [condition.value]).some((candidate) => Math.abs(candidate - value) <= 1e-9);
+  if (condition.operator === "at_least") return value >= condition.value;
+  if (condition.operator === "at_most") return value <= condition.value;
+  const upper = condition.upper ?? condition.value;
+  return value >= condition.value && value <= upper;
+}
+
+export function SelectionEditor(props: {
+  node?: GraphNode;
+  edge?: GraphEdge;
+  simulation: SimulationResult;
+  document: LegacyGraphDocument;
+  intent: ModelDocument;
+  distribution?: NodeDistributionView;
+  onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
+  onRename: (id: string) => void;
+  onDeleteNode: (id: string) => void;
+  onNodeMechanism: (id: string, patch: Partial<NodeMechanism>) => void;
+  onNodeResponseLaw: (id: string, family: VariableModel["valueType"], law: NodeResponseLaw) => void;
+  onVariableChange: (nodeId: string, variable: VariableModel) => void;
+  onOverride: (id: string, value: number | null) => void;
+  onSelectionCondition: (nodeId: string, condition: SimulationSelectionCondition | null) => void;
+  onCoefficient: (edge: GraphEdge, coefficient: number) => void;
+  onEdgeMechanism: (edge: GraphEdge, patch: Partial<EdgeMechanism>) => void;
+  onImposedEffect: (patch: Partial<ImposedEffect>) => void;
+  onImposeEffect: (spec: ImposeSpec) => void;
+  onClearImposedEffect: () => void;
+  onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
+  onAddIndicator: (nodeId: string) => void;
+  onAddDummies: (nodeId: string) => void;
+  onAuthorNumber: (ref: ParameterRef) => void;
+  onSelectEdge: (edgeId: string) => void;
+  onDeleteEdge: (edgeId: string) => void;
+  onSetDataMode: (nodeId: string, mode: "read" | "fit" | "author") => void;
+  onPinNumber: (ref: ParameterRef) => void;
+  onUnpinKey: (ref: ParameterRef) => void;
+  onUnlearnNumber: (ref: ParameterRef) => void;
+  onRelationSemantics: (edgeId: string, statistical: boolean, causal: boolean) => void;
+}) {
+
+  if (props.node) return <VariableEditor
+    node={props.node}
+    simulation={props.simulation}
+    document={props.document}
+    intent={props.intent}
+    distribution={props.distribution}
+    onToggleRole={props.onToggleRole}
+    onRename={props.onRename}
+    onDelete={props.onDeleteNode}
+    onMechanism={props.onNodeMechanism}
+    onResponseLaw={props.onNodeResponseLaw}
+    onVariableChange={props.onVariableChange}
+    onOverride={props.onOverride}
+    onSelectionCondition={props.onSelectionCondition}
+    onSetDataMode={props.onSetDataMode}
+    onCoefficient={props.onCoefficient}
+    onPinNumber={props.onPinNumber}
+    onUnpinKey={props.onUnpinKey}
+    onUnlearnNumber={props.onUnlearnNumber}
+    onSelectEdge={props.onSelectEdge}
+    onChangeFamily={props.onChangeFamily}
+    onAddIndicator={props.onAddIndicator}
+    onAddDummies={props.onAddDummies}
+  />;
+  if (props.edge) return <details><summary>Equation and scenario settings</summary><EdgeEditor
+    edge={props.edge}
+    simulation={props.simulation}
+    document={props.document}
+    intent={props.intent}
+    onCoefficient={props.onCoefficient}
+    onMechanism={props.onEdgeMechanism}
+    onDelete={props.onDeleteEdge}
+    onImposedEffect={props.onImposedEffect}
+    onImposeEffect={props.onImposeEffect}
+    onClearImposedEffect={props.onClearImposedEffect}
+    onChangeFamily={props.onChangeFamily}
+    onAuthorNumber={props.onAuthorNumber}
+    onRelationSemantics={props.onRelationSemantics}
+  /></details>;
+  return (
+    <div className="selection-empty-state">
+      <p>Select a node or edge for editing.</p>
+    </div>
+  );
+}
+
+// RESIT (Peters et al. 2014) residual diagnostics on a fitted continuous node. Distance correlation ≡ HSIC
+// (Sejdinovic 2013), significance by permutation. Three tests: exogeneity ε⊥X, homoskedasticity via
+// dCor(ε²,X), and residual non-Gaussianity (Jarque–Bera). Refutations, not confirmations.
+const TWO_PART_FAMILY_TIP =
+  "Two-part (semicontinuous): the outcome is a participation gate P(Y>0)=σ(η_gate) times a positive amount exp(η+ε). The fit learns them separately — logistic on 1(Y>0) for the gate, log-linear on Y>0 for the amount — so the marginal can reproduce a spike at $0 plus a skewed positive tail. A coefficient on the amount is on the LOG scale (e.g. +0.03 ≈ +3% among workers), NOT dollars; the dollar effect is the do-contrast in the output.";
+const TWO_PART_RESID_TIP =
+  "Two-part diagnostics. The scatter + exogeneity/homoskedasticity/Gaussian tests are the INTENSIVE margin (amount | Y>0), on the LOG scale it is fit on — 'fitted' is η = log-earnings, so a $2M earner sits at the far right. The participation-gate row is the EXTENSIVE margin, P(Y>0). The log-normal amount is retransformation-corrected so its mean matches the data; the tests still flag that log-normal earnings on dollar predictors is misspecified (the heavy tail).";
+
+function ResidualCheck({ d }: { d: ResidualDiagnostic }) {
+  if (!d.available) return null;
+  const pFloor = 1 / (d.perms + 1);
+  const fmtP = (p: number) => (p <= pFloor + 1e-9 ? `<${pFloor.toFixed(3)}` : `=${p.toFixed(3)}`);
+  const pct = (v: number) => `${Math.min(100, Math.round((v / 0.35) * 100))}%`;
+  const flagged = (p: number) => p < 0.05;
+  const verdictLabel = d.verdict === "ok" ? "exogenous ✓" : d.verdict === "weak" ? "borderline" : "endogenous ⚠";
+  const lead = d.verdict === "ok"
+    ? <>Residuals look <b>independent</b> of the parents (dCor {d.independence.dcor.toFixed(2)}, p&nbsp;{fmtP(d.independence.pValue)}) — the additive-noise assumption ε ⊥ X holds, as far as this test can tell.</>
+    : d.verdict === "weak"
+      ? <>Residuals show <b>borderline dependence</b> on the parents (dCor {d.independence.dcor.toFixed(2)}, p&nbsp;{fmtP(d.independence.pValue)}); worst&nbsp;= <b>{d.worst?.label}</b>. The additive-noise fit is a rough approximation.</>
+      : <>Residuals <b>depend on the parents</b> (dCor {d.independence.dcor.toFixed(2)}, p&nbsp;{fmtP(d.independence.pValue)}); worst&nbsp;= <b>{d.worst?.label}</b>. The exogenous-noise assumption <b>ε ⊥ X looks violated</b> — enrich the functional form, or suspect an unmeasured confounder.</>;
+  // Plot area with margins for axis labels (mL left for the y-axis, mB bottom for the x-axis).
+  const W = 250, H = 120, mL = 34, mR = 8, mT = 6, mB = 24;
+  const plotW = W - mL - mR, plotBot = H - mB, midY = mT + (plotBot - mT) / 2;
+  const fx = d.points.map((p) => p.fitted);
+  const fmin = Math.min(...fx), fmax = Math.max(...fx);
+  const rabs = Math.max(1e-9, ...d.points.map((p) => Math.abs(p.residual)));
+  const frame = chartFrame({ width: W, height: H, pad: mT, y: { size: mL }, right: { size: mR }, x: { size: mB }, xDomain: [fmin, fmax], yDomain: [-rabs, rabs], insetY: 2 });
+  const sx = frame.xScale, sy = frame.yScale;
+  // Axis ticks: on the log scale, show the DOLLAR equivalent (exp η) so the heavy tail is legible.
+  const money = (v: number) => v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(0)}k` : `$${Math.round(v)}`;
+  const axFmt = (v: number) => d.scale === "log" ? money(Math.exp(v)) : d.scale === "logit" ? (1 / (1 + Math.exp(-v))).toFixed(2) : (Math.abs(v) >= 1000 ? money(v) : v.toFixed(1));
+  const xLabel = d.scale === "log" ? "fitted earnings (log scale)" : d.scale === "logit" ? "fitted P (logit scale)" : "fitted";
+  return (
+    <div className={`residual-check verdict-${d.verdict}`}>
+      <div className="residual-head">
+        <strong>Residual check{d.gate && <InfoDot tip={TWO_PART_RESID_TIP} href="/effects.html#honesty" />}</strong>
+        <span className="residual-verdict">{verdictLabel}</span>
+      </div>
+      <p className="muted">{lead}</p>
+      {d.identifiabilityWarning && (
+        <p className="residual-identif">⚠ Linear fit + roughly <b>Gaussian</b> residuals — the causal direction is <b>not identifiable</b> here (both directions fit equally). This test only has power under nonlinearity or non-Gaussian noise.</p>
+      )}
+      <div className="residual-tests">
+        <div className={`rtest ${flagged(d.independence.pValue) ? "fail" : "pass"}`}>
+          <span className="rt-name">exogeneity (ε ⊥ X)</span>
+          <span className="rt-stat">dCor {d.independence.dcor.toFixed(2)}, p&nbsp;{fmtP(d.independence.pValue)}</span>
+        </div>
+        <div className={`rtest ${flagged(d.heteroskedasticity.pValue) ? "fail" : "pass"}`}>
+          <span className="rt-name">homoskedasticity (ε² ⊥ X)</span>
+          <span className="rt-stat">dCor {d.heteroskedasticity.dcor.toFixed(2)}, p&nbsp;{fmtP(d.heteroskedasticity.pValue)}</span>
+        </div>
+        <div className={`rtest ${flagged(d.normality.pValue) ? "warn" : "pass"}`}>
+          <span className="rt-name">Gaussian noise (Jarque–Bera)</span>
+          <span className="rt-stat">skew {d.normality.skewness.toFixed(1)}, exk {d.normality.excessKurtosis.toFixed(1)}, p&nbsp;{d.normality.pValue < 0.001 ? "<0.001" : `=${d.normality.pValue.toFixed(3)}`}</span>
+        </div>
+        {d.gate && (
+          <div className={`rtest ${flagged(d.gate.independence.pValue) ? "fail" : "pass"}`}>
+            <span className="rt-name">participation gate (P(Y&gt;0))</span>
+            <span className="rt-stat">{(d.gate.rate * 100).toFixed(0)}% obs / {(d.gate.predictedRate * 100).toFixed(0)}% pred, ε⊥X dCor {d.gate.independence.dcor.toFixed(2)}, p&nbsp;{fmtP(d.gate.independence.pValue)}</span>
+          </div>
+        )}
+      </div>
+      <svg className="residual-scatter" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`residuals vs ${xLabel}`}>
+        {/* axes */}
+        <line x1={mL} y1={mT} x2={mL} y2={plotBot} className="resid-axis" />
+        <line x1={mL} y1={plotBot} x2={W - mR} y2={plotBot} className="resid-axis" />
+        <line x1={mL} y1={midY} x2={W - mR} y2={midY} className="resid-zero" />
+        {/* x ticks (min / max) — dollars on the log scale so a $2M outlier is legible */}
+        <text x={mL} y={plotBot + 10} className="resid-tick">{axFmt(fmin)}</text>
+        <text x={W - mR} y={plotBot + 10} className="resid-tick" textAnchor="end">{axFmt(fmax)}</text>
+        <text x={mL + plotW / 2} y={H - 2} className="resid-axlabel" textAnchor="middle">{xLabel}</text>
+        {/* y ticks (±max residual) + label */}
+        <text x={mL - 3} y={mT + 6} className="resid-tick" textAnchor="end">+{rabs.toFixed(1)}</text>
+        <text x={mL - 3} y={plotBot} className="resid-tick" textAnchor="end">−{rabs.toFixed(1)}</text>
+        <text transform={`translate(9 ${midY}) rotate(-90)`} className="resid-axlabel" textAnchor="middle">residual</text>
+        <PointMarks points={d.points.map((p, index) => ({ x: p.fitted, y: p.residual, index, weight: 1 }))} x={sx} y={sy} radius={1.4} className="resid-dot" />
+      </svg>
+      <div className="residual-bars">
+        {d.parents.map((p) => (
+          <div className="residual-bar-row" key={p.nodeId}>
+            <span className="rb-label">{p.label}</span>
+            <span className="rb-track"><i style={{ width: pct(p.distanceCorr) }} /></span>
+            <span className="rb-val">{p.distanceCorr.toFixed(2)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="muted residual-foot">{d.scale !== "identity" && <><b>Residuals on the {d.scale} scale</b> (the family's link). </>}{d.gate && <>Two-part: the scatter/tests below are the <b>intensive</b> margin (amount | Y&gt;0); the gate row above is the <b>extensive</b> margin (whether Y&gt;0). </>}Distance correlation (≡ HSIC), permutation p over {d.perms} shuffles, n&nbsp;=&nbsp;{d.n}. OLS forces residuals <i>linearly</i> orthogonal to X, so this <b>nonlinear</b> test (RESIT) is what still catches a mis-specified mechanism.</p>
+    </div>
+  );
+}
+
+export function VariableEditor(props: {
+  node: GraphNode;
+  simulation: SimulationResult;
+  document: LegacyGraphDocument;
+  intent: ModelDocument;
+  distribution?: NodeDistributionView;
+  onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
+  onRename: (id: string) => void;
+  onDelete: (id: string) => void;
+  onMechanism: (id: string, patch: Partial<NodeMechanism>) => void;
+  onResponseLaw: (id: string, family: VariableModel["valueType"], law: NodeResponseLaw) => void;
+  onVariableChange: (nodeId: string, variable: VariableModel) => void;
+  onOverride: (id: string, value: number | null) => void;
+  onSelectionCondition: (nodeId: string, condition: SimulationSelectionCondition | null) => void;
+  onSetDataMode: (nodeId: string, mode: "read" | "fit" | "author") => void;
+  onCoefficient: (edge: GraphEdge, coefficient: number) => void;
+  onPinNumber: (ref: ParameterRef) => void;
+  onUnpinKey: (ref: ParameterRef) => void;
+  onUnlearnNumber: (ref: ParameterRef) => void;
+  onSelectEdge: (edgeId: string) => void;
+  onChangeFamily: (nodeId: string, kind: VariableModel["valueType"]) => void;
+  onAddIndicator: (nodeId: string) => void;
+  onAddDummies: (nodeId: string) => void;
+}) {
+  const node = props.node;
+  const variable = normalizeVariableModel(node.variable);
+  const mechanism = normalizeNodeMechanism(props.document.simulation.nodes[node.id]);
+  const state = props.simulation.nodeStates[node.id];
+  const parentIds = props.intent.graph.edges
+    .filter((edge) => edge.kind === "directed" && edge.target === node.id && props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
+    .map((edge) => edge.source);
+  const isRoot = parentIds.length === 0;
+  // The instrument role is contextual: offerable only on a structural candidate (or to un-assign one).
+  const residual = useMemo(() => residualDiagnostics(props.intent, node.id), [props.intent, node.id]);
+  // Clicking a node's ε satellite requests a jump to its residual-test panel (nonce re-fires on re-click).
+  const residualRef = useRef<HTMLDivElement | null>(null);
+  const focusResidual = useWorkbenchStore((state) => state.focusResidual);
+  useEffect(() => {
+    if (focusResidual?.id !== node.id || !residual.available || !residualRef.current) return;
+    const el = residualRef.current;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("residual-flash");
+    const timer = setTimeout(() => el.classList.remove("residual-flash"), 1500);
+    return () => clearTimeout(timer);
+  }, [focusResidual?.nonce, focusResidual?.id, node.id, residual.available]);
+  const updateVariable = (patch: Partial<VariableModel>) => props.onVariableChange(node.id, normalizeVariableModel({ ...variable, ...patch }));
+  // R5: the response FAMILY is directly selectable and canonical (valueType is its synced mirror).
+  // Picking a family sets the family's canonical link (non-root) or root distribution so it generates
+  // correctly — no more picking a distribution and hoping the inferred type agrees.
+  const REALIZED_FAMILIES = new Set<VariableModel["valueType"]>(["continuous", "binary", "count", "ordinal", "categorical", "positive", "semicontinuous", "proportion"]);
+  // Family + its canonical link move together, in ONE commit — see applyFamilyChange. Sharing that path with
+  // the guardrail's one-click fix is the point: a picker that set the type but not the link is precisely the
+  // silent mismatch the guardrail exists to catch.
+  const changeFamily = (kind: VariableModel["valueType"]) => props.onChangeFamily(node.id, kind);
+  // The root-distribution picker only offers distributions that match the family, and picking one
+  // syncs the family back — so the two pickers inform each other (choose poisson ⇒ type becomes count).
+  const FAMILY_DISTRIBUTIONS: Partial<Record<VariableModel["valueType"], NodeDistribution["kind"][]>> = {
+    continuous: ["normal", "lognormal", "uniform", "laplace", "student_t", "constant"],
+    binary: ["bernoulli"],
+    count: ["poisson"],
+    positive: ["gamma", "exponential", "lognormal"],
+    proportion: ["beta"],
+    categorical: ["categorical"],
+    ordinal: ["categorical"]
+  };
+  const onRootDistributionChange = (distribution: NodeDistribution) => {
+    props.onMechanism(node.id, { distribution });
+    const family = distribution.kind === "categorical"
+      ? (variable.valueType === "ordinal" ? "ordinal" : "categorical")
+      : valueTypeFromDistribution(distribution, variable.valueType);
+    if (family !== variable.valueType) {
+      const patch: Partial<VariableModel> = { valueType: family };
+      if ((family === "categorical" || family === "ordinal") && variable.categories.length < 2) patch.categories = ["level 1", "level 2", "level 3"];
+      updateVariable(patch);
+    }
+  };
+
+  const exposureCandidate = props.intent.analysis.questionSpace.exposureCandidates.includes(node.id);
+  const outcomeCandidate = props.intent.analysis.questionSpace.outcomeCandidates.includes(node.id);
+
+  const marginal = useMemo(() => inspectMarginalModel(props.intent, node.id), [props.intent, node.id]);
+  const legacyMechanism = ["equation", "copula"].includes(props.intent.dgp.nodeSources[node.id]?.kind ?? "");
+
+  const renderGeneration = () => {
+    const isData = props.intent.data.attachments.some((attachment) => attachment.nodeId === node.id);
+    const source = props.intent.dgp.nodeSources[node.id] ?? { kind: "equation" as const };
+    // The older regression fitter is not a likelihood fitter for every SEM response law.
+    const equationFittingAvailable = mechanism.response?.kind === "normal" ||
+      mechanism.response?.kind === "bernoulli" && mechanism.response.probability === "logit";
+    const parentEdges = props.intent.graph.edges
+      .filter((edge) => edge.target === node.id && edge.kind === "directed" &&
+        props.intent.dgp.edgeRealizations[edge.id]?.kind === "equation")
+      .map((e) => {
+        const em = normalizeEdgeMechanism(props.document.simulation.edges[e.id]);
+        const parent = props.document.graph.nodes.find((n) => n.id === e.source);
+        return {
+          edge: e,
+          label: parent?.label ?? e.source,
+          coef: em.kind === "linear" ? em.coefficient : null,
+          kind: em.kind,
+          ref: { kind: "edge_coefficient" as const, edgeId: e.id }
+        };
+      });
+    const dep = (ref: ParameterRef) => depStateOf(props.intent, ref);
+    const responseRefs: ParameterRef[] = ownableResponseParameters(mechanism.response)
+      .map((parameter) => ({ kind: "node_response" as const, nodeId: node.id, parameter }));
+    const learnedRefs: ParameterRef[] = [
+      { kind: "node_intercept", nodeId: node.id },
+      ...responseRefs,
+      ...parentEdges.map((p) => p.ref)
+    ];
+    const allFitted = learnedRefs.every((ref) => dep(ref) === "fitted");
+    const equationFit = props.intent.dgp.fits.find((fit) => fit.kind === "equation" && fit.nodeId === node.id);
+    const fitStatus = equationFit ? props.intent.materialization.fits[equationFit.id]?.status ?? "unresolved" : null;
+    const needsRefit = fitStatus === "stale" || fitStatus === "unresolved" || fitStatus === "failed";
+    const copulaBlock = source.kind === "copula"
+      ? props.intent.dgp.copulaBlocks.find((block) => block.id === source.blockId)
+      : undefined;
+    const copulaMembers = (copulaBlock?.nodes ?? []).map((id) =>
+      props.document.graph.nodes.find((candidate) => candidate.id === id)?.label ?? id
+    );
+    return (
+      <div className="selection-editor-block generation-block">
+
+        {source.kind === "copula" ? (
+          <div className="generation-regime-card copula-regime">
+            <div className="generation-regime-summary">
+              <strong>{copulaMembers.join(" · ") || "Joint source block"}</strong>
+              <span>{copulaBlock?.authority.kind === "fitted" ? "dependence fitted from data" : "authored dependence"} · edit the joint model from its shared-source control</span>
+            </div>
+            <DistributionEditor label={`${node.label || node.id} marginal`} distribution={mechanism.distribution} allowedKinds={FAMILY_DISTRIBUTIONS[variable.valueType]} onChange={onRootDistributionChange} />
+          </div>
+        ) : (
+          <div className="dependence-block">
+            <EquationBlock
+              onSelectEdge={props.onSelectEdge}
+              node={node}
+              document={props.intent}
+              mechanism={mechanism}
+              isData={isData}
+              fittingAvailable={equationFittingAvailable}
+              parents={parentEdges}
+              onMechanism={props.onMechanism}
+              onCoefficient={props.onCoefficient}
+              onPinNumber={props.onPinNumber}
+              onUnpinKey={props.onUnpinKey}
+              onUnlearnNumber={props.onUnlearnNumber}
+              onResponseLaw={(family, law) => props.onResponseLaw(node.id, family, law)}
+            />
+            {!equationFittingAvailable && <p className="muted">Fitting not implemented. Set parameters manually.</p>}
+            {equationFittingAvailable && isData && parentEdges.length > 0 && (!allFitted || needsRefit) && (
+              <button type="button" className="generation-fit" onClick={() => props.onSetDataMode(node.id, "fit")}>
+                {needsRefit ? "Refit with current graph →" : "Fit all from data →"}
+              </button>
+            )}
+            <div ref={residualRef}><ResidualCheck d={residual} /></div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="selection-editor" aria-label={`Variable ${node.id}`}>
+
+      <div className="selection-editor-body">
+
+        <FamilyGuardrail
+          document={props.document}
+          nodeId={node.id}
+          samples={state?.empirical.samples}
+          onChangeFamily={props.onChangeFamily}
+          onAddIndicator={props.onAddIndicator}
+          onAddDummies={props.onAddDummies}
+        />
+        {(legacyMechanism && !marginal.factor) && renderGeneration()}
+        {props.distribution && <details className="output-box editor-section node-data-details">
+          <summary><strong>Data and histogram</strong></summary>
+          <NodeDistributionDetails view={props.distribution} variable={variable} />
+        </details>}
+        <details className="output-box editor-section node-causal-section">
+          <summary><strong>Causal question</strong></summary>
+          <CausalQuestionStrip
+            nodeId={node.id}
+            exposureCandidate={exposureCandidate}
+            outcomeCandidate={outcomeCandidate}
+            observed={!node.roles.latent}
+            onToggleRole={props.onToggleRole}
+          />
+        </details>
+
+        <details className="output-box editor-section node-scenario-section">
+          <summary><strong>Simulation</strong></summary>
+          <div className="editor-section-body">
+            {marginal.factor ? <FactorSimulationControls document={props.intent} nodeId={node.id}
+              onCommit={document => useWorkbenchStore.getState().commit(document)} /> : null}
+            <HardDoEditor node={node} document={props.document} simulation={props.simulation} onOverride={props.onOverride} />
+            <ConditioningEditor node={node} document={props.document} simulation={props.simulation} onSelectionCondition={props.onSelectionCondition} />
+          </div>
+        </details>
+
+        <div className="variable-tab-panel" role="group" aria-label="Model and structure">
+          {!isRoot && parentIds.length >= 2 && <details className="output-box editor-section">
+            <summary><strong>Interactions</strong></summary>
+            <div className="editor-section-body">
+              <InteractionEditor
+                nodeId={node.id}
+                parentIds={parentIds}
+                interactions={mechanism.interactions}
+                onChange={(interactions) => props.onMechanism(node.id, { interactions })}
+              />
+            </div>
+          </details>}
+
+          <details className="output-box editor-section">
+            <summary><strong>Description</strong></summary>
+            <div className="editor-section-body">
+              <textarea aria-label="description" value={variable.description} rows={3} onChange={(event) => updateVariable({ description: event.target.value })} />
+            </div>
+          </details>
+        </div>
+
+        <div className="button-row">
+          <button type="button" onClick={() => props.onRename(node.id)}>rename</button>
+          <button type="button" onClick={() => props.onDelete(node.id)}>delete</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CausalQuestionStrip(props: {
+  nodeId: string;
+  exposureCandidate: boolean;
+  outcomeCandidate: boolean;
+  observed: boolean;
+  onToggleRole: (id: string, role: keyof NodeRoleFlags) => void;
+}) {
+  return (
+    <div className="causal-question-strip">
+      <div className={`causal-question-role-group${props.observed ? "" : " unavailable"}`}>
+        <span className="causal-question-strip-label">Causal question</span>
+        <div className="causal-question-role-buttons" role="group" aria-label="Causal question roles">
+          <RoleToggle label="exposure" checked={props.exposureCandidate} disabled={!props.observed} onChange={() => props.onToggleRole(props.nodeId, "exposure")} />
+          <RoleToggle label="outcome" checked={props.outcomeCandidate} disabled={!props.observed} onChange={() => props.onToggleRole(props.nodeId, "outcome")} />
+        </div>
+      </div>
+      <label className="observed-switch">
+        <span className="causal-question-strip-label">Observed</span>
+        <span className="observed-switch-control">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Observed"
+            checked={props.observed}
+            onChange={() => props.onToggleRole(props.nodeId, "latent")}
+          />
+          <span className="observed-switch-track" aria-hidden="true"><i /></span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
+export function InteractionEditor(props: {
+  nodeId: string;
+  parentIds: string[];
+  interactions: NodeInteraction[];
+  onChange: (interactions: NodeInteraction[]) => void;
+}) {
+  const add = (kind: NodeInteraction["kind"]) => {
+    props.onChange([...props.interactions, defaultInteraction(kind, props.parentIds)]);
+  };
+  const update = (id: string, patch: Partial<NodeInteraction>) => {
+    props.onChange(props.interactions.map((interaction) => interaction.id === id ? ({ ...interaction, ...patch } as NodeInteraction) : interaction));
+  };
+  const remove = (id: string) => props.onChange(props.interactions.filter((interaction) => interaction.id !== id));
+  return (
+    <div className="interaction-editor">
+      <div className="compact-row">
+        <strong>Interactions</strong>
+        <button type="button" onClick={() => add("product")}>product</button>
+        <button type="button" onClick={() => add("smooth_gated")}>smooth gate</button>
+      </div>
+      {props.interactions.length === 0 && <p className="muted">Add moderation terms between parents of {props.nodeId}.</p>}
+      {props.interactions.map((interaction) => (
+        <div className="interaction-row" key={interaction.id}>
+          <select value={interaction.kind} onChange={(event) => update(interaction.id, defaultInteraction(event.target.value as NodeInteraction["kind"], props.parentIds))}>
+            <option value="product">product</option>
+            <option value="smooth_gated">smooth gated</option>
+          </select>
+          {interaction.kind === "product" ? (
+            <>
+              <ParentSelect value={interaction.left} parentIds={props.parentIds} onChange={(left) => update(interaction.id, { left })} />
+              <ParentSelect value={interaction.right} parentIds={props.parentIds} onChange={(right) => update(interaction.id, { right })} />
+              <TactileNumberField label="gamma" value={interaction.coefficient} step={0.1} nudge={1} onChange={(coefficient) => update(interaction.id, { coefficient })} />
+            </>
+          ) : (
+            <>
+              <ParentSelect value={interaction.source} parentIds={props.parentIds} onChange={(source) => update(interaction.id, { source })} />
+              <ParentSelect value={interaction.gate} parentIds={props.parentIds} onChange={(gate) => update(interaction.id, { gate })} />
+              <TactileNumberField label="gamma" value={interaction.coefficient} step={0.1} nudge={1} onChange={(coefficient) => update(interaction.id, { coefficient })} />
+              <TactileNumberField label="threshold" value={interaction.threshold} step={0.1} nudge={1} onChange={(threshold) => update(interaction.id, { threshold })} />
+              <TactileNumberField label="steepness" value={interaction.steepness} min={0.001} step={0.1} nudge={1} onChange={(steepness) => update(interaction.id, { steepness })} />
+            </>
+          )}
+          <button type="button" onClick={() => remove(interaction.id)}>remove</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ParentSelect(props: { value: string; parentIds: string[]; onChange: (value: string) => void }) {
+  return (
+    <label className="field">
+      <span>parent</span>
+      <select value={props.value} onChange={(event) => props.onChange(event.target.value)}>
+        {props.parentIds.map((id) => <option value={id} key={id}>{id}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function defaultInteraction(kind: NodeInteraction["kind"], parentIds: string[]): NodeInteraction {
+  const left = parentIds[0] ?? "";
+  const right = parentIds[1] ?? left;
+  const id = `interaction-${Math.random().toString(36).slice(2, 9)}`;
+  if (kind === "smooth_gated") {
+    return { id, kind, source: left, gate: right, coefficient: 1, threshold: 0, steepness: 4 };
+  }
+  return { id, kind, left, right, coefficient: 1 };
+}

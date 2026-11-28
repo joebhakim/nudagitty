@@ -1,6 +1,6 @@
 import type { LongitudinalCohort } from "./types";
-import type { SurvivalOutputSpec, TreatmentStrategy } from "../types";
-import { quantileEdges } from "../stats/quantile";
+import type { SurvivalOutputSpec, TreatmentStrategy } from "./metadata";
+import type { AnalysisCovariateEncoding } from "../model/analysisPlan";
 
 // The canonical ESS returns null on degenerate weights; the historical name is kept
 // re-exported here. Call sites that need the old 0-on-degenerate number append `?? 0`.
@@ -12,23 +12,21 @@ interface BinaryProbabilityTable {
   history: string[];
   binners: Map<string, CovariateBinner>;
   probabilities: Map<string, number>;
-  fallback: number;
 }
 
-export function binaryProbabilityTable(cohort: LongitudinalCohort, treatment: string, value: number, history: string[]): BinaryProbabilityTable {
-  const binners = buildBinners(cohort, history);
+export function binaryProbabilityTable(cohort: LongitudinalCohort, treatment: string, value: number, history: string[], pseudocount = 0, encodings: Readonly<Record<string, AnalysisCovariateEncoding>> = {}): BinaryProbabilityTable {
+  if (!Number.isFinite(pseudocount) || pseudocount < 0) throw new Error("Probability pseudocount must be finite and nonnegative.");
+  const binners = buildBinners(history, encodings);
   const counts = new Map<string, { numerator: number; denominator: number }>();
-  let fallbackNumerator = 0.5;
-  let fallbackDenominator = 1;
   const target = asBinary(value);
-  for (const row of cohort.rows) {
+  for (const [index, row] of cohort.rows.entries()) {
+    const weight = cohort.weights[index] ?? 1;
+    if (weight === 0) continue;
     const key = keyFromBinners(row, history, binners);
-    const count = counts.get(key) ?? { numerator: 0.5, denominator: 1 };
-    count.denominator += 1;
-    fallbackDenominator += 1;
+    const count = counts.get(key) ?? { numerator: pseudocount, denominator: 2 * pseudocount };
+    count.denominator += weight;
     if (asBinary(row[treatment]) === target) {
-      count.numerator += 1;
-      fallbackNumerator += 1;
+      count.numerator += weight;
     }
     counts.set(key, count);
   }
@@ -37,70 +35,26 @@ export function binaryProbabilityTable(cohort: LongitudinalCohort, treatment: st
     value: target,
     history,
     binners,
-    probabilities: new Map([...counts.entries()].map(([key, count]) => [key, count.numerator / count.denominator])),
-    fallback: fallbackNumerator / fallbackDenominator
+    probabilities: new Map([...counts.entries()].map(([key, count]) => [key, count.numerator / count.denominator]))
   };
 }
 
 export function probabilityFromTable(table: BinaryProbabilityTable, row: Record<string, number>): number {
-  return table.probabilities.get(keyFromBinners(row, table.history, table.binners)) ?? table.fallback;
+  return table.probabilities.get(keyFromBinners(row, table.history, table.binners)) ?? NaN;
 }
 
-// --- Covariate discretization ------------------------------------------------
-//
-// Adjustment sets contain CONTINUOUS confounders (Age, baseline risk, …). Keying a
-// history/stratum on raw values gives one stratum per subject (useless), and the
-// old `asBinary(v) = v >= 0.5` collapsed e.g. Age~N(50,10) to a constant (always 1)
-// — so stratification degenerated to the naive estimate and IP weights barely
-// adjusted. Instead: discrete columns (binary / few-valued) key on their value;
-// continuous columns key on quantile bins, so standardization and propensity models
-// actually condition on the confounder.
 type CovariateBinner = (row: Record<string, number>) => string;
-// Quantile-bin resolution is adaptive (see continuousBinCount): more bins shrink
-// within-bin residual confounding, but each joint cell needs enough rows to keep
-// both treatment arms supported, so resolution scales with sample size and shrinks
-// with the number of continuous covariates.
-const MIN_QUANTILE_BINS = 2;
-const MAX_QUANTILE_BINS = 10;
-const MIN_PER_STRATUM = 40;
 
-export function buildBinners(cohort: LongitudinalCohort, ids: string[]): Map<string, CovariateBinner> {
-  const binners = new Map<string, CovariateBinner>();
-  const valuesById = new Map<string, number[]>();
-  for (const id of ids) {
-    if (valuesById.has(id)) continue;
-    valuesById.set(id, cohort.rows
-      .map((row) => row[id])
-      .filter((value): value is number => typeof value === "number" && Number.isFinite(value)));
-  }
-  // How many covariates are actually continuous (the ones we quantile-bin). The joint
-  // strata count is bins^(that many), so pick a per-covariate bin count that keeps each
-  // joint cell populated (~MIN_PER_STRATUM rows) — finer resolution shrinks within-bin
-  // confounding, but too-fine cells lose both-arm support and add noise.
-  const continuousCount = [...valuesById.values()].filter((values) => {
-    const levels = new Set(values.map((value) => Math.round(value * 1e6) / 1e6));
-    return levels.size > MAX_QUANTILE_BINS;
-  }).length;
-  const bins = continuousBinCount(cohort.rows.length, Math.max(1, continuousCount));
-  for (const id of ids) {
-    if (binners.has(id)) continue;
-    const values = valuesById.get(id) ?? [];
-    const levels = new Set(values.map((value) => Math.round(value * 1e6) / 1e6));
-    if (levels.size <= bins) {
-      // Discrete / few-valued (incl. binary treatments): key on the raw value.
-      binners.set(id, (row) => `${id}=${row[id] ?? 0}`);
-    } else {
-      const edges = quantileEdges(values, bins);
-      binners.set(id, (row) => `${id}~${binIndex(edges, row[id] ?? 0)}`);
-    }
-  }
-  return binners;
-}
-
-function continuousBinCount(sampleSize: number, continuousCovariates: number): number {
-  const targetStrata = Math.max(1, sampleSize / MIN_PER_STRATUM);
-  const perCovariate = Math.floor(targetStrata ** (1 / continuousCovariates));
-  return Math.max(MIN_QUANTILE_BINS, Math.min(MAX_QUANTILE_BINS, perCovariate));
+/** Native means exact values, including categorical codes. Never choose bins from cardinality. */
+export function buildBinners(ids: string[], encodings: Readonly<Record<string, AnalysisCovariateEncoding>> = {}): Map<string, CovariateBinner> {
+  return new Map(ids.map(id => {
+    const encoding = encodings[id];
+    if (encoding?.kind !== "bins") return [id, (row: Record<string, number>) => `${id}=${row[id]}`];
+    const cuts = encoding.cutpoints;
+    if (cuts.some((cut, i) => !Number.isFinite(cut) || i > 0 && cut <= cuts[i - 1]!))
+      throw new Error(`Bin cutpoints for ${id} must be finite and strictly increasing.`);
+    return [id, (row: Record<string, number>) => `${id}~${binIndex(cuts, row[id] ?? NaN)}`];
+  }));
 }
 
 export function keyFromBinners(row: Record<string, number>, ids: string[], binners: Map<string, CovariateBinner>): string {

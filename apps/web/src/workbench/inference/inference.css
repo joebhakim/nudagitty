@@ -1,0 +1,51 @@
+.measurement-latent-table { max-height: 260px; overflow: auto; }
+.measurement-latent-table th { position: sticky; top: 0; background: #f3f7f5; }
+.inference-result-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.inference-result-table th, .inference-result-table td { padding: 6px; border-bottom: 1px solid #dde3df; text-align: left; }
+.inference-warning { padding: 7px 9px; border-left: 3px solid #d28b36; background: #fff7e8; font-size: 12px; }
+.inference-model-contract { margin-top: 16px; border-top: 1px solid #d7dfda; padding-top: 10px; }
+.inference-model-contract summary { cursor: pointer; color: #315f58; font-size: 11px; font-weight: 800; }
+.inference-model-contract textarea { box-sizing: border-box; width: 100%; min-height: 250px; margin: 8px 0; padding: 8px; border: 1px solid #bec9c3; border-radius: 3px; background: #172320; color: #e5efeb; font: 10px/1.45 "SFMono-Regular", Consolas, monospace; resize: vertical; }
+.inference-model-contract .editor-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.inference-model-contract .editor-actions button { display: inline-flex; align-items: center; gap: 5px; }
+.inference-model-contract .editor-message { white-space: pre-wrap; }
+.edge-relation-semantics { fill: #315f58; font-size: 8px; font-weight: 800; letter-spacing: .04em; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.graph-predictive-card { margin-top: 14px; padding-top: 10px; border-top: 1px solid #d7dfda; }
+.graph-predictive-card h4 { margin: 0 0 5px; }
+.inference-results .predictive-chart { margin: 7px 0 0; }
+.inference-results .predictive-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.inference-results .predictive-chart svg text { fill: #6f7976; font-size: 9px; }
+.inference-results .axis-line { stroke: #8d9894; stroke-width: 1; }
+.inference-results .replicated-bar { fill: #57a89c; opacity: .48; }
+.inference-results .observed-bar { fill: #263a36; opacity: .82; }
+.inference-results .predictive-chart figcaption { display: flex; align-items: center; justify-content: center; gap: 5px; color: #66736f; font-size: 9px; }
+.inference-results .observed-key, .inference-results .replicated-key { display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: #263a36; }
+.inference-results .replicated-key { background: #57a89c; opacity: .65; }
+.inference-results .predictive-means { display: flex; gap: 7px; margin-top: 8px; }
+.inference-results .predictive-means span { flex: 1; padding: 6px; background: #f0f4f2; color: #60706b; font-size: 9px; }
+.inference-results .predictive-means strong { display: block; margin-top: 2px; color: #284b44; font: 11px "SFMono-Regular", Consolas, monospace; }
+
+
+.fit-results-pane { height: 100%; overflow: auto; background: var(--panel); }
+.graph-fit-results { padding: 14px; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.graph-fit-results h3 { margin: 0 0 12px; }
+.graph-fit-results h4 { margin: 10px 0 4px; font-size: 14px; }
+.graph-fit-results p { margin: 6px 0; color: #596660; }
+.fit-sample { margin: 12px 0; padding: 8px; background: #f0f4f2; border-radius: 4px; }
+.fit-sample p { margin: 3px 0; font-size: 11px; }
+.inference-results .inference-result-table td:first-child { overflow-wrap: anywhere; }
+.inference-results .inference-result-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.fit-model-checks { margin-top: 14px; }
+.fit-model-checks > summary, .fit-other-results > summary { padding: 8px 0; font-weight: 700; cursor: pointer; }
+.fit-model-checks > p, .fit-checks-empty { font-size: 11px; color: #596660; }
+.graph-fit-results > button { margin-top: 12px; }
+.fit-other-results { border-top: 1px solid #d7dfda; }
+.fit-other-results > summary { padding: 10px 14px; font-size: 12px; }
+.fit-legacy-results { height: 640px; }
+
+.inference-settings { margin: 12px 0; font-size: 12px; }
+.inference-settings > summary { cursor: pointer; color: #315f58; font-weight: 700; }
+.inference-settings > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.graph-fit-results:focus { outline: none; }
+.factor-simulation-controls { margin-bottom: 12px; }
+.simulation-uncertainty { margin-top: 8px; font-size: 12px; }

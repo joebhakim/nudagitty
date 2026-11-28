@@ -1,17 +1,14 @@
-import { directedParents, normalizeEdgeMechanism, normalizeNodeMechanism, normalizeVariableModel } from "../graph";
-import type {
-  GraphModel,
-  NodeDistribution,
-  NodeMechanism,
-  SimulatedAnalyticDistribution,
-  SimulationSelectionCondition,
-  SimulationSpec,
-  VariableModel
-} from "../types";
-import { LOGIT_LATENT_VARIANCE, VARIANCE_EPSILON } from "./constants";
+import type { GraphModel, VariableModel } from "../graph/types";
+import type { NodeDistribution, SimulatedAnalyticDistribution, SimulationSelectionCondition, SimulationSpec } from "./types";
+import { translateBinaryCondition } from "./binarySelection";
+import type { CapabilityResult } from "./capabilities";
+import { capabilityFailure, capabilityReason, capabilitySuccess } from "./capabilities";
 import { formatSelectionCondition, selectionBounds, selectionConditionUsesRef } from "./conditioning";
+import { LOGIT_LATENT_VARIANCE, VARIANCE_EPSILON } from "./constants";
 import { coerceVariableValue } from "./interpreter";
 import { bivariateRectangleMoments, clampProbability, inverseStandardNormalCdf, standardNormalCdf, standardNormalPdf } from "./math";
+import type { PreparedDgp, PreparedNode } from "./prepare";
+import { prepareLegacyDgp } from "./prepare";
 
 export interface LinearGaussianJoint {
   ids: string[];
@@ -37,9 +34,36 @@ export interface LinearGaussianConditioning {
 }
 
 export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec, order: string[]): LinearGaussianJoint | null {
-  const ids = [...order];
-  const indexById = new Map(ids.map((id, index) => [id, index]));
-  const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
+  return buildPreparedLinearGaussianJoint(prepareLegacyDgp(graph, spec, order, { retainDisabledParentShape: true }));
+}
+
+/** Internal analytic entry point; deliberately omitted from the package barrel. */
+export function buildPreparedLinearGaussianJoint(prepared: PreparedDgp): LinearGaussianJoint | null {
+  const result = buildPreparedLinearGaussianJointResult(prepared);
+  return result.ok ? result.value : null;
+}
+
+/** Internal capability-bearing analytic entry point; deliberately omitted from the package barrel. */
+export function buildPreparedLinearGaussianJointResult(prepared: PreparedDgp): CapabilityResult<LinearGaussianJoint> {
+  if (!prepared.capabilities.linearGaussianJoint.available) {
+    return capabilityFailure(prepared.capabilities.linearGaussianJoint.reasons);
+  }
+  const joint = buildPreparedLinearGaussianJointValue(prepared);
+  return joint
+    ? capabilitySuccess(joint)
+    : capabilityFailure([
+      capabilityReason(
+        "linear_gaussian_joint",
+        "construction_failed",
+        "Linear-Gaussian moment construction failed after static capability checks."
+      )
+    ]);
+}
+
+function buildPreparedLinearGaussianJointValue(prepared: PreparedDgp): LinearGaussianJoint | null {
+  const spec = prepared.spec;
+  const ids = [...prepared.order];
+  const indexById = prepared.indexById;
   const mean = Array.from({ length: ids.length }, () => 0);
   const covariance = Array.from({ length: ids.length }, () => Array.from({ length: ids.length }, () => 0));
   const binaryLatents = new Map<string, BinaryLatentInfo>();
@@ -48,17 +72,16 @@ export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec
   for (let index = 0; index < ids.length; index += 1) {
     const id = ids[index];
     if (!id) return null;
-    const node = nodesById.get(id);
-    const variable = normalizeVariableModel(node?.variable);
-    const mechanism = normalizeNodeMechanism(spec.nodes[id]);
+    const preparedNode = prepared.nodeById.get(id);
+    if (!preparedNode) return null;
+    const { variable, mechanism } = preparedNode;
     // The copula marginal transform is non-linear/non-Gaussian — no analytic joint.
-    if (mechanism.combiner === "copula_marginal") return null;
+    if (preparedNode.response.law.kind === "copula_marginal") return null;
     const row = covariance[index];
     if (!row) return null;
-    const parents = directedParents(graph, id);
-    const isRoot = parents.length === 0;
+    const parents = preparedNode.incoming.map((preparedEdge) => preparedEdge.edge.source);
     const continuous = isLinearGaussianValueType(variable);
-    const binaryLatent = continuous ? null : binaryLatentNoise(variable, mechanism, isRoot);
+    const binaryLatent = continuous ? null : binaryLatentNoise(preparedNode);
     if (!continuous && !binaryLatent) return null;
     if (parents.some((parent) => binaryLatents.has(parent))) return null;
 
@@ -70,38 +93,22 @@ export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec
       continue;
     }
 
-    if (isRoot) {
-      if (binaryLatent) {
-        mean[index] = binaryLatent.meanShift;
-        row[index] = binaryLatent.noiseVariance;
-        binaryLatents.set(id, { approximate: binaryLatent.approximate });
-        continue;
-      }
-      const moments = linearGaussianDistributionMoments(mechanism.distribution);
-      if (!moments) return null;
-      mean[index] = moments.mean;
-      row[index] = moments.variance;
-      continue;
-    }
-
     if (mechanism.interactions.length > 0) return null;
-    if (!binaryLatent && mechanism.combiner !== "additive") return null;
-    const noiseMoments = linearGaussianDistributionMoments(mechanism.noise);
-    if (!noiseMoments) return null;
+    const responseVariance = preparedNode.response.law.kind === "normal"
+      ? preparedNode.response.law.sd * preparedNode.response.law.sd
+      : preparedNode.response.law.kind === "deterministic" ? 0 : null;
+    if (!binaryLatent && responseVariance === null) return null;
 
     const parentTerms: Array<{ index: number; coefficient: number }> = [];
-    for (const parent of parents) {
-      const parentIndex = indexById.get(parent);
+    for (const preparedEdge of preparedNode.activeIncoming) {
+      const parentIndex = indexById.get(preparedEdge.edge.source);
       if (parentIndex === undefined || parentIndex >= index) return null;
-      const edge = graph.edges.find((candidate) => candidate.kind === "directed" && candidate.source === parent && candidate.target === id);
-      if (!edge) return null;
-      const edgeMechanism = normalizeEdgeMechanism(spec.edges[edge.id]);
-      if (!edgeMechanism.enabled) continue;
+      const edgeMechanism = preparedEdge.mechanism;
       if (edgeMechanism.kind !== "linear") return null;
       parentTerms.push({ index: parentIndex, coefficient: edgeMechanism.coefficient });
     }
 
-    mean[index] = mechanism.intercept + noiseMoments.mean + parentTerms.reduce((sum, term) => sum + term.coefficient * (mean[term.index] ?? 0), 0);
+    mean[index] = preparedNode.response.intercept + (binaryLatent?.meanShift ?? 0) + parentTerms.reduce((sum, term) => sum + term.coefficient * (mean[term.index] ?? 0), 0);
     for (let previous = 0; previous < index; previous += 1) {
       const previousRow = covariance[previous];
       if (!previousRow) return null;
@@ -115,24 +122,46 @@ export function buildLinearGaussianJoint(graph: GraphModel, spec: SimulationSpec
       }, 0);
     }, 0);
     const latentNoise = binaryLatent?.noiseVariance ?? 0;
-    row[index] = Math.max(0, structuralVariance + noiseMoments.variance + latentNoise);
+    row[index] = Math.max(0, structuralVariance + (responseVariance ?? 0) + latentNoise);
     if (binaryLatent) binaryLatents.set(id, { approximate: binaryLatent.approximate });
   }
 
   return { ids, mean, covariance, binaryLatents, binaryOverridden };
 }
 
-function binaryLatentNoise(variable: VariableModel, mechanism: NodeMechanism, isRoot: boolean): BinaryLatentNoise | null {
-  if (variable.valueType !== "binary") return null;
-  if (mechanism.interactions.length > 0) return null;
-  if (isRoot) {
-    if (mechanism.distribution.kind === "bernoulli") {
-      const p = clampProbability(mechanism.distribution.p);
-      return { meanShift: inverseStandardNormalCdf(p), noiseVariance: 1, approximate: false };
-    }
-    return null;
+/**
+ * Apply the prepared analytic capability decision before entering the specialized
+ * moment backend, retaining a concrete reason if numerical conditioning declines.
+ */
+export function conditionPreparedLinearGaussianJointResult(
+  prepared: PreparedDgp,
+  joint: LinearGaussianJoint
+): CapabilityResult<LinearGaussianConditioning> {
+  if (!prepared.capabilities.analyticConditioning.available) {
+    return capabilityFailure(prepared.capabilities.analyticConditioning.reasons);
   }
-  if (mechanism.combiner === "bernoulli_logit" || mechanism.combiner === "bounded_logistic") {
+  const conditioned = conditionLinearGaussianJoint(joint, prepared.selectionConditions);
+  return conditioned
+    ? capabilitySuccess(conditioned)
+    : capabilityFailure([
+      capabilityReason(
+        "analytic_conditioning",
+        "numerical_conditioning_failed",
+        "The analytic conditioning moment calculation was singular or numerically degenerate."
+      )
+    ]);
+}
+
+function binaryLatentNoise(node: PreparedNode): BinaryLatentNoise | null {
+  if (node.variable.valueType !== "binary" || node.mechanism.interactions.length > 0) return null;
+  if (node.response.law.kind === "bernoulli" && node.response.law.probability === "logit") {
+    if (node.activeIncoming.length === 0) {
+      return {
+        meanShift: inverseStandardNormalCdf(clampProbability(1 / (1 + Math.exp(-node.response.intercept)))) - node.response.intercept,
+        noiseVariance: 1,
+        approximate: false
+      };
+    }
     return { meanShift: 0, noiseVariance: LOGIT_LATENT_VARIANCE, approximate: true };
   }
   return null;
@@ -381,23 +410,6 @@ function continuousDensityForCondition(mean: number, sd: number, cond: Simulatio
   if (cond.operator === "one_of") return undefined;
   const upper = cond.upper ?? cond.value;
   return { kind: "truncated_normal", mean, sd, lower: cond.value, upper };
-}
-
-function translateBinaryCondition(condition: SimulationSelectionCondition): "high" | "low" | "trivial" | "impossible" {
-  const include0 = matchesBinaryValue(0, condition);
-  const include1 = matchesBinaryValue(1, condition);
-  if (include0 && include1) return "trivial";
-  if (include1) return "high";
-  if (include0) return "low";
-  return "impossible";
-}
-
-function matchesBinaryValue(value: 0 | 1, condition: SimulationSelectionCondition): boolean {
-  if (condition.operator === "one_of") return (condition.values ?? [condition.value]).some((candidate) => Math.abs(value - candidate) <= 1e-9);
-  if (condition.operator === "at_least") return value >= condition.value;
-  if (condition.operator === "at_most") return value <= condition.value;
-  const upper = condition.upper ?? condition.value;
-  return value >= condition.value && value <= upper;
 }
 
 function binaryProbabilityFromLatent(latentMean: number, latentVariance: number): number {

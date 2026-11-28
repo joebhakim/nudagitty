@@ -1,33 +1,24 @@
-import { datasetRows } from "../datasets";
-import { sampleDistribution } from "../distributions";
-import type {
-  EdgeMechanism,
-  NodeDistribution,
-  NodeInteraction,
-  NodeMechanism,
-  VariableModel
-} from "../types";
-import { probit, standardNormalCdf } from "./math";
+import { datasetRows } from "../data/registry";
+import { sampleDistribution } from "../stats/distributions";
 import { sigmoid } from "../stats/links";
 import { clamp01, coerceBinary } from "../stats/util";
+import type { EdgeMechanism, NodeDistribution, NodeInteraction, NodeMechanism } from "./types";
+import type { VariableModel } from "../graph/types";
+import type { StructuralContribution } from "./response";
+import {
+  coerceVariableValue,
+  ordinalThresholds,
+  prepareResponseOperator,
+  realizePreparedResponse,
+  safeExp,
+  softplus,
+  softplusMean
+} from "./response";
 
 // Re-export the canonical link / clamp helpers under their historical names so the
 // simulation barrel (and existing importers) keep resolving them.
-export { sigmoid, clamp01, coerceBinary };
-
-// Ordinal (proportional-odds) cutpoints: K-1 ascending thresholds on the η scale. Uses the node's
-// own thresholds when it carries the right count, else evenly-probable defaults (logistic quantiles,
-// so the K categories are equiprobable at η = 0).
-export function ordinalThresholds(levels: number, provided: number[]): number[] {
-  const K = Math.max(2, Math.floor(levels) || 2);
-  if (provided.length === K - 1) return provided;
-  return Array.from({ length: K - 1 }, (_, k) => Math.log((k + 1) / (K - k - 1)));
-}
-
-export interface StructuralContribution {
-  value: number;
-  absorbing: boolean;
-}
+export { clamp01, coerceBinary, coerceVariableValue, ordinalThresholds, safeExp, sigmoid, softplus, softplusMean };
+export type { StructuralContribution };
 
 export function edgeContribution(parentValue: number, mechanism: EdgeMechanism): number {
   switch (mechanism.kind) {
@@ -53,6 +44,11 @@ export function edgeContribution(parentValue: number, mechanism: EdgeMechanism):
       return interpolateMonotoneCubic(parentValue, mechanism.points);
     case "table_lookup":
       return tableLookup(parentValue, mechanism);
+    // The joint source → coupled member edge. STRUCTURE, not generation: it exists so d-separation sees the
+    // latent common cause a copula actually is. The vine draws the whole block as a unit, so this edge must
+    // contribute exactly nothing to the member's value — like a table_lookup node, which IS its data cell.
+    case "copula_draw":
+      return 0;
     case "linear":
       return mechanism.coefficient * parentValue;
   }
@@ -78,32 +74,12 @@ function evaluateInteraction(values: Record<string, number>, interaction: NodeIn
   return interaction.coefficient * (values[interaction.source] ?? 0) * sigmoid(interaction.steepness * ((values[interaction.gate] ?? 0) - interaction.threshold));
 }
 
-function applyCombiner(value: number, mechanism: NodeMechanism, contributions: number[], leakTerm: number): number {
-  if (mechanism.combiner === "bounded_logistic") return sigmoid(value);
-  if (mechanism.combiner === "positive_softplus") return softplus(value);
-  if (mechanism.combiner === "bernoulli_logit") return sigmoid(value);
-  if (mechanism.combiner === "poisson_log" || mechanism.combiner === "gamma_log") return safeExp(value);
-  if (mechanism.combiner === "noisy_or") return noisyOr(contributions, leakTerm);
-  return value;
-}
-
 export function sampleRootValue(distribution: NodeDistribution, variable: VariableModel, rng: () => number, forceDraw = false): number {
   if (variable.valueType !== "binary") return sampleDistribution(distribution, rng);
   if (distribution.kind === "bernoulli") {
     return !forceDraw && variable.simulation.mode === "expected_value" ? distribution.p : sampleDistribution(distribution, rng);
   }
   return coerceBinary(sampleDistribution(distribution, rng));
-}
-
-// A node fed by an ENABLED table_lookup (and no interactions) IS its data cell. Its own intercept /
-// noise / combiner must therefore be IGNORED — otherwise a stale fitted marginal (e.g. from clicking
-// "fit" on a data column, which leaves an intercept + noise behind) gets ADDED on top of the cell and
-// silently corrupts it: `age` becomes 34 + real_age + N(0,10.5), and a binary column gets re-drawn
-// through a leftover logit. Curated plasmode nodes already carry exactly this neutral shape (intercept 0,
-// constant-0 noise, additive combiner), so this is a no-op for them — it only repairs polluted ones.
-const PASSTHROUGH_NOISE: NodeDistribution = { kind: "constant", value: 0 };
-export function plasmodePassthroughMechanism(mechanism: NodeMechanism): NodeMechanism {
-  return { ...mechanism, intercept: 0, noise: PASSTHROUGH_NOISE, combiner: "additive" };
 }
 
 // P(Y>0) for a two-part (semicontinuous) node: σ over the gate's own linear predictor. Needs raw
@@ -133,7 +109,10 @@ export function edgeBaseline(mech: EdgeMechanism): number {
  * parameter is optional only so that a caller with no edges in hand still degrades to the identity basis.
  */
 export function gateProbability(mechanism: NodeMechanism, values: Record<string, number>, parentMechanisms?: Record<string, EdgeMechanism>): number {
-  const gate = mechanism.gate;
+  return gateProbabilityForGate(mechanism.gate, values, parentMechanisms);
+}
+
+export function gateProbabilityForGate(gate: NodeMechanism["gate"], values: Record<string, number>, parentMechanisms?: Record<string, EdgeMechanism>): number {
   if (!gate) return 1;
   let eta = gate.intercept;
   for (const source in gate.coefficients) {
@@ -156,13 +135,6 @@ export function gateProbability(mechanism: NodeMechanism, values: Record<string,
  * The scale is taken from the intercept so it is in the variable's own units (2% of it, floored at 1): for
  * an intercept near $20,000 that is $400, which leaves everything above ~$5k untouched.
  */
-export function softplusMean(eta: number, intercept: number): number {
-  const scale = Math.max(1, 0.02 * Math.abs(intercept));
-  const z = eta / scale;
-  if (z > 30) return eta;                       // identity where it matters — and avoids exp() overflow
-  return scale * Math.log1p(Math.exp(Math.max(-30, z)));
-}
-
 /**
  * @param passthrough This node is PLASMODE: it is replaying its data column, and `value` IS the cell. No
  *   family transform may be applied to it — a node reading its column IS the column.
@@ -175,122 +147,29 @@ export function softplusMean(eta: number, intercept: number): number {
  *   deterministic), so this makes explicit what they were relying on.
  */
 export function finalizeNodeValue(value: number, mechanism: NodeMechanism, variable: VariableModel, contributions: StructuralContribution[], leakTerm: number, rng: () => number, forceDraw = false, gateProb = 1, noise = 0, passthrough = false): number {
-  // Gaussian copula: η (= value, built from latent-Gaussian parents + noise) is mapped through
-  // Φ then the node's target marginal — deterministic given η, for both continuous and binary
-  // marginals (so the cross-covariate correlation carried by the shared latent is preserved).
-  if (mechanism.combiner === "copula_marginal") {
-    return inverseMarginalCdf(mechanism.distribution, standardNormalCdf(value));
-  }
-  const regularContributions = contributions.filter((contribution) => !contribution.absorbing).map((contribution) => contribution.value);
-  // Count family: the combiner is the (log) link giving the mean λ = link(η); draw a Poisson.
-  // expected_value mode returns λ, matching how binary returns its probability.
-  if (variable.valueType === "count") {
-    const lambda = Math.max(0, applyCombiner(value, mechanism, regularContributions, leakTerm));
-    if (!forceDraw && variable.simulation.mode === "expected_value") return lambda;
-    return sampleDistribution({ kind: "poisson", lambda }, rng);
-  }
-  // Ordinal family: ordered/cumulative logit. η is the linear predictor; P(Y≤k) = σ(θ_k − η).
-  // A single uniform draw walks the thresholds to pick the level (0..K-1).
-  if (variable.valueType === "ordinal") {
-    const thresholds = ordinalThresholds(variable.responseFamily.levels, variable.responseFamily.thresholds);
-    if (!forceDraw && variable.simulation.mode === "expected_value") {
-      let prev = 0;
-      let expected = 0;
-      for (let k = 0; k <= thresholds.length; k += 1) {
-        const cdf = k < thresholds.length ? sigmoid((thresholds[k] ?? 0) - value) : 1;
-        expected += k * (cdf - prev);
-        prev = cdf;
-      }
-      return expected;
-    }
-    const u = rng();
-    for (let k = 0; k < thresholds.length; k += 1) if (u <= sigmoid((thresholds[k] ?? 0) - value)) return k;
-    return thresholds.length;
-  }
-  // Categorical (nominal) family: softmax draw over K unordered levels; η tilts the distribution via
-  // centered per-level loadings (a functional single-η multinomial). Follow-ups: categorical-PARENT
-  // one-hot encoding, and arbitrary per-level parent effects (full multinomial coefficients).
-  if (variable.valueType === "categorical") {
-    const K = Math.max(2, Math.floor(variable.responseFamily.levels) || 2);
-    const center = (K - 1) / 2;
-    const scale = Math.max(1, center);
-    const exps: number[] = [];
-    let maxU = -Infinity;
-    for (let k = 0; k < K; k += 1) { const u = value * ((k - center) / scale); if (u > maxU) maxU = u; exps.push(u); }
-    let total = 0;
-    for (let k = 0; k < K; k += 1) { exps[k] = Math.exp(exps[k]! - maxU); total += exps[k]!; }
-    if (!forceDraw && variable.simulation.mode === "expected_value") {
-      let best = 0;
-      for (let k = 1; k < K; k += 1) if (exps[k]! > exps[best]!) best = k;
-      return best;
-    }
-    const u = rng();
-    let cum = 0;
-    for (let k = 0; k < K; k += 1) { cum += exps[k]! / total; if (u <= cum) return k; }
-    return K - 1;
-  }
-  // Semicontinuous / two-part: participation gate (extensive) × positive amount (intensive). The gate
-  // probability P(Y>0) is precomputed by the caller from the node's separate gate model. In expected_value
-  // mode we return the per-draw expectation gateProb·E[amount] — matching how count returns λ and binary
-  // returns its probability rather than drawing.
-  //
-  // TWO INTENSIVE LINKS, chosen by the node's combiner:
-  //
-  //   gamma_log (log)   amount = exp(η + ε), ε normal on the LOG scale ⇒ LOGNORMAL.
-  //   additive (identity) amount = softplus(η) · g, g a GAMMA with mean 1 ⇒ gamma around a linear mean.
-  //
-  // The log form is the textbook one and it is WRONG for earnings. Measured on the LaLonde rows:
-  // log(re78) | re78>0 is LEFT-skewed (−1.79) with excess kurtosis 5.34 — it is not normal, so
-  // exponentiating a normal is wrong in shape; and a log link fed dollar-valued regressors is exponential
-  // IN DOLLARS, which manufactured a $2.4M tail against a real max of $121k. Mincer's log-normality is a
-  // claim about WAGES of the EMPLOYED; this is ANNUAL earnings including part-year workers, hence the long
-  // LEFT tail. The identity+gamma form is what the literature actually fits (levels), and it measures at
-  // skew 2.5 / max $237k against a real 1.3 / $121k. See docs/lalonde-specification.md.
-  if (variable.valueType === "semicontinuous") {
-    // Replaying the data column: the cell IS the value. Do NOT exponentiate it.
-    //
-    // (Scoped to this family on purpose. The other families are accidentally safe here — additive is the
-    // identity, and a Bernoulli draw at p ∈ {0,1} is deterministic — but they still CONSUME an rng() call,
-    // so short-circuiting them would desynchronise the random stream and change every downstream draw. The
-    // golden net caught exactly that.)
-    if (passthrough) return value;
-    if (mechanism.combiner !== "positive_softplus") {
-      const amount = safeExp(value);                       // the log link — the default, and the old behaviour
-      if (!forceDraw && variable.simulation.mode === "expected_value") return gateProb * amount;
-      return rng() < gateProb ? amount : 0;
-    }
-    // The caller ADDED the noise draw to `value`; on this link it scales the amount instead of shifting it.
-    const eta = value - noise;
-    const mean = softplusMean(eta, mechanism.intercept);
-    if (!forceDraw && variable.simulation.mode === "expected_value") return gateProb * mean;   // E[g] = 1
-    return rng() < gateProb ? mean * (noise > 0 ? noise : 1) : 0;
-  }
-  if (variable.valueType !== "binary") return applyCombiner(value, mechanism, regularContributions, leakTerm);
-  const probability = binaryProbability(value, mechanism, contributions, leakTerm);
-  if (!forceDraw && variable.simulation.mode === "expected_value") return probability;
-  return sampleDistribution({ kind: "bernoulli", p: probability }, rng);
-}
-
-function binaryProbability(value: number, mechanism: NodeMechanism, contributions: StructuralContribution[], leakTerm: number): number {
-  const regularContributions = contributions.filter((contribution) => !contribution.absorbing).map((contribution) => contribution.value);
-  const laterRisk = rawBinaryProbability(value, mechanism, regularContributions, leakTerm);
-  const alreadyEvent = absorbingProbability(contributions);
-  return alreadyEvent + (1 - alreadyEvent) * laterRisk;
-}
-
-function rawBinaryProbability(value: number, mechanism: NodeMechanism, contributions: number[], leakTerm: number): number {
-  if (mechanism.combiner === "bernoulli_logit" || mechanism.combiner === "bounded_logistic") return sigmoid(value);
-  if (mechanism.combiner === "noisy_or") return noisyOr(contributions, leakTerm);
-  return clamp01(applyCombiner(value, mechanism, contributions, leakTerm));
-}
-
-function absorbingProbability(contributions: StructuralContribution[]): number {
+  const regularContributions = contributions
+    .filter((contribution) => !contribution.absorbing)
+    .map((contribution) => contribution.value);
   let probabilityOfNoPriorEvent = 1;
   for (const contribution of contributions) {
     if (!contribution.absorbing) continue;
     probabilityOfNoPriorEvent *= 1 - clamp01(contribution.value);
   }
-  return 1 - probabilityOfNoPriorEvent;
+  const operator = prepareResponseOperator(variable, mechanism, passthrough);
+  const realized = realizePreparedResponse(
+    operator,
+    value,
+    regularContributions,
+    probabilityOfNoPriorEvent,
+    leakTerm,
+    rng,
+    forceDraw,
+    gateProb,
+    noise
+  );
+  return passthrough && variable.valueType !== "binary" && mechanism.combiner !== "copula_marginal"
+    ? coerceVariableValue(realized, variable)
+    : realized;
 }
 
 function hillEmax(value: number, mechanism: EdgeMechanism): number {
@@ -307,14 +186,6 @@ function powerLaw(value: number, mechanism: EdgeMechanism): number {
   const scale = Math.max(Math.abs(mechanism.scale), Number.EPSILON);
   const input = (value - mechanism.offset) / scale;
   return mechanism.baseline + mechanism.coefficient * Math.sign(input) * Math.pow(Math.abs(input), Math.max(mechanism.exponent, Number.EPSILON));
-}
-
-function noisyOr(contributions: number[], leakTerm: number): number {
-  let probabilityOfNoActivation = 1 - clamp01(leakTerm);
-  for (const contribution of contributions) {
-    probabilityOfNoActivation *= 1 - clamp01(contribution);
-  }
-  return 1 - probabilityOfNoActivation;
 }
 
 function interpolatePiecewise(value: number, points: EdgeMechanism["points"]): number {
@@ -403,47 +274,18 @@ function monotonePoints(points: EdgeMechanism["points"]): EdgeMechanism["points"
   });
 }
 
-export function softplus(value: number): number {
-  if (value > 30) return value;
-  if (value < -30) return Math.exp(value);
-  return Math.log1p(Math.exp(value));
-}
-
-export function safeExp(value: number): number {
-  return Math.exp(Math.max(-30, Math.min(30, value)));
-}
-
-export function coerceVariableValue(value: number, variable: VariableModel): number {
-  return variable.valueType === "binary" ? coerceBinary(value) : value;
-}
-
-// Map a uniform u = Φ(η) to the node's target marginal (the copula inverse-CDF, F⁻¹). Covers
-// the marginal kinds copula covariates use; others fall back to their mean (a no-op marginal).
-function inverseMarginalCdf(distribution: NodeDistribution, u: number): number {
-  const p = Math.min(1 - 1e-12, Math.max(1e-12, u));
-  switch (distribution.kind) {
-    case "normal": return distribution.mean + distribution.sd * probit(p);
-    case "lognormal": return Math.exp(distribution.meanLog + distribution.sdLog * probit(p));
-    case "uniform": return distribution.min + (distribution.max - distribution.min) * p;
-    case "bernoulli": return p > 1 - distribution.p ? 1 : 0;
-    case "constant": return distribution.value;
-    case "exponential": return -Math.log(1 - p) / Math.max(distribution.rate, Number.EPSILON);
-    case "laplace": {
-      const m = distribution.mean, b = distribution.scale;
-      return p < 0.5 ? m + b * Math.log(2 * p) : m - b * Math.log(2 * (1 - p));
-    }
-    default:
-      // poisson / beta / gamma / student_t: no closed-form quantile here; fall back to the mean.
-      return sampleDistributionMeanFallback(distribution);
-  }
-}
-
-function sampleDistributionMeanFallback(distribution: NodeDistribution): number {
-  switch (distribution.kind) {
-    case "poisson": return distribution.lambda;
-    case "beta": return distribution.alpha / (distribution.alpha + distribution.beta);
-    case "gamma": return distribution.shape * distribution.scale;
-    case "student_t": return distribution.mean;
-    default: return 0;
-  }
-}
+/**
+ * Force a value onto its variable's SUPPORT.
+ *
+ * A copula block draws its members directly (bypassing finalizeNodeValue), so this is the only thing standing
+ * between a coupled node and a value its own family says is impossible. It used to coerce `binary` and
+ * nothing else — so a coupled `count` could be 3.7 and a coupled `categorical` could be level 1.4.
+ *
+ * The marginal quantile now returns integers for atomic distributions, so this is belt-and-braces rather than
+ * the sole defence — but it is cheap, and it is what makes the guarantee a property of the VARIABLE (which is
+ * where a user reasons about it) rather than of whichever distribution happens to be attached to it.
+ */
+// inverseMarginalCdf lived here. It is gone: see marginalQuantile.ts, which is now the single F⁻¹ shared by
+// the one-factor path and the vine. It had closed forms for 7 of 12 distribution kinds and silently returned
+// the MEAN for poisson / gamma / beta / student_t and 0 for categorical — so a copula covariate with any of
+// those marginals was a constant, with no error and no diagnostic.

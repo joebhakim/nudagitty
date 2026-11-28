@@ -1,24 +1,12 @@
-import type {
-  EdgeMechanism,
-  EdgeMechanismKind,
-  GraphDocumentMetadata,
-  ImposedEffect,
-  NodeDistribution,
-  NodeGate,
-  NodeInteraction,
-  NodeMechanism,
-  ResponseFamily,
-  SimulationSelectionCondition,
-  TreatmentStrategyKind,
-  TreatmentStrategyRuleOperator,
-  VariableModel,
-  VariableValueType
-} from "../types";
+import type { EdgeMechanism, EdgeMechanismKind, NodeDistribution, NodeGate, NodeInteraction, NodeMechanism, NodeResponseLaw, SimulationSelectionCondition } from "../simulation/types";
+import type { GraphDocumentMetadata } from "../model/metadata";
+import type { ImposedEffect } from "../imposedEffect/types";
+import type { ResponseFamily, VariableModel, VariableValueType } from "./types";
+import type { TreatmentStrategyKind, TreatmentStrategyRuleOperator } from "../longitudinal/metadata";
 import { clamp01 } from "../stats/util";
 import {
   ADJUSTMENT_METHOD_KINDS,
   EDGE_MECHANISM_KINDS,
-  INTERVENTION_KINDS,
   LONGITUDINAL_ESTIMAND_TYPES,
   LONGITUDINAL_VARIABLE_ROLES,
   MEASUREMENT_MODEL_KINDS,
@@ -143,8 +131,39 @@ export function normalizeGraphDocumentMetadata(metadata: Partial<GraphDocumentMe
       : [],
     pins: Array.isArray(raw.pins) ? raw.pins.filter((pin): pin is string => typeof pin === "string") : [],
     authored: Array.isArray(raw.authored) ? raw.authored.filter((key): key is string => typeof key === "string") : [],
+    causal: normalizeCausalModel(raw.causal),
     // Emit only when set, so documents without an imposed effect stay byte-identical.
     ...(normalizeImposedEffect(raw.imposedEffect) ? { imposedEffect: normalizeImposedEffect(raw.imposedEffect)! } : {})
+  };
+}
+
+function normalizeCausalModel(rawValue: unknown): GraphDocumentMetadata["causal"] {
+  const raw = rawValue && typeof rawValue === "object" ? rawValue as Record<string, unknown> : {};
+  const edgeAssertions: GraphDocumentMetadata["causal"]["edgeAssertions"] = {};
+  if (raw.edgeAssertions && typeof raw.edgeAssertions === "object") {
+    for (const [edgeId, value] of Object.entries(raw.edgeAssertions as Record<string, unknown>)) {
+      if (!value || typeof value !== "object") continue;
+      const assertion = value as Record<string, unknown>;
+      edgeAssertions[edgeId] = {
+        origin: assertion.origin === "source_supported" || assertion.origin === "analyst_authored" || assertion.origin === "user_authored" ? assertion.origin : "legacy_unspecified",
+        support: assertion.support === "explicit" || assertion.support === "interpretive" ? assertion.support : "none",
+        certainty: assertion.certainty === "timing_uncertain" ? "timing_uncertain" : "asserted",
+        sourceIds: stringListOr(assertion.sourceIds),
+        ...(typeof assertion.note === "string" && assertion.note ? { note: assertion.note } : {})
+      };
+    }
+  }
+  const completeFor = Array.isArray(raw.completeFor) ? raw.completeFor.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const scope = value as Record<string, unknown>;
+    const treatments = stringListOr(scope.treatments);
+    const outcomes = stringListOr(scope.outcomes);
+    return treatments.length && outcomes.length ? [{ treatments, outcomes }] : [];
+  }) : [];
+  return {
+    status: raw.status === "working_complete" ? "working_complete" : "partial",
+    completeFor,
+    edgeAssertions
   };
 }
 
@@ -186,6 +205,9 @@ export function cloneNodeMechanism(mechanism: NodeMechanism): NodeMechanism {
 export function normalizeNodeMechanism(mechanism: Partial<NodeMechanism> | undefined): NodeMechanism {
   const gate = normalizeNodeGate(mechanism?.gate);
   return {
+    response: mechanism?.response === undefined
+      ? undefined
+      : normalizeNodeResponseLaw(mechanism.response, mechanism),
     distribution: normalizeNodeDistribution(mechanism?.distribution),
     intercept: mechanism?.intercept ?? 0,
     noise: normalizeNodeDistribution(mechanism?.noise, "constant"),
@@ -194,6 +216,53 @@ export function normalizeNodeMechanism(mechanism: Partial<NodeMechanism> | undef
     // Emit `gate` only when present, so a single-part mechanism is byte-identical to before.
     ...(gate !== null ? { gate } : {})
   };
+}
+
+export function normalizeNodeResponseLaw(
+  law: NodeResponseLaw | undefined,
+  legacy: Partial<NodeMechanism> | undefined = undefined
+): NodeResponseLaw {
+  if (!law) return legacyResponseLaw(legacy);
+  const positive = (value: number | undefined, fallback: number) =>
+    typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+  switch (law.kind) {
+    case "deterministic": case "exponential": case "poisson": return { kind: law.kind };
+    case "normal": return { kind: law.kind, sd: positive(law.sd, 1) };
+    case "student_t": return { kind: law.kind, scale: positive(law.scale, 1), df: positive(law.df, 5) };
+    case "laplace": return { kind: law.kind, scale: positive(law.scale, 1) };
+    case "uniform": return { kind: law.kind, halfWidth: positive(law.halfWidth, 0.5) };
+    case "lognormal": return { kind: law.kind, logSd: positive(law.logSd, 1) };
+    case "gamma": return { kind: law.kind, shape: positive(law.shape, 2) };
+    case "softplus_normal": case "logistic_normal": return { kind: law.kind, latentSd: positive(law.latentSd, 1) };
+    case "bernoulli": return { kind: law.kind, probability: law.probability === "noisy_or" ? "noisy_or" : "logit" };
+    case "beta": return { kind: law.kind, precision: positive(law.precision, 4) };
+    case "ordinal_logit": return { kind: law.kind, thresholds: law.thresholds.filter(Number.isFinite).sort((a, b) => a - b) };
+    case "categorical_softmax": return { kind: law.kind, baselines: law.baselines.filter(Number.isFinite) };
+    case "two_part": return {
+      kind: law.kind,
+      gate: normalizeNodeGate(law.gate) ?? { intercept: 0, coefficients: {} },
+      amount: law.amount.kind === "gamma_softplus"
+        ? { kind: "gamma_softplus", shape: positive(law.amount.shape, 2), multiplierScale: positive(law.amount.multiplierScale, 0.5) }
+        : { kind: "lognormal", logSd: positive(law.amount.logSd, 1) }
+    };
+    case "copula_marginal": return { kind: law.kind, marginal: normalizeNodeDistribution(law.marginal) };
+  }
+}
+
+function legacyResponseLaw(mechanism: Partial<NodeMechanism> | undefined): NodeResponseLaw {
+  const noise = normalizeNodeDistribution(mechanism?.noise, "constant");
+  const distribution = normalizeNodeDistribution(mechanism?.distribution);
+  switch (mechanism?.combiner) {
+    case "bernoulli_logit": return { kind: "bernoulli", probability: "logit" };
+    case "noisy_or": return { kind: "bernoulli", probability: "noisy_or" };
+    case "poisson_log": return { kind: "poisson" };
+    case "gamma_log": return { kind: "lognormal", logSd: noise.kind === "normal" ? noise.sd : 0.000001 };
+    case "positive_softplus": return { kind: "softplus_normal", latentSd: noise.kind === "normal" ? noise.sd : 0.000001 };
+    case "bounded_logistic": return { kind: "logistic_normal", latentSd: noise.kind === "normal" ? noise.sd : 0.000001 };
+    case "copula_marginal": return { kind: "copula_marginal", marginal: distribution };
+  }
+  if (noise.kind === "normal") return { kind: "normal", sd: noise.sd };
+  return { kind: "deterministic" };
 }
 
 function normalizeNodeGate(gate: unknown): NodeGate | null {
@@ -277,7 +346,6 @@ export function normalizeVariableModel(model: Partial<VariableModel> | undefined
   const base = defaultVariableModel();
   const raw = (model ?? {}) as Record<string, unknown>;
   const measurement = (raw.measurement ?? {}) as Record<string, unknown>;
-  const intervention = (raw.intervention ?? {}) as Record<string, unknown>;
   const simulation = (raw.simulation ?? {}) as Record<string, unknown>;
   const adjustment = (raw.adjustment ?? {}) as Record<string, unknown>;
   const categories = stringListOr(raw.categories);
@@ -295,12 +363,6 @@ export function normalizeVariableModel(model: Partial<VariableModel> | undefined
       missingRate: clamp01(numberOr(measurement.missingRate, base.measurement.missingRate)),
       lowerLimit: nullableNumber(measurement.lowerLimit),
       upperLimit: nullableNumber(measurement.upperLimit)
-    },
-    intervention: {
-      kind: isMember(intervention.kind, INTERVENTION_KINDS) ? intervention.kind : base.intervention.kind,
-      value: numberOr(intervention.value, base.intervention.value),
-      shift: numberOr(intervention.shift, base.intervention.shift),
-      probability: clamp01(numberOr(intervention.probability, base.intervention.probability))
     },
     simulation: {
       mode: isMember(simulation.mode, SIMULATION_DISPLAY_MODES) ? simulation.mode : base.simulation.mode,

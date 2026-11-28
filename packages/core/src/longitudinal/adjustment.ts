@@ -1,15 +1,13 @@
-import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph";
-import type { GraphDocument, TreatmentStrategy } from "../types";
-import type {
-  AdjustmentSpec,
-  GMethodsComparison,
-  GMethodsComparisonConfig,
-  OverlapDiagnostic,
-  PositivityStatus
-} from "./types";
-import { simulateLongitudinalCohort } from "./extract";
+import { resolveEstimationModels } from "./estimation/models";
+import { normalizeGraphDocumentMetadata, normalizeVariableModel } from "../graph/index";
+import type { AnalysisPlan } from "../model/analysisPlan";
+import { analysisViewCovariateIds, reconcileAnalysisOutcomeModel } from "../model/analysisPlan";
+import type { LegacyGraphDocument } from "../compatibility/types";
+import type { TreatmentStrategy } from "./metadata";
 import { compareLongitudinalGMethods } from "./estimation";
-import { binaryProbabilityTable, effectiveSampleSize, matchesStrategy, probabilityFromTable } from "./internal";
+import { simulateLongitudinalCohort } from "./extract";
+import { effectiveSampleSize, matchesStrategy } from "./internal";
+import type { AdjustmentSpec, GMethodsComparison, GMethodsComparisonConfig, LongitudinalCohort, OverlapDiagnostic, PositivityStatus } from "./types";
 
 function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, TreatmentStrategy] {
   const make = (id: string, label: string, value: number): TreatmentStrategy => ({
@@ -24,7 +22,7 @@ function synthesizeBinaryStrategies(treatments: string[]): [TreatmentStrategy, T
 }
 
 export function deriveAdjustmentSpec(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   override?: { exposure?: string; outcome?: string }
 ): AdjustmentSpec | null {
   const meta = normalizeGraphDocumentMetadata(document.metadata).longitudinal;
@@ -37,8 +35,8 @@ export function deriveAdjustmentSpec(
   };
   const nodeIds = new Set(document.graph.nodes.map((node) => node.id));
 
-  // The adjustment set is exactly the nodes the operation marks as adjusted — uniform
-  // for classic and longitudinal graphs (their covariates are all [adjusted]).
+  // Compatibility path for projected v2 documents. Canonical v3 callers use
+  // deriveAdjustmentSpecFromPlan below and supply the controls explicitly.
   let covariates = document.graph.nodes
     .filter((node) => node.roles.adjusted)
     .map((node) => node.id)
@@ -78,37 +76,74 @@ export function deriveAdjustmentSpec(
     ? [meta.treatmentStrategies[0], meta.treatmentStrategies[1]]
     : synthesizeBinaryStrategies(treatments);
 
-  return { treatments, covariates, outcome: outcomeId, standardize, censoring, outcomeScale, strategies };
+  const covariateEncodings = Object.fromEntries(adjustedNodes.map(node => {
+    const adjustment = normalizeVariableModel(node.variable).adjustment;
+    return [node.id, adjustment.method === "bins" ? { kind: "bins" as const, cutpoints: [...adjustment.cutpoints] } : { kind: "native" as const }];
+  }));
+  return { treatments, covariates, covariateEncodings, outcome: outcomeId, standardize, censoring, outcomeScale, strategies };
 }
 
-export function analyzeAdjustment(document: GraphDocument, spec: AdjustmentSpec): GMethodsComparison | null {
+/** Compile canonical pair-level analysis intent into the estimator's existing execution contract. */
+export function deriveAdjustmentSpecFromPlan(document: LegacyGraphDocument, plan: AnalysisPlan): AdjustmentSpec | null {
+  const base = deriveAdjustmentSpec(document, { exposure: plan.treatments[0], outcome: plan.outcome });
+  if (!base) return null;
+  const covariateIds = analysisViewCovariateIds(plan.view);
+  const covariates = plan.view.kind === "adjusted" ? plan.view.covariates : plan.view.kind === "stratified" ? plan.view.by : [];
+  return {
+    ...base,
+    modelSource: plan.modelSource,
+    treatments: [...plan.treatments],
+    outcome: plan.outcome,
+    covariates: covariateIds,
+    covariateEncodings: Object.fromEntries(covariates.map(c => [c.nodeId, c.encoding])),
+    standardize: plan.view.kind === "adjusted",
+    propensityPseudocount: plan.propensityPseudocount ?? 0,
+    ipwNormalization: plan.ipwNormalization,
+    outcomeModelSpec: reconcileAnalysisOutcomeModel(plan.outcomeModelSpec, document.graph, plan, covariates)
+  };
+}
+
+export function analyzeAdjustment(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): GMethodsComparison | null {
   return compareLongitudinalGMethods(document, {
+    modelSource: spec.modelSource,
+    models: spec.models,
+    benchmarkModels: spec.benchmarkModels,
+    ipwNormalization: spec.ipwNormalization,
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
+    covariateEncodings: spec.covariateEncodings,
     outcome: spec.outcome,
     strategies: spec.strategies,
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
-    outcomeModel: spec.outcomeModel      // absent ⇒ `ols`, the smallest hypothesis class
-  });
+    outcomeModel: spec.outcomeModel,
+    propensityPseudocount: spec.propensityPseudocount,
+    outcomeModelSpec: spec.outcomeModelSpec
+  }, cohort);
 }
 
-export function computeOverlapDiagnostic(document: GraphDocument, config: GMethodsComparisonConfig): OverlapDiagnostic | null {
+export function computeOverlapDiagnostic(document: LegacyGraphDocument, config: GMethodsComparisonConfig, observedCohort?: LongitudinalCohort): OverlapDiagnostic | null {
   const treatment = config.treatmentVariables[0];
   if (!treatment || config.timeVaryingCovariates.length === 0 || !config.strategies) return null;
-  const cohort = simulateLongitudinalCohort(document);
+  if (observedCohort && [treatment, ...config.timeVaryingCovariates].some(id => !observedCohort.result.nodeStates[id])) return null;
+  const cohort = observedCohort ?? simulateLongitudinalCohort(document);
   const [left, right] = config.strategies;
-  const table = binaryProbabilityTable(cohort, treatment, 1, config.timeVaryingCovariates);
+  const models = resolveEstimationModels(cohort, config);
+  if (!models.propensity.ok) return null;
   const treated: number[] = [];
   const control: number[] = [];
-  for (const row of cohort.rows) {
-    const p = probabilityFromTable(table, row);
+  const controlWeights: number[] = [];
+  for (const [index, row] of cohort.rows.entries()) {
+    const p = models.propensity.model.probability(treatment, row);
+    if (!Number.isFinite(p)) return null;
     if (matchesStrategy(row, left, config.treatmentVariables)) treated.push(p);
-    else if (matchesStrategy(row, right, config.treatmentVariables)) control.push(p);
+    else if (matchesStrategy(row, right, config.treatmentVariables)) {
+      control.push(p);
+      controlWeights.push((cohort.weights[index] ?? 1) / (row[treatment] === 1 ? p : 1 - p));
+    }
   }
   if (treated.length === 0 || control.length === 0) return null;
-  const controlWeights = control.map((p) => p / Math.max(1e-6, 1 - p));
   const all = [...treated, ...control];
   const lo = Math.max(Math.min(...treated), Math.min(...control));
   const hi = Math.min(Math.max(...treated), Math.max(...control));
@@ -122,21 +157,28 @@ export function computeOverlapDiagnostic(document: GraphDocument, config: GMetho
     minPropensity: Math.min(...all),
     maxControlWeight: Math.max(...controlWeights),
     commonSupportShare: inSupport / all.length,
-    propensityModel: `bin-based stratification on ${config.timeVaryingCovariates.length} covariate${config.timeVaryingCovariates.length === 1 ? "" : "s"} (the matching/IPW estimators' own model)`
+    propensityModel: models.propensity.description
   };
 }
 
-export function adjustmentOverlap(document: GraphDocument, spec: AdjustmentSpec): OverlapDiagnostic | null {
+export function adjustmentOverlap(document: LegacyGraphDocument, spec: AdjustmentSpec, cohort?: LongitudinalCohort): OverlapDiagnostic | null {
   return computeOverlapDiagnostic(document, {
+    modelSource: spec.modelSource,
+    models: spec.models,
+    benchmarkModels: spec.benchmarkModels,
+    ipwNormalization: spec.ipwNormalization,
     treatmentVariables: spec.treatments,
     timeVaryingCovariates: spec.covariates,
+    covariateEncodings: spec.covariateEncodings,
     outcome: spec.outcome,
     strategies: spec.strategies,
     censoringVariables: spec.censoring.length > 0 ? spec.censoring : undefined,
     outcomeScale: spec.outcomeScale,
     covariateBasis: spec.covariateBasis ?? "linear",
-    outcomeModel: spec.outcomeModel      // absent ⇒ `ols`, the smallest hypothesis class
-  });
+    outcomeModel: spec.outcomeModel,
+    propensityPseudocount: spec.propensityPseudocount,
+    outcomeModelSpec: spec.outcomeModelSpec
+  }, cohort);
 }
 
 // Heuristic verdict on whether positivity/overlap looks satisfied. Positivity fails two distinct

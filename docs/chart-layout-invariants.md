@@ -5,7 +5,7 @@ to verify a layout change actually renders, not just that a label string updated
 
 ## The layout primitive: `chartFrame`
 
-`apps/web/src/charts/chartFrame.ts` is a margin-convention layout helper. Instead
+`apps/web/src/shared/charts/chartFrame.ts` is a margin-convention layout helper. Instead
 of hand-computing pixel offsets (`plot.left = 54`, `height = axisY + 34`), a chart
 **declares** what each edge needs and gets back the inner plot rect, anchor
 positions for ticks/titles, and linear scales:
@@ -25,8 +25,7 @@ Tick labels anchor at `plot.bottom + 13`; the bottom axis title sits below that 
 `plot.bottom + (ticks ? TICK_ROW : 0) + 12`.
 
 Helpers: `niceTicks(min, max, target)` (1/2/5 × 10ⁿ steps), `paddedDomain(min, max,
-{ pad, clampMin, clampMax })` (data headroom that never shows negative / >100% on a
-rate axis), and `insetX`/`insetY` (inset the scale range so edge values breathe).
+{ pad, clampMin, clampMax })` (headroom with optional physical bounds; never clamp returned estimates), and `insetX`/`insetY` (inset the scale range so edge values breathe).
 
 ## Always show the individuals, not just summary stats
 
@@ -35,14 +34,15 @@ hides sample size, spread, skew, and gaps; the points are the evidence.
 
 - **Continuous outcome** → a **swarm**: jittered points, radius/alpha scaled by weight
   (`opacity = 0.05 + …`), under the mean dot + CI. ALWAYS pass real points to `CategoryOutcomePlot` —
-  never `points={[]}` when you have them. A heavy tail is clipped to a shared, outlier-robust domain
-  (1st–99th pct) rather than dropped silently.
+  never `points={[]}` when you have them. Include every finite supplied row, including heavy tails.
+  Shared facet domains span all points, estimates and interval endpoints; no percentile crop or stride.
 - **Binary outcome** → a **0/1 swarm + dual y-axis**: when points are supplied, `CategoryOutcomePlot`
   jitters each observation into a top (=1) / bottom (=0) band with alpha. It's a **dual-axis** chart
   because the empirical and the estimate carry different units: the **left axis is the proportion
-  estimate** — titled `rate (%)`, 0–100%, where the rate marker + Wilson CI live — and the **right axis
+  estimate** — titled `rate (%)`, normally 0–100%, where the rate marker + Wilson CI live — and the **right axis
   is the empirical outcome** — titled `outcome (0/1)`, where the individual points live — same vertical
-  range, two labellings (the variable name lives in the chart/box title). This
+  range, two labellings (the variable name lives in the chart/box title). Returned estimates
+  and intervals outside [0, 1] expand the range instead of being clipped. This
   avoids the dishonest "100% for one person" reading. Without points (an estimate-only facet, e.g. a
   method's predicted means) it falls back to the single-axis cropped proportion+CI band. (`chartFrame`
   gained a `right` axis spec for this.)
@@ -79,12 +79,13 @@ needs the label, and it isn't subject to the same vertical crunch.
 ## Verifying a layout change
 
 Per `CLAUDE.md`: confirm the **actual rendered output**, not that a string updated.
-Two complementary loops, both throwaway and deleted afterward:
+Use the retained gallery and geometry checks:
 
-- **The gallery** (`apps/web/gallery.html`, hosted at the gallery subdomain) renders
-  every chart × data boundary × container size, each subplot tagged with a stable
+- **The gallery** (`apps/web/gallery.html`) renders
+  each chart region × data boundary × container size (card headings/notes stay outside the
+  constrained chart region), each subplot tagged with a stable
   two-letter code (AA, AB, …) for quick referencing.
-- **Invariant check** (`npm run gallery:check`, `tests/gallery.spec.ts`) walks every
+- **Invariant check** (`npm --workspace @nudagitty/web run gallery:check`, `apps/web/tests/gallery.spec.ts`) walks every
   `.g-cell` and flags text/circle/polyline geometry that overflows the chart box,
   y-tick overlap, and value-label overlap. It hard-fails overflow only at realistic
   (`panel`/`wide`) sizes; the `tiny 150x96` floor is below any real panel and is
@@ -93,16 +94,6 @@ Two complementary loops, both throwaway and deleted afterward:
 Measure, don't eyeball: a label can sit 9px inside the box (no clip) yet still look
 cramped because of an unrelated problem (too few ticks). Read the geometry —
 `getBoundingClientRect()` of the text vs the `.g-chart` box — before concluding.
-
-## TODO
-
-- [ ] **Set up mathematical auto-checks for layout health.** Today `gallery:check`
-      only catches hard geometry overflow. We should add invariants for: clipping
-      (any glyph/mark past its frame), minimum padding/margins, whitespace ratios
-      (chart shouldn't be mostly empty band), and **resolution/legibility ratios**
-      (font size vs container, mark size vs container — flag anything too small to
-      read). These would run across the full gallery variation space and the app
-      sample, turning "looks off" into a failing assertion. Later.
 
 ## Color vocabulary (one meaning per color)
 
@@ -120,3 +111,62 @@ prompted this). `charts/chartColors.ts` is the single source, split into two axe
 So: effect-by-treatment uses the method axis (gray/ochre/blue); effect-by-moderator uses the subgroup
 axis (slate marginal + violet ramp). Stratified small-multiples carry no series color. Add new groups via
 `subgroupColor`, never by reaching back into the reserved method tokens.
+
+
+## Distribution layers and units
+
+`plotData.distributionBins` adapts the core `stats/viz.histogram` kernel. Normalize using
+finite, eligible weights: counts, probability per bin, or density per unit of X. Continuous
+sample distributions use 24 equal-width bins. Discrete distributions use exact integer/category
+masses; the propensity diagnostic retains its 20 bins over [0, 1]. Shared `HistogramMarks` also
+accept already computed bins (including exact randomization probabilities).
+
+`DistributionChart` draws prepared bins and curves with explicit density/probability/count axes.
+Node glyphs use the same marks in their compact frame. PDF/PMF evaluation stays in the node
+adapter; predictive draws remain labeled draws. Never overlay a PDF on probability-per-bin or
+count bars. Missing rows/weights are excluded together, without shifting row identity.
+
+Node mini-plots and their inspector always show both available layers: fixed observed bars and
+dashed model distributions. The model context selects reference inputs or current scenario.
+At reference inputs, fitted sources show **unconditional marginals** and ordinary SEM response
+laws average over aligned recorded parent rows where available. Scenario plots use generated
+draws after interventions and filtering. Observations stay attached in either context. See
+[distribution sources](distribution-sources.md#plots) for unavailable-model and fallback behavior.
+
+
+## Shared rendering and ownership
+
+- `plotData.ts`: frontend series metadata (source, label, units, supplied/finite counts), aligned
+  points, full finite domains and normalized bins. No schema migration or new persisted plot model.
+- `PlotMarks.tsx`: points, curves with gaps, bands with gaps, bars, intervals, axes, legends and
+  facet layout. `ScatterChart` composes these; agreement plots use equal X/Y domains and an
+  explicitly labeled identity guide. Data, curves and uncertainty all participate in domains.
+- `AdaptivePairPlot`: graph-independent display of a prepared pair summary. Its controller
+  (`ScatterplotPanel`) obtains selected estimators and stratified summaries. Plotting does not
+  fit, simulate, choose adjustments, or change graph roles.
+- The observations explorer is mounted once outside results-mode branching in `App`. Its table
+  and axes persist through setup/fitting; invalid axes fall back to attached columns in the
+  selected table. A new workspace resets local exploration state.
+- Pairwise exploration has no implicit pooled regression. Correlation/means remain descriptive
+  readouts. Explicit estimator/model/reference curves keep their labels.
+- Specialty adapters retain survival, randomization, DiD and interval calculations. Interactive
+  authoring previews retain pointer handlers. The 3D copula view retains its canvas projection,
+  but uses full finite domains and complete aligned triples. Existing computational approximations
+  (e.g. Kendall diagnostics) are not display sampling and are unchanged.
+
+Supported adaptive pairs:
+
+| X | Y | View |
+| --- | --- | --- |
+| Numeric | Numeric | All finite paired points |
+| Binary | Numeric | Group swarms, means and existing intervals |
+| Binary | Binary | 0/1 swarms and rates |
+| Numeric | Binary | Existing binned risk summaries |
+| Categorical/ordinal | Numeric | All declared categories, grouped summaries |
+| Categorical/ordinal | Binary/categorical/ordinal | Explicitly unavailable |
+| Numeric/binary | Categorical/ordinal | Explicitly unavailable |
+
+Source identity uses `SOURCE_COLORS`: observations gray, predictions/estimates blue,
+explicit reference amber, simulations teal. Simulations are not automatically called true DGP.
+Arm/group identity uses arm colors or the subgroup ramp, with explicit labels. Joint source
+previews disclose their generated count; changing plot axes never generates observations.

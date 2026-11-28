@@ -1,23 +1,29 @@
-import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
+import { defineConfig } from "vitest/config";
+
+// Each file belongs to one suite. `test:all` is their union; ordinary edits use the
+// focused contract suite, while numerical/refactor closeouts also run the references.
+const scientific = [
+  "**/__golden__/*.test.ts", "**/outcomeLearners.test.ts", "**/outcomeLearnerCorrectness.test.ts",
+  "**/replicate*.test.ts", "**/analysis/literature.test.ts", "**/dependenceExamples.test.ts",
+  "**/imposedEffectHeterogeneous.test.ts", "**/results/literature.test.tsx", "**/results/support-rhc.test.ts"
+];
+const compatibility = [
+  "**/exampleFixedPoint.test.ts", "**/compatibility/migrate*.test.ts", "**/resolution/lowerResolvedDgp.test.ts",
+  "**/persistence/shortLink.check.test.ts"
+];
+const suite = process.env.NUDAGITTY_TEST_SUITE ?? "fast";
+if (!["fast", "scientific", "compatibility", "all"].includes(suite)) throw new Error(`Unknown test suite: ${suite}`);
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      "@nudagitty/core": resolve(__dirname, "packages/core/src/index.ts"),
-      "@nudagitty/analysis-worker": resolve(__dirname, "packages/analysis-worker/src/index.ts"),
-      "@nudagitty/sim-worker": resolve(__dirname, "packages/sim-worker/src/index.ts")
-    }
-  },
+  resolve: { alias: { "@nudagitty/core": resolve(__dirname, "packages/core/src/index.ts") } },
   test: {
     environment: "node",
-    include: ["packages/**/*.test.ts", "packages/**/*.test.tsx", "apps/**/*.test.ts", "apps/**/*.test.tsx"],
+    include: suite === "scientific" ? scientific : suite === "compatibility" ? compatibility
+      : ["packages/**/*.test.ts", "packages/**/*.test.tsx", "apps/**/*.test.ts", "apps/**/*.test.tsx"],
+    exclude: suite === "fast" ? [...scientific, ...compatibility, "**/node_modules/**"] : ["**/node_modules/**"],
     passWithNoTests: false,
-    // Several tests simulate a full cohort (NHEFS survival, the LaLonde plasmode) and run all eight
-    // estimators over it. They are DETERMINISTIC — seeded cohorts, no RNG in the assertion path — but they
-    // sit close to vitest's 5s default, so under CPU contention (a concurrent `npm run build`, say) they
-    // time out and masquerade as assertion failures. A deterministic test that fails intermittently is
-    // always a budget problem, never a logic one. 30s removes the false signal without hiding a real one.
-    testTimeout: 30_000
+    maxWorkers: 2,
+    testTimeout: suite === "all" || suite === "scientific" ? 60_000 : 30_000
   }
 });

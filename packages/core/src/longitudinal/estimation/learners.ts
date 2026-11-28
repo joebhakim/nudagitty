@@ -1,7 +1,15 @@
+import { normalizeNodeMechanism, normalizeVariableModel } from "../../graph/index";
+import type { LegacyGraphDocument } from "../../compatibility/types";
 import type { CovariateBasis, LongitudinalCohort } from "../types";
-import type { GraphDocument } from "../../types";
-import { normalizeNodeMechanism, normalizeVariableModel } from "../../graph";
-import { fitGammaLogOutcomeModel, fitInteractionOutcomeModel, fitOutcomeModel, fitPpmlOutcomeModel, fitTwoPartIdentityInteractionOutcomeModel, fitTwoPartIdentityOutcomeModel, fitTwoPartOutcomeModel } from "./fit";
+import {
+  fitGammaLogOutcomeModel,
+  fitInteractionOutcomeModel,
+  fitOutcomeModel,
+  fitPpmlOutcomeModel,
+  fitTwoPartIdentityInteractionOutcomeModel,
+  fitTwoPartIdentityOutcomeModel,
+  fitTwoPartOutcomeModel
+} from "./fit";
 
 /**
  * The OUTCOME-MODEL LADDER.
@@ -232,7 +240,7 @@ export function outcomeLearner(id?: OutcomeLearnerId): OutcomeLearner {
  */
 export type SpecificationMatch = "exact" | "family" | "none";
 
-export function specificationMatch(document: GraphDocument, outcomeModel?: OutcomeLearnerId): SpecificationMatch | null {
+export function specificationMatch(document: LegacyGraphDocument, outcomeModel?: OutcomeLearnerId): SpecificationMatch | null {
   if (!document.metadata.imposedEffect) return null;          // not a benchmark ⇒ nothing to be smug about
   const outcomeId = document.metadata.imposedEffect.outcome ?? document.graph.nodes.find((n) => n.roles?.outcome)?.id;
   const node = document.graph.nodes.find((n) => n.id === outcomeId);

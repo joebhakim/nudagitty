@@ -1,10 +1,8 @@
-import type {
-  GraphNode,
-  LongitudinalTimePoint,
-  LongitudinalVariableMetadata,
-  SimulationResult,
-  TreatmentStrategy
-} from "../types";
+import type { EstimationModels, ModelSpecification } from "./estimation/models";
+import type { AnalysisCovariateEncoding } from "../model/analysisPlan";
+import type { GraphNode } from "../graph/types";
+import type { LongitudinalTimePoint, LongitudinalVariableMetadata, TreatmentStrategy } from "./metadata";
+import type { SimulationResult } from "../simulation/types";
 
 export interface ExtractedLongitudinalNode {
   node: GraphNode;
@@ -65,21 +63,33 @@ export interface SurvivalCurvePoint {
 export type CovariateBasis = "linear" | "quadratic" | "cubic";
 /** Which outcome model the model-based estimators use. Absent ⇒ the smallest hypothesis class (`ols`).
  *  See `estimation/learners.ts` — this is the RESPONSE-FAMILY axis, orthogonal to CovariateBasis above. */
+import type { OutcomeModelSpec } from "../fit/outcomeModel";
 import type { OutcomeLearnerId } from "./estimation/learners";
 export type { OutcomeLearnerId };
 
 export interface GMethodsComparisonConfig {
+  /** Exact values by default; only explicitly supplied cutpoints coarsen a column. */
+  covariateEncodings?: Readonly<Record<string, AnalysisCovariateEncoding>>;
+  modelSource?: "canvas" | "legacy";
+  models?: EstimationModels;
+  benchmarkModels?: EstimationModels;
+  ipwNormalization?: "hajek" | "horvitz_thompson";
   treatmentVariables: string[];
   timeVaryingCovariates: string[];
   outcome: string;
   strategyIds?: [string, string];
   strategies?: [TreatmentStrategy, TreatmentStrategy];
+  /** Explicit legacy treatment-history stabilization; off by default. */
   stabilizedWeights?: boolean;
+  /** Explicit pseudocount per binary outcome; default 0 (unsmoothed proportions). */
+  propensityPseudocount?: number;
   censoringVariables?: string[];
   outcomeScale?: "risk" | "mean";
   covariateBasis?: CovariateBasis;
   /** The outcome-model rung. Absent ⇒ `ols`, the smallest hypothesis class — never silently upgraded. */
   outcomeModel?: OutcomeLearnerId;
+  /** Canonical compositional outcome model. Takes precedence over legacy fields above. */
+  outcomeModelSpec?: OutcomeModelSpec;
 }
 
 // A single unit's contribution to an arm mean: its outcome value (observed, predicted,
@@ -122,6 +132,10 @@ export interface StrategySupportSummary {
 }
 
 export interface GMethodsComparison {
+  benchmarkCalculation?: import("../simulation/estimands").EstimandResult;
+  modelSource?: "canvas" | "legacy";
+  modelInputs?: { outcome?: ModelSpecification; propensity?: ModelSpecification };
+  benchmarkKind?: "conditional_mean";
   treatmentVariables: string[];
   timeVaryingCovariates: string[];
   outcome: string;
@@ -141,6 +155,7 @@ export interface GMethodsComparison {
 }
 
 export interface MethodSurvivalCurve {
+  reason?: string;
   strategyId: string;
   points: SurvivalCurvePoint[];
 }
@@ -153,6 +168,12 @@ export interface MethodSurvivalCurve {
 // from the graph's roles + longitudinal metadata (NOT from hard-coded per-example
 // config), and analyzeAdjustment runs the same g-methods engine for all of them.
 export interface AdjustmentSpec {
+  covariateEncodings?: Readonly<Record<string, AnalysisCovariateEncoding>>;
+  modelSource?: "canvas" | "legacy";
+  models?: EstimationModels;
+  benchmarkModels?: EstimationModels;
+  ipwNormalization?: "hajek" | "horvitz_thompson";
+  propensityPseudocount?: number;
   treatments: string[];
   covariates: string[];
   outcome: string;
@@ -163,6 +184,8 @@ export interface AdjustmentSpec {
   covariateBasis?: CovariateBasis;
   /** The outcome-model rung. Absent ⇒ `ols`, the smallest hypothesis class — never silently upgraded. */
   outcomeModel?: OutcomeLearnerId;
+  /** Canonical compositional outcome model. Takes precedence over legacy fields above. */
+  outcomeModelSpec?: OutcomeModelSpec;
 }
 
 // Overlap / positivity diagnostic for a point-treatment adjustment: the per-arm distribution of

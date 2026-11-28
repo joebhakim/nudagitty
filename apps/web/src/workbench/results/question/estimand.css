@@ -1,0 +1,15 @@
+.quantity-panel { margin-top: 7px; border: 1px solid var(--line); border-radius: 5px; padding: 7px; font-size: 11px; }
+.quantity-panel > summary { display: flex; gap: 8px; cursor: pointer; font-weight: 600; }
+.quantity-panel > summary span { font-weight: 400; color: var(--muted); }
+.quantity-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 7px 0; }
+.quantity-fields label { display: grid; gap: 2px; font-size: 10px; min-width: 0; }
+.quantity-fields input, .quantity-fields select { min-width: 0; width: 100%; padding: 3px 4px; font-size: 11px; min-height: 25px; }
+.quantity-result { display: grid; gap: 4px; padding: 6px 0; }
+.quantity-result p { margin: 0; }
+.quantity-number, .quantity-arms { display: flex; gap: 10px; align-items: baseline; }
+.quantity-number strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.quantity-mc, .quantity-plot.dgp { color: var(--model-working, #bf7b20); }
+.quantity-plot.recorded { color: #7d858b; }
+.quantity-plot { width: 100%; }
+.quantity-plot text { fill: var(--muted); font: 9px system-ui; }
+.quantity-panel small { color: var(--muted); }

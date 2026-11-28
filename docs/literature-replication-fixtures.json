@@ -1,0 +1,1036 @@
+{
+  "schemaVersion": "literature-replication-fixture/0.1",
+  "status": "runtime-backed-wip-pending-manual-review",
+  "purpose": "Five primary-source targets backing the runtime literature-analysis contract and its WIP examples.",
+  "studies": [
+    {
+      "id": "fisher-1935-tea",
+      "title": "The lady tasting tea",
+      "sources": [
+        {
+          "id": "fisher-1935-doe",
+          "kind": "book",
+          "citation": "Fisher, R. A. (1935). The Design of Experiments. Oliver and Boyd.",
+          "url": "https://home.iitk.ac.in/~shalab/anova/DOE-RAF.pdf",
+          "locator": "Chapter II, sections 5-8, printed pages 11-15"
+        }
+      ],
+      "datasets": [],
+      "designs": {
+        "tea-complete-randomization": {
+          "kind": "randomized",
+          "experimentalUnit": "cup",
+          "subjectCount": 1,
+          "unitCount": 8,
+          "treatments": [
+            "milk_added_first",
+            "tea_infusion_added_first"
+          ],
+          "assignmentMechanism": {
+            "kind": "complete_randomization",
+            "countPerTreatment": 4,
+            "presentationOrder": "uniform_random_order",
+            "assignmentSpaceSize": 70
+          },
+          "responseConstraint": "The subject must classify exactly four cups as each preparation."
+        }
+      },
+      "cohorts": {
+        "one-subject-eight-cups": {
+          "design": "tea-complete-randomization",
+          "eligibility": "One subject claiming sensory discrimination between the two preparation orders.",
+          "analysisUnits": 8
+        }
+      },
+      "questions": {
+        "perfect-discrimination-test": {
+          "kind": "randomization_hypothesis",
+          "claim": "design_test",
+          "sharpNull": "The subject has no ability to discriminate preparation order, so her constrained classification is unrelated to the randomized assignment.",
+          "alternative": "Classification is better than expected under the sharp null.",
+          "testStatistic": {
+            "kind": "number_correctly_classified",
+            "direction": "greater_is_more_extreme",
+            "maximum": 8
+          }
+        }
+      },
+      "models": {},
+      "analyses": [
+        {
+          "id": "fisher-perfect-classification",
+          "cohort": "one-subject-eight-cups",
+          "question": "perfect-discrimination-test",
+          "pipeline": [
+            {
+              "kind": "enumerate_assignment_space",
+              "mechanism": "tea-complete-randomization"
+            },
+            {
+              "kind": "compute_test_statistic",
+              "evaluatedPossibleResult": 8
+            },
+            {
+              "kind": "exact_tail_probability",
+              "tail": "greater_or_equal"
+            }
+          ],
+          "missingData": {
+            "kind": "none"
+          },
+          "uncertainty": {
+            "kind": "exact_randomization_distribution",
+            "asymptotics": false
+          },
+          "reproducibility": {
+            "kind": "deterministic_enumeration",
+            "seedRequired": false
+          },
+          "referenceResults": [
+            "fisher-assignment-space-70",
+            "fisher-perfect-p-1-over-70"
+          ],
+          "fidelity": {
+            "data": "not_applicable_hypothetical_design",
+            "cohort": "exact",
+            "design": "exact",
+            "model": "not_applicable",
+            "estimator": "exact",
+            "inference": "exact"
+          },
+          "knownDeviations": [
+            "Fisher specifies a prospective experiment and its possible results; he does not report an observed classification from a realized subject in this passage."
+          ]
+        }
+      ],
+      "referenceResults": [
+        {
+          "id": "fisher-assignment-space-70",
+          "kind": "design_cardinality",
+          "value": 70,
+          "unit": "possible constrained classifications",
+          "source": {
+            "sourceId": "fisher-1935-doe",
+            "locator": "Section 6, printed page 12"
+          },
+          "truthStatus": "not_truth"
+        },
+        {
+          "id": "fisher-perfect-p-1-over-70",
+          "kind": "exact_p_value",
+          "value": {
+            "numerator": 1,
+            "denominator": 70,
+            "decimal": 0.014285714285714285
+          },
+          "source": {
+            "sourceId": "fisher-1935-doe",
+            "locator": "Sections 6-7, printed pages 12-13"
+          },
+          "truthStatus": "not_truth"
+        }
+      ]
+    },
+    {
+      "id": "lalonde-1986-male",
+      "title": "Evaluating the econometric evaluations of training programs with experimental data",
+      "sources": [
+        {
+          "id": "lalonde-1986-aer",
+          "kind": "journal_article",
+          "citation": "LaLonde, R. J. (1986). Evaluating the Econometric Evaluations of Training Programs with Experimental Data. American Economic Review 76(4), 604-620.",
+          "url": "https://gwern.net/doc/economics/1986-lalonde.pdf",
+          "canonicalRecord": "https://ideas.repec.org/a/aea/aecrev/v76y1986i4p604-20.html"
+        }
+      ],
+      "datasets": [
+        {
+          "assetId": "external:lalonde-1986-nsw-male",
+          "name": "Original NSW male experimental sample",
+          "availability": "builtin:lalonde-original",
+          "identityRequirements": {
+            "treatedRows": 297,
+            "controlRows": 425,
+            "outcome": "1978 earnings in 1982 dollars"
+          }
+        },
+        {
+          "assetId": "external:lalonde-1986-psid1-male",
+          "name": "LaLonde PSID-1 male comparison group",
+          "availability": "builtin:lalonde-psid1",
+          "identityRequirements": {
+            "rows": 2490,
+            "definition": "Male household heads continuously observed from 1975 through 1978, under age 55, and not self-classified as retired in 1975."
+          }
+        }
+      ],
+      "designs": {
+        "nsw-randomized-benchmark": {
+          "kind": "randomized",
+          "experimentalUnit": "person",
+          "assignmentMechanism": {
+            "kind": "field_experiment_random_assignment",
+            "assignmentVariable": "NSW treatment assignment"
+          }
+        },
+        "nsw-versus-psid1": {
+          "kind": "observational_point_treatment",
+          "analysisUnit": "person",
+          "treatedSource": "external:lalonde-1986-nsw-male",
+          "comparisonSource": "external:lalonde-1986-psid1-male",
+          "timeZero": "NSW program assignment/participation period",
+          "followUpOutcomeTime": 1978
+        }
+      },
+      "cohorts": {
+        "nsw-male-experiment": {
+          "design": "nsw-randomized-benchmark",
+          "treatedRows": 297,
+          "controlRows": 425,
+          "exclusions": "Treatments still participating in Supported Work as of January 1978 are excluded."
+        },
+        "nsw-male-plus-psid1": {
+          "design": "nsw-versus-psid1",
+          "treatedRows": 297,
+          "comparisonRows": 2490,
+          "comparisonRule": "PSID-1 definition from Table 3 note a."
+        }
+      },
+      "questions": {
+        "nsw-effect-on-1978-earnings": {
+          "kind": "causal_contrast",
+          "claim": "causal",
+          "population": "NSW male analysis population",
+          "strategies": [
+            "assigned/offered NSW training",
+            "assigned to NSW control"
+          ],
+          "outcome": {
+            "variable": "earnings_1978",
+            "unit": "1982 USD",
+            "horizon": "calendar year 1978"
+          },
+          "effectMeasure": "difference_in_means"
+        }
+      },
+      "models": {
+        "table5-column9-regression": {
+          "kind": "linear_regression",
+          "link": "identity",
+          "outcome": "earnings_1978",
+          "terms": [
+            "intercept",
+            "nsw_treatment",
+            "earnings_1975",
+            "age",
+            "age_squared",
+            "years_of_schooling",
+            "high_school_dropout",
+            "race_indicators"
+          ],
+          "targetCoefficient": "nsw_treatment",
+          "specificationSource": "Table 5 note c plus the column 9 description in the text"
+        }
+      },
+      "analyses": [
+        {
+          "id": "lalonde-table5-experimental-benchmark",
+          "cohort": "nsw-male-experiment",
+          "question": "nsw-effect-on-1978-earnings",
+          "pipeline": [
+            {
+              "kind": "compute_group_mean_contrast",
+              "outcome": "earnings_1978",
+              "group": "nsw_treatment",
+              "contrast": "treated_minus_control"
+            }
+          ],
+          "missingData": {
+            "kind": "paper_analysis_sample"
+          },
+          "uncertainty": {
+            "kind": "paper_reported_standard_error"
+          },
+          "reproducibility": {
+            "kind": "deterministic_given_exact_rows",
+            "seedRequired": false
+          },
+          "referenceResults": [
+            "lalonde-table5-controls-column4"
+          ],
+          "fidelity": {
+            "data": "exact_public_asset_embedded",
+            "cohort": "exact_on_paper",
+            "design": "exact_on_paper",
+            "model": "not_applicable",
+            "estimator": "exact",
+            "inference": "exact_if_rows_recovered"
+          },
+          "knownDeviations": [
+            "The repository's embedded lalonde RCT is the later 185-treated/260-control Dehejia-Wahba subset, not this original 297-treated/425-control male sample."
+          ]
+        },
+        {
+          "id": "lalonde-table5-psid1-column9",
+          "cohort": "nsw-male-plus-psid1",
+          "question": "nsw-effect-on-1978-earnings",
+          "pipeline": [
+            {
+              "kind": "fit_outcome_model",
+              "model": "table5-column9-regression"
+            },
+            {
+              "kind": "extract_coefficient",
+              "term": "nsw_treatment"
+            }
+          ],
+          "missingData": {
+            "kind": "paper_analysis_sample"
+          },
+          "uncertainty": {
+            "kind": "ols_coefficient_standard_error_as_reported"
+          },
+          "reproducibility": {
+            "kind": "deterministic_given_exact_rows",
+            "seedRequired": false
+          },
+          "referenceResults": [
+            "lalonde-table5-psid1-column9-result"
+          ],
+          "fidelity": {
+            "data": "exact_public_asset_embedded",
+            "cohort": "exact_on_paper",
+            "design": "exact_on_paper",
+            "model": "exact_from_table_notes",
+            "estimator": "exact",
+            "inference": "exact_if_rows_and_original_rounding_recovered"
+          },
+          "knownDeviations": [
+            "This observational coefficient is being compared with the randomized benchmark; it is not itself experimental truth."
+          ]
+        }
+      ],
+      "referenceResults": [
+        {
+          "id": "lalonde-table5-controls-column4",
+          "kind": "estimate_with_standard_error",
+          "value": {
+            "estimate": 886,
+            "standardError": 476
+          },
+          "unit": "1982 USD",
+          "source": {
+            "sourceId": "lalonde-1986-aer",
+            "locator": "Table 5, Controls row, column 4, printed page 610"
+          },
+          "truthStatus": "randomized_experimental_benchmark"
+        },
+        {
+          "id": "lalonde-table5-psid1-column9-result",
+          "kind": "estimate_with_standard_error",
+          "value": {
+            "estimate": -2119,
+            "standardError": 746
+          },
+          "unit": "1982 USD",
+          "source": {
+            "sourceId": "lalonde-1986-aer",
+            "locator": "Table 5, PSID-1 row, column 9, printed page 610"
+          },
+          "truthStatus": "not_truth"
+        }
+      ]
+    },
+    {
+      "id": "card-krueger-1994-fast-food",
+      "title": "Minimum wages and employment in New Jersey and Pennsylvania fast-food restaurants",
+      "sources": [
+        {
+          "id": "card-krueger-1994-aer",
+          "kind": "journal_article",
+          "citation": "Card, D. and Krueger, A. B. (1994). Minimum Wages and Employment: A Case Study of the Fast-Food Industry in New Jersey and Pennsylvania. American Economic Review 84(4), 772-793.",
+          "url": "https://eml.berkeley.edu/~card/papers/njmin-aer.pdf"
+        }
+      ],
+      "datasets": [
+        {
+          "assetId": "external:card-krueger-1994-store-panel",
+          "name": "New Jersey and Pennsylvania fast-food store survey",
+          "availability": "builtin:card-krueger",
+          "identityRequirements": {
+            "wave1RespondingStores": 410,
+            "wave2ReinterviewedStores": 371,
+            "waves": [
+              "February-March 1992",
+              "November-December 1992"
+            ]
+          }
+        }
+      ],
+      "designs": {
+        "nj-pa-two-wave-policy": {
+          "kind": "panel_policy",
+          "analysisUnit": "store",
+          "unitId": "store_id",
+          "timeVariable": "survey_wave",
+          "waves": 2,
+          "treatedJurisdiction": "New Jersey",
+          "comparisonJurisdiction": "eastern Pennsylvania",
+          "policy": "New Jersey minimum wage rose from $4.25 to $5.05 on April 1, 1992; Pennsylvania remained at $4.25."
+        }
+      },
+      "cohorts": {
+        "table3-balanced-employment": {
+          "design": "nj-pa-two-wave-policy",
+          "selection": "Stores with available employment data in both waves.",
+          "closurePolicy": {
+            "permanentlyClosed": "wave-2 FTE set to 0",
+            "temporarilyClosed": "wave-2 FTE treated as missing"
+          }
+        },
+        "table4-complete-employment-and-wage": {
+          "design": "nj-pa-two-wave-policy",
+          "selection": "Stores with employment and starting-wage data in both waves.",
+          "rows": 357
+        }
+      },
+      "questions": {
+        "policy-effect-on-fte-change": {
+          "kind": "causal_contrast",
+          "claim": "causal_under_difference_in_differences_design",
+          "population": "Surveyed fast-food stores represented by the selected analysis cohort",
+          "strategies": [
+            "New Jersey minimum-wage increase",
+            "Pennsylvania minimum wage unchanged"
+          ],
+          "outcome": {
+            "variable": "change_in_fte_employment",
+            "unit": "FTE workers per store",
+            "horizon": "wave 1 to wave 2"
+          },
+          "effectMeasure": "difference_in_changes"
+        }
+      },
+      "models": {
+        "table4-column1-ols": {
+          "kind": "linear_regression",
+          "link": "identity",
+          "outcome": "change_in_fte_employment",
+          "terms": [
+            "intercept",
+            "new_jersey_indicator"
+          ],
+          "targetCoefficient": "new_jersey_indicator"
+        }
+      },
+      "derivations": {
+        "fte-employment": {
+          "kind": "formula",
+          "expression": "full_time_workers_including_managers + 0.5 * part_time_workers",
+          "unit": "FTE workers"
+        },
+        "change-in-fte": {
+          "kind": "within_unit_difference",
+          "expression": "fte_wave2 - fte_wave1"
+        }
+      },
+      "analyses": [
+        {
+          "id": "card-krueger-table3-balanced-did",
+          "cohort": "table3-balanced-employment",
+          "question": "policy-effect-on-fte-change",
+          "pipeline": [
+            {
+              "kind": "derive_variable",
+              "derivation": "fte-employment",
+              "forEachWave": true
+            },
+            {
+              "kind": "derive_variable",
+              "derivation": "change-in-fte"
+            },
+            {
+              "kind": "compute_group_mean_contrast",
+              "outcome": "change_in_fte_employment",
+              "group": "state",
+              "contrast": "New Jersey minus Pennsylvania"
+            }
+          ],
+          "missingData": {
+            "kind": "cohort_specific_closure_policy",
+            "cohort": "table3-balanced-employment"
+          },
+          "uncertainty": {
+            "kind": "difference_in_independent_mean_changes_standard_error"
+          },
+          "reproducibility": {
+            "kind": "deterministic_given_exact_rows",
+            "seedRequired": false
+          },
+          "referenceResults": [
+            "card-krueger-table3-row4-column3"
+          ],
+          "fidelity": {
+            "data": "exact_author_hosted_asset_embedded",
+            "cohort": "exact_from_table_note",
+            "design": "exact",
+            "model": "not_applicable",
+            "estimator": "exact",
+            "inference": "exact_from_reported_standard_error"
+          },
+          "knownDeviations": []
+        },
+        {
+          "id": "card-krueger-table4-column1",
+          "cohort": "table4-complete-employment-and-wage",
+          "question": "policy-effect-on-fte-change",
+          "pipeline": [
+            {
+              "kind": "derive_variable",
+              "derivation": "fte-employment",
+              "forEachWave": true
+            },
+            {
+              "kind": "derive_variable",
+              "derivation": "change-in-fte"
+            },
+            {
+              "kind": "fit_outcome_model",
+              "model": "table4-column1-ols"
+            },
+            {
+              "kind": "extract_coefficient",
+              "term": "new_jersey_indicator"
+            }
+          ],
+          "missingData": {
+            "kind": "complete_case_for_named_variables",
+            "variables": [
+              "employment_wave1",
+              "employment_wave2",
+              "starting_wage_wave1",
+              "starting_wage_wave2"
+            ]
+          },
+          "uncertainty": {
+            "kind": "ols_coefficient_standard_error_as_reported"
+          },
+          "reproducibility": {
+            "kind": "deterministic_given_exact_rows",
+            "seedRequired": false
+          },
+          "referenceResults": [
+            "card-krueger-table4-column1-result"
+          ],
+          "fidelity": {
+            "data": "exact_author_hosted_asset_embedded",
+            "cohort": "exact",
+            "design": "exact",
+            "model": "exact",
+            "estimator": "exact",
+            "inference": "reconstructed_from_reported_ols_standard_error"
+          },
+          "knownDeviations": [
+            "The paper reports the coefficient standard error but does not spell out every finite-sample software convention needed for byte-identical reproduction."
+          ]
+        }
+      ],
+      "referenceResults": [
+        {
+          "id": "card-krueger-table3-row4-column3",
+          "kind": "estimate_with_standard_error",
+          "value": {
+            "estimate": 2.75,
+            "standardError": 1.34
+          },
+          "unit": "FTE workers per store",
+          "source": {
+            "sourceId": "card-krueger-1994-aer",
+            "locator": "Table 3, row 4, column iii, printed page 780"
+          },
+          "truthStatus": "not_truth"
+        },
+        {
+          "id": "card-krueger-table4-column1-result",
+          "kind": "estimate_with_standard_error",
+          "value": {
+            "estimate": 2.33,
+            "standardError": 1.19
+          },
+          "unit": "FTE workers per store",
+          "source": {
+            "sourceId": "card-krueger-1994-aer",
+            "locator": "Table 4, model i, printed page 780"
+          },
+          "truthStatus": "not_truth"
+        }
+      ]
+    },
+    {
+      "id": "connors-1996-support-rhc",
+      "title": "Right heart catheterization in the initial care of critically ill patients",
+      "sources": [
+        {
+          "id": "connors-1996-jama",
+          "kind": "journal_article",
+          "citation": "Connors, A. F. Jr. et al. (1996). The Effectiveness of Right Heart Catheterization in the Initial Care of Critically Ill Patients. JAMA 276(11), 889-897.",
+          "url": "https://ekroc.weebly.com/uploads/2/1/6/3/21633182/connorsetal1996.pdf",
+          "canonicalRecord": "https://pubmed.ncbi.nlm.nih.gov/8782638/"
+        }
+      ],
+      "datasets": [
+        {
+          "assetId": "builtin:support-rhc",
+          "name": "SUPPORT right-heart-catheterization cohort",
+          "availability": "embedded_from_mit_licensed_rbestmatch_0.1.1_archive",
+          "sourceArchive": "https://cran.r-project.org/src/contrib/Archive/RBestMatch/RBestMatch_0.1.1.tar.gz",
+          "sourceArchiveSha256": "b1155d6e9fa497079d82b20e91f752b30ad6fd1ace5f80852f126ce40cd28304",
+          "identityRequirements": {
+            "rows": 5735,
+            "rhcWithin24Hours": 2184,
+            "noRhcWithin24Hours": 3551,
+            "sites": 5,
+            "diseaseCategories": 9
+          }
+        }
+      ],
+      "designs": {
+        "support-observational-rhc": {
+          "kind": "observational_point_treatment",
+          "analysisUnit": "patient",
+          "timeZero": "SUPPORT study entry with ICU admission or transfer within the first 24 hours",
+          "treatment": "right-heart catheterization performed within 24 hours after study entry",
+          "followUp": "death or survival status confirmed through 180 days"
+        }
+      },
+      "cohorts": {
+        "support-all-eligible": {
+          "design": "support-observational-rhc",
+          "rows": 5735,
+          "treatedRows": 2184,
+          "untreatedRows": 3551,
+          "eligibility": "Seriously ill adults meeting SUPPORT severity and disease entry criteria and admitted or transferred to an ICU within 24 hours of study entry."
+        },
+        "support-1008-matched-pairs": {
+          "design": "support-observational-rhc",
+          "constructedByAnalysis": "support-propensity-pair-match",
+          "pairs": 1008,
+          "rows": 2016
+        }
+      },
+      "questions": {
+        "rhc-association-with-30-day-death": {
+          "kind": "associational_contrast",
+          "claim": "associational",
+          "population": "Patients retained in the matched-pair construction",
+          "exposureLevels": [
+            "RHC within 24 hours",
+            "no RHC within 24 hours"
+          ],
+          "outcome": {
+            "variable": "death_by_day_30",
+            "type": "binary_time_horizon",
+            "horizonDays": 30
+          },
+          "effectMeasure": "matched_pair_odds_ratio"
+        }
+      },
+      "models": {
+        "support-rhc-propensity-logit": {
+          "kind": "logistic_regression",
+          "outcome": "rhc_within_24_hours",
+          "terms": [
+            "age",
+            "sex",
+            "race_category",
+            "years_of_education",
+            "income",
+            "medical_insurance_category",
+            "primary_disease_category",
+            "secondary_disease_category",
+            "admission_diagnosis_category_12_levels",
+            "adl_two_weeks_before_admission",
+            "dasi_two_weeks_before_admission",
+            "dnr_status_day1",
+            "cancer_category",
+            "support_predicted_two_month_survival",
+            "apache_iii_acute_physiology_score",
+            "glasgow_coma_score",
+            "weight",
+            "temperature",
+            "mean_blood_pressure",
+            "respiratory_rate",
+            "heart_rate",
+            "pao2_fio2_ratio",
+            "paco2",
+            "ph",
+            "wbc_count",
+            "hematocrit",
+            "sodium",
+            "potassium",
+            "creatinine",
+            "bilirubin",
+            "albumin",
+            "urine_output",
+            "comorbid_illness_category_13_levels"
+          ]
+        }
+      },
+      "analyses": [
+        {
+          "id": "support-propensity-pair-match",
+          "cohort": "support-all-eligible",
+          "question": "rhc-association-with-30-day-death",
+          "pipeline": [
+            {
+              "kind": "apply_paper_data_completion",
+              "rules": [
+                "Calibrate and substitute surrogate ADL/DASI reports when patient reports are unavailable.",
+                "For patients lacking patient and surrogate ADL/DASI, use the paper's multivariable regression imputations."
+              ]
+            },
+            {
+              "kind": "fit_nuisance_model",
+              "model": "support-rhc-propensity-logit",
+              "output": "rhc_propensity"
+            },
+            {
+              "kind": "match_units",
+              "algorithm": {
+                "treatedOrder": "random_without_replacement",
+                "exactMatch": [
+                  "disease_category"
+                ],
+                "distance": "absolute propensity-score difference",
+                "caliper": 0.03,
+                "controlReuse": "not_explicitly_stated",
+                "firstPass": "For each randomly selected RHC patient, choose the closest eligible no-RHC patient.",
+                "secondPass": "Pair positive within-pair propensity differences with negative differences closest in magnitude, assuring equal numbers of positive and negative differences."
+              },
+              "expectedPairs": 1008
+            },
+            {
+              "kind": "compute_matched_binary_effect",
+              "outcome": "death_by_day_30",
+              "effectMeasure": "odds_ratio"
+            },
+            {
+              "kind": "hypothesis_test",
+              "test": "McNemar matched-pair test"
+            }
+          ],
+          "missingData": {
+            "kind": "paper_specific_imputation_and_source_substitution",
+            "details": "ADL/DASI use patient report, calibrated surrogate substitution, then regression imputation as described in Methods."
+          },
+          "uncertainty": {
+            "kind": "matched_pair_confidence_interval_and_mcnemar_test_as_reported",
+            "confidenceLevel": 0.95
+          },
+          "reproducibility": {
+            "kind": "stochastic_algorithm_original_seed_unreported",
+            "seedRequired": true,
+            "originalSeedAvailable": false
+          },
+          "referenceResults": [
+            "support-matched-pair-count",
+            "support-30-day-matched-odds-ratio"
+          ],
+          "fidelity": {
+            "data": "exact_public_5735_by_62_analysis_table_embedded",
+            "cohort": "exact_algorithmic_target",
+            "design": "exact_from_methods",
+            "model": "exact_terms_from_methods",
+            "estimator": "exact_algorithm_description",
+            "inference": "exact_from_methods",
+            "reproducibility": "cannot_guarantee_identical_pairs_without_original_rng_state"
+          },
+          "knownDeviations": [
+            "The treated-patient matching order is randomized, but the paper does not report its seed or RNG implementation.",
+            "The methods passage does not explicitly state whether controls may be reused; exact pair reconstruction must resolve this from original code or supplementary material rather than assume it.",
+            "The WIP assumptions map displays eight complete baseline columns for legibility; the built-in dataset retains all 53 baseline covariates and all 62 released columns.",
+            "The paper describes associations and calls for randomized confirmation; the manifest therefore does not relabel this result as causal truth."
+          ]
+        }
+      ],
+      "referenceResults": [
+        {
+          "id": "support-matched-pair-count",
+          "kind": "constructed_cohort_size",
+          "value": {
+            "pairs": 1008,
+            "rows": 2016
+          },
+          "source": {
+            "sourceId": "connors-1996-jama",
+            "locator": "Results, case matching; Table 3"
+          },
+          "truthStatus": "not_truth"
+        },
+        {
+          "id": "support-30-day-matched-odds-ratio",
+          "kind": "estimate_with_confidence_interval",
+          "value": {
+            "estimate": 1.24,
+            "confidenceInterval": [
+              1.03,
+              1.49
+            ],
+            "confidenceLevel": 0.95,
+            "pValue": 0.03
+          },
+          "unit": "odds ratio for death, RHC versus no RHC",
+          "source": {
+            "sourceId": "connors-1996-jama",
+            "locator": "Table 4, 30-day survival row"
+          },
+          "truthStatus": "not_truth"
+        }
+      ]
+    },
+    {
+      "id": "hernan-robins-nhefs-ch12",
+      "title": "NHEFS smoking cessation and weight gain via stabilized IP weighting",
+      "sources": [
+        {
+          "id": "hernan-robins-whatif-2024",
+          "kind": "book",
+          "citation": "Hernán, M. A. and Robins, J. M. Causal Inference: What If. 2024 online edition.",
+          "url": "https://miguelhernan.org/s/hernanrobins_WhatIf_26apr24.pdf",
+          "locator": "Chapter 12, especially sections 12.1-12.3, printed pages 157-164"
+        }
+      ],
+      "datasets": [
+        {
+          "assetId": "external:nhefs-whatif-analysis",
+          "name": "What If NHEFS analytical dataset",
+          "availability": "repository_contains_covariate_subset_not_full_analysis_asset",
+          "identityRequirements": {
+            "analysisRows": 1566,
+            "treatedRows": 403,
+            "treatment": "qsmk / reported smoking cessation by the follow-up visit",
+            "outcome": "wt82_71 / follow-up weight minus baseline weight in kg"
+          }
+        }
+      ],
+      "designs": {
+        "nhefs-point-treatment-teaching-analysis": {
+          "kind": "observational_point_treatment",
+          "analysisUnit": "person",
+          "baseline": "NHANES I visit, 1971-1975",
+          "timeZero": "Conceptual baseline treatment assignment, with acknowledged misalignment because cessation is learned at follow-up",
+          "treatment": "reported smoking cessation before the 1982 follow-up visit",
+          "followUp": "approximately 10 years, at the 1982 NHEFS visit"
+        }
+      },
+      "cohorts": {
+        "nhefs-1566-complete-analysis": {
+          "design": "nhefs-point-treatment-teaching-analysis",
+          "rows": 1566,
+          "treatedRows": 403,
+          "eligibility": [
+            "Cigarette smoker at baseline",
+            "Age 25-74 years",
+            "Baseline and follow-up visit available",
+            "Known baseline sex, age, race, weight, height, education, alcohol use, smoking intensity, and medical-history response"
+          ]
+        }
+      },
+      "questions": {
+        "cessation-ate-on-weight-gain": {
+          "kind": "causal_contrast",
+          "claim": "causal_under_exchangeability_positivity_consistency_and_model_specification",
+          "population": "The 1,566-person NHEFS analysis population",
+          "strategies": [
+            "everyone quits smoking before follow-up",
+            "nobody quits smoking before follow-up"
+          ],
+          "outcome": {
+            "variable": "weight_gain",
+            "type": "continuous",
+            "unit": "kg",
+            "horizon": "1982 follow-up minus 1971-1975 baseline"
+          },
+          "effectMeasure": "average_causal_difference"
+        }
+      },
+      "models": {
+        "nhefs-treatment-denominator-logit": {
+          "kind": "logistic_regression",
+          "outcome": "smoking_cessation",
+          "terms": [
+            "intercept",
+            "sex",
+            "age",
+            "age_squared",
+            "race",
+            "education_category",
+            "smoking_intensity",
+            "smoking_intensity_squared",
+            "smoking_duration",
+            "smoking_duration_squared",
+            "physical_activity_category",
+            "recreational_exercise_category",
+            "baseline_weight",
+            "baseline_weight_squared"
+          ],
+          "interactions": []
+        },
+        "nhefs-treatment-numerator-logit": {
+          "kind": "intercept_only_logistic_regression",
+          "outcome": "smoking_cessation"
+        },
+        "nhefs-marginal-outcome-model": {
+          "kind": "weighted_linear_regression",
+          "link": "identity",
+          "outcome": "weight_gain",
+          "terms": [
+            "intercept",
+            "smoking_cessation"
+          ],
+          "targetCoefficient": "smoking_cessation"
+        }
+      },
+      "analyses": [
+        {
+          "id": "nhefs-ch12-stabilized-ipw",
+          "cohort": "nhefs-1566-complete-analysis",
+          "question": "cessation-ate-on-weight-gain",
+          "pipeline": [
+            {
+              "kind": "fit_nuisance_model",
+              "model": "nhefs-treatment-denominator-logit",
+              "output": "denominator_probability"
+            },
+            {
+              "kind": "fit_nuisance_model",
+              "model": "nhefs-treatment-numerator-logit",
+              "output": "numerator_probability"
+            },
+            {
+              "kind": "construct_weights",
+              "formula": "f(A) / f(A | L)",
+              "weightType": "stabilized_inverse_probability_of_treatment"
+            },
+            {
+              "kind": "fit_outcome_model",
+              "model": "nhefs-marginal-outcome-model",
+              "weights": "stabilized_inverse_probability_of_treatment"
+            },
+            {
+              "kind": "extract_coefficient",
+              "term": "smoking_cessation"
+            }
+          ],
+          "missingData": {
+            "kind": "complete_analysis_cohort",
+            "warning": "Treatment classification itself requires survival and response at follow-up; this is not ordinary missing-outcome censoring."
+          },
+          "uncertainty": {
+            "kind": "robust_sandwich_wald_interval",
+            "confidenceLevel": 0.95,
+            "paperCharacterization": "valid but conservative for the super-population parameter"
+          },
+          "reproducibility": {
+            "kind": "deterministic_given_exact_rows_and_optimizer",
+            "seedRequired": false
+          },
+          "diagnostics": [
+            {
+              "kind": "weight_summary",
+              "expected": {
+                "minimum": 0.33,
+                "maximum": 4.3,
+                "mean": 1
+              }
+            }
+          ],
+          "referenceResults": [
+            "nhefs-analysis-counts",
+            "nhefs-crude-difference",
+            "nhefs-stabilized-ipw-effect",
+            "nhefs-stabilized-weight-range"
+          ],
+          "fidelity": {
+            "data": "exact_public_analysis_subset_embedded",
+            "cohort": "exact_from_book",
+            "design": "exact_including_acknowledged_misalignment",
+            "model": "exact_from_book",
+            "estimator": "exact",
+            "inference": "exact_method_with_possible_software_rounding_difference"
+          },
+          "knownDeviations": [
+            "The authors explicitly call this a bad target-trial example: smoking cessation is determined using the follow-up survey, so eligibility, treatment assignment, survival, and response are temporally misaligned.",
+        "The full treatment and outcome columns now ship with the formerly covariates-only NHEFS asset."
+          ]
+        }
+      ],
+      "referenceResults": [
+        {
+          "id": "nhefs-analysis-counts",
+          "kind": "analysis_sample_counts",
+          "value": {
+            "rows": 1566,
+            "treated": 403
+          },
+          "source": {
+            "sourceId": "hernan-robins-whatif-2024",
+            "locator": "Sections 12.1 and 12.3"
+          },
+          "truthStatus": "not_truth"
+        },
+        {
+          "id": "nhefs-crude-difference",
+          "kind": "estimate_with_confidence_interval",
+          "value": {
+            "estimate": 2.5,
+            "confidenceInterval": [
+              1.7,
+              3.4
+            ],
+            "confidenceLevel": 0.95
+          },
+          "unit": "kg",
+          "source": {
+            "sourceId": "hernan-robins-whatif-2024",
+            "locator": "Section 12.1, printed page 157"
+          },
+          "truthStatus": "not_truth"
+        },
+        {
+          "id": "nhefs-stabilized-ipw-effect",
+          "kind": "estimate_with_confidence_interval",
+          "value": {
+            "estimate": 3.4,
+            "confidenceInterval": [
+              2.4,
+              4.5
+            ],
+            "confidenceLevel": 0.95
+          },
+          "unit": "kg",
+          "source": {
+            "sourceId": "hernan-robins-whatif-2024",
+            "locator": "Sections 12.2-12.3, printed pages 160-162"
+          },
+          "truthStatus": "not_truth"
+        },
+        {
+          "id": "nhefs-stabilized-weight-range",
+          "kind": "diagnostic_summary",
+          "value": {
+            "minimum": 0.33,
+            "maximum": 4.3,
+            "mean": 1
+          },
+          "unit": "stabilized weight",
+          "source": {
+            "sourceId": "hernan-robins-whatif-2024",
+            "locator": "Section 12.3, printed pages 161-162"
+          },
+          "truthStatus": "not_truth"
+        }
+      ]
+    }
+  ]
+}

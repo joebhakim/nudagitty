@@ -18,7 +18,12 @@ const MINIMAL_SCREENSHOT_EXAMPLE_IDS = [
   "birthweight-paradox",
   "m-bias-adjustment",
   "lords-paradox",
-  "chess-intelligence-practice-simple-flip"
+  "chess-intelligence-practice-simple-flip",
+  "wip-literature-fisher-tea",
+  "wip-literature-lalonde-1986",
+  "wip-literature-card-krueger",
+  "wip-support-rhc",
+  "wip-literature-nhefs-ch12"
 ];
 const MINIMAL_SCREENSHOT_EXAMPLES = MINIMAL_SCREENSHOT_EXAMPLE_IDS
   .map((id) => EXAMPLES.find((example) => example.id === id))
@@ -58,12 +63,15 @@ async function loadExample(page: Page, example: ExampleModel) {
   await page.goto("/");
   await expect(page.getByText("Nudagitty")).toBeVisible();
   await page.getByLabel("Examples").click();
+  await page.getByPlaceholder("Search examples — dose, longitudinal, outcomes…").fill(example.title);
   await page.getByRole("menuitem").filter({ has: page.getByText(example.title, { exact: true }) }).click();
   await expect(page.getByLabel("Examples")).toContainText(example.title);
   await expect(page.getByLabel("Editable causal graph")).toBeVisible();
 }
 
 async function settleLayout(page: Page) {
+  const literatureFigure = page.locator(".literature-figure").first();
+  if (await literatureFigure.count()) await literatureFigure.waitFor({ state: "visible", timeout: 20_000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
     window.scrollTo(0, 0);

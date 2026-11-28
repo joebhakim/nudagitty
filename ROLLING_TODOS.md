@@ -1,503 +1,661 @@
-# Rolling TODOs
-
-Keep lightweight follow-ups here when a branch is reviewable but still needs product polish.
-
-> Consolidated 2026-07-10: the old lowercase `ROLLING_TODOs.md` (a case-collision hazard on
-> case-insensitive checkouts) was merged into this file as the "Active thread" section below.
-
-## Active thread: family-aware fit + provenance — branch `refactor/decompose` (2026-07-10)
-
-Working backlog for the canary branch. Grouped by theme, most-active first. Deeper context lives in
-the auto-memory: `provenance-pins`, `data-table-rework`, `joint-source-cloud`, `tutorial-scaffold`,
-`canvas-selection`, `copula-vine-toolbox`.
-
-The core mental model for the current thread: **a data variable's *marginal* is always from data; its
-*edges* (dependence on parents) are learned or authored, per-edge.** Marginal and dependence are separate
-axes — the old whole-node "From data / Fit / Author" toggle conflated them.
-
-### 0. Family-aware fit + stronger target (active — tasks #93/#94/#95)
-
-The honest replacement for NORTA: fix a fitted marginal by **improving the model** (link + noise
-family), not by forcing it through a copula (which buries the residual/endogeneity warnings). Generation
-already does `Y = g⁻¹(η+ε)`, so the fitter just learns the link the node's family implies.
-**Full design + econ literature + roadmap: `docs/fitting-outcome-marginals.md`** (references in
-`docs/references/outcome-marginals-earnings.bib`).
-
-> ⚠️ **`docs/lalonde-specification.md` (2026-07) supersedes several choices made under this heading.** A
-> literature search (LaLonde 1986; Dehejia–Wahba 1999/2002; Smith–Todd 2005; Dehejia 2005; Diamond–Sekhon
-> 2013; Imbens 2015; Imbens–Xu 2024; Wooldridge; Manning–Mullahy 2001; Santos Silva–Tenreyro 2006;
-> Chen–Roth 2024) plus fresh measurement shows our earnings DGP is wrong at the FOUNDATION, not in its
-> predictor transforms:
->
-> - **`log(re78) | re78>0` is LEFT-skewed (−1.79) with excess kurtosis 5.34 — it is not lognormal.** Our
->   `exp(η + ε), ε~N` intensive margin is wrong in shape AND manufactures a $2.4M tail (real max: $121k).
-> - **Nobody in this literature logs the earnings regressor. Zero papers.** The canonical vector is
->   `age, educ, black, hisp, married, nodegree, re74, re75, u74, u75` — **levels + ZERO-INDICATORS**
->   (`u74 = 1(re74==0)`), which we do not have. Its logit coefficient is **1.94–3.26**; the dollar slope is
->   **−0.00007**. No smooth transform can represent a discontinuity at a point mass.
-> - **Imbens (2015 §3.2) uses our exact mistake (`ln(1+earn75)` as a regressor) as his cautionary example
->   on this exact dataset**: a $4,070 swing in the imputed counterfactual against a ~$2,000 ATT.
-> - Our shipped `log(1+x)` and then `sqrt(x)` were a **post-hoc specification search on a fit statistic** —
->   the precise practice Smith–Todd spent twenty years teaching the field to distrust.
->
-> Proposed principled DGP: two-part gate on the canonical vector **with u74/u75**; intensive margin
-> **linear in levels** (softplus for positivity, no log link); **gamma** noise (shape ≈ 2.6, matching the
-> real conditional CV of 0.621). Measured: mean 20,488 / max $237k / skew 2.5 vs a real
-> 20,502 / $121k / 1.3. Costs a third re-baseline. **Not built yet.**
-
-- [x] **#93 Family-aware fit v1 DONE** (commits e41adb4, ae031ae) — reconcilePins fits OLS on the LINK
-      scale from the node's valueType (identity / log=`positive`/gamma_log / logit=`proportion`), normal
-      noise on that scale, + a retransformation-bias correction so the log-link generated MEAN still matches
-      the data. residualDiagnostics computes ε on the link scale (`scale` field + UI footer). Family select
-      exposed for data nodes ("fit family (link)"); `positive`/`proportion` un-gated. Golden byte-identical.
-      Verified on lalonde re78: identity→8.4% negatives; log→positive (min $840), mean matched — and the
-      diagnostic HONESTLY still fails on the log scale (earnings aren't lognormal → two-part = #94).
-- [x] **#94 P4 two-part/hurdle (Cragg) SHIPPED** (commits f3c054c…8a8151f) — new `semicontinuous` family:
-      logistic gate × log-link intensive → real earnings zero spike; `lalonde-fit-recover-2part` recovers the
-      imposed +$1,794 (extensive-led: γ solved ~62% via gate, δ solved so the analytic two-part do() = 1794
-      exactly); scale-aware diagnostic checks both margins; editor exposes the family + gate row. Two honest
-      limitations FLAGGED not hidden: log-link amplifies dollar earnings-history predictors → heavy intensive
-      tail (Mincer "log your regressors" fix deferred); the nonlinear do()-oracle is MC-noisy (imposed truth
-      is analytic 1794 — surfacing it in the output card is polish). **CANARY-CONFIRMED WORKING:** oracle
-      +$1,785 ≈ imposed +$1,794, crude −$14,842, gate row renders (87%/89%), $0 spike visible, ~$2M outliers.
-- [x] **Two-part UI follow-ups DONE** (canary review, 2026-07-10; commits 8b0ed15, 44292c1) — (i) InfoDots on
-      the fit-family select + residual panel (gate=extensive / scatter=intensive log scale / +0.03 is log not $ /
-      retransformation); endogeneity scatter axis labels + dollar min/max ticks (~$2M tail legible); **collapsible
-      marginal-distribution panel** in the editor (MarginalPlot: labelled histogram, distinct $0-spike bar, tail
-      clipped at p98 with max noted); **oracle explanation generalized** (was "outcome ~ treatment + confounder +
-      noise", wrong for gate×amount — now names two-part/survival + the MC-noise caveat); **analytic imposed truth
-      surfaced** (GraphDocumentMetadata.imposedEffect + GMethodsComparison.imposedEffect → "DGP imposes +$1,794
-      exactly · this row is a Monte-Carlo estimate" under the g-formula oracle). **REMAINING (minor):** optional (i)
-      on the canvas/edge editor for the log-scale coefficient; the imposed-truth line is example-specific (a general
-      truth-provider/benchmark panel is the larger deferred item). **All UI still wants a canary visual pass.**
-- [ ] **REPRODUCIBILITY GAP (found 2026-07-11, from a real user replication attempt)** — `lalonde-fit-recover-2part`
-      **cannot be rebuilt from the UI**, and nothing says so. The imposed effect needs (a) the **gate coefficient
-      γ=1.754**, for which there is **no UI at all** (you cannot author an extensive-margin effect), and (b) **δ
-      solved by a numeric root-find** so the analytic two-part do() = 1794 — configurator-only. Decide: expose
-      gate-coefficient authoring + a "solve δ for a target ATE" affordance, OR label the example curated-only and
-      point hand-replication at the additive #95 (`lalonde-fit-recover`, which IS reproducible — replicate.test.ts).
-      Related trap seen in the wild: user FIT treat→outcome (learning the confounded −0.413) instead of AUTHORING
-      it — the UI makes "fit everything" the easy path, so there's no imposed truth. Consider warning when the
-      exposure→outcome edge is fitted in a "recover the imposed effect" workflow.
-- [x] **Compact share links DONE** (2026-07-11; commits 43ff590, a0873b9, e306d48, 1d1acc6) — the 9.8KB link was
-      mostly a BUG: `lalonde-fit-recover-2part` was not a fixed point of reconcile (its configurator set δ without
-      re-fitting), so it drifted on load and fell off the `#example=` short-link path that 68/69 examples already
-      used. Fixed (iterate solve→reconcile), + an invariant test that all examples are fixed points. Then: pruned
-      all-default `{}` objects from the payload, 6-sig-fig numbers (integers guarded — the seed!), integer
-      positions, and native `CompressionStream` deflate with first-byte sniffing so old uncompressed links still
-      decode. Restored silently-dropped `copulaBlocks`; imported data now warns instead of arriving empty.
-      **9,828 → 1,846 chars as `#c=`, and 34 chars as `#example=`.** Fits got 2.5x faster on the way (nodeColumn
-      was being called per-row). E2E-verified in a browser: boot, short link, legacy link.
-- [ ] **Per-margin provenance for the GATE (deferred, deliberate)** — a two-part node's gate is a SECOND
-      coefficient vector (`mechanism.gate.{intercept,coefficients}`), not on the edges, so gate numbers have no
-      provenance key. Today a parent's edge provenance governs BOTH its margins, and `gateCoefficientState()`
-      just reports that honestly (fitted / authored / derived / not-learned). Two things stay impossible:
-      (a) "fit the gate but AUTHOR the intensive" for the same parent, and (b) authoring the gate INTERCEPT
-      (it is always fitted — flagged by the equation-block work). Both need real keys: `g:<node>:<parent>`
-      and `gi:<node>`, plus pinNodeEquation / reconcile / normalize / share round-trip. Only build it if
-      someone actually wants a split-provenance parent.
-- [ ] **core/empirical divergence** — empirical.ts had NO plasmode passthrough at all (it treated table_lookup as
-      a plain additive edge); now aligned, but the two loops duplicate node-evaluation logic and drifted once
-      already. Worth unifying into one evaluator.
-- [ ] **#94 Follow-ups (remaining)** — noise-family fit (skew/heavy-tail ε); **Tobit** single-index contrast;
-      **PPML / gamma-GLM** mean-scale fit (fixes #93's zero-dropping log-OLS); `log(Y+c)`/asinh refutation
-      widget (Chen–Roth); **Mincer predictor transforms** for the two-part intensive; **retire NORTA** (#92).
-      **Design write-up: `docs/fitting-outcome-marginals.md` — noise-family mechanics + log-link ∞ guardrail
-      (§6); econ literature + the "mechanically include for economists" menu (§7–8).**
-- [x] **#95 Stronger target DONE** (commits 5da08d7, 1a1ebf2) — `lalonde-fit-recover`: plasmode covariates +
-      FIT treat (logistic) + FIT re78 confounders holding treat→re78 AUTHORED at **+$1,794** (identity link /
-      additive — the honest "clean ATE, drifted marginal" choice; log fails for earnings anyway). do(treat)
-      = +1794 exactly; crude gap −$14,117 (biased); AIPW ~+$1,576 recovers within noise. The recovered-vs-
-      truth "card" = the existing observed-vs-oracle-vs-adjustment output (oracle lands exactly on +1794) +
-      the adjustment-methods ledger. Replication golden test locks the from-scratch build (fitted coefs +
-      do-oracle match). Residual check honestly flags the marginal drift.
-      - [ ] optional follow-up: a one-glance "imposed +1794 · recovered +X · naive −14117" summary chip.
-  - [ ] DEFERRED (not now): a **tutorial walkthrough** that builds the fitted DGP from scratch
-        (import → mark → wire → fit → author effect → recover), like the LaLonde tour ([[tutorial-scaffold]]).
-
-### 1. Provenance / fit-from-data (active thread)
-
-- [ ] **"Not learned" edge state.** A drawn edge with no fitted/authored value renders dimmed as
-      *"not learned"* (no number) and contributes nothing to generation — kills the phantom `coef 1.0`
-      that shows on inert edges today. *(task #91)*
-- [ ] **Editor: Marginal + Dependence split.** Generation block →
-      *Marginal:* "from data" for a data node (a stated fact + the observed shape, with an
-      "author a parametric marginal instead" escape); *Dependence:* the edge list, each
-      **Not-learned / Fitted 📌 / Authored ✎**, plus "fit all". Drop the whole-node mode toggle. *(task #91)*
-- [x] **Wire-time model-type prompt.** DONE — wiring an edge into a still-reading data variable pops a
-      non-blocking card: "<node> is a data variable — its new arrow is not learned yet. [Fit <node> from
-      data (logistic|linear) →] [Leave not learned]". Model type inferred from the target's family.
-      Verified: Hispanic→In_program shows "(logistic)". *(task #91)*
-      - [ ] follow-up: fire once for a bulk multi-wire (currently per completed edge); mobile placement.
-- [x] **Marginal-preserving fit — binary.** VERIFIED already preserved: the logistic MLE with a fitted
-      intercept makes the mean predicted probability equal the empirical rate, and Bernoulli(rate) IS the
-      whole marginal. (lalonde-recover-rct In_program: read 0.063 → fit 0.066 vs empirical 0.069.) No extra
-      calibration needed. The editor badge says "from data (rate preserved)" for a fitted binary node. *(#92)*
-- [~] **Marginal-preserving fit — continuous (NORTA). DECIDED: SKIP** (2026-07). It's un-falsifiable (you
-      can never catch it being wrong), the coefficient becomes an un-interpretable latent loading (bad for a
-      teaching tool), and it's heavy (new `empirical` dist kind → normalize/sample/inverseMarginalCdf/
-      analytic/**golden**/share-URL churn). The additive-noise fit + the residual test below is the honest,
-      *falsifiable* alternative and is already shipped; the "modeled" badge keeps the continuous case honest.
-      The one real downside (a fitted earnings marginal that can go negative) is better fixed cheaply with a
-      positive/skewed **family link** (`gamma_log` / `positive_softplus`, already exist) than with NORTA.
-      Revisit only if a user specifically needs exact continuous shapes. *(#92 — parked)*
-- [x] **Residual-independence / exogeneity diagnostic.** *(task #90)* DONE — `residualDiagnostics` +
-      `distanceCorrelation` in fitDgp.ts; `ResidualCheck` panel in the node editor for a fitted continuous
-      node: residuals-vs-fitted scatter + per-parent **distance correlation** bars + an ok/weak/violated
-      verdict naming the worst parent. Uses dCor (not linear corr, which OLS forces to ~0) so it catches
-      nonlinear/heteroskedastic dependence — a refutation, powerless under linear-Gaussian. Verified on
-      lalonde-recover-rct Earnings_78: verdict "weak", worst=education (0.19), earnings '74/'75 elevated —
-      the skewed/zero-inflated earnings break additive-normal noise, exactly as expected.
-- [x] **Residual test SET rounded out** (commit 215067c) — web-validated against the literature. It IS
-      RESIT (Peters et al. 2014); dCor ≡ HSIC (Sejdinovic et al. 2013). Now three tests: (1) **joint**
-      ε⊥X dCor + **permutation p-value** (was eyeballed; also was only pairwise); (2) **heteroskedasticity**
-      dCor(ε²,X)+p (catches the hourglass BP misses); (3) **non-Gaussianity** Jarque–Bera; + a
-      **linear-Gaussian identifiability warning** (the powerless case). Verdict from the joint p-value.
-      - [ ] follow-up: lift into a top-level diagnostics panel (not only the node editor); optional
-            Breusch–Pagan as a familiar named alternative; Ramsey RESET for functional form.
-
-### 2. Provenance Phase 2b — remaining polish (minor)
-
-- [ ] Literal **📌 on the canvas edge coefficient labels** (they render in a separate layer; `data.pinned`
-      is already plumbed — just needs the glyph). Line color carries provenance there for now.
-- [x] Node marginal **markers + split legend** DONE (commit e9080f4): teal mini-table = data-derived, amber
-      ƒ = model-defined/ex-nihilo; legend split into Nodes vs Edges groups.
-- [ ] Mixed-node **dominant-provenance nuance** on the canvas node tint (a part-fitted node shows one color).
-- [ ] Reconsider the **"Learn the DGP →" wording** — may overclaim. Consider "Fit this DGP to the data" +
-      a "given your DAG + functional forms + no hidden confounders" caveat.
-
-### 3. Fit the confounder JOINT from data (Phase 3b)
-
-- [ ] Empirical marginals (per-column inverse-CDF) + a **vine fitted from the table** (Kendall τ per pair
-      → `CopulaBlock`) → author-free copula joint; wire into the Joint/DGM **Copula tab** as "fit from data".
-      The copula analogue of the edge-fitting already shipped.
-
-### 4. Tutorial — remaining
-
-- [ ] **Auto-load / download the sample CSV** in step 1 (the tour says "upload lalonde-obs.csv" but doesn't
-      hand it to you — it's at `/sample-data/lalonde-obs.csv`).
-- [ ] Deferred knobs: **adjustment auto-launch vs the user choosing**; allow fitting/adjusting a **data subset**.
-- [ ] **Mobile long-press → multi-select** (desktop Ctrl+drag marquee is done).
-
-### 5. Editor / canvas UX
-
-- [ ] **Grey out non-relevant controls** to lower salience (esp. during the tour) — the button-declutter pass
-      (the "implicit noise nodes" toggle etc.). Grey out, don't delete.
-- [ ] **Connect / Couple tool-mode hijack:** clicking a node in those modes doesn't surface exposure/outcome
-      (this was the real cause of "re78 outcome not highlighting"). Rethink the tool modes.
-- [ ] Surface **exposure/outcome** more prominently vs the Analysis-operation panel in the node editor
-      (partly addressed by the Generation restructure).
-
-### 6. Import
-
-- [ ] **File upload skips the preview/confirm** that paste shows — add a "N columns → nodes + types" confirm
-      (and a chance to deselect columns) before committing.
-- [ ] **Type inference is binary-or-continuous only** — add a cardinality heuristic (few distinct integers →
-      categorical/ordinal), so codes like twins `mrace/frace/birattnd/pldel` aren't inferred "continuous".
-- [ ] **Imported datasets drop from the compact share-URL** (large-data-won't-share) — a re-upload prompt or
-      a compressed-sample embed so a shared fitted model isn't empty.
-
-### 7. Misc / smaller
-
-- [ ] **galton-regression** shows the "mark an exposure and outcome" empty state (it's the only example with
-      no roles) — decide whether to auto-mark its roles (would shift its golden snapshot).
-- [ ] **#82 — GLUT4 full-curve tooling:** let a node modulate a full edge-mechanism curve.
-
-### Recently shipped (canary, this thread)
-
-Joint-source cloud unification (copula + plasmode → one cloud + Joint/DGM editor + shared↔independent
-switch) · CSV import → typed node dump · multi-select + group actions · Ctrl+drag marquee · interactive
-tutorial (LaLonde) · **learn edges from data** (fitDgpFromData) · **live pin engine** (reactive reconcile,
-offset regression, mixable) · **provenance overlay** (authored/data/pinned colours + legend + flash) ·
-**unified "Generation" editor element** with per-number 📌/✎ chips · per-node Read/Fit/Author + edit-authors ·
-**family-aware fit v1** (link-scale fitting + scale-aware diagnostics) · **stronger-target fitted-DGP example**
-(`lalonde-fit-recover`, recovers imposed +$1,794) + from-scratch replication test.
-
-## Decomposition + re-architecture — branch `refactor/decompose` (2026-06-30)
-
-Big structural pass: every monster file split into small descriptive files. `App.tsx` 7945 -> ~1215
-(shell); `examples.ts`/`simulation.ts`/`longitudinal.ts`/`graph.ts`/`outputs/modules.tsx` are now
-re-export barrels over part-file dirs; App's content lives in `apps/web/src/{app,canvas,controls,editors,panels,compute,share,hooks}/`;
-g-methods monolith split into per-estimator files; dead `GraphCanvas`/`VariableMechanismPanel` deleted.
-Behavior-locked by a new golden net (`packages/core/src/__golden__/`, byte-identical throughout).
-
-> ⚠ STALE LINE NUMBERS EVERYWHERE: every `App.tsx`/`modules.tsx` line reference elsewhere in this
-> file now predates the decomposition — re-locate by SYMBOL, and expect the symbol to live in one of
-> the new subdirs, not App.tsx/modules.tsx.
-
-In progress (do-it-right re-architecture):
-- [ ] **Canonical stats library** — one shared stats module with options (ridge, n-vs-(n-1),
-  quantile interpolation, clipping) + sensible defaults; route every duplicated quantile / weighted-
-  moment / linear-solver / sigmoid-logit / correlation / SMD / ESS copy (core + web) through it.
-- [ ] **Consistent chart-type library** — one canonical component per data-shape (binary×binary,
-  binary×continuous, continuous×binary, continuous×continuous, survival, effect-by-arm, …);
-  consolidate the scattered pair-views/plots.
-
-Deferred (needs care, not blocking):
-- [ ] **3 skipped App() hook regions:** `useSimulationResult` (simulation/analysis state + derived
-  cache + worker effects are non-contiguous — top/mid/bottom of `App()`), `useShareState` (status
-  states + reset effects + copy handlers scattered), and the keydown-shortcuts effect (references
-  handlers declared *after* it). Extracting any of these needs the state/handler declarations
-  reordered FIRST (hook order is load-bearing; tsc won't catch a reorder). Do with a manual canary
-  click-through of share buttons + keyboard shortcuts + pending spinners.
-- Decision: **keep `catalog.ts` as one file** (2924 lines) — the format/expected shape is obvious
-  when every example literal sits together; do NOT split it.
-
-## Term disambiguation section (2026-06-29)
-
-A comprehensive section teaching the conflated vocabulary — roles (confounder / mediator / moderator /
-collider / instrument) AND cross-field/author terminology — built on the node-on-edge moderation
-primitive. Full design in **`docs/plan-term-disambiguation.md`**. DONE: the term registry
-(`apps/web/src/shared/disambiguation.ts`), per-example reference cards
-(`apps/web/src/outputs/DisambiguationCard.tsx`, wired into `AdjustedOutputPanel`), the moderation
-examples + `effect-modification` moderator-CATE output. REMAINING: Phase A standalone glossary map
-(roles grid + interaction strip + pitfalls, toolbar overlay, deep-links to examples); Phase B full-sweep
-examples (gather existing role examples into the `disambiguation` domain + author `mediated-moderation`).
-
-## Output panel — ground-up redesign (2026-06-24)
-
-Rethink the output from scratch around the five questions people actually ask, graphs-first, with
-progressive disclosure. Replaces the current ~9-module stack (which shows the headline number 3-4×
-under different names, scatters positivity across 3 places, and leads with jargon). Full design +
-old→new mapping + mockup in **`docs/plan-output-redesign.md`**. Five cards: (1) does treatment help?
-(2) do methods uncover the effect? (3) are the methods reliable? (4) how are variables related?
-(5) how does nudagitty know? Prototype on `what-if-hiv-cd4-variants`, then generalize. One new chart
-(Q2 method forest plot); the rest reuse existing panels + the overlap/positivity module.
-
-## Longitudinal g-methods: ICE vs plug-in + positivity decay (2026-06-24)
-
-New dedicated teaching examples (NOT to be crammed into `what-if-hiv-cd4-variants`). Full design in
-**`docs/plan-longitudinal-ice-positivity.md`**. Came out of vetting the HIV example: it conflates
-two separable failure modes (positivity collapse — never-treat support 0.8%/54-of-7000, observed
-11% vs true 36% death; and treatment-confounder-feedback over-adjustment — the stable-but-wrong −20
-plug-in cluster), and its `g_formula` row is the re-simulated oracle, not a from-data estimator.
-Proposed: (1) a minimal feedback example where support is fine so over-adjustment is the only
-failure; (2) a K-slider "vanishing regime" example that makes positivity decay visible; needs a real
-from-data ICE-DR/TMLE estimator + a parametric g-formula fit from data + failure-mode-aware output.
-**Separately**, make `what-if-hiv-cd4-variants` coherent (teach one thing, label the oracle) —
-discussed live, not yet written up.
-
-## Data-generating-mechanism (DGM) toolbox — branch `dgm-toolbox` (2026-06-23)
-
-Full design in `docs/data-generating-mechanisms.md` and the approved plan. Goal: make confounder
-*joint dependence* a first-class, visible, inspectable feature (independent / confounder-DAG /
-Gaussian-copula / plasmode / generative), with a paired contrast on smoking→weight-gain + standalone
-showcases.
-
-Shipped (Phase 1):
-- **DGP inspector** (`apps/web/src/outputs/DgpInspector.tsx`, Σ toolbar button): structural
-  equations, empirical correlation heatmap (auto-detected DGM), marginals, link-coefficient table,
-  imposed-truth panel. Honestly labels the "oracle" as our construction.
-- It surfaced + we fixed two latent bugs in `what-if-nhefs-weight-gain`: `Sex` set via
-  `setLogitNode` on a *root* (sampled constant → everyone male, inert) and `Sex→Weight_gain`
-  defaulting to coef 1.0. Recalibrated (crude 2.44, oracle 3.50).
-- **Relabeled** that example: "Smoking cessation → weight gain (independent confounders)" — a
-  *synthetic, calibrated* example, NOT a "book replica"; infobox/summary/comments made honest.
-
-Shipped (Phases 2–5):
-- [x] **Copula** — `copula_marginal` node combiner (NORTA: latent-Gaussian → Φ → marginal⁻¹) +
-  `addCopulaCovariates`; `wg-dgm-copula` (exact marginals, specified correlation, oracle 3.5).
-- [x] **Plasmode** — `table_lookup` edge + real **NHEFS** embedded (`data/nhefs.ts`, 1629 rows) +
-  `datasets.ts` + `addPlasmodeCovariates`; `wg-dgm-plasmode` (real joint, real mixed types).
-- [x] **Confounder-DAG** variant (`wg-dgm-confounder-dag`, edges among confounders) + **generative**
-  stand-in (`wg-dgm-generative`, table_lookup over a learned-copula synthetic dataset `data/nhefs-synthetic.ts`).
-- [x] **Positivity showcase** (`wg-dgm-positivity`) + new `dgm` `EXAMPLE_DOMAINS` entry; all six
-  weight-gain variants surfaced in `VERIFIED_EXAMPLE_IDS` and grouped under "Simulation design / DGMs".
-- [x] Source nodes render via the existing `latent` styling (visible + excluded from adjustment).
-
-Remaining polish:
-- [ ] More standalone showcases (e.g. mediator-among-confounders for the confounder-DAG; a
-  high-dimensional generative case). The positivity showcase is mild — could be dialled sharper.
-- [ ] The copula is a one-factor model; a full target-correlation-matrix (Cholesky) author path
-  would allow arbitrary specified correlations.
-
-## DGM toolbox — round 2 (vision-informed, 2026-06-23)
-
-User feedback after the walkthrough + the vision answers. Sequencing is roughly top-to-bottom.
-
-0. **Canonical dataset library — SHIPPED.** `packages/core/src/data/` now holds five embedded
-   datasets behind one schema (`dataset.ts`: covariates + optional ground-truth), registered in
-   `datasets.ts`, all regenerable via the committed `build_datasets.py`:
-   - `nhefs` (1629×9, epi; covariates only) · `nhefs-synthetic` (2000×9, learned-copula generative)
-   - `ihdp` (747×29, CATE benchmark; true ATE **4.02**, mu0/mu1) · `twins` (2500×13, both potential
-     outcomes; true ATE **−0.024**) · `lalonde` (445×10, NSW job-training RCT).
-   - IHDP & Twins carry **known ground truth** → they enable "estimators vs the ACTUAL effect"
-     benchmark examples (not a DGP we imposed). NHEFS stays the real-data plasmode anchor.
-1. **Relatable running example** (replaces smoking for the contrast): **study-skills Program → Test
-   score**, confounders {prior grades, motivation, income}, true effect **+8 points** (same across
-   all DGMs). Build the independent baseline + reuse the same A|L, Y|A,L for every DGM variant.
-   Plasmode/generative for it use NHEFS (real-data anchor); standalone benchmark examples use
-   IHDP / Twins / LaLonde directly.
-2. **DGM switcher = centerpiece of a guided "DGM" category** (chosen: Both). Collapse the variants
-   into ONE example with an in-place dial (independent / confounder-DAG / copula / plasmode /
-   generative): flip it, watch the correlation matrix + overlap + estimators change, truth fixed.
-   - Engine: a switchable "covariate-source config" on the document; re-derive source node + edges
-     + re-simulate on switch. UI: live update of canvas + DGP panel + output.
-   - Guided category: the switcher example as centerpiece + an explicit built-in step-through
-     (coachmarks / sequenced explainer) — the "tour" baked into the site, not just chat.
-3. **Overlap / positivity output module** (chosen: Both → new module): PS-by-arm histogram +
-   IP-weight distribution + ESS. Reusable across adjustment examples; makes "positivity bites"
-   *shown*, not asserted. Wire into the positivity case + the switcher.
-4. **"Covariate source" node panel** (chosen: explainer + switcher): selecting a latent source node
-   opens a cockpit — DGM type dropdown (the switcher), loadings/dataset, "feeds: …" list, link to
-   the DGP panel. Replaces the meaningless generic node editor for plumbing nodes.
-5. **Register the new mechanisms in the web UI** (fixes the "spline" mislabel): `table_lookup` +
-   `copula_marginal` in `edgeMechanismCanvasLabel` (`App.tsx:2588` — the fallback returns "spline"),
-   `EDGE_MECHANISMS`/`FunctionPicker`/`EdgeTransferPlot`, and `NODE_COMBINERS` + the node editor.
-   Give them real param displays instead of the spline-knot fallback.
-5b. **Switch the DGM showcase running example smoking → LaLonde** (job training → earnings; more
-   intuitive: trainees start worse off, naïve gap looks bad until adjusted). Two complementary tracks:
-   - **Track A (DGM contrast):** LaLonde covariates as the real L, an IMPOSED ~+$1,800 effect; the
-     5 DGM variants + positivity, plasmode resampling real LaLonde rows. Replaces smoking as the front.
-   - **Track B ("recover the RCT" benchmark):** real `treat`/`re78`, NSW-treated + PSID controls
-     (2,675 rows), graded against the experimental benchmark (+$1,794). `lalonde-obs` dataset shipped;
-     experimental `lalonde` (445) is the anchor. Replay example `lalonde-recover-rct` built
-     (`configureLalondeReplay`: covariates + real treat + real re78 all `table_lookup`; do-oracle
-     degenerate → truth is external). **Design in `docs/track-b-benchmark-mode.md`; the measured
-     finding in `docs/lalonde-recover-rct.md`.**
-     - **KEY FINDING (measured):** on PSID, **nothing fully recovers**. Propensity methods stay
-       catastrophically biased (naïve −$14.9k, IPW −$14.3k, matching −$5.0k, g-est −$21.7k); only
-       outcome-regression / AIPW get the *sign* right (~+$500), undershooting. The honest lesson is
-       *"adjustment can fail — and overlap is the tell,"* not "methods claw back."
-     - **WHY (the validatable assumption):** severe **positivity violation** — median control
-       propensity **0.0001** vs treated 0.743; **93%** of controls in the lowest PS bin, IPW control
-       **ESS = 43/2490 (1.7%)**, common support retains 49%. The example MUST *show* this (PS-by-arm
-       histogram + IP-weights + ESS — the round-2 positivity module is the centerpiece here).
-     - **Open fork (pending):** (1) PSID cautionary-only, (2) add CPS controls for a recovery
-       contrast, or (3) add a common-support-trimmed estimator for "fails → trim → recovers."
-     - Remaining build: benchmark output panel (anchor truth + graded estimators) + suppress the
-       degenerate do-oracle; truth-resolver abstraction (external / per-row PO / imposed DGP) that
-       also unlocks IHDP (4.02) & Twins (−0.024) benchmark examples; then surface + verify.
-6. **Explanatory titles** for every DGM example (what it *teaches*, not just the DGM name).
-7. **Generative cleanups**: commit the synthetic-data generation script (currently a throwaway →
-   `data/nhefs-synthetic.ts` is not reproducible); relabel any "GAN" copy → "learned copula".
-   Real GAN/VAE/**WebGPU** generator stays the deferred ambition.
-
-Deferred (bigger, separate):
-- [ ] **Generative, for real:** in-browser learned-joint generation via a dispatched worker /
-  **WebGPU** (train/run a GAN/VAE/flow client-side). Runtime CART/synthpop is the lighter fallback.
-- [ ] **General data import:** bring-your-own-data — paste/upload CSV → a plasmode covariate source
-  for any dataset.
-
-
-## Smoking-example consolidation + array-generated longitudinal example (2026-06-20)
-
-- Removed the 6 `what-if-showcase-*` examples (exact duplicates of the `what-if-*` set):
-  entries, dispatch, 5 orphaned DAG-code consts, the App.tsx `showcaseGuideForExample`
-  branches (re-pointed to the canonical ids), three test lists, and the audit-ledger rows.
-- Added `what-if-nhefs-weight-gain` (qsmk -> weight gain) + a detailed "i" infobox. NOTE: later
-  (dgm-toolbox branch) relabeled honestly as a *synthetic, calibrated* example (independent
-  confounders), NOT a "replica"; Sex/coefficient bugs fixed; crude ~2.5, adjusted ~3.0-3.5, true +3.5.
-- Rewrote `what-if-hiv-cd4-variants` as a 6-visit **array-generated** longitudinal DAG
-  (`buildHivCd4SequenceCode(HIV_CD4_SEQUENCE_VISITS)` + loop-driven config). Full
-  treatment-confounder feedback; naive ~-4.6pp (badly confounded) vs g-formula -30.7pp (= oracle
-  always-vs-never). The visit count is a single knob.
-- Follow-up: the binned-PS / time-varying methods (IPW/AIPW/g-est) only partially recover the
-  6-visit effect (-11 to -21pp vs -30.7 oracle) — a real engine limitation (no proper
-  time-varying IP weighting / smooth propensity), not the example. Worth a core pass later.
-
-
-## Adjustment-pipeline unification + NHEFS survival arc (2026-06-19)
-
-**State:** local `main` is **8 commits ahead of `origin/main`, UNPUSHED**. Pushing `main` ->
-`origin` auto-deploys via the joesite webhook (deployed checkout is this repo; service
-`joesite-nudagitty.service` on :8502 -> nudag.joeha.kim). Note: the
-`fix-gmethods-continuous-confounders` branch is the PRE-merge state; all recent work landed
-on local main after the earlier no-ff merge (1d49d11).
-
-Shipped this session (committed to local main, not yet pushed):
-- Unified the four ad-hoc "adjust" output paths -> one operation-derived engine + one
-  methods panel + one adaptive-quantile binning, for every example (the 1d49d11 merge).
-- Added matching / parametric outcome-regression / doubly-robust AIPW estimators + a
-  per-analysis primary-method selector (drives a live headline).
-- NHEFS rebuilt: 5 death intervals (2/4/6/8/10y, absorbing chain), recalibrated so all 7
-  adjusted estimators converge on the oracle; method-specific survival curves (naive /
-  IPW / g-formula swap with the dropdown); analytic Greenwood CI bands; naive == observed
-  scatter consistency; modules renamed ("Observed association" / "Adjusted estimate") and
-  reordered (adjusted is now the primary/top panel).
-- Covariate basis expansion (linear / quadratic / cubic) on the parametric estimators +
-  the new "How flexible should your adjustment be?" example + a "Confounder basis" selector.
-- Observed-association card now renders the crude (naive) survival curves for survival
-  examples — same view as the adjusted card, before adjustment.
-
-Outstanding:
-- [ ] **Push local main -> origin** (auto-deploys). Decide when.
-- [ ] **Variable groups, "all types now" (started with the basis kind):** survival
-  observed/adjusted are matched. Remaining: BINARY (a crude two-arm risk contrast shown in
-  both cards: naive arms vs primary-method arms, methods table as adjusted-card detail),
-  CONTINUOUS (arm means), and a COMPACT HEADER pair-picker to replace the retired scatter.
-  Shape: an `outputViewType` switch (survival | binary | continuous | survival_time) + one
-  contrast component reused by both cards.
-- [ ] **Basis selector is classic-only** — the what-if path (NHEFS) wasn't wired for it.
-  Extend `OutputContext.covariateBasis` threading through `WhatIfAdvancedOutputView` if wanted.
-- [ ] **Other variable-group kinds** beyond basis: series / regimen / categorical (most are
-  already implicit in the longitudinal engine — formalize them as `VariableGroup`s).
-- [ ] **Bootstrap CI worker (deferred):** per-estimator TABLE CIs need an off-thread Web
-  Worker (~0.5s/replicate, too slow inline; ~100s even in a worker at B=200; subsampling
-  would wrongly inflate CIs). The survival CURVE already uses analytic Greenwood. Revisit
-  only if the table CIs feel missing.
-- [ ] **Example audit ledger** (`docs/example-audit-ledger.md`): every example is still
-  ❌/❌ (Joe-audited + Claude-skeptical). The skeptical audits were offered, never run.
-- [ ] **birthweight-paradox calibration:** marginal smoking->mortality reads ~null/protective
-  (should be harmful) — pre-existing, logged in the ledger, not chased.
-- [ ] Kill the leftover dev server on port 1337 (started for verification).
-
-## Basic Mode Polish
-
-- [ ] Tighten the Basic-mode layout after review: spacing, drawer sizing, right-panel density, responsive behavior, and visual hierarchy around the DAG.
-- [ ] Refine coachmark copy so it feels like causal-inference guidance, not generic drawing-app help.
-- [ ] Keep simulation controls secondary: `refresh sample` should stay available, but selection, intervention, and adjustment should remain the primary Basic-mode affordances.
-- [ ] Revisit Basic-mode example count and ordering after user testing. Prefer fewer examples that each demonstrate a distinct causal idea over many minor `X -> Y` confounding variants.
-- [ ] Add a clearer first-run path from roles to results: exposure/outcome first, then selection/intervention/adjustment, then visible output.
-
-## Example Expansion Direction
-
-- [ ] Expand examples around "huh" moments: cases where the graph changes what a user thinks the comparison means, not just cases where the graph labels a known confounder.
-- [ ] For each future example, write the intended surprise in one sentence before tuning the DGP or output card.
-- [x] Low birth-weight paradox: implemented as a selected low-birthweight sample where smoking looks protective in the sample but harmful in the population DGP.
-- [x] Obesity paradox: implemented as a selected chronic-disease sample where obesity looks protective in the sample but harmful in the population DGP.
-- [x] Policing encounters: implemented as a synthetic selected-denominator example where encounter-only force rates reverse relative to the population structural contrast.
-- [x] Front-door smoking/tar/cancer: implemented with a completed output showing latent confounding, tar mediation, and the DGP do contrast.
-- [x] M-bias / adjustment can hurt: implemented with a completed output showing raw near-null association versus collider-conditioned association.
-- [x] Lord's paradox / baseline adjustment: implemented with a completed output showing change-score and baseline-adjusted final-outcome estimand split.
-- [x] Chess selected-sample sign flip as the template: implemented with a completed output showing full-population positive IQ/Elo correlation versus selected-sample negative correlation.
-
-## Recent Paper DAG Replication Track
-
-- [ ] Build a curated set of 2025-2026 paper-derived DAG examples where the paper's causal structure is partly implicit. For each candidate, record: citation/date, design, implied nodes/edges, estimand, identification strategy, what the graph clarifies, and which Nudagitty features it stresses or lacks.
-- [x] Start with a gene-network stress test from Brown et al. 2025, "Large-scale causal discovery using interventional data sheds light on gene network structure in K562 cells" (Nature Communications, 2025). Implemented the no-simplification full-network import, then made the primary view an intervention-mechanics explorer: selected perturbation gene, `delta * R_hat` forecasts, `G_hat` direct-edge comparison, mediated effects, sign disagreements, path-explanation examples, source links, and full-graph fallback.
-- [ ] Follow up on the Brown et al. gene-network stress test with a collapsed hub/subgraph teaching view that can sit beside the full faithful import without pretending the cyclic inferred network is a clean small DAG.
-- [x] Follow with Ota et al. 2025/2026, "Causal modelling of gene effects from regulators to programs to traits" (Nature, published Dec 2025; issue Feb 2026). Implemented a paper-derived layered reconstruction in the pro catalog: CRISPRi regulator effects, cNMF programs, MCH/RDW/IRF outcomes, LoF/GWAS/trans-eQTL evidence nodes, S_het analysis covariate, and explicit "association is not direct mechanism" denouement copy.
-- [ ] Add a GLP-1 target-trial/EHR example: initiation of GLP-1RA versus active comparators, diabetes/obesity severity, care access, adherence/discontinuation, censoring, negative controls, and many outcomes. Target: serious observational causal-inference stress test with high-dimensional confounding and outcome atlas output.
-- [ ] Add an AI-labor-market example from Humlum and Vestergaard 2025, "Large Language Models, Small Labor Market Effects" (NBER WP 33777). Target: adoption -> task restructuring -> productivity -> earnings/hours, with DiD, employer-worker hierarchy, and a "mechanisms moved but headline outcomes did not" punchline.
-- [ ] Add a phone-ban/school-policy example if the 2026 NBER source is stable and accessible. Target: staggered adoption, baseline trends, student composition, distraction/discipline/well-being/test-score mediators, and interference across students/classrooms.
-- [ ] Add a climate/wildfire-smoke health example from 2025 Nature work. Target: climate -> fire/weather -> smoke PM2.5 -> exposure -> mortality, with spatial/temporal confounding, nonlinear dose response, adaptation, and projection versus causal-estimation distinction.
-- [ ] For this track, avoid presenting reconstructed graphs as "the paper's DAG" unless the paper explicitly supplies one. Label them as "Nudagitty reconstruction of the paper's implicit causal model" and keep assumptions editable.
-
-## Hand-Written Copy: Staleness + Auto-Population Sweep
-
-From a codebase sweep (2026-06-12). The recurring risk: output prose and labels hardcode node names, structural claims, or calibrated numbers that drift when a DAG is renamed/recalibrated. The recurring opportunity: most of it is derivable from the existing analysis layer (`conditioningRoles`/`classifyConditioned`, `computeStructuralDiagnosis`, the estimand descriptor). Note: the cats recalibration did NOT break existing cats copy — the injury J-curve drives the "seventh story" claims and was untouched — but it is exactly this coupling that motivates the work below.
-
-Highest leverage: a `(operation, exposure, outcome, adjuster, conditioningRoles) -> { narrative, explainer }` helper so renaming a node or recalibrating can never desync the prose, and every example gets an "i" panel for free.
-
-> ⚠ STALE LINE NUMBERS: the `App.tsx`/`modules.tsx` line references in this section predate
-> the 2026-06-19 output-pipeline unification (which deleted the bespoke binary/continuous
-> adjustment cards and moved everything) — re-locate by symbol before acting. Some items may
-> already be resolved by that refactor.
-
-Review for staleness (hand-written, drifts silently):
-
-- [ ] Migrate per-example output narratives off literal node names. `modules.tsx` `visualRead`/`verdict`/`conclusion` for Simpson (~1504), ICU (~1568), College (~1629), Tutoring (~1791), the demo conclusions (~491, ~666), and all 7 "huh" examples (front-door ~1892, birthweight ~1927, obesity ~1962, cats ~2029, policing ~2078, m-bias ~2117, chess ~2256). Interpolated numbers are fine; the embedded variable names and structural claims ("no Exposure -> Outcome path") are the drift risk.
-- [ ] Replace the ICU hardcoded collider warning (`modules.tsx:1569`, the `ICU_admission -> Triage_score <- Severity` string) with the generic `badControlWarning` + `classifyConditioned` path it predates.
-- [ ] Derive the App.tsx ledger notes (`~3568, ~3576-3577, ~3611, ~3618`) — currently name Severity/Academic_need and their estimand semantics by hand.
-- [x] Showcase guide hardcoded the Death_5y/Death_10y horizons — FIXED 2026-06-19 (NHEFS now has 5 intervals; copy made generic). Still nice-to-have: read timepoints from graph/metadata instead of any prose.
-- [ ] Justify or centralize hardcoded numeric thresholds: weak-support cutoff `n<8 || <8%` (`modules.tsx:1757`), M-bias stratification `quantile(…, 0.7)` (`modules.tsx:2103`), and the cats injury bin `7` passed to `stratifyRiskCurves`.
-- [ ] Add a calibration-snapshot test that fails when copy numbers (e.g. cats "~90% survival", "mean near 5.5") drift from the live simulation, so recalibration surfaces stale prose instead of hiding it.
-
-Auto-population opportunities (derivable from DAG/sim today):
-
-- [ ] Delete the App.tsx per-example label special-cases that already have generic graph-derived fallbacks beside them: `rawAdjustmentLabel` (~3426-3427), `selectedAdjustmentLabel` (~3434-3435), `basicDemoRecommendedAdjustmentId` (~3448-3451).
-- [ ] Auto-generate the "i" explainer (`ExampleExplanation.tsx`): only 2 of ~87 examples (`lords-paradox`, `simpson-severity`) have an entry; the rest show nothing. Generate a baseline from `conditioningRoles`/`classifyConditioned` + `computeStructuralDiagnosis` + estimand descriptor, falling back to hand-authored prose for the special pair. Keep the Simpson<->Lord table editorial.
-- [ ] Template the what-if conclusions (`modules.tsx:1305-1397`) off each config's metadata names (L1/A0/A1/CD4/ART) instead of interpolating them by hand.
-
-Genuinely fine (do not touch): estimand strings (`estimand.ts:20-50`), `OPERATION_LABELS/BLURBS`, `frameOperation` titles (`App.tsx:776`), the Simpson-vs-Lord table, and the docs (no stale numbers quoted).
+# Active backlog
+
+The code cleanup completed on `code-cleanup` (2026-09-27) and was merged into `main` on
+2026-09-28. Current ownership and execution
+contracts are in [architecture](docs/architecture.md). This file is the only active backlog;
+completed plans and the old diary remain recoverable in Git.
+
+## Next product work
+
+**Data/DGP propagation — implemented checkpoint (2026-11-17).**
+
+The existing Question panel now has a **Quantity** card and a separate **Estimates from**
+control. Quantities use recorded rows, the current source configuration, or a recording's
+frozen snapshot. Generic single-exposure benchmarks use the same dispatcher; specialized
+longitudinal strategy benchmarks retain their existing sampler and now name its method.
+New calculations and continuous-effect comparisons run in cancellable workers. Previous
+results disappear while their inputs update. Closing Quantity retains its specification.
+
+Implemented paths: symbolic affine Gaussian propagation with shared-ancestor covariance;
+finite sums and conditional-law averaging over paired recorded rows; supplied Gaussian
+joint-mixture marginals; supported univariate moments; low-dimensional Gaussian/Uniform
+quadrature with refinement comparison; and seeded joint Monte Carlo fallback. Conditional
+outcome moments/CDFs are evaluated directly when available. Normal quadrature covers ±10 SD
+(tail mass below 1.6e-23); the displayed refinement difference is not a rigorous error bound.
+Individual benefit needs cross-world assumptions and remains explicitly unavailable.
+Recorded-data causal methods still estimate ATE: new ATT, conditional-effect and quantile
+queries are DGP quantities, not new observational estimators. Posterior-parameter query
+integration is explicitly unavailable rather than silently substituting posterior means.
+
+**Keep sample** freezes the actual rows and all input assets/source choices without
+selecting a new fit table. It rejects a stale display or weighted integration sample.
+**Use table for fitting and Data** is a separate undoable action. Missing cells retain
+row positions; unrelated tables are not implicitly joined; explicit uniform shared or
+independent resampling remains available. CSV exports retain numeric precision. Data/DGP
+source switches, recording and reloading were exercised in the browser and core checks.
+
+Validation: typecheck; 44 focused tests including numerical targets and a lossless forward
+comparison of all 110 older stored examples; isolated production build; targeted browser
+walkthrough. Independent targets: `python3 scripts/audit-live-estimands.py` (SciPy 1.18.1,
+no smoothing/clipping/regularization). Crude −3.2648385656762855; ATE/ATT 5; heterogeneous
+ATT 5.826483856567629. Removed the probabilistic Poisson sampler's hidden rounded-Normal
+substitution and checked its third central moment against the Poisson target.
+
+Known pre-existing failure, separately reproduced on `b2ad574`: the IHDP overlap assertion
+in `apps/web/src/workbench/results/diagnosis.test.ts:107` expects 723 boundary propensities
+and receives 747. Overlap work remains paused; its numerical baseline was not rewritten.
+
+Hosting audit (2026-11-17): the deployment wrapper's full suite also fails on pre-existing
+copula-adjustment, longitudinal censoring/positivity/estimator, setup-script catalog,
+curated-DGP validation and example-denouement expectations; each was reproduced on
+`b2ad574`. Review those fixtures separately. Updated three checks that still expected
+row cycling or dropped missing-row positions, plus stale thermometer copy. Their focused
+run passed 30 checks; only the pre-existing denouement assertion remained.
+
+**Original checklist.** The per-node source
+switch and manual EM provided the foundation for this completed propagation pass.
+Keep the current working-model representation. The later agreement below supersedes a
+recorded-data-only interpretation of live simulation analyses. Broad XY/plot redesign is
+deferred; amber sample bars and computation-method labels are now in the planned scope.
+
+**Agreed computation behavior — 2026-11-17.** An estimand, its source/population, and
+the method used to calculate it are separate. A quantity of the current DGP refreshes
+when relevant parameters, mechanisms, source choices or interventions change. Prefer
+analytic formulas/finite sums, then suitable deterministic integration, then Monte Carlo.
+These routes must answer the same specified question; no silent substitute estimand,
+unrequested smoothing, assumed independence or Normal approximation.
+
+- [x] Route existing DGP results through their actual supported calculation methods.
+  Capabilities are per quantity: an analytic mean does not imply an analytic marginal
+  density. Linear Gaussian cases can avoid sampling; Gaussian node families alone do not
+  make nonlinear, selected or mixture models jointly Gaussian. Reuse existing analytic
+  solvers and factor-density evaluation rather than introducing another modeling language.
+- [x] Identify each result's method succinctly: **Analytic**, **Numerical integration**,
+  or **Monte Carlo · N**. Report numerical/Monte Carlo accuracy separately from statistical
+  uncertainty. Numerical integration is not labelled exact. No observational data and no
+  sufficiently specified model means unavailable, with the missing requirement named.
+- [x] Use **amber filled histogram bars** for distributions represented by DGP draws;
+  grey bars remain recorded observations. Evaluated continuous densities remain amber
+  curves. Deterministic numerical density evaluation does not need sample bars. Exact
+  discrete masses use distinct probability marks and an Analytic label, so bar geometry
+  alone does not imply Monte Carlo. A displayed sample histogram must not imply that an
+  unrelated result, such as its analytic mean, was also estimated from those draws.
+- [x] Refresh computational draws and live synthetic estimation exercises automatically
+  with their DGP. Reuse stable base randomness/seed where appropriate so edits do not add
+  needless random jitter. Cache invalidation must cover the full dependency set. Integration
+  draws are internal approximations, not new recorded datasets or fitting observations.
+- [x] Keep finite synthetic study size separate from integration sample count/tolerance.
+  A live study regenerates its rows and reruns the explicitly chosen estimator. Downstream
+  estimator fits must not automatically overwrite the producing DGP or create a feedback
+  loop. Existing explicit fitting/application actions remain distinct.
+- [x] Imported observations and explicitly kept synthetic tables remain fixed. Keeping a
+  live synthetic sample as recorded data is an explicit action with its source snapshot.
+  Estimates using that table and its benchmark retain that context when the editable DGP
+  changes. Default DGP exploration does not require saving a table or managing stale draws.
+- [x] For mixed Data/DGP calculations, use recorded parent rows as the stated empirical
+  target when selected; evaluate/average conditional means, moments and CDFs directly when
+  possible. Do not draw outcomes merely to average them when their expectations are known.
+  Preserve joint/coupled inputs and identify missing inputs or unsupported marginalization.
+- [x] Expose the additional estimands in this pass (explicitly requested): observational
+  summaries/contrasts, intervention means and distributions, ATE, ATT, conditional effects,
+  raw second moments, variance, threshold probabilities, quantiles/quantile contrasts and
+  policy values. Extend the existing question controls; show intervention values, target
+  population, conditioning and estimator assumptions. ATT uses natural treatment membership
+  before intervention; quantiles of treatment effects are not differences of marginal
+  quantiles. Missing identification, model capabilities or support must be reported, never
+  silently supplied. Individual-effect distributions/probability of benefit additionally
+  require explicit cross-world assumptions, not automatic inverse-CDF coupling.
+- [x] Audit the 110 stored older examples and saved-workspace hydration against this
+  contract. Preserve exact equations, copulas, empirical replay, latents, interventions,
+  selection and specialized longitudinal mechanisms. Migration must not approximate an
+  unsupported form or silently invent a fit. Verify numerical/teaching behavior, not only
+  schema validity; retain unsupported editable mechanisms until equivalent support exists.
+
+- [x] **Unify source controls and labels.** All editors, node summaries and joint-source
+  controls must read the same active Data/DGP choice. Preserve the inactive source and
+  its parameters. Identify which members switch together for a genuinely joint source;
+  retire contradictory legacy source labels without removing supported mechanisms.
+  One compact Data/DGP control now serves canvas, node/edge editors and joint-source
+  panels. Saved joint distributions remain visible while inactive, name the members that
+  switch together and reject partial replacements even while inactive. Re-selecting the
+  current source preserves its row policy. Removed the obsolete generation-mode classifier
+  and contradictory source cards; stored SEM/coupling settings remain editable while Data
+  is active. Posterior parameter-draw settings distinguish shared parameters from source
+  switching. Legacy replay and diagnostic labels distinguish stored settings from active
+  values. Checked with typecheck, 22 focused tests, an isolated production build and a
+  browser round trip between canvas/editor controls, including layout and reload. This first checkpoint made no
+  plotting changes; the later tasks below are now implemented.
+- [x] **Distinguish recorded tables from the current sample.** Use consistent names in
+  the Data window, dataset-icon actions and exports. Show the actual table or current
+  source configuration being inspected; distinguish an ephemeral sample from saved rows.
+  Data-window headings, inspection selector, per-column sources and CSV filename prefixes
+  distinguish recorded tables from the current sample. Recording is explicit and freezes
+  the displayed source configuration.
+- [x] **Record the current configuration as data.** Support explicitly saving a new table
+  from mixed Data/DGP sources without requiring a separate Reference model. Preserve
+  earlier tables and record the source configuration, model snapshot, seed and row policy.
+  Merely changing a model or source must not regenerate or replace recorded observations.
+- [x] **Make row pairing and counts explicit.** For a mixed configuration based on one
+  recorded table, default to one generated row per recorded row and preserve its paired
+  inputs. Remove silent modulo cycling to satisfy another sample count. Any resampling
+  must be explicit, uniform over eligible rows and shared across paired columns. Do not
+  silently zip unrelated tables or describe independently generated values as the original
+  observed pairs; explain incompatible inputs before recording a table.
+- [x] **Audit fitting and estimator inputs.** Show the recorded table actually used.
+  Data/DGP switching must leave that table, authored model decisions and existing fit
+  results intact. Explicit canvas fitting still needs its declared observations; live
+  synthetic estimation exercises may fit their automatically refreshed finite sample,
+  clearly distinguished from direct calculation of a DGP quantity.
+  Selecting replacement fitting data must visibly invalidate affected fits. Audit any
+  remaining implicit simulation fallback in data-based estimators without disabling
+  explicitly requested simulation analyses.
+- [x] **Expose intervention overrides.** When an intervention supersedes the selected
+  Data/DGP source, show that effective override. Removing it restores the saved source
+  choice; neither operation changes recorded observations or causal assumptions.
+  The shared control shows `do(value)` and labels the saved choice as the underlying source.
+  Its tooltip explains precedence and restoration. A focused regression verifies that the
+  intervention wins after a source switch and leaves recorded data and fit parameters intact.
+- [x] **Identify the benchmark DGP.** Distinguish the immutable DGP snapshot associated
+  with a generated table from the current editable DGP. Label which one supplies an oracle
+  or comparison. Current-DGP results and live-study benchmarks refresh with edits; benchmarks
+  for explicitly kept tables follow their immutable snapshots. Never imply that an authored
+  DGP is the known origin of imported data.
+- [x] **Dogfood the propagation as a whole.** Check paired A/B data under Data/Data,
+  Data/DGP, DGP/Data and DGP/DGP, plus a joint source and an intervention. Verify values,
+  pairing, row counts, explicit recording, fit-table selection, Undo and reload. Confirm
+  source changes preserve observations and fit results; use focused numerical checks for
+  pairing/generation and a short interaction walkthrough rather than a blanket test run.
+
+**Deferred: broader plotting options.** Amber sample bars and method labels above are
+in scope; the following XY/density-strip redesign remains deferred.
+
+- [ ] Bring node and XY displays into agreement about observations, active forward values
+  and the distribution being inspected; allow inspection of an inactive DGP without
+  activating it or replacing data. Preserve independent exploratory axis selection.
+- [ ] Consider a one-variable observed rug/histogram plus a single-hue density strip,
+  evaluated directly from the DGP PDF. For two variables, consider conditional density
+  shading over the existing value axes, with recorded points overlaid. Also retain generated
+  points as an option; analytic density rendering must not require random draws.
+- [ ] Settle distribution semantics before implementing: marginal versus conditional or
+  joint density, treatment of additional parents, density versus categorical probability
+  mass, and outcome spread versus parameter uncertainty. A single colour at each observed
+  X cannot encode a whole distribution of Y. Use a shared density colour scale across
+  conditional slices; do not silently smooth, average over parents or substitute sampling
+  when direct evaluation/marginalization is unavailable.
+
+**Data/DGP source choice and manual EM — 2026-11-17.** Grey Data and orange DGP
+controls choose forward values per node without changing the observations used for fitting.
+Authored and fitted parameters belong to one working model; an optional blue Reference
+supports comparisons. Data replacement marks fits stale while retaining their parameters.
+Joint sources switch their members together. Toggling one imported column preserves row
+alignment with untouched partners; explicit resampling and legacy block policies remain available.
+
+**Old Faithful · manual EM** exposes an actual latent component → eruption graph, editable
+component tables, marginal/component PDFs and per-row soft membership probabilities.
+E and M are separate persisted, undoable actions. No hidden regularization, resampling,
+restarts or hard assignments. [Walkthrough and numerical targets](docs/em-workshop.md).
+All 29 iterations and every responsibility match the independent Python calculation to at
+least nine decimal places. 30 focused tests and typecheck pass. Browser checks cover E/M,
+reload between steps, source switching, Undo/reset, dragging and a separate CSV mixture.
+Manual EM currently supports a two-category latent parent with one Normal response;
+arbitrary latent graphs still use their existing supported inference methods.
+
+The EM UI now separates model specification, starting values/iteration estimates,
+and an explicit **Fit · EM** stage (**E: infer memberships → M: fit parameters**).
+Labelled **Values supplied by: Data / DGP** controls remain separate on the nodes.
+Typecheck and a focused browser walkthrough confirm that E leaves parameters unchanged,
+M updates the estimates, and the observed node remains Data-active. No algorithm changes.
+
+**Explicit strata and estimator plots — 2026-11-16.** Native keeps exact values;
+Bins carries authored cutpoints through to stratification and legacy propensity tables.
+Automatic coarsening is removed; **Use quartiles** explicitly generates visible, editable,
+persisted cuts. Unsupported strata still refuse the full-population estimate. Accumulation
+is one pass so exact continuous values do not trigger repeated full-table scans. Canvas
+estimating models and their point estimates are unaffected by representation changes.
+Adjusted/oracle plots retain estimates and point clouds, omit unsupported intervals, and
+say intervals are not implemented; observed summaries keep their descriptive intervals.
+Arithmetic targets, the browser walkthrough and limits are in the
+[estimator audit](docs/estimator-audit.md#explicit-strata-and-honest-plots-2026-11-16).
+Validated with 40 focused tests, typecheck and the production-preview browser walkthrough;
+no browser exceptions. Old simulation tests now specify their requested quantile cuts explicitly.
+
+**Explicit fitting constraints — 2026-11-16.** Distribution-source mixture EM defaults
+covariance ridge to zero. The source panel exposes the standardized-unit ridge, records it
+with the fit and restores it on refit; existing sources keep their settings. Removed the
+hidden component-mass cutoff, report failed starts, prefer converged candidates, and refuse
+activation after nonconvergence. Both SEM Gamma moment-fitting paths use unbounded
+shape = (mean / residual SD)²; no shape cap or denominator floor. Invalid or degenerate
+moments refuse a fit (the explicit solver reports why).
+Independent scikit-learn references for ridge 0 and 0.001 and reproduction settings are in
+[distribution-reference.json](docs/audits/2026-11-16/distribution-reference.json).
+Focused checks cover those references, the earlier explicit 1e-6 reference, small mixture
+components, singular fits and Gamma shapes outside the former bounds. Browser dogfooding
+covered candidate invalidation, activation, reload and refit with a persisted nonzero ridge.
+Typecheck and 17 targeted tests pass; no browser exceptions. Overlap work remains paused.
+
+**Adjustment selection and estimator inputs — 2026-11-16.** The canvas workflow labels
+the graph adjustment set separately from the models. Estimator controls and method details
+show the actual compiled expression inputs, including selected-but-unused and unselected inputs.
+Long lists expand without nested scrolling. OR uses the outcome model; weighting/matching/
+g-estimation use the treatment model; AIPW uses both. Differences remain allowed and never
+rewrite or refit models. Graph status explicitly concerns the selected set, not model validity.
+Checked against the existing independent doubly robust references, selection changes in the
+browser, and IHDP's 25-input treatment model. No estimator values changed.
+
+**IHDP canvas audit — 2026-11-16.** [Actual UI steps and independent numbers](docs/audits/2026-11-16/ihdp-canvas.md).
+Imported 747 rows, batch-authored both models with 25 baseline covariates, fit both in
+one action as independent factors, adjusted via multiselect, changed IPW normalization, and checked
+selective invalidation/Undo/reload. 23 independent comparisons pass within 3.56e-13.
+OR = 3.9286717509; tightly converged HT-IPW = 3.6958438004; AIPW = 3.9624894220.
+The old Berkeley recipe's 3.6956988430 reflects its looser L-BFGS stopping rule;
+the same objective's score and coefficient differences are recorded, not hidden.
+
+- [ ] **Paused:** show both arms in overlap diagnostics. IHDP's control ESS is 587.8, but treated
+  ESS is 83.5 and its maximum weight 29.8; the current headline only reports controls.
+
+**Four-example dogfood — 2026-11-16.** [Walkthroughs and independent numerical audit](docs/audits/2026-11-16/README.md)
+cover Friedman, Auto MPG, imported severity/recovery, and all four doubly robust model
+combinations on `d46ed8d`. Coefficients, reconstructed predictions and key displayed
+effect estimates agree with independent NumPy/SciPy references; largest unrounded
+discrepancy is 4.11e-10. No application changes during this audit. Examples remain WIP.
+
+- [x] **Clipped Analysis models controls:** pane grid rows now retain their content
+  height and scroll. Normal mouse clicks verified at 1600×1100 and 1280×800.
+- [x] Causal analysis starts open when adding models introduces the fit-results pane;
+  explicit collapse/expand choices survive editing within the workspace.
+- [x] New questions/imports default to Canvas models. Saved legacy plans retain their
+  analysis choices; renaming variables preserves model source, normalization and smoothing.
+  Fresh severity import shows crude results, with nuisance-model estimators unavailable
+  until fitting. Fitting treatment/recovery restores OR/IPW/AIPW at +10 pp.
+- [x] The multi-dataset blocker names matching tables in Data and histogram and, when
+  a generator exists, selecting inputs and outputs together. Dogfooded Y-only generation
+  refusal followed by successful joint regeneration and fitting on 37 paired rows.
+  Checked with typecheck, 19 focused tests and the isolated production preview; no browser
+  exceptions. The audit below remains a record of the earlier build.
+- [x] Full precision now includes generator/analyst comparison metrics. Numeric table
+  values stay on one line; causal columns adapt to the displayed digits and wide
+  comparison tables can scroll horizontally. Checked with fitted Friedman and IHDP.
+- [x] Categorical marginal results and uncertainty rows use named probabilities such
+  as `severity · P(mild)` / `P(severe)`, with indexed fallback for unnamed vectors.
+  Verified against the saved severity fit; numeric values are unchanged.
+
+**Optional intercept — 2026-11-15.** The compact editor's α row can be removed and restored.
+Omission changes the actual likelihood and generator expression, excludes the intercept from
+fitting and preserves its parameter settings for restoration. Marginal models retain the explicit
+zero-intercept choice. Full equations and canvas summaries agree; edits invalidate affected fits.
+
+- [ ] Broaden latent MLE beyond the current fixed-calibration subset. Distinguish identification
+  restrictions from implementation limits: a fixed loading or latent variance anchors scale, but
+  two noisy indicators can need further restrictions depending on the mean/calibration assumptions.
+
+**Fitting blockers — 2026-11-15.** Disabled Fit, generation and contribution buttons explain why
+on hover. Latent-fit messages distinguish absent observations, unselected latent parameters and
+the current fitter's calibration requirements; required latents can be added to the selection even
+after their distributions are specified. Marginal fitting and calibration settings are named directly.
+
+**Compact editor in the workbench — 2026-11-15.** C2 now underlies the shared node, arrow and
+generator editor. The complete compiled equation is always visible, with dense contribution rows,
+one-click and batch parent additions, optional centering, and optimizer starts in fitting Settings.
+Calibration constraints and priors remain available there. Arrows add unfitted contributions;
+declared categorical inputs use indicators. Mean and SD can use the same parent independently,
+including explicit exp functions, actual heteroskedastic fitting and conditional density averaging.
+The [thermometer walkthrough](docs/two-thermometers-workshop.md) covers the controls. The earlier
+studies remain for comparison; shared/per-observation parameters and their naming remain deferred.
+Validated with typecheck and ownership checks, 40 focused unit checks and five thermometer browser
+workflows. Independent numerical targets cover OLS, categorical group means and unequal variances;
+browser dogfooding also covers 25 IHDP parents and connecting directly to SD without adding a mean term.
+
+**C2 compact editor study — 2026-11-15.** `/fit-designer.html?study=c2` compares C with C2
+(now the default review). C2 has one contribution column, inline centering/removal, input-function
+menu headings, and a parameter-function selector showing `Sum` / `exp(Sum)`. It removes expression
+counts and coefficient Fixed/Estimate/distribution controls; parameters are estimated, with starts
+editable beside their expression. The other candidates remain at `?study=inline` and `?study=earlier`.
+Focused browser checks cover forms, centering, start values, batch edits, parent-dependent SD,
+StudentT, removal back to a marginal specification, and narrow/mobile layouts. Typecheck/build pass.
+Still a presentation prototype. Shared/per-observation quantities and naming (`scope`, `namespace`,
+or another term) remain an open design question; no parameter-node system added here.
+
+**Inline formula study — 2026-11-15.** `/fit-designer.html` now compares flowing tokens,
+expandable argument slots and a compact term grid; the earlier study remains at `?study=earlier`.
+All three edit the same draft shape: parents in any distribution argument, explicit exp wrappers,
+linear/quadratic/interaction/indicator contributions, and shared parameters with inline distributions.
+Fixtures cover a marginal thermometer, parent-dependent mean/SD, and 26-input IHDP. Search and batch
+edits live inside long argument lists; parameter details unfold beside their contribution. These are
+isolated prototypes, not workbench features or estimators. Typecheck/build and focused browser checks
+cover all layouts, parameter distributions, interactions, marginal round trips, batch edits, StudentT,
+340/420px cards and mobile overflow. Review before integrating a layout.
+
+**Fit designer study — 2026-11-14.** `/fit-designer.html` compares an expandable formula,
+formula inspector and model worksheet. Each has independent editable specifications for a marginal
+reading, a latent measurement and 26-input IHDP; terms, parameter choices, nested latent laws and
+batch edits are interactive. Fit previews a request only. Review the candidates before integrating
+one into the workbench. Checked add/remove inputs, forms, centering, batch changes, nested parameters,
+340/420px cards and mobile overflow; typecheck and isolated build pass. No inference behavior changed.
+
+**Selection-driven model editing — 2026-11-14.**
+
+- Follow-up dogfood: **Use marginal model** fits a connected observation without deleting its
+  arrows or saved parent terms; **Use parents** restores them. Parameter settings remain explicit.
+  Canvas equations, labels, densities and generator sampling respect the current conditioning.
+  The missing-distribution shortcut now says **Add to selection** and retains existing selections.
+  Published as `dad8787`; 32 focused unit checks and four browser workflows pass, including
+  conditional → marginal → conditional, joint replacement, undo/reload and generation. Typecheck,
+  ownership and production build pass. Public bundle and marginal/family/selection operations
+  verified; A's marginal mean is 19.775 and MLE SD 1.9392. Full suite not rerun.
+- Canvas selection determines fit/edit scope, including explicitly selected latents. Observed
+  parents remain inputs; missing latent parameters require selection. No implicit select-all.
+- One compact editor for nodes, edges and multiselect; direct Fit, collapsed settings, compact
+  results. The special measurement-assumption replacement wizard is removed. Supplied examples
+  may still contain authored calibration choices.
+- Overlapping refits retire whole affected runs, preserving model specifications and independent
+  fits. Shared estimated parameters require selecting their owners. Undo restores active results.
+- Selected generator outputs are recorded in a new table, with required ancestors simulated as
+  intermediates. Generator edits, analyst edits and recorded observations remain independent.
+- Independent MLE fits use each factor's own complete rows. Joint models still require explicit
+  pairing in one table. The [thermometer walkthrough](docs/two-thermometers-workshop.md) documents
+  marginal, conditional, latent, replacement, undo and generation transitions.
+- Previous fitting methods are retained for refitting; a selection containing different prior
+  methods requires an explicit method choice. Numeric parameter edits commit on blur or Enter.
+- Validation: typecheck, ownership checks, 35 focused unit checks and all four thermometer browser
+  workflows pass. The calibrated latent fit matches the reference estimates and produces 160
+  inferred temperatures. Production build passes; the full suite was not rerun (known failures below).
+- Published through `f3066cd` on 2026-11-14. Public bundle verified against the local build; the live
+  supplied-model fit automatically revealed four estimates and 160 inferred temperatures, with no
+  browser exceptions. The generator workflow also passed against the deployed build.
+
+**Plot consolidation — 2026-11-11.**
+
+- [x] Shared XY, band, histogram, interval, axis, legend and facet primitives; distinct exploratory,
+  causal, joint, predictive, distribution and specialized views retain their own adapters.
+- [x] All finite supplied rows and interval endpoints; no display stride, percentile crop or
+  automatic pooled regression. Explicit categorical support matrix and distribution units.
+- [x] One observation explorer per workspace; independent axes survive model setup and fitting.
+  Validated with typecheck, ownership checks, 38 focused unit checks, the gallery at normal panel
+  sizes, and the thermometer setup/fit browser check. Tiny below-floor gallery fixtures still
+  report label overlap. Published on 2026-11-12 with the incomplete measurement-setup fix
+  (`b846747`); fresh and partly specified thermometer models both produced 160 inferred
+  temperatures in browser checks against the public site.
+- [ ] Add general grouping/facet controls to the exploratory XY view after dogfooding the common
+  plot behavior. Do not add a control tailored only to severity.
+- [ ] Replace the categorical severity teaching dataset with the agreed human-readable continuous
+  example in a separate pass; preserve the existing count-based example until then.
+
+**Example review reset — 2026-11-10.** All existing workspace examples are WIP under the
+current observations / analyst / generator workflow. The verified list is empty; review and
+restore examples one at a time. Dataset imports remain available independently. The older
+[audit ledger](docs/example-audit-ledger.md) is historical evidence, not current approval.
+
+- [x] Establish a small data-only severity / treatment / recovery starting point: 200 fictional
+  rows, also available as CSV, with exact count-based targets in the
+  [severity walkthrough](docs/severity-confounding-workshop.md).
+- [x] Dogfooded the data-only severity graph, crude contrast, adjustment and explicit
+  model fitting in the four-example audit. The separate `simpson-severity` workspace
+  still has no recorded data and remains WIP.
+- [ ] For each subsequent example, dogfood its starting state, intended user operations and
+  numerical teaching claim before returning it to the verified list. Choose the next one together.
+
+**Dead UI cleanup — 2026-11-10.** Removed unreachable primary editor branches and the retired
+Demo/Pro UI switch, its duplicate result calculations, orphan components and unused direct
+dependencies. Preserved equation/scenario controls, posterior uncertainty, gallery plots and shared
+styles. The common model editor remains the primary editor.
+
+**Thermometer workflows — implemented 2026-11-10.**
+The three starting points now share the same primary editor: imported A/B columns, the latent
+measurement scaffold, and the supplied generator/analyst example. See the updated
+[walkthrough](docs/two-thermometers-workshop.md).
+
+- [x] Adaptive observation XY plot with independent axes, actual aligned rows, paired counts,
+  Pearson correlation and mean Y − X. It reuses the continuous/discrete plot and leaves causal
+  roles and adjustment unchanged. No simulation fallback.
+- [x] Shared compact model editor without requiring a reference DGP. Observations have their own
+  attachment/table display; the old per-node data-versus-model source selector is absent.
+  Existing equation-only SEMs and specialized scenario/constraint controls remain available;
+  unsupported likelihood conversions refuse explicitly.
+- [x] Independent generator/analyst variable and arrow membership, including latent variables.
+  Grey marks recorded observations, blue analyst membership and amber generator membership.
+  Adding V does not create data, a law, inferred values, or a member of the other specification.
+  Removing membership preserves attached rows and the other specification.
+- [x] Fits use recorded data only. The target table and included/excluded rows are named in the
+  model editor; no-data Fit is disabled. Imported and generated tables use the same compiler and
+  attachment selection. Conditional fitting needs observed parent inputs, not fitted parent marginals.
+- [x] Explicit generation saves a new table with seed, row count and an immutable generator snapshot.
+  Earlier tables remain selectable, and model edits never regenerate rows. Switching the fitting
+  table clears affected active fits. Save/reload retains model membership and table provenance.
+- [x] A manually supplied generator is allowed without claiming it produced imported data.
+  Known-generator benchmarks follow the recorded table's generator snapshot, even after generator
+  edits. Existing copula and empirical replay controls remain available in the DGP module;
+  comparison generation still refuses those unsupported mechanisms.
+- [x] Dogfood fresh-import association/agreement and B given A, explicit measurement assumptions,
+  the calibrated joint latent fit, and adding an analyst-only V beside a supplied generator.
+
+Remaining extensions: arbitrary latent-input prediction comparisons, posterior-draw prediction
+comparisons, categorical-outcome XY views beyond the existing binary adaptation, and retiring the
+remaining specialized equation controls once the common likelihood editor implements those forms.
+No additional mode, implicit population fitting, or automatic generator assertion is planned.
+
+**Release validation follow-up — 2026-11-12:** the routine suite passed 551 tests but failed both
+`results/longitudinal-estimators.test.ts` cases with `stratified estimate is null`. Both failures
+were reproduced from the previously deployed commit `ea260dd` in an isolated temporary checkout.
+Reconcile these legacy teaching fixtures with the explicit support/data policy; do not restore
+implicit simulation or smoothing just to recover their old numeric targets. Typecheck, production
+build, and the public thermometer setup/fit checks passed.
+
+**Cleanup validation follow-up:** `examples/dependenceExamples.test.ts` has two existing scientific
+failures, reproduced against pre-cleanup commit `21b747f`: “TAIL & OVERLAP” expects a numeric IPW
+estimate but gets unavailable, and “TWO LADDERS” expects a >0.5 difference but gets 0. Reconcile these
+teaching claims with the explicit estimator/support policy; do not restore hidden fallbacks to make
+the old targets pass. All 115 current examples and frozen historical inputs matched the pre-removal
+capture (current examples compared apart from creation/update timestamps).
+
+**Compatibility cleanup (2026-11-10):** shared the three named-dataset resolver implementations,
+removed the export-only `compatibility/fitDgp.ts` facade while retaining its public exports, and
+consolidated versioned document shape checks and hydration sequencing. The saved-file/session-data
+policy distinction is explicit. See [compatibility boundaries](docs/architecture.md#compatibility-boundaries).
+The larger follow-up removed the canvas's `editingLegacy` projection and moved live source/data
+queries to canonical attachments and blocks. Copula eligibility is shared by the canvas and joint editor.
+The 110 stored examples are now current documents loaded by cloning; runtime migration/refitting and
+the v3 fixture generator are gone. All 110 documents and complete seeded simulation results were
+compared exactly before/after conversion. The obsolete example configurators have now been removed;
+115 frozen old documents retain the original numerical/compatibility test inputs without rebuilding
+or refitting them. The estimator/output projection is still needed by existing SEM and simulation features.
+
+**Friedman comparison workshop:** [steps and numerical targets](docs/friedman-workshop.md).
+The dual specification editor, topology, joint contributions, curves, point fitting,
+sample regeneration and persistence are implemented. The next explicit extensions are
+general causal intervention comparisons, latent-input predictive integration and posterior-draw
+comparisons. Baseline binary-treatment comparisons are now implemented in the
+[Doubly robust workshop](docs/doubly-robust-workshop.md). Copula/replay sources are not supported by comparison sample generation;
+the existing single-model workflows remain available. Do not silently substitute the
+legacy equation simulator for the supplied probability-factor generator.
+
+**Active dogfood: [IHDP](docs/ihdp-workshop.md), agreed 2026-11-06.** Start from
+**New → Import data → IHDP**. The practitioner will test the capability claims,
+find the actual controls and compare results. The workshop records the full audit,
+first walk and findings; “available” claims are source-inspection claims awaiting
+that exercise. Prioritize reported confusion and inconsistency over adding methods.
+
+Keep `mu0` and `mu1` as ordinary, selectable columns/nodes. Explain their benchmark
+meaning in descriptive copy; do not hide, disable or automatically exclude them.
+The workshop contains a suggested blurb. Further node/edge editor consistency work
+is parked while we dogfood other examples.
+
+First finding fixed: the generic observed comparison now uses original paired rows
+(IHDP +4.0211210 with restored source precision, n=747); empirical generation samples rows uniformly. Continue
+checking these in the interface; details and limits are in the workshop findings.
+
+**Continue the IHDP implementation audit before choosing changes.** Record findings
+without treating them as instructions to immediately redesign or repair the app.
+
+- **Statistical design principle:** preserve the practitioner's specified analysis.
+  Smoothing, regularization, probability/weight clipping, trimming, dropping unsupported
+  groups and estimator substitution must be explicit; no automatic repairs that change
+  the analysis. Ordinary numerical stabilization that preserves the objective is distinct.
+- [x] Make propensity-table smoothing explicit and default off. The pair-level added
+  count is persisted, used by the comparison and overlap diagnostics, and defaults to 0
+  for new and previously implicit settings. An explicit 0.5 reproduces the prior smoothing.
+  Undefined g-estimation reports unavailable rather than returning zero; method details
+  expose the actual diagnostics and a selected unavailable method is not silently replaced.
+- [x] Audit and correct causal-estimator floors, caps, hidden GLM penalties,
+  unsupported-stratum dropping, matching targets, invented arm means and fallbacks.
+  See [implemented findings and limits](docs/estimator-audit.md). Canvas treatment/outcome
+  models now supply the baseline binary estimators and overlap diagnostics. Unsupported
+  continuous/longitudinal approximations report unavailable.
+- [x] Expose distribution-source mixture ridge (default off) and remove old positive-SEM
+  Gamma moment bounds; see the 2026-11-16 fitting-constraints checkpoint above.
+- [x] Remove the implicit `ridge: 1e-6` from Gaussian outcome regression when the
+  requested model is ordinary OLS; singular designs now return an explicit refusal.
+  Full-precision IHDP crude, OLS and standardized arm means match the independent
+  reference within 1e-11. Other response families and legacy fitting paths remain
+  part of the hidden-corrections audit above.
+- [x] Collect IHDP numerical targets from the existing workshop sources. Berkeley's
+  course CSV matches CEVAE replication 1 after row alignment; its unpenalized HT-IPW
+  reference is 3.6956988430. Independent Python calculations reproduce DoWhy's
+  published crude/OLS/IPW/matching/stratification results within 1e-9; retain CausalML
+  split-specific targets separately. See the [target table and reproduction](docs/ihdp-workshop.md#numerical-targets-collected-and-independently-checked-2026-11-06).
+- [x] Restore full-precision IHDP from the pinned, checksummed CEVAE source; preserve
+  all numeric digits through built-in CSV import. Display precision remains optional
+  and off by default. Existing saved observations are preserved; reimport IHDP for
+  the corrected source values.
+- [ ] Continue matching the app against the external-reference set: the unpenalized
+  logistic/HT-IPW canvas audit is complete (including the Berkeley solver-tolerance
+  difference); next are the explicitly chosen DoWhy specifications. See the
+  [implementation order](docs/ihdp-workshop.md#what-to-replicate-in-the-app-first).
+  Expand to the exact IHDP
+  tutorial methods and selected book examples already represented in the app. Pin data
+  precision/checksum, dependency versions, model, estimand and all statistical options.
+  Verify coefficients/propensities, retained rows, weights and arm means as well as the
+  effect. Keep expected results independent of our implementation. See the
+  [IHDP reference audit](docs/ihdp-workshop.md#external-reference-replication): DoWhy does
+  not add our pseudocounts, but does use regularized logistic propensities, probability
+  clipping for weighting and explicit small-stratum exclusions. Those are reference
+  specifications to reproduce explicitly, not new app defaults.
+- [ ] Fix the terminology in the **Output sidebar / causal-analysis results** after
+  the audit: distinguish causal assumptions and graphical identification from
+  adjustment-variable selection, the fitted estimating model, and estimator reliability.
+  Explain why adding covariate → treatment arrows can change the causal interpretation
+  without changing numerical estimates. Defer copy/layout changes for now.
+- [x] Fix the **`Data_rows` causal-graph bug** (explicitly requested after the audit).
+  Empirical row-selector links no longer enter causal analysis, including assertions
+  retained in saved imports; new imports do not assert these links as causal. IHDP
+  with covariates pointing to treatment and outcome has zero open paths after adjusting
+  for x1–x25 and 25 without adjustment. Focused checks preserve genuine latent confounding,
+  the 747 observed rows, crude +4.02112 and outcome regression +3.92867.
+- [ ] Finish the **unavailable oracle output** audit across panels. The shared
+  binary-results table and arm plots now suppress replay means (3.04 / 3.04 for
+  IHDP) when the oracle is unavailable; its row expands to explain why. Other
+  specialized outputs remain to be checked.
+- [x] Check shared propensity support with all 25 IHDP controls. Unsmoothed joint
+  bins have boundary propensities on 723/747 rows; full-population IPW/AIPW/matching
+  now refuse instead of clipping. Stratification refuses rather than silently retaining
+  only 24 rows. Crude and OLS independent targets are preserved. Smoothing remains
+  a deliberate choice, and switching to canvas models is explicit.
+- [ ] Dogfood converting custom saved legacy specifications to canvas models; do not
+  silently translate categorical/spline/two-part models into a simpler family. Fresh
+  IHDP import and explicit Normal/logistic canvas fitting are now verified above.
+
+[Two thermometers](docs/two-thermometers-workshop.md) remains the smaller marginal
+and calibrated latent-fitting fixture. [Synthetic cars](docs/synthetic-cars-workshop.md)
+remains deferred, including its joint parent law, unrestricted loadings and
+multi-outcome workflow. General latent marginalization and identification checks
+also remain deferred.
+
+Other retained work:
+
+1. Enforce the agreed joint-source arrow rule: reject new generative arrows into active source members,
+   including between members; continue allowing outgoing arrows into downstream SEM variables.
+   Current code labels incoming edges inactive. Implement this as an explicit behavior change.
+2. Design causal-estimator integration for arbitrary fitted sources. The current source results honestly
+   report generated samples, without presenting equation-only causal estimators as supported.
+3. Investigate bundle splitting separately: the existing 13.2 MB main bundle warning remains.
+
+Keep broader factor/inference expansion parked during the IHDP walk. Existing
+[distribution sources](docs/distribution-sources.md) remain supported.
+
+## Deferred ideas retained from historical notes
+
+- Audit unsupported public value kinds (`vector`, `time_series`) and surface graph-search truncation limits.
+- Variable-bound conditioning remains rejection-only; preserve its semantics and diagnostics.
+- Longitudinal ICE/positivity teaching, pooled-logistic nuisance models, causal survival and stochastic
+  strategies need separate statistical design. Research is under `docs/research/`.
+- Reproducible analysis exports, alternate-DAG comparison and assumption-ledger UI.
+- Dedicated glossary examples and mediated moderation; retain the standalone terminology map.
+- Benchmark work: per-row potential-outcome grading (PEHE/CATE), alternate CPS controls and external-truth labeling.
+- Extend chart geometry checks to padding, whitespace and minimum legibility, separately from statistical correctness.
+
+## Checkout, preview and recovery
+
+- Sole checkout: `/home/joe/skunks/nudagitty`, branch `main`; owns Git and installed dependencies.
+- The integration worktree was merged and retired on 2026-09-28. Its `code-cleanup` branch remains
+  available as a recovery ref.
+- Local built preview: `http://localhost:4173/workbench`; service `nudagitty-local-preview.service`.
+  Build in the sole checkout. [CLAUDE.md](CLAUDE.md) documents service recreation.
+- Single-checkout recovery: `/home/joe/.local/state/nudagitty/recovery/2026-09-28-single-checkout/`.
+  Includes a verified full-history bundle and an archive of integration-local ignored files.
+  Pre-merge tags: `checkpoint/pre-single-checkout-main-2026-09-28` and
+  `checkpoint/pre-single-checkout-integration-2026-09-28`.
+- Feature checkpoint: `checkpoint/pre-cleanup-2026-09-27` → `58fc8f1`.
+- Retired canary snapshot: `archive/canary-worktree-2026-09-27` → `4f945e2`.
+- Parked documentation-only project: [Aladynoulli stretch plan](docs/plan-aladynoulli-stretch.md),
+  preserved from `aladynoulli-stretch` → `8fe7df0`; implementation remains deferred.
+- Verified full-history bundle/instructions: `/home/joe/.local/state/nudagitty/recovery/2026-09-27-worktrees/`.
+  The retired checkout's 262 non-build ignored assets were verified against the primary checkout before removal.
+- Production restored on 2026-10-02: `https://nudag.joeha.kim/workbench`, port 8502, persistent user
+  service `joesite-nudagitty.service`; lingering enabled. It serves `apps/web/dist` directly, so builds
+  to that directory publish immediately. Use a separate output directory for unpublished work.
+- Public deployment definitions: `/home/joe/skunks/joeha.kim/ops/joesite-status/`.
+  The old canary definition remains retired. Deployment remains a separate action from pushing Git.
+
+## Cleanup record
+
+Completed: obsolete wrappers/docs/probes removed; test suites separated; data/document ownership and
+import cycles fixed; numerical kernels consolidated with explicit policies; source activation and
+execution organized; web commands/persistence/workers extracted; repeated output computation removed;
+current references and browser acceptance consolidated. A subsequent ownership pass moved core tests
+beside their implementations and organized web code into `app`, `workbench`, `pages` and `shared`.
+Mixed type/constant collections were split among their owners; feature calculations, hooks, components
+and styles now live together. Old serialized formats remain supported.
+The full pre-cleanup plan/history is preserved at the checkpoint and preparation commit `db46ca8`.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Unit/reference test cases | 765 | 564 |
+| Full-suite runtime, two workers | 133.34s | 108.46s |
+| Unit-test source lines | 10,870 | 10,784 |
+| Unit-test files | 104 | 105 |
+| Golden fixtures / lines | 110 / 6,925 | 15 / 789 |
+| Browser specs / lines | 14 / 2,706 | 13 / 1,656 |
+| Docs files / lines | 30 / 5,659 | 18 / 2,543 |
+| Core root production modules | 34 | 1 |
+| App.tsx lines | 2,378 | 1,421 |
+
+The ownership pass reduced core source-root files from 30 to 1 (the public API), web source-root files
+from 10 to 1 (the browser entry), and web source-root directories from 27 to 4. All 852 public core
+exports are preserved. Stylesheet contents and aggregate import order are unchanged. The latest
+full-suite timing above includes a concurrent production build; it is not a performance benchmark.
+
+The reduction is in repeated cases and expensive computation, not an artificial test-file target.
+All retained golden entries are byte-identical; numerical tolerances were not widened. The historical
+60-second scientific-test timeout remains. Routine, scientific and compatibility suites are disjoint;
+`npm run test:all` runs their union. The broad app-state harness that swallowed driver errors was retired.
+
+Validation:
+
+- **564 tests pass**, no failures or skips. Typecheck and production build pass.
+- `check:boundaries` passes: **175 core production modules, zero runtime import cycles**. It also
+  enforces the source-root entrypoints and prevents shared web modules from importing features or app state.
+- **43 browser checks pass in 1.6m** against the built preview, including three authoring and four
+  simulation oracles. They check actual numbers, ownership/undo/redo, source activation/replacement/
+  restoration, imported SEMs, advanced inference, worker fallback, project/share formats and routing.
+- All seven standalone HTML pages load their headings and styles with no browser errors or failed local
+  requests. Test membership remains 90 routine, 11 scientific and 4 compatibility files, without overlap.
+- Mobile touch/overflow checks pass. The responsive tool runs at phone, laptop, 1080p and 4K sizes
+  with no browser errors. Visual review found the toolbar issue listed above; this is not a claim
+  that all layouts are finished.
+- Source plots inspected at desktop, tablet and phone sizes: observed density bars and dashed
+  unconditional marginal curves remain distinct from generated joint samples.
+- A direct collider-intervention probe reported no browser errors, accepted all 5,000 proposed rows
+  and restored both root means to zero; the explicit sample filter remains recorded.
+- Current local Markdown links resolve. Local preview service is active and returns HTTP 200.
+
+Logs and reports: `/home/joe/.local/state/nudagitty/cleanup/2026-09-27/`;
+the source-ownership pass is in its `structure/` subdirectory.

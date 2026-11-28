@@ -1,5 +1,4 @@
-// Canonical chart-domain / interval helpers. These currently live only in the web
-// UI; they are provided here so those call sites can migrate onto the shared lib.
+// Shared chart domains, intervals and bin assignment; callers choose plotting units.
 
 import { clamp } from "./util";
 
@@ -54,4 +53,18 @@ export function wilsonInterval(mean: number, nEff: number, options: WilsonInterv
   const center = (mean + (z * z) / (2 * nEff)) / denominator;
   const halfWidth = (z * Math.sqrt((mean * (1 - mean) + (z * z) / (4 * nEff)) / nEff)) / denominator;
   return { lower: clamp(center - halfWidth, 0, 1), upper: clamp(center + halfWidth, 0, 1) };
+}
+
+/** Weighted histogram. Finite samples only; out-of-domain values enter the nearest endpoint bin.
+ * Unit weights give counts. Supply 1/n for probability mass or 1/(n * binWidth) for density. */
+export function histogram(samples: number[], domain: [number, number], binCount: number, weights: number[] = []): number[] {
+  const [min, max] = domain;
+  const span = max - min || 1;
+  const bins = Array.from({ length: binCount }, () => 0);
+  for (const [sampleIndex, sample] of samples.entries()) {
+    if (!Number.isFinite(sample)) continue;
+    const index = Math.min(binCount - 1, Math.max(0, Math.floor(((sample - min) / span) * binCount)));
+    bins[index] = (bins[index] ?? 0) + (weights[sampleIndex] ?? 1);
+  }
+  return bins;
 }

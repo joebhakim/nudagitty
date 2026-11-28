@@ -7,6 +7,7 @@ screenshots
 .cache
 .vite
 *.tsbuildinfo
+__pycache__/
 .DS_Store
 .env
 .env.local

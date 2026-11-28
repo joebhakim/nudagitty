@@ -1,0 +1,334 @@
+{
+  "versions": {
+    "python": "3.15.2",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1"
+  },
+  "data": {
+    "export_file": "ihdp-canvas.json",
+    "dataset": "dataset:ihdp-imported",
+    "table_sha256": "d05264821145d51a8228f34d033e62855116636050732d73f8e1071a870f8e23",
+    "variables": [
+      "x1",
+      "x2",
+      "x3",
+      "x4",
+      "x5",
+      "x6",
+      "x7",
+      "x8",
+      "x9",
+      "x10",
+      "x11",
+      "x12",
+      "x13",
+      "x14",
+      "x15",
+      "x16",
+      "x17",
+      "x18",
+      "x19",
+      "x20",
+      "x21",
+      "x22",
+      "x23",
+      "x24",
+      "x25",
+      "treatment",
+      "y_factual"
+    ],
+    "table_rows": 747,
+    "used_rows": 747,
+    "excluded_rows_1_based": []
+  },
+  "results": {
+    "treated": 139,
+    "controls": 608,
+    "effects": {
+      "naive": 4.021121012430829,
+      "outcome_regression": 3.928671750872711,
+      "ipw_ht": 3.6958438003826792,
+      "ipw_hajek": 4.025611180487038,
+      "aipw": 3.962489422049495
+    },
+    "outcome_columns": [
+      "1",
+      "treatment",
+      "x1",
+      "x2",
+      "x3",
+      "x4",
+      "x5",
+      "x6",
+      "x7",
+      "x8",
+      "x9",
+      "x10",
+      "x11",
+      "x12",
+      "x13",
+      "x14",
+      "x15",
+      "x16",
+      "x17",
+      "x18",
+      "x19",
+      "x20",
+      "x21",
+      "x22",
+      "x23",
+      "x24",
+      "x25"
+    ],
+    "outcome_coefficients": [
+      2.2205679255244353,
+      3.928671750872712,
+      0.008290709728816601,
+      -0.04027726466841661,
+      -0.0034550025110067803,
+      0.2573151344317061,
+      0.01129497007280826,
+      0.900412400618671,
+      -0.07694235374367506,
+      0.21950457200601844,
+      -0.0911790849394281,
+      0.14972701045382678,
+      -0.08784144137126139,
+      0.07014282600841831,
+      -0.07236037858912141,
+      0.16255441333287948,
+      1.010660750669895,
+      -0.34093468206334815,
+      0.01488070230770977,
+      0.0903162201775618,
+      0.1056945291988588,
+      0.340217844581969,
+      0.010527128593638024,
+      -0.02351726403722848,
+      0.08190972103657315,
+      0.37055837950109005,
+      -0.051653732165700295
+    ],
+    "outcome_sd_mle": 1.1103539124737885,
+    "propensity_columns": [
+      "1",
+      "x1",
+      "x2",
+      "x3",
+      "x4",
+      "x5",
+      "x6",
+      "x7",
+      "x8",
+      "x9",
+      "x10",
+      "x11",
+      "x12",
+      "x13",
+      "x14",
+      "x15",
+      "x16",
+      "x17",
+      "x18",
+      "x19",
+      "x20",
+      "x21",
+      "x22",
+      "x23",
+      "x24",
+      "x25"
+    ],
+    "propensity_coefficients": [
+      -2.0963145285025973,
+      0.41312039320215166,
+      0.11523987452030117,
+      0.2635271876693203,
+      -0.14268948585383973,
+      -0.12315554503894958,
+      0.13717810573379668,
+      0.24231584200766526,
+      0.018470328702172023,
+      0.3737711797996414,
+      -0.02287526560042846,
+      -0.22789252641744856,
+      -0.39701111061354294,
+      0.2754531242192144,
+      0.3183725216799219,
+      -0.20066538595850136,
+      -0.6973570963664565,
+      0.1450741923000848,
+      1.096577424571415,
+      -0.5465103154716631,
+      -1.4825446522686947,
+      -0.7680764796559082,
+      -1.2671916616049326,
+      -2.3020399765642536,
+      -1.3184438139639396,
+      -0.10107215518900799
+    ],
+    "propensity_range": [
+      0.00852050788929869,
+      0.5979781603162819
+    ],
+    "weight_sums": [
+      709.0913844800943,
+      747.5483691715493
+    ],
+    "overlap_ess": [
+      83.47802813782242,
+      587.8245835814206
+    ],
+    "max_weights": [
+      29.817749128662626,
+      2.3526273823872264
+    ],
+    "solver_comparison": {
+      "app_mean_score_max": 2.3809602214852755e-16,
+      "reference_mean_score_max": 3.777470675987836e-15,
+      "berkeley_mean_score_max": 2.693953132002735e-06,
+      "berkeley_ht_ipw": 3.695698843023226,
+      "ht_gap": 0.00014495735945319055,
+      "loglik_improvement": 3.1029470619614585e-06
+    }
+  },
+  "checks": [
+    {
+      "quantity": "propensity coefficients",
+      "max_abs_error": 3.5571545708990016e-13,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "outcome coefficients",
+      "max_abs_error": 6.52811138479592e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "every propensity",
+      "max_abs_error": 6.131206653492427e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "every potential-outcome prediction",
+      "max_abs_error": 8.08242361927114e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "outcome MLE SD",
+      "max_abs_error": 2.220446049250313e-16,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "hajek displayed naive",
+      "max_abs_error": 3.552713678800501e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "hajek displayed outcome_regression",
+      "max_abs_error": 1.3322676295501878e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "hajek displayed ipw",
+      "max_abs_error": 1.7763568394002505e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "hajek displayed aipw",
+      "max_abs_error": 2.220446049250313e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "ht displayed naive",
+      "max_abs_error": 3.552713678800501e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "ht displayed outcome_regression",
+      "max_abs_error": 1.3322676295501878e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "ht displayed ipw",
+      "max_abs_error": 1.5987211554602254e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "ht displayed aipw",
+      "max_abs_error": 2.220446049250313e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterUndo displayed naive",
+      "max_abs_error": 3.552713678800501e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterUndo displayed outcome_regression",
+      "max_abs_error": 1.3322676295501878e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterUndo displayed ipw",
+      "max_abs_error": 1.5987211554602254e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterUndo displayed aipw",
+      "max_abs_error": 2.220446049250313e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterReload displayed naive",
+      "max_abs_error": 3.552713678800501e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterReload displayed outcome_regression",
+      "max_abs_error": 1.3322676295501878e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterReload displayed ipw",
+      "max_abs_error": 1.5987211554602254e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "afterReload displayed aipw",
+      "max_abs_error": 2.220446049250313e-14,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "stored Berkeley recipe reproduced",
+      "max_abs_error": 2.220446049250313e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "quantity": "stored OLS reference",
+      "max_abs_error": 4.440892098500626e-15,
+      "tolerance": 1e-08,
+      "passed": true
+    }
+  ]
+}

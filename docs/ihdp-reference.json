@@ -1,0 +1,316 @@
+{
+  "scope": "Independent reference calculations, not results from nudagitty or a DoWhy package run",
+  "versions": {
+    "python": "3.11.15",
+    "numpy": "1.24.4",
+    "scipy": "1.10.1",
+    "sklearn": "1.1.3",
+    "statsmodels": "0.14.0",
+    "pandas": "2.0.3"
+  },
+  "sources": {
+    "berkeley": {
+      "url": "https://raw.githubusercontent.com/ds-102/sp23/7d20794faab1e0de57fec01b8ee86a557855c89a/homeworks/hw4/ihdp.csv",
+      "sha256": "2318084d7f2ce3aa517a42b7eef99fc72588d03946b921e5e7b6e0f6028c7b7e",
+      "skiprows": 1
+    },
+    "cevae": {
+      "url": "https://raw.githubusercontent.com/AMLab-Amsterdam/CEVAE/d64c8ed1474dd03524d2a770ccbbd399a3f830bb/datasets/IHDP/csv/ihdp_npci_1.csv",
+      "sha256": "2bdc8b94fdf2f669b1d3d49325fd9359d88418566545003867841312a1653411",
+      "skiprows": 0
+    }
+  },
+  "row_alignment_max_abs_difference": 1.7763568394002505e-15,
+  "rows": 747,
+  "treated_count": 139,
+  "control_count": 608,
+  "crude": {
+    "treated": 6.432417812422448,
+    "control": 2.4112967999916193,
+    "effect": 4.021121012430829
+  },
+  "true_ate_mu1_minus_mu0": 4.016066896118338,
+  "gaussian_penalty_audit": {
+    "note": "Build 4193f02's hidden ridge penalized all design columns, including intercept. Historical diagnostic only, not intended OLS acceptance targets.",
+    "full_precision_input": {
+      "unpenalized_ols": 3.928671750872718,
+      "previous_hidden_ridge_1e_minus6": 3.9286717180782023
+    },
+    "four_decimal_input": {
+      "unpenalized_ols": 3.9286719596265898,
+      "previous_hidden_ridge_1e_minus6": 3.9286719268319614
+    }
+  },
+  "ols": {
+    "treated": 6.357171291636188,
+    "control": 2.4284995407634726,
+    "effect": 3.9286717508727156,
+    "treatment_coefficient": 3.9286717508727143,
+    "treatment_se_nonrobust": 0.11281942095954862,
+    "coefficient_order": [
+      "intercept",
+      "treatment",
+      "x1",
+      "x2",
+      "x3",
+      "x4",
+      "x5",
+      "x6",
+      "x7",
+      "x8",
+      "x9",
+      "x10",
+      "x11",
+      "x12",
+      "x13",
+      "x14",
+      "x15",
+      "x16",
+      "x17",
+      "x18",
+      "x19",
+      "x20",
+      "x21",
+      "x22",
+      "x23",
+      "x24",
+      "x25"
+    ],
+    "coefficients": [
+      2.220567925524427,
+      3.9286717508727143,
+      0.008290709728817576,
+      -0.0402772646684165,
+      -0.0034550025110064372,
+      0.25731513443170617,
+      0.011294970072807511,
+      0.9004124006186712,
+      -0.07694235374367513,
+      0.21950457200602017,
+      -0.09117908493942956,
+      0.14972701045382616,
+      -0.08784144137126253,
+      0.0701428260084183,
+      -0.07236037858911859,
+      0.16255441333288265,
+      1.0106607506698946,
+      -0.34093468206334593,
+      0.014880702307706705,
+      0.09031622017756458,
+      0.10569452919886214,
+      0.3402178445819675,
+      0.01052712859364098,
+      -0.023517264037230173,
+      0.0819097210365727,
+      0.37055837950109416,
+      -0.051653732165696215
+    ]
+  },
+  "berkeley": {
+    "propensity": {
+      "options": {
+        "C": 1,
+        "class_weight": null,
+        "dual": false,
+        "fit_intercept": true,
+        "intercept_scaling": 1,
+        "l1_ratio": null,
+        "max_iter": 200,
+        "multi_class": "auto",
+        "n_jobs": null,
+        "penalty": "none",
+        "random_state": 0,
+        "solver": "lbfgs",
+        "tol": 0.0001,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "iterations": 72,
+      "intercept": -2.0943302614187838,
+      "coefficients": [
+        0.41316030151647215,
+        0.11522174155768534,
+        0.26353210225803314,
+        -0.14285691604609455,
+        -0.12315787491984063,
+        0.1371258496530085,
+        0.24232294966472087,
+        0.018192362826285134,
+        0.37380062275361137,
+        -0.023179369305704224,
+        -0.22807443129512406,
+        -0.397079240964008,
+        0.27539806278687995,
+        0.3180099515977221,
+        -0.20052582592659024,
+        -0.6975537301718358,
+        0.14500311925373394,
+        1.095415512997902,
+        -0.5463075475319852,
+        -1.4825575605319872,
+        -0.7679884778673025,
+        -1.266755103546202,
+        -2.30280827055616,
+        -1.318169595630068,
+        -0.10094610309611497
+      ],
+      "min": 0.008512646961017625,
+      "max": 0.598010908044777,
+      "first_five": [
+        0.09739366759510777,
+        0.09818573637135747,
+        0.1789477810817752,
+        0.09567660885717078,
+        0.044830009635501114
+      ]
+    },
+    "ht_ipw": {
+      "treated": 6.134792725611878,
+      "control": 2.4390938825886543,
+      "effect": 3.695698843023224,
+      "treated_weight_sum": 709.0756388115709,
+      "control_weight_sum": 747.5500095475074
+    },
+    "hajek_ipw_comparison_only": {
+      "treated": 6.462907361636031,
+      "control": 2.4372993204783513,
+      "effect": 4.02560804115768,
+      "treated_weight_sum": 709.0756388115709,
+      "control_weight_sum": 747.5500095475074
+    }
+  },
+  "dowhy_specification": {
+    "propensity": {
+      "options": {
+        "C": 1,
+        "class_weight": null,
+        "dual": false,
+        "fit_intercept": true,
+        "intercept_scaling": 1,
+        "l1_ratio": null,
+        "max_iter": 100,
+        "multi_class": "auto",
+        "n_jobs": null,
+        "penalty": "l2",
+        "random_state": 0,
+        "solver": "lbfgs",
+        "tol": 0.0001,
+        "verbose": 0,
+        "warm_start": false
+      },
+      "iterations": 51,
+      "intercept": -2.032193633075903,
+      "coefficients": [
+        0.4012209258595772,
+        0.12353724779062801,
+        0.263043872374292,
+        -0.17492761540755863,
+        -0.10903301027715201,
+        0.16497747517466949,
+        0.1975114114892944,
+        0.030943796311592497,
+        0.3884414159834607,
+        -0.03907506761966141,
+        -0.1879204371273303,
+        -0.35399516017490884,
+        0.3062358173593448,
+        0.3083987390025181,
+        -0.18153507158930238,
+        -0.5492053287080189,
+        0.14430392077152543,
+        0.6069332823715946,
+        -0.2528924985153097,
+        -1.0714546179767397,
+        -0.4897427234431805,
+        -0.7768369614124451,
+        -1.4364828951207789,
+        -0.9021943349983218,
+        0.1670653347277976
+      ],
+      "min": 0.015210250514136572,
+      "max": 0.5958735804126134,
+      "first_five": [
+        0.28364670299987843,
+        0.06799595712163144,
+        0.10766822238423868,
+        0.1298773345382038,
+        0.09295400400831896
+      ]
+    },
+    "ipw": {
+      "treated": 6.467192209312379,
+      "control": 2.438443990922839,
+      "effect": 4.02874821838954,
+      "treated_weight_sum": 675.5557200069763,
+      "control_weight_sum": 747.1463528945728,
+      "clipped_row_count": 63
+    },
+    "matching": {
+      "att": 3.713707121818053,
+      "atc": 4.03982139968819,
+      "effect": 3.9791388232170393
+    },
+    "stratification": {
+      "treated": 6.577300096211232,
+      "control": 3.1222529373484114,
+      "effect": 3.4550471588628207,
+      "retained_rows": 75,
+      "strata": [
+        {
+          "stratum": 39,
+          "treated_count": 6,
+          "control_count": 9,
+          "treated": 6.653774457775712,
+          "control": 3.33827121830687,
+          "effect": 3.3155032394688417
+        },
+        {
+          "stratum": 40,
+          "treated_count": 6,
+          "control_count": 9,
+          "treated": 7.341978951812827,
+          "control": 3.543911897613125,
+          "effect": 3.7980670541997017
+        },
+        {
+          "stratum": 44,
+          "treated_count": 6,
+          "control_count": 9,
+          "treated": 6.25488652899428,
+          "control": 2.2683181969600117,
+          "effect": 3.9865683320342686
+        },
+        {
+          "stratum": 45,
+          "treated_count": 7,
+          "control_count": 8,
+          "treated": 6.078482808375241,
+          "control": 3.0514352508282996,
+          "effect": 3.027047557546941
+        },
+        {
+          "stratum": 49,
+          "treated_count": 6,
+          "control_count": 9,
+          "treated": 6.557377734098101,
+          "control": 3.4093281230337493,
+          "effect": 3.148049611064352
+        }
+      ]
+    }
+  },
+  "dowhy_published_targets": {
+    "crude": 4.021121012430829,
+    "ols": 3.9286717508727156,
+    "ipw": 4.028748218389751,
+    "matching": 3.97913882321704,
+    "stratification": 3.4550471588628207
+  },
+  "absolute_error_from_published": {
+    "crude": 0.0,
+    "ols": 1.3322676295501878e-15,
+    "ipw": 2.113864638886298e-13,
+    "matching": 8.881784197001252e-16,
+    "stratification": 0.0
+  }
+}

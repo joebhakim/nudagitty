@@ -1,0 +1,918 @@
+.canvas-shell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: #fafafa;
+}
+
+.flow-canvas-shell {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.flow-canvas-frame {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.graph-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.flow-graph-canvas {
+  background: #fafafa;
+}
+
+/* React Flow's percentage height needs a definite box when the canvas is a flex child. */
+.flow-canvas-frame > .flow-graph-canvas {
+  position: absolute !important;
+  inset: 0;
+  height: auto !important;
+}
+
+.flow-graph-canvas .react-flow__pane {
+  cursor: grab;
+}
+
+.flow-graph-canvas .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+
+.flow-graph-canvas .react-flow__node {
+  width: 174px;
+  height: 184px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.flow-graph-canvas .react-flow__node.selected {
+  box-shadow: none;
+}
+
+/* Multi-select marquee box (Shift+drag) + the group-action bar. */
+.react-flow__selection { background: rgba(107, 64, 176, 0.09); border: 1px solid rgba(107, 64, 176, 0.55); }
+/* Shift/Ctrl/Cmd+drag rubber-band select. */
+.canvas-marquee { position: absolute; z-index: 5; border: 1px solid rgba(107, 64, 176, 0.6); background: rgba(107, 64, 176, 0.09); pointer-events: none; border-radius: 2px; }
+
+/* Provenance overlay (toggle): a NODE reports observed-column ATTACHMENT; an EDGE reports parameter authority.
+   observed column = teal · fitted = violet · authored = amber · not-learned = dashed grey (structural only).
+   Off unless .show-provenance. */
+.flow-graph-canvas.show-provenance .react-flow__node.prov-data .node-base { stroke: #1f8a6d !important; stroke-width: 3px !important; }
+.flow-graph-canvas.show-provenance .react-flow__node.prov-fitted .node-base { stroke: #6b40b0 !important; stroke-width: 3px !important; }
+.flow-graph-canvas.show-provenance .react-flow__node.prov-authored .node-base { stroke: #c08a2e !important; stroke-width: 2.5px !important; }
+.flow-graph-canvas.show-provenance .react-flow__edge.prov-fitted .edge-line { stroke: #6b40b0 !important; }
+.flow-graph-canvas.show-provenance .react-flow__edge.prov-authored .edge-line { stroke: #c08a2e !important; }
+.flow-graph-canvas.show-provenance .react-flow__edge.prov-data .edge-line { stroke: #1f8a6d !important; opacity: 0.5; }
+.flow-graph-canvas.show-provenance .react-flow__edge.prov-not-learned .edge-line { stroke: #9aa0b4 !important; opacity: 0.55; stroke-dasharray: 5 4 !important; }
+/* Node observation marker: a corner badge distinguishes an attached observed column (mini table) from a
+   model-only variable (ƒ). It deliberately does not claim which source generates simulated values. */
+.prov-node-badge circle { stroke: #fff; stroke-width: 1.5; }
+.prov-node-badge.prov-data circle { fill: #1f8a6d; }
+.prov-node-badge.prov-authored circle { fill: #c08a2e; }
+.prov-badge-icon rect { fill: none; stroke: #fff; stroke-width: 1.1; }
+.prov-badge-icon line { stroke: #fff; stroke-width: 0.9; }
+.prov-badge-glyph { fill: #fff; font-size: 13px; font-weight: 700; font-style: italic; text-anchor: middle; }
+/* Transparency flash: a live re-fit just moved this number. */
+@keyframes prov-flash-kf { 0% { filter: drop-shadow(0 0 0 rgba(107,64,176,0)); } 25% { filter: drop-shadow(0 0 7px rgba(107,64,176,0.95)); } 100% { filter: drop-shadow(0 0 0 rgba(107,64,176,0)); } }
+.react-flow__node.prov-flash, .react-flow__edge.prov-flash .edge-line { animation: prov-flash-kf 1.1s ease-out; }
+
+.prov-swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.prov-swatch.prov-authored { background: #c08a2e; } .prov-swatch.prov-data { background: #1f8a6d; } .prov-swatch.prov-fitted { background: #6b40b0; } .prov-swatch.prov-not-learned { background: transparent; border: 1.5px dashed #9aa0b4; }
+.multiselect-bar {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30;
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12.5px;
+  background: var(--surface-0, #fff); border: 1px solid var(--border, #dcdce6); border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(15, 18, 30, 0.18);
+}
+.multiselect-count { font-weight: 700; color: #6b40b0; padding: 0 4px; }
+.multiselect-hint { color: #6b40b0; font-weight: 600; padding: 0 6px; }
+.multiselect-bar button { appearance: none; border: 1px solid var(--border, #d8d8e2); background: var(--surface-1, #fbfbfd); border-radius: 6px; padding: 4px 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--text, #223); }
+.multiselect-bar button:hover { background: #f0ecf8; }
+.multiselect-danger { color: #b3261e !important; border-color: #e6b4b0 !important; }
+.multiselect-clear { color: var(--text-muted, #889) !important; border: none !important; background: none !important; padding: 2px 6px !important; }
+
+.flow-graph-canvas .react-flow__edges {
+  overflow: visible;
+}
+
+.flow-graph-canvas .react-flow__attribution {
+  display: none;
+}
+
+.graph-canvas.panning {
+  cursor: grabbing;
+}
+
+.canvas-grid {
+  fill: #fbfbfb;
+}
+
+.canvas-status {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.canvas-computation-status {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.canvas-causal-controls {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 20px rgba(20, 31, 38, 0.08);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.canvas-causal-controls button {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.canvas-zoom-controls {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: grid;
+  grid-template-columns: 32px 48px 32px auto;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 20px rgba(20, 31, 38, 0.08);
+}
+
+.canvas-zoom-controls button {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.canvas-zoom-controls span {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.react-flow-controls.canvas-zoom-controls {
+  top: 12px !important;
+  right: 12px !important;
+  bottom: auto !important;
+  left: auto !important;
+  display: flex;
+  grid-template-columns: none;
+}
+
+.react-flow-controls.canvas-zoom-controls button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.canvas-legend-toggle {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 2;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 20px rgba(20, 31, 38, 0.08);
+  color: #3d464e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.canvas-legend-toggle.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.causal-graph-status {
+  position: absolute;
+  z-index: 6;
+  right: 76px;
+  top: 10px;
+  border: 1px solid #d9bd87;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: rgba(255, 248, 232, .94);
+  color: #74531c;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.causal-graph-status.working_complete {
+  border-color: #9ecab8;
+  background: rgba(237, 248, 243, .94);
+  color: #236a55;
+}
+
+.edge-causal-basis {
+  fill: #6e5324;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, .95);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .02em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+
+.prov-swatch.prov-causal-basis {
+  border: 1px solid #bd9b5f;
+  background: #fff4d8;
+}
+
+.edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18px;
+  cursor: pointer;
+}
+
+.edge-line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+
+.edge-line.with-arrow {
+  stroke-linecap: butt;
+}
+
+.edge-arrow-head {
+  stroke: none;
+  pointer-events: none;
+}
+
+.edge-arrow-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Moderation arrows: a node (gate) acting upon an edge. Dashed violet to read as distinct from the
+   solid causal/bias edges, with a small open junction sitting on the modulated edge. */
+.modulation-arrow-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.modulation-line {
+  fill: none;
+  stroke: var(--moderator);
+  stroke-width: 1.8px;
+  stroke-dasharray: 5 3;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.modulation-arrow-head {
+  fill: var(--moderator);
+  stroke: none;
+  opacity: 0.9;
+}
+
+.modulation-junction {
+  fill: #fff;
+  stroke: var(--moderator);
+  stroke-width: 2px;
+  stroke-dasharray: 2.4 2;
+}
+
+/* Blunt ⊣ inhibition cap — the "this gate suppresses the edge" (masks / flips / dampens) signal. */
+.modulation-cap-bar {
+  fill: none;
+  stroke: var(--moderator);
+  stroke-width: 3.2px;
+  stroke-linecap: round;
+}
+
+.modulation-label {
+  fill: var(--moderator);
+  font-size: 10.5px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
+}
+
+.edge.disabled {
+  opacity: 0.32;
+}
+
+/* Recorded targets retain their proposed arrows, but do not use them for generation. */
+.edge.inert .edge-line {
+  stroke-dasharray: 5 4;
+  opacity: 0.45;
+}
+.edge.inert .edge-arrow-head {
+  opacity: 0.4;
+}
+.edge.inert .edge-value {
+  opacity: 0.75;
+}
+.edge.inert .edge-value-context {
+  fill: var(--muted, #65717d);
+}
+.edge.inert .edge-value-number {
+  fill: var(--muted, #65717d);
+}
+
+.edge.causal .edge-line {
+  stroke: var(--causal);
+}
+
+.edge.causal .edge-arrow-head {
+  fill: var(--causal);
+}
+
+.edge.biasing .edge-line {
+  stroke: var(--bias);
+}
+
+.edge.biasing .edge-arrow-head {
+  fill: var(--bias);
+}
+
+.edge.selected .edge-line {
+  stroke: #111820;
+}
+
+.edge.selected .edge-arrow-head {
+  fill: #111820;
+}
+
+.edge.coefficient-positive .edge-line {
+  stroke: var(--causal);
+}
+
+.edge.coefficient-positive .edge-arrow-head {
+  fill: var(--causal);
+}
+
+.edge.coefficient-negative .edge-line {
+  stroke: var(--bias);
+}
+
+.edge.coefficient-negative .edge-arrow-head {
+  fill: var(--bias);
+}
+
+.edge.coefficient-zero .edge-line {
+  stroke: #9aa7b1;
+}
+
+.edge.coefficient-zero .edge-arrow-head {
+  fill: #9aa7b1;
+}
+
+/* An unknown coefficient has no sign or strength yet. */
+.flow-graph-canvas .react-flow__edge .edge.unestimated .edge-line {
+  stroke-dasharray: 1 5 !important;
+  stroke-linecap: round;
+  opacity: 1;
+}
+.edge.unestimated .edge-arrow-head,
+.edge.unestimated .edge-value {
+  opacity: 1;
+}
+.edge.unestimated .edge-value-context {
+  font-style: normal;
+  fill: #4f5b65;
+}
+.edge.unestimated .edge-value-number {
+  fill: #4f5b65;
+  font-size: 14px;
+}
+
+.edge-control {
+  fill: #fff;
+  stroke: #111820;
+  stroke-width: 2px;
+  cursor: move;
+}
+
+.edge-value {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+  text-anchor: middle;
+  font-size: 7.5px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.edge-value-context {
+  fill: #4f5b65;
+  letter-spacing: 0;
+}
+
+.edge-value-number {
+  font-size: 10px;
+}
+
+.edge.coefficient-positive .edge-value-number {
+  fill: var(--causal);
+}
+
+.edge.coefficient-negative .edge-value-number {
+  fill: var(--bias);
+}
+
+.edge.coefficient-zero .edge-value-number {
+  fill: #6b7780;
+}
+
+.edge-function-glyph {
+  pointer-events: none;
+}
+
+.edge-function-glyph-card {
+  fill: rgba(255, 255, 255, 0.94);
+  stroke: rgba(149, 163, 174, 0.82);
+  stroke-width: 1px;
+  filter: drop-shadow(0 1px 3px rgba(20, 31, 38, 0.14));
+}
+
+.edge-function-glyph-axis {
+  fill: none;
+  stroke: #c5cdd4;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+}
+
+.edge-function-glyph-curve {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.8px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.edge.coefficient-positive .edge-function-glyph-curve {
+  stroke: var(--causal);
+}
+
+.edge.coefficient-negative .edge-function-glyph-curve {
+  stroke: var(--bias);
+}
+
+.edge.coefficient-zero .edge-function-glyph-curve {
+  stroke: #6b7780;
+}
+
+.arrow-head {
+  fill: context-stroke;
+  stroke: none;
+}
+
+.node {
+  cursor: grab;
+}
+
+.flow-graph-node {
+  width: 174px;
+  height: 184px;
+}
+
+.flow-graph-node .flow-node-svg {
+  display: block;
+  width: 174px;
+  height: 184px;
+  overflow: visible;
+}
+
+.flow-node-handle {
+  width: 1px;
+  height: 1px;
+  min-width: 1px;
+  min-height: 1px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The base node shape — a circle, square (outcome) or pentagon (intervention). */
+.node .node-base {
+  fill: #fff;
+  stroke: #3e4a53;
+  stroke-width: 2px;
+}
+
+.node.ancestor .node-base {
+  fill: #eef7f3;
+}
+
+.node.changed .node-base {
+  filter: drop-shadow(0 0 5px rgba(35, 113, 111, 0.35));
+}
+
+/* Instrument role: a distinct dashed ring (an instrument identifies the effect, it isn't the cause of
+   interest). */
+/* Instrument: a SOLID, heavier blue ring (it's observed — distinct from the dashed latent ring). */
+.node.instrument .node-base {
+  stroke: var(--causal);
+  stroke-width: 3.2px;
+  fill: #eaf2fb;
+}
+
+/* Advisory "this could be an IV!" flag on a structurally-likely instrument (never auto-assigned). */
+.instrument-candidate-flag { cursor: help; }
+.instrument-candidate-flag rect { fill: var(--causal); opacity: 0.92; }
+.instrument-candidate-flag text { fill: #fff; font-size: 9px; font-weight: 800; text-anchor: middle; letter-spacing: 0.02em; }
+
+.node.latent .node-base {
+  stroke-dasharray: 4 3;
+  fill: #f5f3f0;
+}
+
+.node.selected .node-base,
+.node.edge-source .node-base {
+  stroke: var(--accent);
+  stroke-width: 3px;
+}
+
+.adjusted-ring {
+  fill: none;
+  stroke: #cf7a22;
+  stroke-width: 2px;
+}
+
+.selected-mark {
+  fill: none;
+  stroke: #7048a8;
+  stroke-width: 2px;
+}
+
+/* Intervention (pentagon) and outcome (square) read by SHAPE, not colour; a hover title on each
+   base shape names the role. */
+.node.exposure .node-base,
+.node.outcome .node-base { cursor: help; }
+
+/* "Show implicit noise nodes": each variable's exogenous disturbance Uᵢ (ε), drawn dashed (like
+   latent) as a small satellite feeding the node — always there in an SCM, conventionally omitted. */
+/* ε disturbance satellites are ALWAYS shown. Untested / passing ε stay faint so only check FAILURES pop. */
+.noise-satellite { cursor: help; opacity: 0.5; }
+.noise-satellite line { stroke: #9aa7b3; stroke-width: 1.2px; stroke-dasharray: 3 2; }
+.noise-satellite circle { fill: #fff; stroke: #9aa7b3; stroke-width: 1.2px; stroke-dasharray: 3 2; }
+.noise-satellite text { fill: #6b7782; font-size: 9px; font-style: italic; text-anchor: middle; }
+.noise-satellite.resid-ok { opacity: 0.6; }
+.dataset-satellite { color: #7b8790; cursor: pointer; opacity: 0.7; }
+.dataset-satellite:hover { opacity: 1; }
+.dataset-hit { fill: transparent; stroke: none; }
+.dataset-satellite:focus-visible { outline: none; opacity: 1; }
+.dataset-satellite:focus-visible .dataset-hit { stroke: currentColor; stroke-width: 1; }
+.dataset-link { stroke: currentColor; stroke-width: 1px; stroke-dasharray: 2 3; }
+.dataset-table { fill: #fff; stroke: currentColor; stroke-width: 1px; }
+.dataset-grid { fill: none; stroke: currentColor; stroke-width: 0.8px; }
+.dataset-satellite text { fill: currentColor; font-size: 8px; }
+.noise-satellite.resid-weak, .noise-satellite.resid-violated { opacity: 1; }
+/* A tested disturbance ε carries its exogeneity (ε ⊥ parents) verdict: solid ring, coloured, filled, and
+   clickable (jumps to its RESIT panel). A transparent .noise-hit circle enlarges the click target. */
+.noise-hit { fill: transparent; stroke: none; }
+.noise-satellite.clickable { cursor: pointer; }
+.noise-satellite.clickable:hover circle:not(.noise-hit) { stroke-width: 2.4px; }
+.noise-satellite.resid-ok circle:not(.noise-hit), .noise-satellite.resid-weak circle:not(.noise-hit), .noise-satellite.resid-violated circle:not(.noise-hit) { stroke-dasharray: none; stroke-width: 1.6px; }
+.noise-satellite.resid-ok line, .noise-satellite.resid-weak line, .noise-satellite.resid-violated line { stroke-dasharray: none; }
+.noise-satellite.resid-ok circle:not(.noise-hit) { stroke: #1f8a6d; fill: #e4f5ef; } .noise-satellite.resid-ok line { stroke: #1f8a6d; } .noise-satellite.resid-ok text { fill: #0d6b52; }
+/* A failing check shows a warning triangle with a "!" instead of the quiet ε circle. */
+.noise-tri { stroke: none; }
+.noise-bang { font-style: normal; font-weight: 800; text-anchor: middle; fill: #fff; }
+.noise-satellite.resid-weak .noise-tri { fill: #d9a520; } .noise-satellite.resid-weak line { stroke: #d9a520; }
+.noise-satellite.resid-violated .noise-tri { fill: #c0392b; } .noise-satellite.resid-violated line { stroke: #c0392b; stroke-width: 1.6px; }
+
+.node-label {
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.96);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  text-anchor: middle;
+  font-size: 13px;
+  font-weight: 700;
+  fill: #172028;
+  pointer-events: none;
+}
+
+.flow-graph-node .node-label {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.graph-legend {
+  pointer-events: none;
+}
+
+.flow-graph-legend {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 220px;
+  max-height: calc(100% - 64px);
+  overflow: auto;
+  padding: 10px 12px 11px;
+  border: 1px solid rgba(214, 221, 226, 0.95);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 18px rgba(20, 31, 38, 0.1);
+  color: #4f5b65;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.flow-graph-legend.with-provenance { width: 276px; }
+
+.flow-graph-legend-title {
+  grid-column: 1 / -1;
+  color: #26333d;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.flow-graph-legend-section {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.flow-graph-legend-section.provenance {
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #dfe5e8);
+}
+
+.flow-graph-legend-section-title,
+.flow-graph-legend-group {
+  color: var(--text-muted, #7a858e);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.flow-graph-legend-group { margin-top: 2px; opacity: 0.82; }
+
+.flow-graph-legend .prov-nodemark {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+}
+
+.flow-graph-legend .prov-swatch { flex: 0 0 auto; }
+
+.flow-graph-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.causal-status-action {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 4px 7px;
+  border: 1px solid #c9ae78;
+  border-radius: 5px;
+  background: #fffaf0;
+  color: #684a17;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.causal-status-action:hover {
+  border-color: #8b6a2f;
+  background: #fff5df;
+}
+
+.flow-graph-legend-node {
+  position: relative;
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  border: 1.6px solid #3e4a53;
+  border-radius: 999px;
+  background: #fff;
+}
+
+/* Shape, not colour: intervention = pentagon, outcome = square (mirrors the canvas nodes). */
+.flow-graph-legend-node.exposure {
+  border: none;
+  background: #8f99a1;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%);
+}
+.flow-graph-legend-node.outcome {
+  background: #fff;
+  border-color: #3e4a53;
+  border-radius: 2px;
+}
+.flow-graph-legend-node.latent { background: #f5f3f0; border-style: dashed; }
+.flow-graph-legend-node.instrument { background: #eaf2fb; border-color: var(--causal); border-width: 3px; }
+/* Disturbance (ε): a small dashed gray dot — matches the noise satellites, drawn smaller than a node. */
+.flow-graph-legend-node.noise { width: 12px; height: 12px; background: #fff; border-color: #9aa7b3; border-style: dashed; }
+
+.flow-graph-legend-node.adjusted::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 1.8px solid #cf7a22;
+  border-radius: 4px;
+}
+
+.flow-graph-legend-node.selected::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: -7px;
+  height: 8px;
+  border-right: 2px solid #7048a8;
+  border-bottom: 2px solid #7048a8;
+  transform: rotate(45deg);
+}
+
+.graph-legend-card {
+  fill: rgba(255, 255, 255, 0.94);
+  stroke: rgba(214, 221, 226, 0.95);
+  stroke-width: 1px;
+  filter: drop-shadow(0 8px 18px rgba(20, 31, 38, 0.1));
+}
+
+.graph-legend-heading {
+  fill: #26333d;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.graph-legend-text {
+  fill: #4f5b65;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.graph-legend-node {
+  fill: #fff;
+  stroke: #3e4a53;
+  stroke-width: 1.6px;
+}
+
+.graph-legend-adjusted {
+  fill: none;
+  stroke: #cf7a22;
+  stroke-width: 1.8px;
+}
+
+.graph-legend-selected-mark {
+  fill: none;
+  stroke: #7048a8;
+  stroke-width: 1.8px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.node-value {
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.98);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  text-anchor: middle;
+  font-size: 11px;
+  fill: var(--accent);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.node-distribution-plot { pointer-events: none; }
+
+.cm-editor {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+/* Copula couplings — dashed bidirected arcs between covariates sharing a copula block. */
+/* dotted latent-projection links from the cloud node down to each coupled covariate */
+.copula-cloud-links { position: absolute; left: 0; top: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.copula-cloud-link { stroke: #9b6dd6; stroke-width: 1.4px; stroke-dasharray: 1.5 4; opacity: 0.6; fill: none; stroke-linecap: round; }
+.copula-cloud-mod { stroke: #7b4fc0; stroke-width: 1.6px; stroke-dasharray: 1 4; opacity: 0.75; fill: none; stroke-linecap: round; }
+
+/* copula block as a cloud-shaped node (the latent common cause), ~3× a normal node */
+.react-flow__node-copulaCloud { background: transparent; border: none; box-shadow: none; padding: 0; cursor: pointer; }
+.copula-cloud-node { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.copula-cloud-node-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.copula-cloud-shape { fill: #ede4fb; stroke: #9b6dd6; stroke-width: 10px; stroke-dasharray: 20 14; stroke-linecap: round; }
+.copula-cloud-node:hover .copula-cloud-shape { fill: #e4d5f8; stroke-width: 12px; }
+.copula-cloud-node-label { position: absolute; top: 48%; left: 0; right: 0; transform: translateY(-50%); text-align: center; font-size: 12px; font-weight: 700; color: #6b40b0; letter-spacing: 0.01em; pointer-events: none; padding: 0 14px; line-height: 1.15; }
+/* Mechanism tag under the label — the ONE visible difference between a copula and a plasmode cloud. */
+.copula-cloud-node-sublabel { position: absolute; top: 68%; left: 0; right: 0; text-align: center; font-size: 8.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; pointer-events: none; color: #8b63c8; opacity: 0.9; }
+.copula-cloud-node--plasmode .copula-cloud-node-sublabel { color: #1f8a6d; }
+
+.copula-coupling-layer {
+  position: absolute; left: 0; top: 0; z-index: 4;
+  width: 100%; height: 100%; overflow: visible; pointer-events: none;
+}
+/* When editable, only the arcs (via their hit-target) take pointer events; the layer stays transparent. */
+.copula-coupling-layer.editable .copula-coupling { pointer-events: auto; cursor: pointer; }
+.copula-coupling-hit { fill: none; stroke: transparent; stroke-width: 16px; }
+.copula-coupling-line {
+  fill: none; stroke: #9b6dd6; stroke-width: 1.6px; stroke-dasharray: 4 3; stroke-linecap: round; opacity: 0.7;
+}
+.copula-coupling-layer.editable .copula-coupling:hover .copula-coupling-line { opacity: 1; stroke-width: 2.4px; }
+.copula-coupling.selected .copula-coupling-line { opacity: 1; stroke-width: 3px; stroke-dasharray: none; }
+.copula-coupling.selected .copula-coupling-label { fill: #7b4fc0; font-weight: 800; }
+.canvas-panel { position: relative; display: flex; flex-direction: column; }
+.canvas-panel > .canvas-shell { flex: 1; }
+.couple-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 460px; z-index: 6;
+  font-size: 12px; padding: 7px 14px; border-radius: 999px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  text-align: center; pointer-events: none; background: rgba(123, 79, 192, 0.94); color: #fff; }
+.couple-hint.error { background: rgba(180, 35, 31, 0.95); }
+
+/* Missing-data notice for compact links whose recorded rows need reattachment. */
+.wire-prompt { position: relative; z-index: 8; flex-shrink: 0; margin: 6px 10px; max-width: 100%;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  padding: 8px 14px; border-radius: 12px; background: var(--surface-0, #fff); border: 1px solid var(--border, #dcdce6);
+  box-shadow: 0 6px 20px rgba(15, 18, 30, 0.16); font-size: 12.5px; }
+.wire-prompt-actions { display: inline-flex; gap: 8px; }
+.wire-prompt .wp-fit { appearance: none; border: none; background: #6b40b0; color: #fff; font-weight: 700; font-size: 12px; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.wire-prompt .wp-fit:hover { background: #5a2fa0; }
+/* A shared model whose imported data could not travel in the link — the columns are empty, so warn (amber),
+   don't let it look like a working model. Uses the house --warn tone, not the fail red. */
+.wire-prompt.data-missing { border-color: #e0c48f; background: #fdf7ec; }
+.wire-prompt.data-missing .wp-fit { background: var(--warn, #8a5f00); }
+.wire-prompt.data-missing .wp-fit:hover { background: #6f4d00; }
+
+.copula-coupling-label {
+  fill: #9b6dd6; font-size: 10px; font-weight: 700; paint-order: stroke; stroke: var(--panel, #fff); stroke-width: 3px;
+}
+
+.distribution-context { font: 9px system-ui, sans-serif; fill: var(--muted); pointer-events: none; }

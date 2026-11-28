@@ -1,22 +1,23 @@
-import { parseModel } from "../parser";
-import { analyzeGraph } from "../analysis";
-import { datasetColumnIndex, datasetRows } from "../datasets";
-import { defaultEdgeMechanism, normalizeGraphDocumentMetadata, normalizeNodeMechanism, normalizeSelectionCondition, normalizeVariableModel } from "../graph";
-import type { EdgeMechanismKind, GraphDocument, GraphDocumentMetadata, GraphEdge, GraphModel, GraphNode, NodeDistribution, NodeInteraction, NodeMechanism, Point, SimulationSelectionCondition, VariableModel } from "../types";
+import { datasetColumnIndex, datasetRows } from "../data/registry";
+import {
+  defaultEdgeMechanism, normalizeVariableModel
+} from "../graph/index";
+import { setNode, ZERO_NOISE } from "../simulation/specEditing";
+import type { EdgeMechanismKind } from "../simulation/types";
+import type { GraphEdge, GraphModel, GraphNode, Point, VariableModel } from "../graph/types";
+import type { LegacyGraphDocument } from "../compatibility/types";
 
-type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "intervention" | "adjustment">> & {
+export { setLinearCoefficient, setNode, ZERO_NOISE } from "../simulation/specEditing";
+
+type VariablePatch = Partial<Omit<VariableModel, "measurement" | "simulation" | "adjustment">> & {
   measurement?: Partial<VariableModel["measurement"]>;
   simulation?: Partial<VariableModel["simulation"]>;
-  intervention?: Partial<VariableModel["intervention"]>;
   adjustment?: Partial<VariableModel["adjustment"]>;
 };
 
-export const ZERO_NOISE: NodeDistribution = { kind: "constant", value: 0 };
-export const UNIT_NORMAL: NodeDistribution = { kind: "normal", mean: 0, sd: 1 };
-
 export const HIV_CD4_SEQUENCE_VISITS = 3;
 
-export function prepareDocument(document: GraphDocument, seed: number): GraphDocument {
+export function prepareDocument(document: LegacyGraphDocument, seed: number): LegacyGraphDocument {
   return {
     ...document,
     graph: {
@@ -35,13 +36,14 @@ export function prepareDocument(document: GraphDocument, seed: number): GraphDoc
   };
 }
 
-const EXAMPLE_LAYER_GAP = 132;
-const EXAMPLE_DEEP_LAYER_GAP = 104;
+// Leave room for the node, its distribution plot and context caption in each row.
+const EXAMPLE_LAYER_GAP = 184;
+const EXAMPLE_DEEP_LAYER_GAP = 176;
 const EXAMPLE_NODE_GAP = 48;
-const EXAMPLE_NODE_MIN_WIDTH = 124;
+const EXAMPLE_NODE_MIN_WIDTH = 144;
 const EXAMPLE_NODE_MAX_WIDTH = 196;
 const EXAMPLE_LABEL_CHAR_WIDTH = 7.4;
-const EXAMPLE_FIGURELET_WIDTH = 116;
+const EXAMPLE_FIGURELET_WIDTH = 138;
 const EXAMPLE_COLLINEAR_THRESHOLD = 58;
 const EXAMPLE_SINGLETON_NUDGE = 116;
 const EXAMPLE_ROLE_ORDER: Record<keyof GraphNode["roles"], number> = {
@@ -53,14 +55,14 @@ const EXAMPLE_ROLE_ORDER: Record<keyof GraphNode["roles"], number> = {
   instrument: 5
 };
 
-export function layoutExampleDocument(document: GraphDocument): GraphDocument {
+export function layoutExampleDocument(document: LegacyGraphDocument): LegacyGraphDocument {
   return {
     ...document,
     graph: layoutExampleGraph(document.graph)
   };
 }
 
-function layoutExampleGraph(graph: GraphModel): GraphModel {
+export function layoutExampleGraph(graph: GraphModel): GraphModel {
   if (graph.nodes.length <= 1) return graph;
   const directedEdges = graph.edges.filter(isRankedEdge);
   const rankById = rankExampleNodes(graph, directedEdges);
@@ -297,111 +299,7 @@ function exampleNodeLabelLines(label: string): string[] {
   return [lines[0]!, lines[1]!, lines.slice(2).join(" ")];
 }
 
-type WhatIfMetadataConfig = {
-  chapter: string;
-  section: string;
-  reference: string;
-  longitudinal: GraphDocumentMetadata["longitudinal"];
-};
-
-export function applyWhatIfMetadata(document: GraphDocument, config: WhatIfMetadataConfig) {
-  document.metadata = normalizeGraphDocumentMetadata({
-    ...document.metadata,
-    longitudinal: config.longitudinal,
-    sources: [
-      ...document.metadata.sources.filter((source) => source.id !== "hernan-robins-what-if"),
-      {
-        id: "hernan-robins-what-if",
-        label: "What If",
-        authors: "Miguel A. Hernan and James M. Robins",
-        title: "Causal Inference: What If",
-        year: "2025",
-        url: "https://www.hsph.harvard.edu/miguel-hernan/causal-inference-book/",
-        chapter: config.chapter,
-        section: config.section,
-        reference: config.reference,
-        note: "Book-inspired structure; all app explanations and simulation settings are rewritten for Nudagitty."
-      }
-    ]
-  });
-}
-
-export function staticStrategy(id: string, label: string, description: string, assignments: Array<[string, number]>): GraphDocumentMetadata["longitudinal"]["treatmentStrategies"][number] {
-  return {
-    id,
-    label,
-    description,
-    kind: "static",
-    assignments: assignments.map(([variable, value]) => ({ variable, value })),
-    rules: []
-  };
-}
-
-export function binaryStrategies(
-  leftId: string,
-  leftLabel: string,
-  leftVariable: string,
-  leftDescription: string,
-  rightId: string,
-  rightLabel: string,
-  rightVariable: string,
-  rightDescription: string
-): GraphDocumentMetadata["longitudinal"]["treatmentStrategies"] {
-  return [
-    staticStrategy(leftId, leftLabel, leftDescription, [[leftVariable, 1]]),
-    staticStrategy(rightId, rightLabel, rightDescription, [[rightVariable, 0]])
-  ];
-}
-
-export function dynamicLowRiskStrategy(id: string, label: string, treatments: string[], riskVariables: string[], description: string): GraphDocumentMetadata["longitudinal"]["treatmentStrategies"][number] {
-  return {
-    id,
-    label,
-    description,
-    kind: "dynamic",
-    assignments: [],
-    rules: treatments.map((variable, index) => ({
-      variable,
-      value: 1,
-      conditionVariable: riskVariables[index] ?? riskVariables[riskVariables.length - 1] ?? variable,
-      operator: "eq",
-      conditionValue: 1,
-      otherwise: 0
-    }))
-  };
-}
-
-export function riskEstimand(id: string, label: string, outcome: string, strategies: string[], horizon: string): GraphDocumentMetadata["longitudinal"]["estimands"][number] {
-  return {
-    id,
-    label,
-    type: "risk_difference",
-    outcome,
-    strategies,
-    population: "baseline simulated cohort",
-    horizon
-  };
-}
-
-export function survivalSpec(id: string, label: string, eventVariables: string[], censoringVariables: string[]): GraphDocumentMetadata["longitudinal"]["survivalOutputs"][number] {
-  return {
-    id,
-    label,
-    timeVariable: null,
-    eventVariable: eventVariables[0] ?? "",
-    eventVariables,
-    censoringVariable: censoringVariables[0] ?? null,
-    censoringVariables,
-    timeScale: "interval"
-  };
-}
-
-export function markExposures(document: GraphDocument, ids: string[]) {
-  const exposureIds = new Set(ids);
-  document.graph.nodes = document.graph.nodes.map((node) => exposureIds.has(node.id) ? { ...node, roles: { ...node.roles, exposure: true } } : node);
-}
-
-export function setContinuousVariable(document: GraphDocument, id: string, description: string, unit: string, tags: string[] = [], measurement?: Partial<VariableModel["measurement"]>) {
+export function setContinuousVariable(document: LegacyGraphDocument, id: string, description: string, unit: string, tags: string[] = [], measurement?: Partial<VariableModel["measurement"]>) {
   setVariable(document, id, {
     description,
     valueType: "continuous",
@@ -411,7 +309,7 @@ export function setContinuousVariable(document: GraphDocument, id: string, descr
   });
 }
 
-export function setBinaryVariable(document: GraphDocument, id: string, description: string, unit: string) {
+export function setBinaryVariable(document: LegacyGraphDocument, id: string, description: string, unit: string) {
   setVariable(document, id, {
     description,
     valueType: "binary",
@@ -421,7 +319,7 @@ export function setBinaryVariable(document: GraphDocument, id: string, descripti
   });
 }
 
-export function setVariable(document: GraphDocument, id: string, patch: VariablePatch) {
+export function setVariable(document: LegacyGraphDocument, id: string, patch: VariablePatch) {
   document.graph.nodes = document.graph.nodes.map((node) => {
     if (node.id !== id) return node;
     const variable = normalizeVariableModel(node.variable);
@@ -432,14 +330,13 @@ export function setVariable(document: GraphDocument, id: string, patch: Variable
         ...patch,
         measurement: patch.measurement ? { ...variable.measurement, ...patch.measurement } : variable.measurement,
         simulation: patch.simulation ? { ...variable.simulation, ...patch.simulation } : variable.simulation,
-        intervention: patch.intervention ? { ...variable.intervention, ...patch.intervention } : variable.intervention,
         adjustment: patch.adjustment ? { ...variable.adjustment, ...patch.adjustment } : variable.adjustment
       })
     };
   });
 }
 
-export function setExampleSampleSize(document: GraphDocument, sampleSize: number) {
+export function setExampleSampleSize(document: LegacyGraphDocument, sampleSize: number) {
   document.graph.nodes = document.graph.nodes.map((node) => {
     const variable = normalizeVariableModel(node.variable);
     return {
@@ -455,54 +352,8 @@ export function setExampleSampleSize(document: GraphDocument, sampleSize: number
   });
 }
 
-export function setNode(document: GraphDocument, id: string, mechanism: Partial<NodeMechanism>) {
-  document.simulation.nodes[id] = normalizeNodeMechanism(mechanism);
-}
-
-export function setLogitNode(document: GraphDocument, id: string, intercept: number) {
+export function setLogitNode(document: LegacyGraphDocument, id: string, intercept: number) {
   setNode(document, id, { intercept, noise: ZERO_NOISE, combiner: "bernoulli_logit" });
-}
-
-// Add a smooth-gated interaction to a node: `gate` modulates the effect of `source` on `target`
-// (the term added to target's equation is coefficient · source · sigmoid(steepness·(gate − threshold))).
-// This is the "a node acts upon an edge" / moderator-effect-modifier primitive, and it is what the
-// canvas renders as an arrow from `gate` onto the `source → target` edge. Merges onto any existing
-// node mechanism so it can follow setLinearCoefficient/setLogitNode for the same target.
-export function setSmoothGate(document: GraphDocument, target: string, source: string, gate: string, coefficient: number, threshold = 0.5, steepness = 6) {
-  const current = normalizeNodeMechanism(document.simulation.nodes[target] ?? {});
-  const interaction: NodeInteraction = { id: `gate-${source}-${gate}-${target}`, kind: "smooth_gated", source, gate, coefficient, threshold, steepness };
-  document.simulation.nodes[target] = { ...current, interactions: [...current.interactions.filter((existing) => existing.id !== interaction.id), interaction] };
-}
-
-export function setLinearCoefficient(document: GraphDocument, source: string, target: string, coefficient: number) {
-  const edge = document.graph.edges.find((candidate) => candidate.source === source && candidate.target === target);
-  if (!edge) return;
-  document.simulation.edges[edge.id] = { ...defaultEdgeMechanism("linear"), coefficient };
-}
-
-// Generate a block of CORRELATED covariates via a one-factor Gaussian copula (NORTA): a shared
-// latent standard-normal `source` drives each covariate's standard-normal coordinate
-// η = loading·source + residual (Var η = 1), which the `copula_marginal` combiner maps to the
-// covariate's exact marginal as F⁻¹(Φ(η)). Pairwise correlation ≈ loading_i · loading_j, so
-// same-sign loadings on the shared factor make the covariates co-vary while each marginal is hit
-// exactly. The `source` node and one edge source→covariate must exist in the DAG code.
-export function addCopulaCovariates(
-  document: GraphDocument,
-  sourceId: string,
-  covariates: Array<{ id: string; marginal: NodeDistribution; loading: number }>
-) {
-  setNode(document, sourceId, { distribution: UNIT_NORMAL, noise: ZERO_NOISE });
-  for (const { id, marginal, loading } of covariates) {
-    const lambda = Math.max(-0.985, Math.min(0.985, loading));
-    const residualSd = Math.sqrt(Math.max(0, 1 - lambda * lambda));
-    setNode(document, id, {
-      combiner: "copula_marginal",
-      distribution: marginal,
-      intercept: 0,
-      noise: { kind: "normal", mean: 0, sd: residualSd }
-    });
-    setLinearCoefficient(document, sourceId, id, lambda);
-  }
 }
 
 // Plasmode: generate covariates by resampling whole rows from an embedded real dataset. A shared
@@ -510,7 +361,7 @@ export function addCopulaCovariates(
 // reads its column from that same row, so the real joint dependence (and mixed types) is
 // reproduced exactly. The `source` node and one edge source→covariate must exist in the DAG code.
 export function addPlasmodeCovariates(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   sourceId: string,
   dataset: string,
   covariates: Array<{ id: string; column: string }>
@@ -525,7 +376,7 @@ export function addPlasmodeCovariates(
 }
 
 export function setEdgeMechanism(
-  document: GraphDocument,
+  document: LegacyGraphDocument,
   source: string,
   target: string,
   kind: EdgeMechanismKind,
@@ -534,12 +385,4 @@ export function setEdgeMechanism(
   const edge = document.graph.edges.find((candidate) => candidate.source === source && candidate.target === target);
   if (!edge) return;
   document.simulation.edges[edge.id] = { ...defaultEdgeMechanism(kind), ...patch };
-}
-
-export function setSelection(document: GraphDocument, id: string, condition: Partial<SimulationSelectionCondition>) {
-  document.simulation.selections[id] = normalizeSelectionCondition(condition);
-}
-
-export function exampleSeed(id: string): number {
-  return [...id].reduce((seed, char) => ((seed * 31) + char.charCodeAt(0)) >>> 0, 17) || 1;
 }

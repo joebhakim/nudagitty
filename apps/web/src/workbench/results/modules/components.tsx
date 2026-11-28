@@ -1,0 +1,1101 @@
+import { CurveMarks, BandMarks, IntervalMark, PlotFacets, PointMarks } from "../../../shared/charts/PlotMarks";
+import { finiteDomain, sharedFacetYDomain } from "../../../shared/charts/plotData";
+import type { GMethodEstimate, GMethodsComparison, LegacyGraphDocument, OutcomeModelSpec } from "@nudagitty/core";
+import type React from "react";
+import { Fragment, memo, useId, useState } from "react";
+import type { CategoryOutcomeSummary, ScatterPoint } from "../../../shared/charts/CategoryOutcomePlot";
+import {
+  binaryOutcomeSummaries,
+  CategoryOutcomePlot,
+  continuousOutcomeSummaries,
+  wilsonInterval
+} from "../../../shared/charts/CategoryOutcomePlot";
+import { SERIES_COLORS, subgroupColor } from "../../../shared/charts/chartColors";
+import { chartFrame } from "../../../shared/charts/chartFrame";
+import { deterministicJitter } from "../../../shared/charts/jitter";
+import {
+  formatPercent,
+  formatPercentagePointMagnitude,
+  formatPercentagePoints,
+  formatSignedValue,
+  formatValue,
+  formatWeightedCount
+} from "../../../shared/formatting";
+import { HighlightNames, NodeText } from "../../../shared/NodeNames";
+import { ResultNumber } from "../../../shared/ResultNumber";
+import { OutcomeModelEditor } from "../question/OutcomeModelEditor";
+import { EstimatorModelInputs } from "../../modeling/EstimatorModelInputs";
+import type { CompletedOutputRenderOptions } from "../types";
+import type {
+  CollegeCompletedOutput,
+  ComputedCompletedOutput,
+  HuhCompletedOutput,
+  HuhShift,
+  IcuCompletedOutput,
+  SimpsonCompletedOutput,
+  TutoringCompletedOutput,
+  WhatIfAdvancedOutput,
+  WhatIfOutputScale,
+  WhatIfStrategySurvivalSummary,
+  WhatIfSurvivalSummary
+} from "./types";
+
+export function renderSimpsonOutput(output: SimpsonCompletedOutput, options?: CompletedOutputRenderOptions) {
+  const demo = options?.mode === "demo";
+  const crudeDirection = output.crudeDiff >= 0 ? "higher" : "lower";
+  const demoConclusion = `Raw recovery is ${formatPercentagePointMagnitude(output.crudeDiff)} ${crudeDirection}; severity confounds that comparison.`;
+  return (
+    <CompletedOutputShell badge={output.severityAdjusted ? "Simpson ready" : "fix target"} verdict={demo ? demoConclusion : output.conclusion} mode={options?.mode}>
+      <div className="completed-fix-prompt">
+        <strong>{output.severityAdjusted ? "Adjustment active" : "Adjustment target"}</strong>
+        <span>{output.severityAdjusted ? "Severity is adjusted. The stabilized-IPW estimate and diagnostics can now appear below." : "Mark Severity as adjust for, then compare the raw relation against the adjusted estimate."}</span>
+      </div>
+      <div className="completed-metric-grid">
+        <div>
+          <span>Raw recovery difference</span>
+          <strong>{formatPercentagePoints(output.crudeDiff)}</strong>
+          <small>treated {formatPercent(output.crudeTreatedRecovery)} vs untreated {formatPercent(output.crudeUntreatedRecovery)}</small>
+        </div>
+        {!demo && <div>
+          <span>DGP do difference</span>
+          <strong>{formatPercentagePoints(output.causalDiff)}</strong>
+          <small>do(1) {formatPercent(output.causalTreatedRecovery)} vs do(0) {formatPercent(output.causalUntreatedRecovery)}</small>
+        </div>}
+        <div>
+          <span>Severity imbalance</span>
+          <strong>{formatSignedValue(output.severityDiff)}</strong>
+          <small>treated mean {formatValue(output.treatedSeverity)} vs untreated {formatValue(output.untreatedSeverity)}</small>
+        </div>
+      </div>
+      <OutputFacts facts={[{ label: "Adjustment set", text: output.adjustmentSet }]} />
+    </CompletedOutputShell>
+  );
+}
+
+export function renderIcuOutput(output: IcuCompletedOutput, options?: CompletedOutputRenderOptions) {
+  const demo = options?.mode === "demo";
+  return (
+    <CompletedOutputShell badge="ICU ready" verdict={output.conclusion} mode={options?.mode}>
+      <div className="completed-metric-grid">
+        <div>
+          <span>Raw mortality difference</span>
+          <strong>{formatPercentagePoints(output.crudeDiff)}</strong>
+          <small>ICU {formatPercent(output.crudeIcuMortality)} vs no ICU {formatPercent(output.crudeWardMortality)}</small>
+        </div>
+        {!demo && <div>
+          <span>DGP do difference</span>
+          <strong>{formatPercentagePoints(output.causalDiff)}</strong>
+          <small>do(ICU) {formatPercent(output.causalIcuMortality)} vs do(no ICU) {formatPercent(output.causalWardMortality)}</small>
+        </div>}
+        <div>
+          <span>Severity imbalance</span>
+          <strong>{formatSignedValue(output.severityDiff)}</strong>
+          <small>ICU mean {formatValue(output.icuSeverity)} vs no ICU {formatValue(output.wardSeverity)}</small>
+        </div>
+        <div>
+          <span>Triage imbalance</span>
+          <strong>{formatSignedValue(output.triageDiff)}</strong>
+          <small>ICU mean {formatValue(output.icuTriage)} vs no ICU {formatValue(output.wardTriage)}</small>
+        </div>
+      </div>
+      <OutputFacts facts={[
+        { label: "Warning", text: output.colliderWarning, tone: "warning" },
+        { label: "Adjustment set", text: output.adjustmentSet }
+      ]} />
+    </CompletedOutputShell>
+  );
+}
+
+export function renderCollegeOutput(output: CollegeCompletedOutput, options?: CompletedOutputRenderOptions) {
+  const demo = options?.mode === "demo";
+  return (
+    <>
+      <CompletedOutputShell badge="college ready" verdict={output.conclusion} mode={options?.mode}>
+        <div className="completed-metric-grid">
+          {!demo && <div>
+            <span>Raw earnings difference</span>
+            <strong>{formatSignedValue(output.crudePremium)}</strong>
+            <small>college {formatValue(output.crudeCollegeEarnings)} vs no college {formatValue(output.crudeNoCollegeEarnings)}</small>
+          </div>}
+          <div>
+            <span>DGP do difference</span>
+            <strong>{formatSignedValue(output.causalPremium)}</strong>
+            <small>do(college) {formatValue(output.causalCollegeEarnings)} vs do(no college) {formatValue(output.causalNoCollegeEarnings)}</small>
+          </div>
+          <div>
+            <span>Income imbalance</span>
+            <strong>{formatSignedValue(output.incomeDiff)}</strong>
+            <small>college {formatValue(output.collegeFamilyIncome)} vs no college {formatValue(output.noCollegeFamilyIncome)}</small>
+          </div>
+        </div>
+        <OutputFacts facts={[{ label: "Adjustment set", text: output.adjustmentSet }]} />
+      </CompletedOutputShell>
+      {output.binnedBins.length > 0 && <CollegeBinnedAdjustmentGraph output={output} />}
+    </>
+  );
+}
+
+export function CollegeBinnedAdjustmentGraph({ output }: { output: CollegeCompletedOutput }) {
+  const [minEarnings, maxEarnings] = finiteDomain([...output.earningsDomain, ...output.binnedBins.flatMap(b => [...b.noCollegeSamples, ...b.collegeSamples])]);
+  const width = 360;
+  const height = 210;
+  const frame = chartFrame({ width, height, pad: 36, y: { size: 34 }, right: { size: 22 }, x: { size: 58 }, yDomain: [minEarnings, maxEarnings] });
+  const plot = frame.plot;
+  const binWidth = plot.width / Math.max(output.binnedBins.length, 1);
+  const yScale = frame.yScale;
+  return (
+    <div className="binned-adjustment-graph-card" aria-label="Binned adjustment graph">
+      <div className="module-card-header">
+        <strong>Binned earnings adjustment</strong>
+        <span className="module-badge active">{output.binnedBins.length} bins</span>
+      </div>
+      <svg className="binned-adjustment-graph" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="College earnings by family income bin">
+        <line className="binned-axis" x1={plot.x} y1={plot.y} x2={plot.x} y2={plot.y + plot.height} />
+        <text className="binned-axis-label" x={plot.x - 6} y={plot.y + 4}>{formatValue(maxEarnings)}</text>
+        <text className="binned-axis-label" x={plot.x - 6} y={plot.y + plot.height + 4}>{formatValue(minEarnings)}</text>
+        {output.binnedBins.map((bin) => {
+          const center = plot.x + binWidth * (bin.index + 0.5);
+          const xNoCollege = center - Math.min(18, binWidth * 0.18);
+          const xCollege = center + Math.min(18, binWidth * 0.18);
+          return (
+            <g className={bin.warning ? "binned-bin warning" : "binned-bin"} key={bin.index}>
+              <rect className="binned-bin-band" x={plot.x + bin.index * binWidth + 2} y={plot.y} width={Math.max(3, binWidth - 4)} height={plot.height} />
+              <PointMarks points={bin.noCollegeSamples.map((y, index) => ({ x: xNoCollege + deterministicBinnedJitter(index, bin.index, 0), y, index, weight: 1 }))} x={v => v} y={yScale} radius={2} className="binned-strip-point no-college" />
+              <PointMarks points={bin.collegeSamples.map((y, index) => ({ x: xCollege + deterministicBinnedJitter(index, bin.index, 1), y, index, weight: 1 }))} x={v => v} y={yScale} radius={2} className="binned-strip-point college" />
+              {bin.noCollegeEarnings !== null && <circle className="binned-mean no-college" cx={xNoCollege} cy={yScale(bin.noCollegeEarnings)} r="5" />}
+              {bin.collegeEarnings !== null && <circle className="binned-mean college" cx={xCollege} cy={yScale(bin.collegeEarnings)} r="5" />}
+              {bin.gap !== null && bin.noCollegeEarnings !== null && bin.collegeEarnings !== null && <line
+                className={bin.gap >= 0 ? "binned-mean-line positive" : "binned-mean-line negative"}
+                x1={xNoCollege}
+                y1={yScale(bin.noCollegeEarnings)}
+                x2={xCollege}
+                y2={yScale(bin.collegeEarnings)}
+              />}
+              <text className="binned-bin-label" x={center} y={plot.y + plot.height + 16}>bin {bin.index + 1}</text>
+              <text className="binned-bin-gap" x={center} y={plot.y - 9}>{bin.gap === null ? "no support" : formatSignedValue(bin.gap)}</text>
+            </g>
+          );
+        })}
+        <g className="binned-legend">
+          <circle className="binned-mean no-college" cx="120" cy="14" r="4" />
+          <text x="129" y="18">no college</text>
+          <circle className="binned-mean college" cx="210" cy="14" r="4" />
+          <text x="219" y="18">college</text>
+        </g>
+      </svg>
+      <div className="binned-bin-table">
+        {output.binnedBins.map((bin) => (
+          <div className={bin.warning ? "binned-bin-summary warning" : "binned-bin-summary"} key={bin.index}>
+            <strong>{bin.label}</strong>
+            <span>college {formatWeightedCount(bin.collegeCount)} / no college {formatWeightedCount(bin.noCollegeCount)}</span>
+            <small>{bin.warning ?? "support ok"}</small>
+          </div>
+        ))}
+      </div>
+      <div className="adjusted-pair-summary">
+        <strong>binned adjusted premium {output.binnedPremium === null ? "unavailable" : formatSignedValue(output.binnedPremium)}</strong>
+        <span>Weak support metric: a bin is weak if either treatment arm has weighted n &lt; 8 or less than 8% of that bin. Empty arms are no support.</span>
+      </div>
+    </div>
+  );
+}
+
+export function renderTutoringOutput(output: TutoringCompletedOutput, options?: CompletedOutputRenderOptions) {
+  const demo = options?.mode === "demo";
+  const rawDirection = output.crudeGap >= 0 ? "higher" : "lower";
+  const demoConclusion = `Raw scores are ${formatValue(Math.abs(output.crudeGap))} points ${rawDirection} with tutoring; academic need confounds that comparison.`;
+  return (
+    <>
+      <CompletedOutputShell badge={output.academicNeedAdjusted ? "adjusted" : "fix available"} verdict={demo ? demoConclusion : output.conclusion} mode={options?.mode}>
+        <div className="completed-fix-prompt">
+          <strong>{output.academicNeedAdjusted ? "Adjustment active" : "Adjustment target"}</strong>
+          <span>{output.academicNeedAdjusted ? "Academic_need is adjusted. The within-need pair graph is now visible below." : "Mark Academic_need as adjusted, then compare the raw relation against the adjusted estimate."}</span>
+        </div>
+        <div className="completed-metric-grid">
+          <div>
+            <span>Raw score difference</span>
+            <strong>{formatSignedValue(output.crudeGap)}</strong>
+            <small>tutored {formatValue(output.crudeTutoredScore)} vs not tutored {formatValue(output.crudeUntutoredScore)}</small>
+          </div>
+          {!demo && <div>
+            <span>DGP do difference</span>
+            <strong>{formatSignedValue(output.causalGap)}</strong>
+            <small>do(tutoring) {formatValue(output.causalTutoredScore)} vs do(no tutoring) {formatValue(output.causalUntutoredScore)}</small>
+          </div>}
+          <div>
+            <span>Need imbalance</span>
+            <strong>{formatPercentagePoints(output.needDiff)}</strong>
+            <small>tutored {formatPercent(output.tutoredNeed)} vs not tutored {formatPercent(output.untutoredNeed)}</small>
+          </div>
+        </div>
+        <OutputFacts facts={[{ label: "Adjustment set", text: output.adjustmentSet }]} />
+      </CompletedOutputShell>
+      {output.academicNeedAdjusted && output.adjustedPairs.length > 0 && <TutoringAdjustedPairsGraph output={output} />}
+    </>
+  );
+}
+
+export function TutoringAdjustedPairsGraph({ output }: { output: TutoringCompletedOutput }) {
+  const [minScore, maxScore] = finiteDomain([...output.scoreDomain, ...output.adjustedPairs.flatMap(p => [...p.untutoredSamples, ...p.tutoredSamples, p.untutoredScore, p.tutoredScore])]);
+  const frame = chartFrame({ width: 340, height: 202, pad: 44, y: { size: 26 }, x: { size: 52 }, yDomain: [minScore, maxScore] });
+  const yScale = frame.yScale;
+  const columns = output.adjustedPairs.flatMap((pair, pairIndex) => {
+    const offset = pairIndex === 0 ? 0 : 166;
+    return [
+      { pair, treatment: "no tutoring" as const, x: 73 + offset, mean: pair.untutoredScore, samples: pair.untutoredSamples },
+      { pair, treatment: "tutoring" as const, x: 125 + offset, mean: pair.tutoredScore, samples: pair.tutoredSamples }
+    ];
+  });
+  return (
+    <div className="adjusted-pair-graph-card" aria-label="Stratified adjustment graph">
+      <div className="module-card-header">
+        <strong>Stratified adjustment</strong>
+        <span className="module-badge active">Academic_need adjusted</span>
+      </div>
+      <svg className="adjusted-pair-graph" viewBox="0 0 340 202" role="img" aria-label="Within academic need vertical score scatterplots">
+        <line className="adjusted-pair-axis" x1="26" y1="44" x2="26" y2="150" />
+        <text className="adjusted-pair-axis-label" x="22" y="48">{formatValue(maxScore)}</text>
+        <text className="adjusted-pair-axis-label" x="22" y="154">{formatValue(minScore)}</text>
+        {columns.map((column) => (
+          <g className="adjusted-strip-column" key={`${column.pair.needValue}-${column.treatment}`}>
+            <line className="adjusted-strip-guide" x1={column.x} y1="44" x2={column.x} y2="150" />
+            <PointMarks points={column.samples.map((y, index) => ({ x: column.x + deterministicStripJitter(index, column.pair.needValue, column.treatment), y, index, weight: 1 }))} x={v => v} y={yScale} radius={2.2} className={column.treatment === "tutoring" ? "adjusted-strip-point treated" : "adjusted-strip-point untreated"} />
+            <circle className={column.treatment === "tutoring" ? "adjusted-pair-mean treated" : "adjusted-pair-mean untreated"} cx={column.x} cy={yScale(column.mean)} r="5.5" />
+            <text className="adjusted-pair-value" x={column.x} y={yScale(column.mean) - 8}>{formatValue(column.mean)}</text>
+            <text className="adjusted-strip-treatment-label" x={column.x} y="168">{column.treatment === "tutoring" ? "tutored" : "none"}</text>
+          </g>
+        ))}
+        {output.adjustedPairs.map((pair, index) => {
+          const offset = index === 0 ? 0 : 166;
+          const x0 = 73 + offset;
+          const x1 = 125 + offset;
+          return (
+            <g className={pair.gap >= 0 ? "adjusted-pair-row positive" : "adjusted-pair-row negative"} key={pair.needValue}>
+              <line className="adjusted-pair-line" x1={x0} y1={yScale(pair.untutoredScore)} x2={x1} y2={yScale(pair.tutoredScore)} />
+              <text className="adjusted-pair-label" x={(x0 + x1) / 2} y="26">{pair.label}</text>
+              <text className="adjusted-pair-gap" x={(x0 + x1) / 2} y="38">{formatSignedValue(pair.gap)}</text>
+            </g>
+          );
+        })}
+        <g className="adjusted-pair-legend">
+          <circle className="adjusted-pair-mean untreated" cx="100" cy="193" r="4" />
+          <text x="109" y="197">no tutoring</text>
+          <circle className="adjusted-pair-mean treated" cx="195" cy="193" r="4" />
+          <text x="204" y="197">tutoring</text>
+        </g>
+      </svg>
+      <div className="adjusted-pair-summary">
+        <strong>weighted adjusted difference {output.adjustedPairGap === null ? "unavailable" : formatSignedValue(output.adjustedPairGap)}</strong>
+        <span>Two exact pairs are possible here because Academic_need is binary. Continuous confounders need bins, local matching neighborhoods, or model-based standardization instead of a literal two-row graph.</span>
+      </div>
+    </div>
+  );
+}
+
+const LOW_VALUE_BULLET_LABELS = new Set(["Huh", "Report", "Structure", "Verdict", "Fast visual read", "Paradox check"]);
+
+export function renderHuhOutput(output: HuhCompletedOutput, options?: CompletedOutputRenderOptions) {
+  const demo = options?.mode === "demo";
+  const metrics = demo
+    ? output.metrics.filter((metric) => !/oracle|simulated do|causal contrast/i.test(metric.label))
+    : output.metrics;
+  const facts = output.bullets
+    .filter((bullet) => !LOW_VALUE_BULLET_LABELS.has(bullet.label))
+    .filter((bullet) => !demo || bullet.label !== "Estimand")
+    .map((bullet) => ({
+      label: bullet.label === "Recommendation" ? "Action" : bullet.label,
+      text: bullet.text,
+      tone: /warning|bad control|action/i.test(bullet.label) ? "warning" as const : "default" as const
+    }));
+  return (
+    <CompletedOutputShell badge={output.badge} verdict={output.conclusion} mode={options?.mode}>
+      {!demo && output.shift && <HuhShiftPlot shift={output.shift} />}
+      {metrics.length > 0 && (
+        <div className="completed-metric-grid">
+          {metrics.map((metric) => (
+            <div key={metric.label}>
+              <span>{metric.label}</span>
+              <strong><ResultNumber value={metric.numericValue} signed multiplier={metric.numericFormat === "percentagePoints" ? 100 : 1} suffix={metric.numericFormat === "percentagePoints" ? " pp" : ""}>{metric.value}</ResultNumber></strong>
+              <small>{metric.detail}</small>
+            </div>
+          ))}
+        </div>
+      )}
+      <OutputFacts facts={facts} />
+    </CompletedOutputShell>
+  );
+}
+
+// One compact target card beside dedicated modules. Machine-role dumps stay in the graph/diagnostics.
+export function AuxEstimand({ diagnosis }: { diagnosis: HuhCompletedOutput | null }) {
+  const cards = (diagnosis?.bullets ?? []).filter((bullet) => bullet.label === "Estimand");
+  if (cards.length === 0) return null;
+  return (
+    <HighlightNames>
+      {cards.map((bullet) => (
+        <section className="output-fact-card" key={bullet.label}>
+          <strong>{bullet.label}</strong>
+          <p>{bullet.text}</p>
+        </section>
+      ))}
+    </HighlightNames>
+  );
+}
+
+export function renderWhatIfAdvancedOutput(output: WhatIfAdvancedOutput, options?: CompletedOutputRenderOptions) {
+  return <WhatIfAdvancedOutputView output={output} mode={options?.mode ?? "normal"} />;
+}
+
+export function WhatIfAdvancedOutputView({ output, mode = "normal" }: { output: WhatIfAdvancedOutput; mode?: "demo" | "normal" }) {
+  const comparison = output.comparison;
+  const demo = mode === "demo";
+  const primary = comparison?.estimates.find(estimate => estimate.id === defaultPrimaryMethod(comparison)) ?? null;
+  const survivalView = output.survival && (output.view === "survival" || output.view === "survival_time");
+  return (
+    <CompletedOutputShell badge={output.badge} title={output.title} verdict={output.conclusion} mode={mode}>
+      {!demo && comparison && <MethodsComparisonPanel comparison={comparison} outcomeScale={output.outcomeScale} outcomeUnit={output.outcomeUnit}
+        renderMethodDetails={survivalView ? estimate => <WhatIfStrategySurvivalCurve summary={output.survival!} survivalTime={output.view === "survival_time"} denominatorsOpen={output.denominatorsOpen} methodId={estimate.id} methodLabel={estimate.label} /> : undefined} />}
+      {demo && comparison && <div className="what-if-effect-graph">
+        <EffectByArmGraph comparison={comparison} outcomeScale={output.outcomeScale} selectedId={primary?.id ?? "naive"} show={["observed"]} />
+      </div>}
+      {demo || !comparison ? <>
+        <WhatIfMetricGrid output={output} primary={primary} mode={mode} />
+        {survivalView && <WhatIfStrategySurvivalCurve summary={output.survival!} survivalTime={output.view === "survival_time"} denominatorsOpen={output.denominatorsOpen} methodId={primary?.id} methodLabel={primary?.label} />}
+      </> : <details className="output-box output-assessment">
+        <summary><strong>Scenario diagnostics</strong><span>Support and benchmarks</span></summary>
+        <div className="output-section-body">
+          <WhatIfMetricGrid output={output} primary={primary} mode={mode} />
+          {output.view === "dynamic" && <WhatIfDynamicSupport comparison={comparison} />}
+          <div className="what-if-strategy-grid">
+            {comparison.strategies.map(strategy => <div key={strategy.id}><strong>{strategy.label}</strong><span>{strategy.description}</span></div>)}
+          </div>
+        </div>
+      </details>}
+      {demo && comparison && output.view === "dynamic" && <WhatIfDynamicSupport comparison={comparison} />}
+      {!demo && <details className="output-box">
+        <summary><strong>Source and diagnostics</strong></summary>
+        <div className="output-section-body">
+          <p>{output.source} {output.sourceDetail} This app uses rewritten explanations and a simulated DGP, not the book tables.</p>
+          {output.sourceUrl && <a href={output.sourceUrl} target="_blank" rel="noreferrer">Open source page</a>}
+          <ul>
+            {comparison && <li>Time order: {[...comparison.treatmentVariables, ...comparison.timeVaryingCovariates, comparison.outcome].filter(Boolean).join(" -> ")}.</li>}
+            <li>Strategy-standardized estimates are displayed as the primary read; observed-history rows are diagnostics.</li>
+            <li>{comparison && comparison.diagnostics.length > 0 ? comparison.diagnostics.join(" ") : "Longitudinal metadata validates cleanly."}</li>
+          </ul>
+        </div>
+      </details>}
+    </CompletedOutputShell>
+  );
+}
+
+// Plain-language + formula for each g-method row, so the table isn't just labels.
+// Shared explanation of the oracle / re-simulated "true effect" — used both as the tooltip on the
+// oracle graph facet and as the g-formula row's prose in the methods panel. Written to answer the
+// real confusion (why is one simulation "the truth" and the others "estimates"): the estimators only
+// see the data; the oracle owns the structural equations and runs them under each do().
+const ORACLE_EXPLANATION =
+  "Simulated benchmark from the known DGP equations under do(); unavailable in observational data.";
+
+export const METHOD_GLOSSARY: Record<GMethodEstimate["id"], { plain: string; formula: string }> = {
+  naive: {
+    plain: "The raw crude contrast — the outcome by the treatment people actually took. It ignores both confounding and censoring.",
+    formula: "E[ Y | A = a ]"
+  },
+  stratified: {
+    plain: "Averages the outcome inside confounder strata, then re-weights those strata to the whole population. Unbiased only if every confounder is in L (and the bins are fine enough).",
+    formula: "Σ_l  E[ Y | A = a, L = l ] · P(L = l)"
+  },
+  g_formula: {
+    plain: ORACLE_EXPLANATION,
+    formula: "E[ Y | do(A = a) ]   (sequential over time for time-varying A)"
+  },
+  ipw: {
+    plain: "Re-weights each person by the inverse probability of their own treatment (and of staying uncensored), building a pseudo-population where treatment is independent of the measured confounders.",
+    formula: "HT: Σ w_i I(A_i=a) Y_i / e_a(L_i) ÷ Σ w_i; Hájek: divide the same numerator by Σ w_i I(A_i=a) / e_a(L_i)"
+  },
+  g_estimation: {
+    plain: "Solves a weighted moment equation for a constant additive treatment effect. It supplies a contrast, not separate counterfactual arm means.",
+    formula: "U(ψ) = Y − ψ·A ;  solve  E[ (A − E[A | L]) · U(ψ) ] = 0"
+  },
+  outcome_regression: {
+    plain: "Fits a parametric model of the outcome on treatment and confounders, then predicts everyone under each strategy and averages. Unbiased only if that functional form is right — real non-linearity biases it even where standardization holds.",
+    formula: "Σ_i  m̂(a, L_i) / n,   m̂ = fitted E[ Y | A, L ]"
+  },
+  matching: {
+    plain: "Uses nearest-neighbour matching with replacement on the declared treatment probabilities to impute each unit’s missing potential outcome. All equally close donors are averaged; the contrast targets the full empirical population.",
+    formula: "Σ_i w_i (Ŷ_i(1) − Ŷ_i(0)) / Σ_i w_i"
+  },
+  aipw: {
+    plain: "Combines the outcome model with inverse-propensity weighting so it stays correct if EITHER model is right (doubly robust).",
+    formula: "E[ m̂(a, L) + 1(A = a)/ê · (Y − m̂(a, L)) ]"
+  }
+};
+
+// The canonical adjustment readout — the g-method estimator table + the glossary.
+// Used identically for every example (classic or longitudinal) so the same operation
+// always renders the same panel.
+// Default primary method: prefer the doubly-robust / workhorse estimators that are
+// honest without the oracle, before falling back to whatever has a value.
+export const PRIMARY_METHOD_PREFERENCE: GMethodEstimate["id"][] = ["aipw", "ipw", "stratified", "outcome_regression", "matching", "g_estimation", "g_formula", "naive"];
+
+export function defaultPrimaryMethod(comparison: GMethodsComparison): GMethodEstimate["id"] {
+  const available = comparison.estimates.filter((estimate) => estimate.estimate !== null);
+  return PRIMARY_METHOD_PREFERENCE.find((id) => available.some((estimate) => estimate.id === id)) ?? available[0]?.id ?? "naive";
+}
+
+// The effect graph (redesign step 2): the REAL CategoryOutcomePlot, fed the observed (naïve) arms
+// as its base summaries. Estimator means have no interval until their own uncertainty is implemented.
+export function EffectByArmGraph(props: { comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; selectedId: GMethodEstimate["id"]; points?: ScatterPoint[]; treatmentId?: string; show?: Array<"observed" | "truth" | "selected"> }) {
+  const { comparison } = props;
+  const binary = (props.outcomeScale ?? "risk") === "risk";
+  const find = (id: GMethodEstimate["id"]) => comparison.estimates.find((e) => e.id === id);
+  const naive = find("naive");
+  if (!naive) return null;
+  const points = props.points ?? [];
+  const xLabel = props.treatmentId ?? comparison.treatmentVariables[0] ?? "treatment";
+  // Base series = the observed individual points (continuous → swarm w/ alpha; binary → proportion),
+  // via the same summary builders the scatter view uses (so the node-styled group labels match).
+  const armN = (arm: { effectiveSampleSize: number | null; sampleSize: number }) => arm.effectiveSampleSize ?? arm.sampleSize;
+  const summaries = points.length > 0
+    ? (binary ? binaryOutcomeSummaries(points, xLabel) : continuousOutcomeSummaries(points, xLabel))
+    : ([0, 1] as const).map((group) => {
+        const arm = naive.arms[group]!;
+        const ci = binary && arm.mean !== null ? wilsonInterval(arm.mean, armN(arm)) : { lower: null, upper: null };
+        return { group, tone: (group === 0 ? "treated" : "untreated") as "treated" | "untreated", label: comparison.strategies[group]!.label, mean: arm.mean, lower: ci.lower, upper: ci.upper, nEff: arm.effectiveSampleSize, points: [] };
+      });
+  // Observed summaries retain their descriptive intervals; model and oracle means do not.
+  const labelFor = (group: 0 | 1) => summaries.find((s) => s.group === group)?.label ?? `${xLabel}=${group}`;
+  // Arms are ordered by STRATEGY (often treated-first), not by treatment value — so map each arm to
+  // the group of its assigned treatment value, or the swarm facet and the estimate facets disagree.
+  const armGroup = (i: 0 | 1): 0 | 1 => {
+    const assignment = comparison.strategies[i]?.assignments.find((a) => a.variable === xLabel);
+    return assignment && assignment.value >= 0.5 ? 1 : 0;
+  };
+  const estimateSummaries = (estimate: GMethodEstimate) => ([0, 1] as const).map((i) => {
+    const arm = estimate.arms[i]!;
+    const group = armGroup(i);
+    return { group, tone: (group === 1 ? "treated" : "untreated") as "treated" | "untreated", label: labelFor(group), mean: arm.mean, lower: null, upper: null, nEff: arm.effectiveSampleSize, points: [] as ScatterPoint[] };
+  });
+  const oracle = find("g_formula");
+  const selected = props.selectedId !== "naive" ? find(props.selectedId) : null;
+  // The method's per-unit cloud — re-simulated counterfactuals for the oracle, parametric
+  // predictions for outcome-regression/AIPW, reweighted observations for IPW — placed under the
+  // treatment group its arm assigns, so the truth/selected facets show individuals too (not just a
+  // summary). Continuous only; the binary view shows proportions, where a swarm isn't drawn.
+  const armScatter = (estimate: GMethodEstimate): ScatterPoint[] => {
+    const out: ScatterPoint[] = [];
+    let idx = 0;
+    ([0, 1] as const).forEach((i) => {
+      const group = armGroup(i);
+      for (const p of estimate.arms[i]?.points ?? []) {
+        if (!Number.isFinite(p.y)) continue;
+        out.push({ x: group, y: p.y, weight: Number.isFinite(p.weight) && p.weight > 0 ? p.weight : 1, index: idx++ });
+      }
+    });
+    return out;
+  };
+  type Facet = { id: string; title: string; color: string; effect: number | null; points: ScatterPoint[]; summaries: CategoryOutcomeSummary[] };
+  const facetFor = (id: string, title: string, color: string, estimate: GMethodEstimate): Facet => {
+    const points = binary ? [] : armScatter(estimate);
+    return { id, title, color, effect: estimate.estimate, points,
+      summaries: estimateSummaries(estimate).map(summary => ({ ...summary, points: points.filter(p => p.x === summary.group) })) };
+  };
+  const facets: Facet[] = [
+    { id: "observed", title: "observed", color: SERIES_COLORS.observed, effect: naive.estimate, points, summaries },
+    ...(oracle && oracle.estimate !== null ? [facetFor("truth", props.comparison.benchmarkCalculation ? "DGP benchmark" : "re-simulated oracle", SERIES_COLORS.truth, oracle)] : []),
+    ...(selected && selected.id !== "g_formula" && selected.id !== "naive" ? [facetFor("selected", selected.label, SERIES_COLORS.chosen, selected)] : [])
+  ].filter((facet) => !props.show || props.show.includes(facet.id as "observed" | "truth" | "selected"));
+  if (facets.length === 0) return null;
+  // Shared y-scale across facets so the charts are directly comparable (a -21pp drop must look bigger
+  // than a -8pp one).
+  const yDomain = sharedFacetYDomain(facets, binary);
+  return (
+    <PlotFacets className="effect-facet-row">
+      {facets.map((f) => (
+        <div className="effect-facet" key={f.id} data-series={f.id}>
+          <div className="effect-facet-head"><strong style={{ color: f.color }} className={f.id === "truth" ? "facet-title-info" : undefined} title={f.id === "truth" ? ORACLE_EXPLANATION : undefined}>{f.title}</strong><span><OutcomeNumber value={f.effect} scale={props.outcomeScale} unit={""} difference /></span></div>
+          <div className="effect-facet-formula"><code>{f.id === "observed" ? "E[Y | X]" : "E[Y | do(X)]"}</code></div>
+          {f.id !== "observed" && <small>Point estimates · intervals not implemented</small>}
+          <div className="effect-facet-body">
+            <CategoryOutcomePlot compact points={f.points} summaries={f.summaries} xLabel={xLabel} yLabel={comparison.outcome} yDomain={yDomain} sharedDomain seriesColor={f.color} outcomeKind={binary ? "binary" : "continuous"} />
+          </div>
+        </div>
+      ))}
+    </PlotFacets>
+  );
+}
+
+export const MethodsComparisonPanel = memo(function MethodsComparisonPanel(props: {
+  identified?: boolean;
+  comparison: GMethodsComparison;
+  outcomeScale: "risk" | "mean";
+  outcomeUnit: string;
+  outcomeModelSpec?: OutcomeModelSpec;
+  onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void;
+  document?: LegacyGraphDocument;
+  points?: ScatterPoint[];
+  treatmentId?: string;
+  focusedPredictorId?: string;
+  renderMethodDetails?: (estimate: GMethodEstimate) => React.ReactNode;
+}) {
+  const { comparison, outcomeScale, outcomeUnit } = props;
+  const unitSuffix = outcomeScale === "mean" && outcomeUnit ? ` (${outcomeUnit})` : "";
+  const [openId, setOpenId] = useState<GMethodEstimate["id"] | null>(null);
+  const panelId = useId();
+  const isOls = props.outcomeModelSpec?.response.family === "gaussian"
+    && comparison.cohort.effectiveSampleSize === comparison.cohort.sampleSize;
+  return (
+    <section className="output-box adjustment-methods-panel" aria-label="Results by method">
+      <header className="output-section-header">
+        <strong>Results</strong>
+        <span>{formatWeightedCount(comparison.cohort.sampleSize)} rows · {comparison.strategies[0].label} − {comparison.strategies[1].label}</span>
+      </header>
+      {props.identified !== undefined && <small>Graph check: selected adjustment set {props.identified ? "identifies the effect" : "does not identify the effect"}. This does not validate the fitted models.</small>}
+      <table className="what-if-method-table" aria-label="Method estimates">
+        <thead><tr><th scope="col">Method</th><th scope="col">Difference{unitSuffix}</th></tr></thead>
+        <tbody>
+          {comparison.estimates.map((estimate) => {
+            const isOracle = estimate.id === "g_formula";
+            const available = estimate.estimate !== null && Number.isFinite(estimate.estimate);
+            const open = openId === estimate.id;
+            const glossary = isOracle && comparison.benchmarkCalculation
+              ? { plain: [comparison.benchmarkCalculation.description, comparison.benchmarkCalculation.population, comparison.benchmarkCalculation.issue].filter(Boolean).join(" · "), formula: "E[Y under strategy 1] − E[Y under strategy 0]" }
+              : isOracle && comparison.benchmarkKind === "conditional_mean"
+              ? { plain: "Evaluates the supplied generator’s exact conditional means under both treatments at the same observed baseline inputs. These parameters are not used by the estimators.", formula: "Σ_i [m_generator(1, L_i) − m_generator(0, L_i)] / n" }
+              : METHOD_GLOSSARY[estimate.id];
+            const detailId = `${panelId}-${estimate.id}`;
+            const label = isOracle && comparison.benchmarkCalculation ? `DGP benchmark · ${comparison.benchmarkCalculation.method}${comparison.benchmarkCalculation.n ? ` · ${comparison.benchmarkCalculation.n}` : ""}`
+              : isOracle ? (comparison.benchmarkKind === "conditional_mean" ? "Generator mean contrast" : "Simulated do() benchmark")
+              : estimate.id === "outcome_regression" && isOls ? "Outcome regression · OLS"
+                : estimate.label;
+            const uses = estimate.id === "naive" ? "No adjustment"
+              : comparison.timeVaryingCovariates.length > 0 ? comparison.timeVaryingCovariates.join(", ") : "No adjustment variables";
+            const hasOutcomeModel = estimate.id === "outcome_regression" || estimate.id === "aipw";
+            return (
+              <Fragment key={estimate.id}>
+                <tr data-method={estimate.id} className={`what-if-method-row${isOracle ? " method-row-oracle" : ""}${open ? " is-open" : ""}`}>
+                  <th scope="row">
+                    <button type="button" className="method-detail-toggle" aria-expanded={open} aria-controls={detailId} onClick={() => setOpenId(open ? null : estimate.id)}>
+                      <span aria-hidden="true">{open ? "▾" : "▸"}</span><span>{label}</span>
+                    </button>
+                  </th>
+                  <td className={available ? estimateToneClass(estimate.estimate) : "method-unavailable"}>
+                    {available ? <OutcomeNumber value={estimate.estimate} scale={outcomeScale} unit="" difference /> : "Unavailable"}
+                  </td>
+                </tr>
+                {open && (
+                  <tr className="what-if-method-detail" id={detailId}>
+                    <td colSpan={2}>
+                      <div className="method-detail-body">
+                        <p>{glossary.plain}</p>
+                        {estimate.diagnostics.map((message, index) => <p key={index}>{message}</p>)}
+                        <dl>
+                          {comparison.modelSource !== "canvas" && <div><dt>Adjusts for</dt><dd><NodeText>{uses}</NodeText></dd></div>}
+                          {comparison.modelSource === "canvas" && estimate.id === "stratified" && <div><dt>Strata</dt><dd><NodeText>{uses}</NodeText></dd></div>}
+                          {comparison.modelSource === "canvas" && ([
+                            ...(hasOutcomeModel ? ["outcome" as const] : []),
+                            ...(["ipw", "matching", "g_estimation", "aipw"].includes(estimate.id) ? ["propensity" as const] : [])
+                          ]).map(kind => <div key={kind}><dt>{kind === "outcome" ? "Outcome model" : "Treatment model"}</dt><dd>
+                            <NodeText>{kind === "outcome" ? comparison.outcome : comparison.treatmentVariables.join(", ")}</NodeText>
+                            <EstimatorModelInputs specification={comparison.modelInputs?.[kind]} selected={comparison.timeVaryingCovariates} endpoints={[comparison.outcome, ...comparison.treatmentVariables]} />
+                          </dd></div>)}
+                          <div><dt>Formula</dt><dd><code>{glossary.formula}</code></dd></div>
+                        </dl>
+                        {available && estimate.arms.some(arm => arm.mean !== null) && <dl className="method-arm-means">
+                          {estimate.arms.map(arm => <div key={arm.strategyId}><dt>{arm.label}{unitSuffix}</dt><dd><OutcomeNumber value={arm.mean} scale={outcomeScale} unit="" /></dd></div>)}
+                        </dl>}
+                        {isOracle && comparison.imposedEffect != null && <p className="method-imposed">DGP imposes <OutcomeNumber value={comparison.imposedEffect} scale={outcomeScale} unit="" difference /> analytically.</p>}
+                        {hasOutcomeModel && props.document && props.outcomeModelSpec && props.onOutcomeModelSpecChange && <>
+                          <p className="method-shared-setting">Outcome regression and AIPW share this outcome model.</p>
+                          <OutcomeModelEditor graph={props.document.graph} spec={props.outcomeModelSpec} onChange={props.onOutcomeModelSpecChange} focusedPredictorId={props.focusedPredictorId} />
+                        </>}
+                        {available && estimate.arms.some(arm => arm.mean !== null) && <EffectByArmGraph comparison={comparison} outcomeScale={outcomeScale} selectedId={estimate.id} points={props.points} treatmentId={props.treatmentId}
+                          show={[estimate.id === "naive" ? "observed" : isOracle ? "truth" : "selected"]} />}
+                        {available && props.renderMethodDetails?.(estimate)}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+});
+
+// The normal workbench exposes every estimate together; plots and settings belong to its rows.
+export function UnifiedAdjustmentReadout(props: { mode?: "demo" | "normal"; identified?: boolean; comparison: GMethodsComparison; outcomeScale: "risk" | "mean"; outcomeUnit: string; points?: ScatterPoint[]; treatmentId?: string; outcomeModelSpec?: OutcomeModelSpec; onOutcomeModelSpecChange?: (spec: OutcomeModelSpec) => void; document?: LegacyGraphDocument; focusedPredictorId?: string }) {
+  if (props.mode === "demo") {
+    const primary = props.comparison.estimates.find(estimate => estimate.id === defaultPrimaryMethod(props.comparison));
+    return primary ? (
+      <section className="demo-adjusted-estimate" aria-label="Adjusted estimate">
+        <span>Adjusted estimate</span>
+        <strong><OutcomeNumber value={primary.estimate} scale={props.outcomeScale} unit={props.outcomeUnit} difference /></strong>
+        <small>{primary.label} · {props.comparison.strategies[0].label} vs {props.comparison.strategies[1].label}</small>
+      </section>
+    ) : null;
+  }
+  return <MethodsComparisonPanel {...props} />;
+}
+
+export function WhatIfMetricGrid(props: { output: WhatIfAdvancedOutput; primary?: GMethodEstimate | null; mode?: "demo" | "normal" }) {
+  const comparison = props.output.comparison;
+  const gFormula = comparison?.estimates.find((estimate) => estimate.id === "g_formula");
+  const ipw = comparison?.estimates.find((estimate) => estimate.id === "ipw");
+  const naive = comparison?.estimates.find((estimate) => estimate.id === "naive");
+  const gEstimation = comparison?.estimates.find((estimate) => estimate.id === "g_estimation");
+  const survival = props.output.survival;
+  const support = comparison ? minimumObservedSupport(comparison) : null;
+  const benchmark = props.mode === "demo" ? props.primary : gFormula;
+  if (!comparison && !survival) return null;
+  // The demo/diagnostic summary uses the default method; per-method curves live in the result rows.
+  const headline = props.primary?.estimate ?? survival?.riskDifference ?? null;
+  if (props.output.view === "survival" && survival) {
+    return (
+      <div className="completed-metric-grid what-if-metrics">
+        <div>
+          <span>Risk difference</span>
+          <strong className={estimateToneClass(headline)}><OutcomeNumber value={headline} scale={"risk"} unit={""} difference /></strong>
+          <small>{props.primary ? `${props.primary.label}` : comparison ? `${comparison.strategies[0].label} vs ${comparison.strategies[1].label}` : survival.label}</small>
+        </div>
+        <div>
+          <span>Final survival difference</span>
+          <strong><OutcomeNumber value={survival.survivalDifference} scale={"risk"} unit={""} difference /></strong>
+          <small>Kaplan-Meier style product over intervals</small>
+        </div>
+        <div>
+          <span>Events / censored</span>
+          <strong>{formatSurvivalEvents(survival)}</strong>
+          <small>by strategy, at plotted follow-up</small>
+        </div>
+      </div>
+    );
+  }
+  if (props.output.view === "survival_time") {
+    return (
+      <div className="completed-metric-grid what-if-metrics">
+        <div>
+          <span>Failure-time contrast</span>
+          <strong><OutcomeNumber value={benchmark?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+          <small>{comparison ? `${comparison.strategies[0].label} vs ${comparison.strategies[1].label}` : "strategy contrast"}</small>
+        </div>
+        <div>
+          <span>Observed death risk diff</span>
+          <strong><OutcomeNumber value={survival?.riskDifference ?? null} scale={"risk"} unit={""} difference /></strong>
+          <small>secondary survival diagnostic</small>
+        </div>
+        <div>
+          <span>IPW support</span>
+          <strong>{formatEss(ipw)}</strong>
+          <small>minimum arm effective sample size</small>
+        </div>
+      </div>
+    );
+  }
+  if (props.output.view === "dynamic") {
+    return (
+      <div className="completed-metric-grid what-if-metrics">
+        <div>
+          <span>{props.mode === "demo" ? "Adjusted strategy estimate" : "Sequential g-formula"}</span>
+          <strong><OutcomeNumber value={benchmark?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+          <small>{comparison ? `${comparison.strategies[0].label} vs ${comparison.strategies[1].label}` : "strategy contrast"}</small>
+        </div>
+        <div>
+          <span>Observed rule support</span>
+          <strong>{support === null ? "NA" : formatPercent(support)}</strong>
+          <small>lowest observed match share across visits</small>
+        </div>
+        <div>
+          <span>IPW support</span>
+          <strong>{formatEss(ipw)}</strong>
+          <small>minimum arm effective sample size</small>
+        </div>
+      </div>
+    );
+  }
+  if (props.output.view === "g_estimation") {
+    return (
+      <div className="completed-metric-grid what-if-metrics">
+        <div>
+          <span>Additive g-estimation</span>
+          <strong><OutcomeNumber value={gEstimation?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+          <small>{gEstimation?.diagnostics[0] ?? "structural nested blip read"}</small>
+        </div>
+        {props.mode !== "demo" && <div>
+          <span>Parametric g-formula</span>
+          <strong><OutcomeNumber value={gFormula?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+          <small>strategy simulation comparison</small>
+        </div>}
+        <div>
+          <span>Observed regimen read</span>
+          <strong><OutcomeNumber value={naive?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+          <small>diagnostic, not the target estimand</small>
+        </div>
+      </div>
+    );
+  }
+  if (props.output.view === "ipcw") {
+    return (
+      <div className="completed-metric-grid what-if-metrics">
+        <div>
+          <span>Stabilized IPW/IPCW</span>
+          <strong><OutcomeNumber value={ipw?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+          <small>weights treatment and remaining uncensored</small>
+        </div>
+        {props.mode !== "demo" && <div>
+          <span>Sequential g-formula</span>
+          <strong><OutcomeNumber value={gFormula?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+          <small>strategy simulation comparison</small>
+        </div>}
+        <div>
+          <span>Support ESS</span>
+          <strong>{formatEss(ipw)}</strong>
+          <small>minimum weighted arm size</small>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="completed-metric-grid what-if-metrics">
+      {comparison && (
+        <>
+          <div>
+            <span>Strategy contrast</span>
+            <strong><OutcomeNumber value={benchmark?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+            <small>{comparison.strategies[0].label} vs {comparison.strategies[1].label}</small>
+          </div>
+          <div>
+            <span>Observed regimen read</span>
+            <strong><OutcomeNumber value={naive?.estimate ?? null} scale={props.output.outcomeScale} unit={props.output.outcomeUnit} difference /></strong>
+            <small>conditions on matching observed histories</small>
+          </div>
+          <div>
+            <span>IPW support</span>
+            <strong>{formatEss(ipw)}</strong>
+            <small>minimum arm effective sample size</small>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export const SURVIVAL_CURVE_NOTE: Partial<Record<GMethodEstimate["id"], string>> = {
+  g_formula: "g-formula counterfactual: the model is re-simulated with everyone assigned each strategy, not the observed sub-group.",
+  naive: "Crude Kaplan-Meier among each strategy's observed followers — confounded, and the curves match the naive table row.",
+  ipw: "IPCW-weighted Kaplan-Meier: each follower is re-weighted by the inverse probability of their own treatment and of staying uncensored."
+};
+
+// For a survival what-if example, the data needed to render the OBSERVED (crude/naive)
+// survival curves in the observed-association card — the same component the adjusted card
+// uses, just pinned to the naive method.
+export function observedSurvivalView(completedOutput: ComputedCompletedOutput | null): { summary: WhatIfSurvivalSummary; survivalTime: boolean } | null {
+  if (!completedOutput || !completedOutput.moduleId.startsWith("what-if-")) return null;
+  const result = completedOutput.result as WhatIfAdvancedOutput | null;
+  if (!result || !result.survival || (result.view !== "survival" && result.view !== "survival_time")) return null;
+  return { summary: result.survival, survivalTime: result.view === "survival_time" };
+}
+
+export const WhatIfStrategySurvivalCurve = memo(function WhatIfStrategySurvivalCurve(props: { summary: WhatIfSurvivalSummary; survivalTime: boolean; denominatorsOpen: boolean; methodId?: GMethodEstimate["id"]; methodLabel?: string }) {
+  const width = 340;
+  const methodCurves = props.methodId ? props.summary.curvesByMethod[props.methodId] : undefined;
+  if (props.methodId && (!methodCurves || methodCurves.every(curve => !curve.points.length))) return <p className="muted">{methodCurves?.find(curve => curve.reason)?.reason ?? `A survival curve for ${props.methodLabel ?? props.methodId} is not implemented. No substitute curve is shown.`}</p>;
+  const baseSeries = methodCurves ?? props.summary.strategies;
+  const series = baseSeries.length > 0 ? baseSeries : props.summary.natural ? [props.summary.natural] : [];
+  if (series.length === 0) return null;
+  const note = (props.methodId && SURVIVAL_CURVE_NOTE[props.methodId]) || SURVIVAL_CURVE_NOTE.g_formula!;
+  const pointCount = Math.max(...series.map((entry) => entry.points.length));
+  const frame = chartFrame({ width, height: 162, x: { ticks: true, title: true }, y: { ticks: true, title: true }, yDomain: [0, 1], insetX: 12, insetY: 6 });
+  const { plot, anchors } = frame;
+  const x = (index: number) => plot.x + (pointCount <= 1 ? plot.width / 2 : (index / (pointCount - 1)) * plot.width);
+  const y = frame.yScale;
+  const yTicks = [0, 0.5, 1];
+  return (
+    <div className="what-if-survival-card">
+      <div className="module-card-header">
+        <strong>{props.survivalTime ? "Observed-death survival by strategy" : "Survival curves by strategy"}</strong>
+        <span>{props.methodLabel ?? props.summary.label}</span>
+      </div>
+      <p className="what-if-survival-method">{note} {props.methodId === "ipw" ? "Uncertainty intervals accounting for estimated weights are not implemented." : "Shaded band: pointwise Greenwood interval, assuming independent unweighted observations."} The natural-course line is the observed cohort for reference.</p>
+      <svg className="what-if-survival-plot" viewBox={`0 0 ${width} ${frame.height}`} role="img" aria-label={`${props.summary.label} survival curves by strategy`}>
+        <line className="huh-shift-axis" x1={plot.x} y1={plot.bottom} x2={plot.right} y2={plot.bottom} />
+        <line className="huh-shift-axis" x1={plot.x} y1={plot.y} x2={plot.x} y2={plot.bottom} />
+        {yTicks.map((tick) => (
+          <text key={tick} className="huh-shift-axis-label" x={anchors.ticks.yX} y={y(tick) + 4} style={{ textAnchor: "end" }}>{formatPercent(tick)}</text>
+        ))}
+        {props.methodId !== "ipw" && series.map((entry, seriesIndex) => (
+          <BandMarks key={`band-${entry.strategyId}`} className={`what-if-survival-band series-${seriesIndex}`} color={subgroupColor(seriesIndex, series.length)} values={entry.points.map((p, i) => ({ x: i, lower: p.survivalLo, upper: p.survivalHi }))} x={x} y={y} />
+        ))}
+        {series.map((entry, seriesIndex) => (
+          <g key={entry.strategyId}>
+            <CurveMarks className={`what-if-survival-line series-${seriesIndex}`} color={subgroupColor(seriesIndex, series.length)} values={entry.points.map((p, i) => ({ x: i, y: p.survival }))} x={x} y={y} />
+            {entry.points.map((point, index) => (
+              <circle key={point.interval} className={`what-if-survival-dot series-${seriesIndex}`} style={{ fill: subgroupColor(seriesIndex, series.length) }} cx={x(index)} cy={y(point.survival)} r="3.5" />
+            ))}
+          </g>
+        ))}
+        {series[0]?.points.map((point, index) => (
+          <text key={point.interval} className="what-if-survival-label" x={x(index)} y={anchors.ticks.xY}>{point.label}</text>
+        ))}
+        <text className="what-if-survival-axis-title" x={plot.cx} y={anchors.title.xY} style={{ textAnchor: "middle" }}>follow-up</text>
+        <text className="what-if-survival-axis-title" x={anchors.title.yX} y={plot.cy} style={{ textAnchor: "middle" }} transform={`rotate(-90 ${anchors.title.yX} ${plot.cy})`}>survival</text>
+      </svg>
+      <div className="what-if-survival-legend">
+        {series.map((entry, index) => (
+          <div key={entry.strategyId}>
+            <span className={`what-if-survival-swatch series-${index}`} style={{ background: subgroupColor(index, series.length) }} />
+            <strong>{entry.label}</strong>
+            <small>risk {formatNullablePercent(entry.finalRisk)} / survival {formatNullablePercent(entry.finalSurvival)}</small>
+          </div>
+        ))}
+      </div>
+      {props.summary.natural && (
+        <details className="what-if-natural-survival">
+          <summary>Natural-course survival</summary>
+          <span>risk {formatNullablePercent(props.summary.natural.finalRisk)}, survival {formatNullablePercent(props.summary.natural.finalSurvival)}</span>
+        </details>
+      )}
+      <WhatIfSurvivalDenominators series={series} open={props.denominatorsOpen} />
+    </div>
+  );
+});
+
+export function WhatIfSurvivalDenominators(props: { series: WhatIfStrategySurvivalSummary[]; open: boolean }) {
+  const rows = props.series.flatMap((entry) => entry.points.map((point) => ({ entry, point })));
+  if (rows.length === 0) return null;
+  return (
+    <details className="what-if-survival-denominators" open={props.open}>
+      <summary>Interval denominators</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>Strategy</th>
+            <th>Interval</th>
+            <th>At risk</th>
+            <th>Events</th>
+            <th>Censored</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ entry, point }) => (
+            <tr key={`${entry.strategyId}:${point.interval}`}>
+              <td>{entry.label}</td>
+              <td>{point.interval + 1}</td>
+              <td>{formatWeightedCount(point.atRisk)}</td>
+              <td>{formatWeightedCount(point.events)}</td>
+              <td>{formatWeightedCount(point.censored)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
+export function WhatIfDynamicSupport(props: { comparison: GMethodsComparison }) {
+  return (
+    <div className="what-if-support-card">
+      <div className="module-card-header">
+        <strong>Rule support by visit</strong>
+        <span>{props.comparison.treatmentVariables.join(", ")}</span>
+      </div>
+      <div className="what-if-rule-grid">
+        {props.comparison.strategies.map((strategy) => (
+          <div key={strategy.id}>
+            <strong>{strategy.label}</strong>
+            {formatStrategyRules(strategy).map((rule) => <span key={rule}>{rule}</span>)}
+          </div>
+        ))}
+      </div>
+      <table className="what-if-method-table what-if-support-table">
+        <thead>
+          <tr>
+            <th>Strategy</th>
+            <th>Visit</th>
+            <th>Rule trigger</th>
+            <th>Assigned</th>
+            <th>Observed match</th>
+            <th>Uncensored</th>
+          </tr>
+        </thead>
+        <tbody>
+          {props.comparison.support.map((row) => (
+            <tr key={`${row.strategyId}:${row.treatment}`}>
+              <td>{row.label}</td>
+              <td>{row.treatment}</td>
+              <td>{row.ruleConditionShare === null ? "fixed" : formatPercent(row.ruleConditionShare)}</td>
+              <td>{formatPercent(row.assignedShare)}</td>
+              <td>{formatPercent(row.observedMatchShare)}</td>
+              <td>{formatPercent(row.uncensoredShare)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function HuhShiftPlot(props: { shift: HuhShift }) {
+  const { observed, causal } = props.shift;
+  const rows = [{ key: "observed", row: observed }, { key: "causal", row: causal }] as const;
+  const rowGap = 38;
+  const values = rows.flatMap(({ row }) => [row.numeric, row.lower, row.upper])
+    .filter((value): value is number => value !== undefined && Number.isFinite(value));
+  const maxAbs = Math.max(0.05, ...values.map((value) => Math.abs(value)));
+  const domain = maxAbs * 1.28;
+
+  // Declare the layout instead of hand-computing offsets: a fixed left gutter for
+  // the row labels, and a bottom axis carrying tick labels + a title.
+  const frame = chartFrame({
+    width: 360,
+    plotHeight: rowGap * rows.length,
+    y: { size: 150 },
+    x: { ticks: true, title: true },
+    xDomain: [-domain, domain]
+  });
+  const { plot, xScale, anchors } = frame;
+  const rowY = (index: number) => plot.y + rowGap * (index + 0.5);
+
+  return (
+    <div className="huh-shift-plot-card">
+      <div className="module-card-header">
+        <strong>{props.shift.title}</strong>
+      </div>
+      <svg className="huh-shift-plot" viewBox={`0 0 ${frame.width} ${frame.height}`} role="img" aria-label={props.shift.title}>
+        <line className="huh-shift-zero" x1={xScale(0)} y1={plot.y - 6} x2={xScale(0)} y2={plot.bottom} />
+        {rows.map(({ key, row }, index) => {
+          const y = rowY(index);
+          return (
+            <g key={key}>
+              <text className="huh-shift-row-label" x="8" y={y - 4}>{row.label}</text>
+              {row.sublabel && <text className="huh-shift-row-sublabel" x="8" y={y + 9}>{row.sublabel}</text>}
+              <IntervalMark horizontal position={y} center={xScale(row.numeric)} lower={row.lower === undefined ? null : xScale(row.lower)} upper={row.upper === undefined ? null : xScale(row.upper)} radius={5.5} className={`huh-shift-dot ${key}`} />
+              {/* Value sits on the toward-zero side of the dot so it always stays inside the plot. */}
+              <text className="huh-shift-value" x={row.numeric < 0 ? xScale(row.numeric) + 10 : xScale(row.numeric) - 10} y={y + 4} style={{ textAnchor: row.numeric < 0 ? "start" : "end" }}>{row.value}</text>
+            </g>
+          );
+        })}
+        <line className="huh-shift-axis" x1={plot.x} y1={plot.bottom} x2={plot.right} y2={plot.bottom} />
+        <text className="huh-shift-axis-label" x={plot.x} y={anchors.ticks.xY}>{formatSignedValue(-domain)}</text>
+        <text className="huh-shift-axis-label" x={xScale(0)} y={anchors.ticks.xY} style={{ textAnchor: "middle" }}>0</text>
+        <text className="huh-shift-axis-label end" x={plot.right} y={anchors.ticks.xY}>{formatSignedValue(domain)}</text>
+        <text className="huh-shift-axis-title" x={plot.cx} y={anchors.title.xY} style={{ textAnchor: "middle" }}>{props.shift.axisLabel}</text>
+      </svg>
+      <p className="huh-shift-caption"><NodeText>{props.shift.caption}</NodeText></p>
+    </div>
+  );
+}
+
+export function minimumObservedSupport(comparison: GMethodsComparison): number | null {
+  const values = comparison.support
+    .map((row) => row.observedMatchShare)
+    .filter((value) => Number.isFinite(value));
+  return values.length > 0 ? Math.min(...values) : null;
+}
+
+export function formatSurvivalEvents(summary: WhatIfSurvivalSummary): string {
+  const strategyEvents = summary.strategies.map((strategy) => `${formatWeightedCount(strategy.totalEvents)}/${formatWeightedCount(strategy.totalCensored)}`);
+  if (strategyEvents.length > 0) return strategyEvents.join(" | ");
+  return summary.natural ? `${formatWeightedCount(summary.natural.totalEvents)}/${formatWeightedCount(summary.natural.totalCensored)}` : "NA";
+}
+
+export function formatStrategyRules(strategy: GMethodsComparison["strategies"][number]): string[] {
+  if (strategy.rules.length > 0) {
+    return strategy.rules.map((rule) => `${rule.variable}=${rule.value} if ${rule.conditionVariable} ${operatorLabel(rule.operator)} ${rule.conditionValue}; else ${rule.otherwise}`);
+  }
+  if (strategy.assignments.length > 0) return strategy.assignments.map((assignment) => `${assignment.variable}=${assignment.value}`);
+  return ["natural observed treatment"];
+}
+
+export function operatorLabel(operator: GMethodsComparison["strategies"][number]["rules"][number]["operator"]): string {
+  if (operator === "neq") return "!=";
+  if (operator === "lte") return "<=";
+  if (operator === "gte") return ">=";
+  return operator === "eq" ? "=" : operator;
+}
+
+export function estimateToneClass(value: number | null): string {
+  if (value === null || Math.abs(value) < 0.005) return "neutral";
+  return value < 0 ? "negative" : "positive";
+}
+
+export function formatOutcomeValue(value: number | null, scale: WhatIfOutputScale, unit: string): string {
+  if (value === null) return "NA";
+  if (scale === "risk") return formatPercent(value);
+  return `${formatValue(value)}${unit ? ` ${unit}` : ""}`;
+}
+
+function OutcomeNumber({ value, scale, unit, difference = false }: {
+  value: number | null;
+  scale: WhatIfOutputScale;
+  unit: string;
+  difference?: boolean;
+}) {
+  return <ResultNumber value={value} signed={difference} multiplier={scale === "risk" ? 100 : 1}
+    suffix={scale === "risk" ? difference ? " pp" : "%" : unit ? ` ${unit}` : ""}>
+    {difference ? formatOutcomeDifference(value, scale, unit) : formatOutcomeValue(value, scale, unit)}
+  </ResultNumber>;
+}
+
+export function formatOutcomeDifference(value: number | null, scale: WhatIfOutputScale, unit: string): string {
+  if (value === null) return "NA";
+  if (scale === "risk") return formatPercentagePoints(value);
+  return `${formatSignedValue(value)}${unit ? ` ${unit}` : ""}`;
+}
+
+export function formatNullablePercent(value: number | null): string {
+  return value === null ? "NA" : formatPercent(value);
+}
+
+export function formatEss(estimate: GMethodEstimate | undefined): string {
+  if (!estimate) return "NA";
+  const values = estimate.arms.map((arm) => arm.effectiveSampleSize).filter((value): value is number => value !== null && Number.isFinite(value));
+  return values.length === 0 ? "NA" : formatWeightedCount(Math.min(...values));
+}
+
+
+export function deterministicStripJitter(index: number, needValue: 0 | 1, treatment: "no tutoring" | "tutoring"): number {
+  // Byte-identical to the former inline hash: same salted seed, scale 10000, ±8.5px band.
+  const seed = (index + 1) * 1103515245 + needValue * 12345 + (treatment === "tutoring" ? 6789 : 0);
+  return deterministicJitter(seed, 10000, 17);
+}
+
+export function deterministicBinnedJitter(index: number, binIndex: number, arm: 0 | 1): number {
+  // Byte-identical to the former inline hash: same salted seed, scale 10000, ±6.5px band.
+  const seed = (index + 1) * 1664525 + binIndex * 1013904223 + arm * 7919;
+  return deterministicJitter(seed, 10000, 13);
+}
+
+export function OutputFacts(props: { facts: Array<{ label: string; text: string; tone?: "default" | "warning" }> }) {
+  if (props.facts.length === 0) return null;
+  return (
+    <dl className="output-facts">
+      {props.facts.map((fact) => (
+        <div className={fact.tone === "warning" ? "output-fact warning" : "output-fact"} key={`${fact.label}:${fact.text}`}>
+          <dt>{fact.label}</dt>
+          <dd>{fact.text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function CompletedOutputShell(props: { badge: string; verdict?: string; title?: string; mode?: "demo" | "normal"; children: React.ReactNode }) {
+  // The shell supplies hierarchy only. It does not infer meaning from child position or manufacture
+  // an "Interpretation" card. Renderers contribute evidence and compact, state-derived facts.
+  const compactVerdict = props.verdict?.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? props.verdict;
+  return (
+    <HighlightNames>
+      <div className={`completed-output completed-output-${props.mode ?? "normal"}`}>
+        <header className="completed-output-heading">
+          <strong>{props.title ?? props.badge}</strong>
+          {props.title && <span className="module-badge active">{props.badge}</span>}
+        </header>
+        {props.children}
+        {compactVerdict && <p className="completed-verdict">{compactVerdict}</p>}
+      </div>
+    </HighlightNames>
+  );
+}

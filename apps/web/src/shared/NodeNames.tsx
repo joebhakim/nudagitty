@@ -1,6 +1,6 @@
 import { Fragment, cloneElement, createContext, isValidElement, useContext, useMemo, type ReactNode } from "react";
 import type { GraphNode } from "@nudagitty/core";
-import { displayNodeName } from "../outputs/estimand";
+import { displayNodeName } from "./labels";
 
 // A registry of every textual alias by which a node may appear in rendered copy
 // (raw id, label, and their normalized display forms) mapped to the canonical

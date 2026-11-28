@@ -68,21 +68,21 @@ export function solveNormalEquations(design: number[][], response: number[], wei
 
 /** Cholesky factor L (lower triangular, A = LLᵀ). Returns null when a diagonal
  *  entry falls meaningfully below zero (matrix not positive semi-definite). */
-export function choleskyDecomposition(matrix: number[][]): number[][] | null {
+export function choleskyDecomposition(matrix: number[][], options: { positiveDefinite?: boolean } = {}): number[][] | null {
   const size = matrix.length;
   const lower = Array.from({ length: size }, () => Array.from({ length: size }, () => 0));
   for (let row = 0; row < size; row += 1) {
     for (let column = 0; column <= row; column += 1) {
-      let sum = matrix[row]?.[column] ?? 0;
+      let sum = matrix[row]?.[column] ?? (options.positiveDefinite ? NaN : 0);
       for (let previous = 0; previous < column; previous += 1) {
         sum -= (lower[row]?.[previous] ?? 0) * (lower[column]?.[previous] ?? 0);
       }
       if (row === column) {
-        if (sum < -1e-8) return null;
+        if (options.positiveDefinite ? !(sum > 0) || !Number.isFinite(sum) : sum < -1e-8) return null;
         lower[row]![column] = Math.sqrt(Math.max(0, sum));
       } else {
         const diagonal = lower[column]?.[column] ?? 0;
-        lower[row]![column] = Math.abs(diagonal) <= 1e-10 ? 0 : sum / diagonal;
+        lower[row]![column] = !options.positiveDefinite && Math.abs(diagonal) <= 1e-10 ? 0 : sum / diagonal;
       }
     }
   }

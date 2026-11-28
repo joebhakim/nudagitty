@@ -1,9 +1,9 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { initAnalytics } from "./analytics";
-import { App } from "./App";
-import { hydrateWorkbenchState } from "./store/workbenchStore";
-import "./styles.css";
+import { initAnalytics } from "./app/telemetry/analytics";
+import { App } from "./app/App";
+import { hydrateWorkbenchState } from "./app/state/workbenchStore";
+import "./app/styles/index.css";
 
 initAnalytics();
 

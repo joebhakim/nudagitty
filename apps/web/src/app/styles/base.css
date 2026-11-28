@@ -1,0 +1,129 @@
+/*
+ * THIS APP IS LIGHT-ONLY. Do not add `@media (prefers-color-scheme: dark)` rules.
+ *
+ * `color-scheme: light` below tells the UA to render form controls and scrollbars light — but it does NOT
+ * affect the `prefers-color-scheme` media query, which follows the OS. So a component that carried a dark
+ * block flipped to dark on a dark-mode OS while the palette below stayed light. 36 of them had accumulated,
+ * and the result was DARK ISLANDS: a light page with a black Diagnostics card, a black Dependence equation
+ * and a black outcome ladder floating in it — and, worse, unreadable text, because a component's dark block
+ * can restyle its own background but cannot fix the inherited `--text` (#202428), which never flipped.
+ *
+ * Half a dark mode is worse than none: it is not a theme, it is a rendering bug that only appears for users
+ * whose OS is dark — i.e. never on the developer's screen if theirs is light.
+ *
+ * To actually ship dark mode, do it HERE FIRST: redefine --bg/--panel/--text/--muted/--line (and the chart
+ * tokens) under the media query so the whole page flips together. Only then are per-component dark rules
+ * meaningful. `styles.dark.test.ts` fails the build if a dark rule is added while this palette is light-only.
+ */
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --bg: #f6f7f8;
+  --panel: #ffffff;
+  --text: #202428;
+  --muted: #65717d;
+  --line: #d7dde2;
+  --line-strong: #9aa7b3;
+  --accent: #23716f;
+  --accent-soft: #dff0ee;
+  --danger: #a33b34;
+  --warn: #8a5f00;
+  --ok: #1f6b3b;
+  --bias: #b24567;
+  --causal: #2368a2;
+  --moderator: #7c4dd6; /* violet — a node acting on an edge (moderation / effect modification) */
+  /* Categorical chart series — one shared palette so every chart speaks it. */
+  --chart-series-1: #23716f; /* teal (= accent) */
+  --chart-series-2: #cf7a22; /* ochre (matches the "adjusted" ring) */
+  --chart-series-3: #2f6e87; /* slate teal-blue */
+  /* Neutral observed / reference series (means, untreated). */
+  --chart-muted: #65717d;
+  /* The pooled / standardized MARGINAL reference across subgroups — its own neutral, distinct from
+     the observed-gray above so "marginal" and "observed" never share a swatch. */
+  --chart-marginal: #3d4b57;
+  /* Treatment-arm axis — "which arm": control (neutral gray) vs treated (teal). Deliberately NOT
+     method-blue (--causal), so an arm bar never reads as "the chosen estimate". Single source for
+     every arm-based chart (outcome plots, overlap histogram). */
+  --chart-arm-untreated: var(--chart-muted);
+  --chart-arm-treated: var(--accent);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+select {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--text);
+  border-radius: 6px;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 5px 7px;
+}
+
+textarea {
+  min-height: 68px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+}
+
+.full-precision-number {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+table .full-precision-number {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+

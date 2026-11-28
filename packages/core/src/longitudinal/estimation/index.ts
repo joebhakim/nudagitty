@@ -1,51 +1,67 @@
-import { normalizeGraphDocumentMetadata } from "../../graph";
-import type { GraphDocument, TreatmentStrategy } from "../../types";
-import type {
-  GMethodEstimate,
-  GMethodsComparison,
-  GMethodsComparisonConfig,
-  LongitudinalCohort,
-  StrategyEvaluation
-} from "../types";
+import { resolveEstimationModels } from "./models";
+import { normalizeGraphDocumentMetadata } from "../../graph/index";
+import type { LegacyGraphDocument } from "../../compatibility/types";
+import type { TreatmentStrategy } from "../metadata";
 import { simulateLongitudinalCohort, validateLongitudinalMetadata } from "../extract";
+import { effectiveSampleSize } from "../internal";
 import { evaluateTreatmentStrategy, summarizeStrategySupport } from "../survival";
-import { fitLinearModel } from "./fit";
-import { predictLinear } from "../../stats/linalg";
-import { weightedOutcomeMean } from "./shared";
-import { naiveEstimate } from "./estimators/naive";
-import { stratifiedEstimate } from "./estimators/stratified";
+import type { GMethodEstimate, GMethodsComparison, GMethodsComparisonConfig, LongitudinalCohort, StrategyEvaluation } from "../types";
+import { aipwEstimate } from "./estimators/aipw";
+import { gEstimationEstimate } from "./estimators/gEstimation";
 import { gFormulaEstimate } from "./estimators/gFormula";
 import { ipwEstimate } from "./estimators/ipw";
-import { gEstimationEstimate } from "./estimators/gEstimation";
-import { outcomeRegressionEstimate } from "./estimators/outcomeRegression";
 import { matchingEstimate } from "./estimators/matching";
-import { aipwEstimate } from "./estimators/aipw";
-import { assignedTreatmentValue, effectiveSampleSize, isUncensored } from "../internal";
+import { naiveEstimate } from "./estimators/naive";
+import { outcomeRegressionEstimate } from "./estimators/outcomeRegression";
+import { stratifiedEstimate } from "./estimators/stratified";
 
-export function compareLongitudinalGMethods(document: GraphDocument, config: GMethodsComparisonConfig): GMethodsComparison | null {
+export function compareLongitudinalGMethods(document: LegacyGraphDocument, config: GMethodsComparisonConfig, observedCohort?: LongitudinalCohort): GMethodsComparison | null {
   const fullMetadata = normalizeGraphDocumentMetadata(document.metadata);
   const metadata = fullMetadata.longitudinal;
   const strategies = config.strategies ?? resolveStrategies(metadata.treatmentStrategies, config.strategyIds);
   if (!strategies) return null;
-  const cohort = simulateLongitudinalCohort(document);
+  if (observedCohort && [...config.treatmentVariables, config.outcome, ...config.timeVaryingCovariates, ...(config.censoringVariables ?? [])]
+    .some(id => !observedCohort.result.nodeStates[id])) return null;
+  const cohort = observedCohort ?? simulateLongitudinalCohort(document);
+  config = { ...config, models: resolveEstimationModels(cohort, config) };
   const [leftStrategy, rightStrategy] = strategies;
   const strategyEvaluations: [StrategyEvaluation, StrategyEvaluation] = [
     evaluateTreatmentStrategy(document, leftStrategy, config.outcome),
     evaluateTreatmentStrategy(document, rightStrategy, config.outcome)
   ];
+  const benchmark = config.benchmarkModels ? outcomeRegressionEstimate(cohort, { ...config, models: config.benchmarkModels }, leftStrategy, rightStrategy) : null;
   const estimates: GMethodEstimate[] = [
     naiveEstimate(cohort, config, leftStrategy, rightStrategy),
     stratifiedEstimate(cohort, config, leftStrategy, rightStrategy),
     // The document, so the oracle can REFUSE when the outcome is replaying its data column (do() would be
     // exactly 0 by construction, which is not an estimate of anything). See replay.ts.
-    gFormulaEstimate(leftStrategy, rightStrategy, strategyEvaluations, document),
+    benchmark ? { ...benchmark,
+      id: "g_formula", label: "Generator mean contrast", diagnostics: benchmark.estimate === null ? benchmark.diagnostics : ["Known generator conditional means under treatment 1 and 0, standardized over the same observed baseline rows. Generator parameters are never supplied to the estimators."] }
+      : gFormulaEstimate(leftStrategy, rightStrategy, strategyEvaluations, document),
     ipwEstimate(cohort, config, leftStrategy, rightStrategy),
     gEstimationEstimate(cohort, config, leftStrategy, rightStrategy),
     outcomeRegressionEstimate(cohort, config, leftStrategy, rightStrategy),
     matchingEstimate(cohort, config, leftStrategy, rightStrategy),
     aipwEstimate(cohort, config, leftStrategy, rightStrategy)
   ];
+  for (const estimate of estimates) {
+    if (["ipw", "matching", "aipw", "g_estimation"].includes(estimate.id) && config.models!.propensity.ok)
+      estimate.diagnostics.push(config.models!.propensity.description);
+  }
+  const oracle = estimates.find(e => e.id === "g_formula")!;
+  const benchmarkCalculation = {
+    value: oracle.estimate, method: oracle.estimate === null ? "Unavailable" as const : benchmark ? "Analytic" as const : "Monte Carlo" as const,
+    population: benchmark ? "Recorded baseline inputs · supplied generator" : "Specified longitudinal DGP · strategy population",
+    description: benchmark ? "Average conditional means" : "Forward simulation under the specified treatment strategies",
+    n: benchmark ? cohort.sampleSize : strategyEvaluations[0].result.conditioning.acceptedSamples,
+    ...(oracle.estimate === null ? { issue: oracle.diagnostics.join(" ") } : {}),
+    ...(oracle.arms[0].mean !== null && oracle.arms[1].mean !== null ? { arms: { treated: oracle.arms[0].mean, control: oracle.arms[1].mean } } : {})
+  };
   return {
+    benchmarkCalculation,
+    modelSource: config.models?.source,
+    modelInputs: { outcome: config.models!.outcome.specification, propensity: config.models!.propensity.specification },
+    ...(config.benchmarkModels ? { benchmarkKind: "conditional_mean" as const } : {}),
     treatmentVariables: config.treatmentVariables,
     timeVaryingCovariates: config.timeVaryingCovariates,
     outcome: config.outcome,
@@ -72,32 +88,4 @@ function resolveStrategies(strategies: TreatmentStrategy[], ids: [string, string
     return left && right ? [left, right] : null;
   }
   return strategies.length >= 2 && strategies[0] && strategies[1] ? [strategies[0], strategies[1]] : null;
-}
-
-function standardizedOutcomeModelMean(cohort: LongitudinalCohort, config: Pick<GMethodsComparisonConfig, "treatmentVariables" | "timeVaryingCovariates" | "outcome" | "censoringVariables">, strategy: TreatmentStrategy): number | null {
-  const features = [...new Set([...config.treatmentVariables, ...config.timeVaryingCovariates])];
-  const usableRows = cohort.rows.filter((row) => isUncensored(row, config.censoringVariables) && Number.isFinite(row[config.outcome] ?? Number.NaN));
-  if (usableRows.length === 0) return null;
-  const beta = fitLinearModel(usableRows, config.outcome, features);
-  if (!beta) return weightedOutcomeMean(cohort, config.outcome, (row) => isUncensored(row, config.censoringVariables)).mean;
-  let total = 0;
-  let weightTotal = 0;
-  for (let index = 0; index < cohort.rows.length; index += 1) {
-    const row = cohort.rows[index]!;
-    if (!isUncensored(row, config.censoringVariables)) continue;
-    const predictionRow = { ...row };
-    for (const treatment of config.treatmentVariables) predictionRow[treatment] = assignedTreatmentValue(row, strategy, treatment);
-    const prediction = predictLinear(beta, features, predictionRow);
-    const weight = cohort.weights[index] ?? 1;
-    total += prediction * weight;
-    weightTotal += weight;
-  }
-  return weightTotal > 0 ? total / weightTotal : null;
-}
-
-function inferredTimeVaryingCovariates(document: GraphDocument, treatmentVariables: string[], outcome: string): string[] {
-  const treatmentSet = new Set(treatmentVariables);
-  return Object.entries(normalizeGraphDocumentMetadata(document.metadata).longitudinal.variables)
-    .filter(([id, variable]) => id !== outcome && !treatmentSet.has(id) && (variable.role === "baseline" || variable.role === "time_varying_confounder"))
-    .map(([id]) => id);
 }
