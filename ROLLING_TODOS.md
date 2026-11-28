@@ -595,7 +595,8 @@ Keep broader factor/inference expansion parked during the IHDP walk. Existing
   `checkpoint/pre-single-checkout-integration-2026-09-28`.
 - Feature checkpoint: `checkpoint/pre-cleanup-2026-09-27` → `58fc8f1`.
 - Retired canary snapshot: `archive/canary-worktree-2026-09-27` → `4f945e2`.
-- Parked documentation-only project: `aladynoulli-stretch` → `8fe7df0`.
+- Parked documentation-only project: [Aladynoulli stretch plan](docs/plan-aladynoulli-stretch.md),
+  preserved from `aladynoulli-stretch` → `8fe7df0`; implementation remains deferred.
 - Verified full-history bundle/instructions: `/home/joe/.local/state/nudagitty/recovery/2026-09-27-worktrees/`.
   The retired checkout's 262 non-build ignored assets were verified against the primary checkout before removal.
 - Production restored on 2026-10-02: `https://nudag.joeha.kim/workbench`, port 8502, persistent user
